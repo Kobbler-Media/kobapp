@@ -150,11 +150,16 @@ fun FullscreenVideoPlayer(
         )
     }
 
+    // A failed start leaves the player up under its error dialog, for the retry; the dialog
+    // and the screen it is dismissed to belong in whatever way the phone is held.
+    val holdsLandscape = state.loadingError == null
+    DisposableEffect(holdsLandscape) {
+        PlaybackLifecycle.setFullscreenMode(holdsLandscape)
+        onDispose { PlaybackLifecycle.setFullscreenMode(false) }
+    }
     DisposableEffect(Unit) {
-        PlaybackLifecycle.setFullscreenMode(true)
         onDispose {
             PlaybackLifecycle.setBrightnessLock(-1f)
-            PlaybackLifecycle.setFullscreenMode(false)
             PlaybackLifecycle.setKeepScreenOn(false)
             PictureInPicture.disarm()
         }

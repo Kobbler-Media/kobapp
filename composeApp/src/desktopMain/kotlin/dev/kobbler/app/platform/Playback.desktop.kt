@@ -31,7 +31,13 @@ actual object PlaybackLifecycle {
     actual fun setKeepScreenOn(on: Boolean) {
         SessionBus.screenInhibitor?.hold(on)
     }
-    actual fun setFullscreenMode(enabled: Boolean) {}
+    // Nothing on a desktop window follows it; kept so tests can see what a phone would be told.
+    internal var fullscreenMode = false
+        private set
+
+    actual fun setFullscreenMode(enabled: Boolean) {
+        fullscreenMode = enabled
+    }
     actual fun setBrightnessLock(level: Float) {}
     private var registered: KobPlayer? = null
 

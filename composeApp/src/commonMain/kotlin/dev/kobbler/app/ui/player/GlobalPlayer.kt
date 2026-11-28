@@ -862,6 +862,9 @@ class GlobalPlayerState {
             append(throwable.stackTraceToString())
         }
         failureHelp = help ?: if (mediaType == "livetv") PlaybackFailureHelp(liveFailureSummary(title, throwable, liveTuneError)) else null
+        // Nothing loaded means nothing to stay fullscreen for, and dismissing the dialog has
+        // no session to stop: a raised flag outlived it and threw the next prewarm fullscreen.
+        if (mediaId == null) isFullscreen = false
         preparingFor = null
         isPreparing = false
         preparingNote = null
