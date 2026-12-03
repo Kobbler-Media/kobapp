@@ -8,6 +8,7 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -48,7 +49,9 @@ class KeepStreamTest {
                 assertEquals(1, posts.get(), "a second press started a second import")
                 assertTrue("Saving to library… 40%" in notes, "no progress was shown: $notes")
                 assertEquals("Saved", gps.playerNote)
-                assertTrue(DataCache.versionOf("movie-m1") > before, "the title was not refreshed to pick up its file")
+                // The refresh follows the Done the loop above saw, from the keep's own coroutine.
+                val refreshed = withTimeoutOrNull(5_000) { while (DataCache.versionOf("movie-m1") <= before) delay(2) } != null
+                assertTrue(refreshed, "the title was not refreshed to pick up its file")
             }
         }
     }
