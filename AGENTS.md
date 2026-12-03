@@ -62,19 +62,18 @@ one exception is `-weak-lhvf` (in `OTHER_LDFLAGS` and `libvlc.def`): FreeType's 
 calls libhvf, which only iOS 18.4+ has, and ld ignores a weak library named from an object file.
 `-Pkobvlc.ios=<kobvlc>/work/ios/libvlc.xcframework` builds against a local kobvlc build.
 
-## mediamp workarounds (Desktop VLC)
+## Desktop libVLC
 
-- `enableRendering`: the player ties it to `PLAYING`, but VLC's `PLAYING` is transient (it
-  becomes `READY`). Override with a custom collector covering all active states.
-- `pause()` / `resume()`: guards reject the `READY` state. Bypass via vlcj
-  `player.controls()` directly.
-- Bitmap: read `player.surface.bitmap` inside the Canvas draw lambda, not the composable body.
-- libVLC: desktop runs VLC 4 through vlcj 5, against the libvlc that
+- Desktop calls VLC 4's C API directly through `java.lang.foreign` (`LibVlc`,
+  `DesktopVlcBinding`), against the libvlc that
   [kobvlc](https://github.com/Kobbler-Media/kobvlc) builds for Linux (`libvlc-linux` in the
   version catalog), unpacked into the app's resources — never the system's VLC 3.
   `-Pkobvlc.linux=<kobvlc>/work/linux/pkg` runs against a local kobvlc build instead.
+- Callbacks from libVLC (`PlayerCallbacks`, `VlcVideoSink`, `VlcLogFile`) are upcall stubs
+  made once per process, each player told apart by its opaque pointer. An exception escaping
+  an upcall kills the JVM, so every body runs inside `guarded`. Struct layouts follow the
+  kobvlc headers (`include/vlc/`): re-check them when the VLC commit moves.
 - Video: VLC decodes into our own buffers via raw libvlc callbacks (`VlcVideoSink`); YUV→RGB
   and scaling run in a Skia shader (`FramePainter`). GPU decoding goes through VLC's VA-API
   decoder device, chosen per load with kobvlc's `libvlc_video_set_decoder_device`; the
   "Video decoding" setting (`Player.setVideoDecoding`) picks the GPU.
-- Audio: use the `AudioLevelController` feature to unmute and set volume.

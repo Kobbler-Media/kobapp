@@ -54,11 +54,11 @@ class PlayerStallReportTest {
     fun `a player given up on is reported with where it was stuck`() {
         val reports = Collections.synchronizedList(mutableListOf<String>())
         watching(reports) { player ->
-            player.stallFeed.emit(PlayerStall(1_600, "at uk.co.caprica.vlcj.player.base.MediaPlayerStopLatch.stop"))
+            player.stallFeed.emit(PlayerStall(1_600, "at dev.kobbler.kobplayer.DesktopVlcBinding.stop"))
             settle(reports, 1)
             val detail = reports.single()
             assertTrue("Player stuck: a native player call ran 1600ms" in detail, detail)
-            assertTrue("MediaPlayerStopLatch.stop" in detail, detail)
+            assertTrue("DesktopVlcBinding.stop" in detail, detail)
             assertTrue("Title: Ludwig" in detail, detail)
         }
     }

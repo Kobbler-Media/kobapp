@@ -30,7 +30,7 @@ class DesktopWedgedPlayerTest {
         currentMs.await("$resource under way") { it > 300 }
     }
 
-    // Waits as vlcj's stop does, on a latch it gives up on when interrupted.
+    // Waits on a latch it gives up on when interrupted, as a stuck call asked to come unstuck would.
     private fun DesktopPlayer.wedge() {
         val started = CountDownLatch(1)
         vlc {

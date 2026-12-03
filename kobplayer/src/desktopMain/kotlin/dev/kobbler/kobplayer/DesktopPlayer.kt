@@ -5,13 +5,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import uk.co.caprica.vlcj.factory.MediaPlayerFactory
-import uk.co.caprica.vlcj.media.TrackType
-import uk.co.caprica.vlcj.player.base.Capabilties
-import uk.co.caprica.vlcj.player.base.MediaPlayer
-import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
-import uk.co.caprica.vlcj.player.base.VideoTrack
-import java.io.File
+import java.lang.foreign.MemorySegment
 import java.net.URI
 import java.nio.file.Paths
 import java.util.concurrent.Executors
@@ -19,18 +13,18 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.coroutines.CoroutineContext
 
-/** libVLC 4 through vlcj 5, drawing into our own buffers. */
+/** libVLC 4 through its C API (java.lang.foreign), drawing into our own buffers. */
 internal class DesktopPlayer(
     parentContext: CoroutineContext,
     config: PlayerConfig,
     vlcLogFile: String? = System.getenv("KOBPLAYER_VLC_LOG"),
-) : VlcPlayer<VlcjBinding>(parentContext, config) {
+) : VlcPlayer<DesktopVlcBinding>(parentContext, config) {
 
-    private val factory = createPlayerLock.withLock {
-        MediaPlayerFactory(libVlcDiscovery, config.readAhead.vlcOptions + if (config.verboseLogging) listOf("-vv") else emptyList())
+    private val instance = createPlayerLock.withLock {
+        LibVlc.new(config.readAhead.vlcOptions + if (config.verboseLogging) listOf("-vv") else emptyList())
     }
 
-    private val logFile = vlcLogFile?.let { VlcLogFile(factory, it) }
+    private val logFile = vlcLogFile?.let { VlcLogFile(instance, it) }
 
     internal val video: VlcVideoSink? = if (!config.audioOnly) {
         VlcVideoSink(
@@ -47,102 +41,102 @@ internal class DesktopPlayer(
 
     override fun updateVideoSize() {
         val layout = pictureLayout ?: return
-        _videoSize.value = withVideoTrack { track ->
-            displaySize(layout.width, layout.height, track?.sampleAspectRatio() ?: 0, track?.sampleAspectRatioBase() ?: 0)
-        }
+        val (num, den) = binding.videoSampleAspectRatio() ?: (0 to 0)
+        _videoSize.value = displaySize(layout.width, layout.height, num, den)
     }
 
-    override val native: NativePlayer get() = NativePlayer.Vlcj(vlcPlayer)
+    override val native: NativePlayer get() = NativePlayer.LibVlc(vlcPlayer, instance)
 
-    val vlcPlayer: MediaPlayer get() = binding.player
+    val vlcPlayer: MemorySegment get() = binding.player
 
-    private val gain = GainEnvelope(scope) { vlcPlayer.audio().setVolume(it) }
+    private val gain = GainEnvelope(scope) { binding.setVolume(it) }
     internal val gainLevel: StateFlow<Int> get() = gain.level
 
     // Only the current player's: one taken over while stuck can still report on the title it was stuck in.
-    private val events = object : MediaPlayerEventAdapter() {
-        override fun opening(mediaPlayer: MediaPlayer) {
-            if (mediaPlayer === vlcPlayer) onOpening()
+    private inner class Events : PlayerListener {
+        @Volatile var binding: DesktopVlcBinding? = null
+        private val current get() = binding === this@DesktopPlayer.binding
+
+        @Volatile private var playingSeen = false
+        @Volatile private var stoppingReason = -1
+        @Volatile private var ready = false
+
+        override fun mediaChanged() {
+            playingSeen = false
+            ready = false
         }
 
-        override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) {
-            if (mediaPlayer === vlcPlayer) onLength(newLength)
+        override fun stopping(reason: Int) {
+            stoppingReason = reason
         }
 
-        override fun trackAdded(mediaPlayer: MediaPlayer, trackType: TrackType, trackId: String) {
-            if (mediaPlayer === vlcPlayer) onTracksChanged()
-        }
-
-        override fun trackUpdated(mediaPlayer: MediaPlayer, trackType: TrackType, trackId: String) {
-            if (mediaPlayer === vlcPlayer) onTracksChanged()
-        }
-
-        override fun trackSelectionChanged(mediaPlayer: MediaPlayer, type: TrackType, unselectedId: String?, selectedId: String?) {
-            if (mediaPlayer === vlcPlayer) onTracksChanged()
-        }
-
-        // The initial volume can lose to VLC's own readiness reset.
-        override fun mediaPlayerReady(mediaPlayer: MediaPlayer?) {
-            if (mediaPlayer !== vlcPlayer) return
-            vlc {
-                gain.reapply()
-                if (_isMuted.value) player.audio().setMute(true)
+        override fun stateChanged(state: Int) {
+            when (state) {
+                LibVlcState.Opening -> if (current) onOpening()
+                LibVlcState.Playing -> {
+                    playingSeen = true
+                    if (current) onPlaying()
+                }
+                LibVlcState.Paused -> if (current) onPaused()
+                // Only a title that played and ran to its end: our own stop and an input that
+                // failed to open end in Stopped too.
+                LibVlcState.Stopped -> {
+                    ready = false
+                    if (playingSeen && stoppingReason == StoppingReasonEos && current) onStopping()
+                    stoppingReason = -1
+                }
+                LibVlcState.Error -> if (current) onError()
             }
         }
 
-        override fun playing(mediaPlayer: MediaPlayer) {
-            if (mediaPlayer === vlcPlayer) onPlaying()
+        override fun buffering(fraction: Float) {
+            if (current) onBuffering(fraction)
         }
 
-        override fun capabilitiesChanged(mediaPlayer: MediaPlayer, oldCapabilities: Capabilties, newCapabilities: Capabilties) {
-            if (mediaPlayer === vlcPlayer) onPausable(newCapabilities.canPause())
+        override fun pausable(canPause: Boolean) {
+            if (current) onPausable(canPause)
         }
 
-        override fun paused(mediaPlayer: MediaPlayer) {
-            if (mediaPlayer === vlcPlayer) onPaused()
+        override fun position(timeUs: Long, position: Double) {
+            if (!current) return
+            onPosition(timeUs)
+            if (!ready && (timeUs > 0 || position > 0)) {
+                ready = true
+                // The initial volume can lose to VLC's own readiness reset.
+                vlc {
+                    gain.reapply()
+                    if (_isMuted.value) setMute(true)
+                }
+            }
         }
 
-        override fun finished(mediaPlayer: MediaPlayer) {
-            if (mediaPlayer === vlcPlayer) onStopping()
+        override fun length(lengthUs: Long) {
+            if (current) onLength(lengthUs)
         }
 
-        override fun error(mediaPlayer: MediaPlayer) {
-            if (mediaPlayer === vlcPlayer) onError()
-        }
-
-        override fun bufferingChanged(mediaPlayer: MediaPlayer, newCache: Float) {
-            if (mediaPlayer === vlcPlayer) onBuffering(newCache)
-        }
-
-        override fun positionChanged(mediaPlayer: MediaPlayer, newTimeUs: Long, newPosition: Double) {
-            if (mediaPlayer === vlcPlayer) onPosition(newTimeUs)
+        override fun tracksChanged() {
+            if (current) onTracksChanged()
         }
     }
 
-    override fun newEngine(): CommandLane.Engine<VlcjBinding> {
+    override fun newEngine(): CommandLane.Engine<DesktopVlcBinding> {
         var runner: Thread? = null
         val thread = Executors.newSingleThreadExecutor { Thread(it, "kobplayer-vlc").apply { isDaemon = true; runner = this } }
-        val player = if (config.audioOnly) {
-            factory.mediaPlayers().newMediaPlayer()
-        } else {
-            factory.mediaPlayers().newEmbeddedMediaPlayer()
-        }
-        // vlcj 5.0.0-M6's release() throws before freeing the player unless its clock
-        // was ever watched.
-        player.time().startWatching()
-        player.events().addMediaPlayerEventListener(events)
+        val events = Events()
+        val opaque = PlayerCallbacks.register(events)
+        val player = (LibVlc.playerNew.invoke(instance, PlayerCallbacks.struct, opaque) as MemorySegment)
+            .takeUnless { it == MemorySegment.NULL } ?: error("libVLC did not make a player")
+        val binding = DesktopVlcBinding(player).also { events.binding = it }
         video?.attach(player)
         return CommandLane.Engine(
-            VlcjBinding(player),
+            binding,
             thread.asCoroutineDispatcher(),
             stuckIn = { runner?.stackTrace?.take(STUCK_FRAMES)?.joinToString("\n") { "at $it" }.orEmpty() },
-            // What sticks is vlcj's stop, waiting on a latch for an event that may never come:
-            // it gives up when interrupted.
             unstick = { runner?.interrupt() },
         ) {
-            it.player.events().removeMediaPlayerEventListener(events)
-            it.player.release()
+            it.release()
             video?.detach(it.player)
+            PlayerCallbacks.unregister(opaque)
             thread.shutdown()
         }
     }
@@ -176,11 +170,10 @@ internal class DesktopPlayer(
         gain.set(0)
     }
 
-    override fun VlcjBinding.startTitle(source: MediaSource.Url) {
-        player.setDecoderDevice(device ?: decoderDevice(source, decoding))
-        player.media().play(vlcMrl(source.url), *vlcMediaOptions(source, config).toTypedArray())
+    override fun DesktopVlcBinding.startTitle(source: MediaSource.Url) {
+        start(vlcMrl(source.url), vlcMediaOptions(source, config), device ?: decoderDevice(source, decoding))
         // New media may reset audio state; a muted preload must not leak.
-        if (_isMuted.value) player.audio().setMute(true)
+        if (_isMuted.value) setMute(true)
     }
 
     override fun onAudible() = gain.rampTo(FADE_IN_MS, ::userVolume)
@@ -222,7 +215,7 @@ internal class DesktopPlayer(
 
     override fun setMuted(muted: Boolean) {
         _isMuted.value = muted
-        vlcPlayer.audio().setMute(muted)
+        binding.setMute(muted)
     }
 
     override fun setPreloading(preloading: Boolean) {
@@ -243,7 +236,7 @@ internal class DesktopPlayer(
     }
 
     override suspend fun takeScreenshot(path: String) {
-        vlc { player.snapshots().save(File(path)) }
+        vlc { snapshot(path) }
     }
 
     override fun release() {
@@ -251,13 +244,11 @@ internal class DesktopPlayer(
         released = true
         _currentMs.value = 0L
         video?.clear()
-        lane.close { logFile?.close() }
+        lane.close {
+            logFile?.close()
+            LibVlc.release(instance)
+        }
         scope.cancel()
-    }
-
-    private fun <R> withVideoTrack(read: (VideoTrack?) -> R): R {
-        val selected = vlcPlayer.tracks().selectedVideoTrack()
-        return if (selected != null) selected.use(read) else vlcPlayer.tracks().videoTracks().use { read(it.tracks().firstOrNull()) }
     }
 
     companion object {
@@ -270,15 +261,14 @@ internal class DesktopPlayer(
         private const val FADE_OUT_MS = 80L
         private const val STUCK_FRAMES = 12
 
+        // The first instance loads libVLC and its plugin cache: slow, and better done ahead.
         fun prepareLibraries() {
-            createPlayerLock.withLock {
-                MediaPlayerFactory(libVlcDiscovery).release()
-            }
+            createPlayerLock.withLock { LibVlc.release(LibVlc.new(emptyList())) }
         }
     }
 }
 
-// vlcj only takes "scheme://" as a location; File.toURI()'s "file:/path" is read as a
+// libVLC only takes "scheme://" as a location; File.toURI()'s "file:/path" is read as a
 // relative path and fails to open.
 internal fun vlcMrl(url: String): String =
     if (url.startsWith("file:/") && !url.startsWith("file://")) Paths.get(URI(url)).toUri().toString() else url

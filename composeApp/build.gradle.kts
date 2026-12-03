@@ -213,7 +213,7 @@ compose.desktop {
         jvmArgs += listOf(
             // ~10-20% smaller heap for an object-heavy UI; production in JDK 25.
             "-XX:+UseCompactObjectHeaders",
-            // skiko, JNA (vlcj) and dbus-java load native code; JDK 24+ warns and will block.
+            // skiko and kobplayer (libVLC through java.lang.foreign) load native code; JDK 24+ warns and will block.
             "--enable-native-access=ALL-UNNAMED",
         )
 

@@ -67,7 +67,6 @@ kotlin {
         getByName("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
-                implementation(libs.vlcj)
                 implementation(libs.kotlinx.coroutines.swing)
             }
         }
@@ -108,6 +107,7 @@ val unpackLibvlc = tasks.register<Sync>("unpackLibvlc") {
 }
 tasks.named<Test>("desktopTest") {
     dependsOn(unpackLibvlc)
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("kobplayer.libvlc.dir", libvlcDir.get().dir("lib").asFile.path)
 }
 

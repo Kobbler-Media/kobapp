@@ -34,7 +34,7 @@ The web player needs nothing installed: your Kobbler server serves it at `/playe
 |-------------|--------|-------|
 | Android     | yes    | `minSdk` 24, `targetSdk` 36 |
 | Android TV  | yes    | D-pad focus navigation, TV-specific layouts |
-| Desktop     | Linux  | JVM + Compose Desktop. Video plays through the libvlc [kobvlc](https://github.com/Kobbler-Media/kobvlc) builds, bundled with the app — built on Arch, so it runs on Arch and its derivatives — with optional VA-API GPU decode, MPRIS and screensaver inhibit. macOS and Windows: the app builds, but no libvlc is bundled for them and vlcj 5 needs VLC 4, not the VLC 3 that VideoLAN's installers ship, so expect no video playback |
+| Desktop     | Linux  | JVM + Compose Desktop. Video plays through the libvlc [kobvlc](https://github.com/Kobbler-Media/kobvlc) builds, bundled with the app — built on Arch, so it runs on Arch and its derivatives — with optional VA-API GPU decode, MPRIS and screensaver inhibit. macOS and Windows: the app builds, but no libvlc is bundled for them and the player needs VLC 4, not the VLC 3 that VideoLAN's installers ship, so expect no video playback |
 | iOS         | builds, playback untested | `iosApp/iosApp.xcodeproj` builds and runs on Apple Silicon simulators (CI smoke-tests it). Plays through libVLC 4 like the other targets, but no one has watched it play yet. Intel Macs can only build for devices: Compose Multiplatform publishes no x86_64 simulator libraries |
 | Web (WASM)  | yes    | `wasmJs` browser target |
 

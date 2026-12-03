@@ -1,6 +1,5 @@
 package dev.kobbler.kobplayer
 
-import com.sun.jna.Pointer
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Canvas
 import org.jetbrains.skia.ColorAlphaType
@@ -16,8 +15,9 @@ import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.Shader
+import java.lang.foreign.MemorySegment
 
-internal class DecodedFrame(val layout: FrameLayout, val memory: Pointer)
+internal class DecodedFrame(val layout: FrameLayout, val memory: MemorySegment)
 
 // Planes are wrapped in place and handed to Skia, which uploads them as textures; the
 // YUV→RGB matrix and all scaling run in the shader, on whichever GPU Compose renders with.
@@ -92,7 +92,7 @@ internal class FramePainter : AutoCloseable {
 
     private fun wrap(frame: DecodedFrame) {
         forget()
-        val base = Pointer.nativeValue(frame.memory)
+        val base = frame.memory.address()
         val format = frame.layout.format
         val colorType = if (format.bytesPerSample == 2) checkNotNull(SkiaTextures.alpha16) else ColorType.ALPHA_8
         planes = frame.layout.planes.mapIndexed { i, plane ->

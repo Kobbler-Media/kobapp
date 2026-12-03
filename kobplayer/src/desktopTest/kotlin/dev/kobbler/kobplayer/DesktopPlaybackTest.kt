@@ -13,13 +13,33 @@ import java.io.File
 import java.net.InetSocketAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
-import uk.co.caprica.vlcj.player.base.State
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class DesktopPlaybackTest {
+
+    @Test
+    fun `lists a title's chapters with their names and times`() = withPlayer { player ->
+        player.load(MediaSource.Url(resourceUrl("red_176x100_chapters.mkv")))
+        val chapters = player.chapters.await("chapters listed") { it.isNotEmpty() }
+        // VLC's Matroska demuxer leads each name with a '+' per nesting level and a space.
+        assertEquals(listOf(Chapter(" Opening", 0, 4_000), Chapter(" Rest", 4_000, 6_000)), chapters)
+        player.setChapter(chapters[1])
+        player.currentMs.await("playing from the second chapter") { it in 4_000..6_000 }
+    }
+
+    @Test
+    fun `a screenshot lands where it was asked for`() = withPlayer { player ->
+        val shot = File(kotlin.io.path.createTempDirectory("kobplayer").toFile(), "shots/frame.png")
+        player.load(MediaSource.Url(resourceUrl("red_176x100_sar4-3.mkv")))
+        player.currentMs.await("under way") { it > 300 }
+        player.takeScreenshot(shot.path)
+        withTimeout(5_000) { while (!shot.isFile || shot.length() == 0L) delay(50) }
+        assertTrue(shot.readBytes().take(4) == listOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte()), "not a PNG")
+        shot.parentFile.parentFile.deleteRecursively()
+    }
 
     @Test
     fun `reports times in milliseconds`() = withPlayer { player ->
@@ -329,9 +349,9 @@ class DesktopPlaybackTest {
         player.isBuffering.await("the spinner up over the frozen picture") { it }
         player.stop()
         val stopped = runCatching {
-            withTimeout(5_000) { while (player.vlcPlayer.status().state() !in setOf(State.STOPPED, State.NOTHING_SPECIAL, State.ERROR)) delay(50) }
+            withTimeout(5_000) { while (player.vlcPlayer.inputState() !in setOf(VlcInputState.Stopped, VlcInputState.Idle, VlcInputState.Error)) delay(50) }
         }
-        assertTrue(stopped.isSuccess, "the input is still ${player.vlcPlayer.status().state()} 5s after stop")
+        assertTrue(stopped.isSuccess, "the input is still ${player.vlcPlayer.inputState()} 5s after stop")
         player.load(MediaSource.Url(resourceUrl("red_176x100_sar4-3.mkv")))
         player.currentMs.await("the next title under way") { it > 300 }
     }

@@ -142,13 +142,12 @@ data class Chapter(
  * Use the convenience methods to safely access platform-specific players
  * from common code (returns null on the wrong platform):
  * ```
- * player.native.asVlcj()?.player?.chapters()?.setChapter(3)
+ * player.native.asLibVlc()?.player
  * ```
  *
  * Or use exhaustive `when` for platform-specific branching:
  * ```
  * when (val n = player.native) {
- *     is NativePlayer.Vlcj -> n.player.audio().equalizer()
  *     is NativePlayer.LibVlc -> ...
  *     is NativePlayer.HtmlVideo -> ...
  *     is NativePlayer.None -> ...
@@ -159,19 +158,17 @@ sealed class NativePlayer {
     /** No native player available (stub platforms). */
     data object None : NativePlayer()
 
-    fun asVlcj(): Vlcj? = this as? Vlcj
     fun asLibVlc(): LibVlc? = this as? LibVlc
     fun asHtmlVideo(): HtmlVideo? = this as? HtmlVideo
 
     // Platform subclasses defined in platform source sets:
-    // desktopMain:  class Vlcj(val player: EmbeddedMediaPlayer) : NativePlayer()
+    // desktopMain:  class LibVlc(val player: MemorySegment, val libVLC: MemorySegment) : NativePlayer()
     // androidMain:  class LibVlc(val player: MediaPlayer, val libVLC: LibVLC) : NativePlayer()
     // iosMain:      class LibVlc(val player: CPointer<libvlc_media_player_t>, val libVLC: CPointer<libvlc_instance_t>) : NativePlayer()
     // wasmJsMain:   class HtmlVideo(val element: HTMLVideoElement) : NativePlayer()
 
     // Forward declarations so common code can reference them in `when` branches.
     // Properties are typed as Any here — use the platform-specific typed extensions below.
-    class Vlcj internal constructor(val player: Any) : NativePlayer()
     class LibVlc internal constructor(val player: Any, val libVLC: Any) : NativePlayer()
     class HtmlVideo internal constructor(val element: Any) : NativePlayer()
 }

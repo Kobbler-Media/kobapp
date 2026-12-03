@@ -1,9 +1,12 @@
 package dev.kobbler.kobplayer
 
-import com.sun.jna.Memory
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Surface
+import java.lang.foreign.Arena
+import java.lang.foreign.MemorySegment
+import java.lang.foreign.ValueLayout.JAVA_BYTE
+import java.lang.foreign.ValueLayout.JAVA_SHORT_UNALIGNED
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -15,14 +18,15 @@ class FramePainterTest {
         // BT.601 limited-range pure red: 8-bit (81, 90, 240), 10-bit (326, 361, 960).
         PixelFormat.entries.forEach { format ->
             val layout = FrameLayout(format, width = 64, height = 36)
-            Memory(layout.frameBytes).use { memory ->
+            Arena.ofConfined().use { arena ->
+                val memory = arena.allocate(layout.frameBytes)
                 fillSolid(memory, layout, if (format.bitDepth == 8) intArrayOf(81, 90, 240) else intArrayOf(326, 361, 960))
                 assertPaintsRed(DecodedFrame(layout, memory), format.name)
             }
         }
     }
 
-    private fun fillSolid(memory: Memory, layout: FrameLayout, yuv: IntArray) {
+    private fun fillSolid(memory: MemorySegment, layout: FrameLayout, yuv: IntArray) {
         val shift = if (layout.format.msbAligned) 16 - layout.format.bitDepth else 0
         layout.planes.forEachIndexed { index, plane ->
             val samples = if (layout.format.semiPlanar && index == 1) intArrayOf(yuv[1], yuv[2]) else intArrayOf(yuv[index])
@@ -31,9 +35,9 @@ class FramePainterTest {
                 repeat(plane.width) {
                     samples.forEach { sample ->
                         if (layout.format.bytesPerSample == 1) {
-                            memory.setByte(at, sample.toByte())
+                            memory.set(JAVA_BYTE, at, sample.toByte())
                         } else {
-                            memory.setShort(at, (sample shl shift).toShort())
+                            memory.set(JAVA_SHORT_UNALIGNED, at, (sample shl shift).toShort())
                         }
                         at += layout.format.bytesPerSample
                     }

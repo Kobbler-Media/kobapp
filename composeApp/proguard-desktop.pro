@@ -9,10 +9,7 @@
 # unless it is a direct superinterface.
 -keep interface **
 
-# JNA/vlcj bind native structs and callbacks by reflection.
--keep class com.sun.jna.** { *; }
--keep class * implements com.sun.jna.** { *; }
--keep class uk.co.caprica.** { *; }
+# kobplayer's libVLC callbacks are upcalls looked up by method name.
 -keep class dev.kobbler.kobplayer.** { *; }
 
 # dbus-java exports and proxies our interfaces reflectively.

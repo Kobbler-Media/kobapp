@@ -1,26 +1,22 @@
 package dev.kobbler.kobplayer
 
-import com.sun.jna.Memory
-import com.sun.jna.Native
-import com.sun.jna.Pointer
-import uk.co.caprica.vlcj.player.base.MediaPlayer
+import java.lang.foreign.Arena
+import java.lang.foreign.MemorySegment
+import java.lang.foreign.ValueLayout.ADDRESS
+import java.lang.foreign.ValueLayout.JAVA_BOOLEAN
+import java.lang.foreign.ValueLayout.JAVA_LONG
 
-// vlcj 5.0.0-M6's media().info().statistics() still passes libvlc 3's stats struct, and
-// libvlc 4's 64-bit counters write past the end of it and corrupt the heap.
-internal fun MediaPlayer.inputBytesRead(): Long {
-    val ref = media().newMediaRef() ?: return 0
+private val getStats = LibVlc.function("libvlc_media_get_stats", JAVA_BOOLEAN, ADDRESS, ADDRESS)
+
+// i_read_bytes, the first field of libvlc_media_stats_t.
+internal fun MemorySegment.inputBytesRead(): Long {
+    val media = LibVlc.playerGetMedia.invoke(this) as MemorySegment
+    if (media == MemorySegment.NULL) return 0
     return try {
-        Memory(256).also { Libvlc4Stats.libvlc_media_get_stats(ref.mediaInstance().pointer, it) }.getLong(0)
+        Arena.ofConfined().use { arena -> arena.allocate(256).also { getStats.invoke(media, it) }.get(JAVA_LONG, 0) }
     } finally {
-        ref.release()
+        LibVlc.mediaRelease.invoke(media)
     }
 }
 
-@Suppress("FunctionName")
-private object Libvlc4Stats {
-    init {
-        Native.register("vlc")
-    }
-
-    external fun libvlc_media_get_stats(media: Pointer, stats: Pointer): Boolean
-}
+internal fun MemorySegment.inputState(): VlcInputState = vlcInputState(LibVlc.playerGetState.invoke(this) as Int)

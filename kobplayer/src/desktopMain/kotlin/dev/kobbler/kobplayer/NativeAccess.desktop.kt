@@ -1,14 +1,11 @@
 package dev.kobbler.kobplayer
 
-import uk.co.caprica.vlcj.player.embedded.EmbeddedMediaPlayer
+import java.lang.foreign.MemorySegment
 
-/**
- * Typed access to the vlcj [EmbeddedMediaPlayer].
- *
- * ```
- * player.native.vlcj.chapters().setChapter(3)
- * player.native.vlcj.audio().equalizer()
- * ```
- */
-val NativePlayer.Vlcj.vlcj: EmbeddedMediaPlayer
-    get() = player as EmbeddedMediaPlayer
+/** The libvlc_media_player_t behind a desktop player, for libVLC calls of your own through java.lang.foreign. */
+val NativePlayer.LibVlc.vlcPlayer: MemorySegment
+    get() = player as MemorySegment
+
+/** The libvlc_instance_t the player was made from. */
+val NativePlayer.LibVlc.vlcLib: MemorySegment
+    get() = libVLC as MemorySegment
