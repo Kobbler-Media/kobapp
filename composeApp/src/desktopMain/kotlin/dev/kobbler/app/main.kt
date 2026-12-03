@@ -1,6 +1,8 @@
 package dev.kobbler.app
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.Key
@@ -9,22 +11,22 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
+import dev.nucleusframework.application.Window
+import dev.nucleusframework.application.nucleusApplication
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
-import androidx.compose.ui.window.application
-import dev.kobbler.app.platform.linux.installX11HorizontalScroll
 import dev.kobbler.app.ui.player.PlaybackExit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.skia.Image
 
-fun main() {
-    installX11HorizontalScroll()
-    app()
+fun main(args: Array<String>) {
+    // Nucleus turns touchpad swipes into pan gestures, which lists ignore; as wheel scrolls they move them.
+    System.setProperty("nucleus.tao.trackpadPanEvents", "false")
+    app(args)
 }
 
-private fun app() = application {
+private fun app(args: Array<String>) = nucleusApplication(args) {
     val icon = remember {
         val bytes = Thread.currentThread().contextClassLoader
             .getResourceAsStream("icon.png")?.readBytes()
@@ -92,9 +94,11 @@ private fun app() = application {
             } else false
         },
     ) {
-        App(
-            onToggleFullscreen = ::toggleFullscreen,
-            isFullscreen = isFullscreen,
-        )
+        Box(Modifier.dropScrollEchoes()) {
+            App(
+                onToggleFullscreen = ::toggleFullscreen,
+                isFullscreen = isFullscreen,
+            )
+        }
     }
 }

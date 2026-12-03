@@ -1,4 +1,4 @@
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import dev.nucleusframework.desktop.application.dsl.TargetFormat
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
     alias(libs.plugins.compose.hot.reload)
+    alias(libs.plugins.nucleus)
 }
 
 fun readVersionProps(): Map<String, String> =
@@ -141,6 +142,7 @@ kotlin {
                 implementation(libs.ktor.client.java)
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.dbus.java.core)
+                implementation(libs.nucleus.application)
                 implementation(libs.dbus.java.transport.unixsocket)
             }
         }
@@ -207,7 +209,7 @@ afterEvaluate {
     }
 }
 
-compose.desktop {
+nucleus {
     application {
         mainClass = "dev.kobbler.app.MainKt"
         jvmArgs += listOf(
@@ -216,6 +218,13 @@ compose.desktop {
             // skiko and kobplayer (libVLC through java.lang.foreign) load native code; JDK 24+ warns and will block.
             "--enable-native-access=ALL-UNNAMED",
         )
+
+        graalvm {
+            isEnabled = true
+            imageName = "kobapp"
+            // In case Nucleus's scroll router is initialised at build time, before main() can say.
+            buildArgs.add("-Dnucleus.tao.trackpadPanEvents=false")
+        }
 
         buildTypes.release.proguard {
             // 7.7.0 (the plugin default) cannot read Kotlin's JVM 25 bytecode.
@@ -229,6 +238,7 @@ compose.desktop {
             packageVersion = pkgVersion
             description = "Kobbler — self-hosted media library client"
             vendor = "Kobbler"
+            homepage = "https://github.com/Kobbler-Media/kobapp"
 
             targetFormats(
                 TargetFormat.AppImage,

@@ -15,14 +15,23 @@ import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.foreign.ValueLayout.JAVA_LONG
 import java.lang.invoke.MethodHandle
 import java.lang.invoke.MethodHandles
+import java.util.concurrent.ConcurrentHashMap
 
 private val linker = Linker.nativeLinker()
 
 private fun descriptor(result: MemoryLayout?, args: Array<out MemoryLayout>) =
     if (result == null) FunctionDescriptor.ofVoid(*args) else FunctionDescriptor.of(result, *args)
 
-internal fun SymbolLookup.function(name: String, result: MemoryLayout?, vararg args: MemoryLayout): MethodHandle =
-    linker.downcallHandle(find(name).orElseThrow { UnsatisfiedLinkError(name) }, descriptor(result, args))
+// A native image links only the call shapes listed in META-INF/native-image/.../reachability-metadata.json;
+// these record every shape made, so a test can hold that list to the code.
+internal val downcallShapes: MutableSet<FunctionDescriptor> = ConcurrentHashMap.newKeySet()
+internal val upcallShapes: MutableSet<FunctionDescriptor> = ConcurrentHashMap.newKeySet()
+
+internal fun SymbolLookup.function(name: String, result: MemoryLayout?, vararg args: MemoryLayout): MethodHandle {
+    val descriptor = descriptor(result, args)
+    downcallShapes += descriptor
+    return linker.downcallHandle(find(name).orElseThrow { UnsatisfiedLinkError(name) }, descriptor)
+}
 
 /**
  * A C function pointer to [owner]'s method [name], for as long as the process runs. [lookup] is
@@ -30,6 +39,7 @@ internal fun SymbolLookup.function(name: String, result: MemoryLayout?, vararg a
  */
 internal fun upcall(lookup: MethodHandles.Lookup, owner: Any, name: String, result: MemoryLayout?, vararg args: MemoryLayout): MemorySegment {
     val descriptor = descriptor(result, args)
+    upcallShapes += descriptor
     val target = lookup.findVirtual(owner.javaClass, name, descriptor.toMethodType()).bindTo(owner)
     return linker.upcallStub(target, descriptor, Arena.global())
 }
@@ -49,6 +59,8 @@ internal fun bundledLibVlcDir(): File? =
     listOfNotNull(
         System.getProperty("kobplayer.libvlc.dir"),
         System.getProperty("compose.application.resources.dir")?.let { "$it/libvlc/lib" },
+        // A native image has no resources dir property: the bundle sits beside the executable.
+        ProcessHandle.current().info().command().orElse(null)?.let { "${File(it).parent}/libvlc/lib" },
     )
         .map(::File)
         .firstOrNull { it.isDirectory }

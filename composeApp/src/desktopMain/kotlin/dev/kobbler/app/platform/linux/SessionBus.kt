@@ -1,6 +1,7 @@
 package dev.kobbler.app.platform.linux
 
-import java.awt.EventQueue
+import kotlinx.coroutines.Dispatchers
+import kotlin.coroutines.EmptyCoroutineContext
 import org.freedesktop.dbus.connections.impl.DBusConnection
 import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
 
@@ -14,8 +15,10 @@ object SessionBus {
     }
 
     val mpris: MprisService? by lazy {
-        connection?.let { conn -> runCatching { MprisService(conn, dispatch = { EventQueue.invokeLater(it) }) }.getOrNull() }
+        connection?.let { conn -> runCatching { MprisService(conn, dispatch = ::dispatchToMain) }.getOrNull() }
     }
+
+    internal fun dispatchToMain(action: () -> Unit) = Dispatchers.Main.dispatch(EmptyCoroutineContext, Runnable(action))
 
     val screenInhibitor: ScreenInhibitor? by lazy {
         connection?.let { runCatching { ScreenInhibitor(it) }.getOrNull() }

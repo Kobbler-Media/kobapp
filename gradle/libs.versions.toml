@@ -1,7 +1,7 @@
 [versions]
 kotlin = "2.4.21"
-compose-multiplatform = "1.13.0-rc01"
-compose-hot-reload = "1.3.0-rc01"
+compose-multiplatform = "1.13.0"
+compose-hot-reload = "1.3.0"
 # Upstream stopped publishing icons after 1.7.3; Material Symbols is the replacement.
 compose-material-icons = "1.7.3"
 agp = "9.5.1"
@@ -19,6 +19,7 @@ play-cast = "23.0.0"
 play-cast-tv = "21.1.1"
 androidx-media = "1.8.0"
 dbus-java = "5.2.2"
+nucleus = "3.0.1"
 hlsjs = "1.7.4"
 # VLC 4 has no stable release yet. 3.x drops and stretches audio for seconds whenever a
 # Bluetooth sink wakes from idle (first play, every unpause); 4 resyncs without a glitch.
@@ -73,6 +74,7 @@ mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "medi
 play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "play-cast" }
 play-services-cast-tv = { module = "com.google.android.gms:play-services-cast-tv", version.ref = "play-cast-tv" }
 androidx-media = { module = "androidx.media:media", version.ref = "androidx-media" }
+nucleus-application = { module = "dev.nucleusframework:nucleus.nucleus-application", version.ref = "nucleus" }
 dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus-java" }
 dbus-java-transport-unixsocket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus-java" }
 libvlc-android = { module = "dev.kobbler.vlc:libvlc-all", version.ref = "libvlc-android" }
@@ -95,6 +97,7 @@ compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-multiplatform-library = { id = "com.android.kotlin.multiplatform.library", version.ref = "agp" }
 compose-hot-reload = { id = "org.jetbrains.compose.hot-reload", version.ref = "compose-hot-reload" }
+nucleus = { id = "dev.nucleusframework", version.ref = "nucleus" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "androidx-benchmark" }

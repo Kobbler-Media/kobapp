@@ -29,7 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,10 +61,27 @@ fun RailPager(
             state.animateScrollBy(direction * (viewport - 2 * info.beforeContentPadding).toFloat())
         }
     }
-    Box(Modifier.hoverable(hover)) {
+    Box(Modifier.hoverable(hover).shiftWheelScrolls(state)) {
         content()
         PagerArrow(hovered && state.canScrollBackward, Icons.Outlined.ChevronLeft, "Previous", Alignment.CenterStart, gutter) { page(-1) }
         PagerArrow(hovered && state.canScrollForward, Icons.Outlined.ChevronRight, "Next", Alignment.CenterEnd, gutter) { page(1) }
+    }
+}
+
+// Compose's AWT input turns Shift+wheel into a horizontal scroll; Nucleus's Tao windows pass the
+// vertical delta on with Shift held, which the rail ignores and the page under it takes.
+private fun Modifier.shiftWheelScrolls(state: LazyListState) = pointerInput(state) {
+    val notchPx = 64.dp.toPx()
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            if (event.type != PointerEventType.Scroll || !event.keyboardModifiers.isShiftPressed) continue
+            val change = event.changes.firstOrNull { !it.isConsumed } ?: continue
+            val delta = change.scrollDelta
+            if (delta.x != 0f || delta.y == 0f) continue
+            change.consume()
+            state.dispatchRawDelta(delta.y * notchPx)
+        }
     }
 }
 

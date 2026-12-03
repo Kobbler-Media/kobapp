@@ -52,6 +52,19 @@ install via `./install-desktop.sh`. `:composeApp:createReleaseDistributable` run
 via `composeApp/proguard-desktop.pro`; a class reached only by reflection needs a keep rule
 there.
 
+**Nucleus:** desktop windows come from [Nucleus](https://nucleusframework.dev) (`nucleus { application { … } }`
+in `composeApp/build.gradle.kts`, `nucleusApplication` in `main.kt`): Tao windows, native Wayland
+surfaces, no AWT window. Its Linux input has two bugs worked around app-side: Shift+wheel is not
+turned horizontal (`RailPager`), and each touchpad step comes with a reversed one-notch echo
+(`ScrollEcho`, at the window root). `main()` sets `nucleus.tao.trackpadPanEvents=false` so touchpad
+swipes stay plain scrolls. Desktop Kotlin targets JVM 25: GraalVM's native-image runs on 25.
+
+**Native image:** `./gradlew :composeApp:createGraalvmNativeDistributable` (needs `patchelf`;
+~5 min, ~6.5 GB RAM) builds `composeApp/build/compose/binaries/main/graalvm-app/kobapp/`. Every
+libVLC call and callback shape must be listed in kobplayer's
+`META-INF/native-image/dev.kobbler/kobplayer/reachability-metadata.json`; `NativeImageMetadataTest`
+fails on a missing one.
+
 iOS targets are only declared when the build host is a Mac. Declaring them elsewhere makes
 `gradle build` fail on `:compileIosMainKotlinMetadata`.
 
