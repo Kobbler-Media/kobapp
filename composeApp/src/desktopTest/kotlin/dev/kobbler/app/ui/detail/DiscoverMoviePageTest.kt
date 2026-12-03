@@ -4,7 +4,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.platform.FormFactor
@@ -13,6 +13,7 @@ import dev.kobbler.app.ui.detail.tvshow.focusedText
 import dev.kobbler.app.ui.navigation.Destination
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -50,8 +51,8 @@ class DiscoverMoviePageTest {
     private fun DesktopComposeUiTest.bounds(text: String): Rect =
         onNodeWithText(text, substring = true).fetchSemanticsNode().boundsInRoot
 
-    private fun DesktopComposeUiTest.action(label: String): Rect =
-        onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+    private fun DesktopComposeUiTest.action(label: String): Rect? =
+        onAllNodesWithContentDescription(label).fetchSemanticsNodes().singleOrNull()?.boundsInRoot
 
     @Test
     fun `the header carries what the library page shows`() = discoverMovie {
@@ -83,8 +84,12 @@ class DiscoverMoviePageTest {
 
     private fun DesktopComposeUiTest.actionsInOneRowAboveTheStrip() {
         val play = bounds("Play")
-        assertEquals(play.center.y, action("Stream options").center.y, 1f)
-        assertEquals(play.center.y, action("Want").center.y, 1f)
+        // How many fit depends on the system font's width (CI's DejaVu Sans is wider than
+        // Noto Sans); what does not fit moves into More, which then sits on the row too.
+        val labels = listOf("Stream options", "Want")
+        val shown = labels.mapNotNull { action(it) }
+        val row = if (shown.size < labels.size) shown + assertNotNull(action("More"), "an action is hidden with no More") else shown
+        row.forEach { assertEquals(play.center.y, it.center.y, 1f) }
         assertTrue(bounds("RELEASE AVAILABILITY").top > play.bottom, "strip ${bounds("RELEASE AVAILABILITY")} vs play $play")
         assertTrue(bounds(synopsis).width > 500f, "synopsis squeezed to ${bounds(synopsis).width}dp")
     }
