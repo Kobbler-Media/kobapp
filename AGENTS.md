@@ -57,7 +57,9 @@ iOS targets are only declared when the build host is a Mac. Declaring them elsew
 
 iOS plays through libVLC 4's C API (`IosPlayer`, by cinterop), statically linked from the
 `libvlc.xcframework` kobvlc builds (`libvlc-ios` in the version catalog). The archive names
-the SDK frameworks it needs itself, so neither Gradle nor the Xcode project lists them.
+the SDK frameworks it needs itself, so neither Gradle nor the Xcode project lists them. The
+one exception is `-weak-lhvf` (in `OTHER_LDFLAGS` and `libvlc.def`): FreeType's HVF driver
+calls libhvf, which only iOS 18.4+ has, and ld ignores a weak library named from an object file.
 `-Pkobvlc.ios=<kobvlc>/work/ios/libvlc.xcframework` builds against a local kobvlc build.
 
 ## mediamp workarounds (Desktop VLC)

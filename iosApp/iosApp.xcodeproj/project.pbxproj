@@ -264,6 +264,7 @@
 					"$(inherited)",
 					"-framework",
 					ComposeApp,
+					"-weak-lhvf",
 				);
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -299,6 +300,7 @@
 					"$(inherited)",
 					"-framework",
 					ComposeApp,
+					"-weak-lhvf",
 				);
 				SWIFT_VERSION = 6.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
