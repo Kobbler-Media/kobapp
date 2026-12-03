@@ -41,7 +41,9 @@ internal class LibVlcBinding(val player: MediaPlayer) : VlcBinding {
     // libvlcjni's pause() is libVLC's set_pause, not its toggle; resume() is kobvlc's.
     override fun setPause(paused: Boolean) = if (paused) player.pause() else player.resume()
 
-    override fun stop() = player.stopAsync()
+    override fun stop() {
+        player.stopAsync()
+    }
 
     override fun setTime(us: Long, fast: Boolean) {
         player.setTime(us, fast)
