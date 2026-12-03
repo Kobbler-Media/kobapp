@@ -47,7 +47,7 @@ internal class GlitchWatch {
         last = s
         val clockStep = prev?.let { s.clockMs - it.clockMs } ?: 0
         val wallStep = prev?.let { s.wallMs - it.wallMs } ?: 0
-        if (prev == null || !s.steady || clockStep < 0 || clockStep > wallStep + SeekStepMs) {
+        if (prev == null || !prev.steady || !s.steady || clockStep < 0 || clockStep > wallStep + SeekStepMs) {
             window = s.takeIf { it.steady }
             frozenMs = 0
             frozenReported = false

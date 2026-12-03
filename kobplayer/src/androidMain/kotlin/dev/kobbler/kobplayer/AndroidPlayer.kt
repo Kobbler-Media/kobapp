@@ -227,6 +227,10 @@ internal class AndroidPlayer(
                     redrawPicture()
                 }
             }
+            SurfaceReturnRedraw.NextPicture -> {
+                awaitingPicture = true
+                givePictureUpLater()
+            }
             SurfaceReturnRedraw.None -> markPictureReturned()
         }
     }
@@ -237,6 +241,10 @@ internal class AndroidPlayer(
         trail.note("redraw at ${_currentMs.value / 1000}s")
         awaitingPicture = true
         vlc { if (player.isSeekable) player.setTime(player.time) }
+        givePictureUpLater()
+    }
+
+    private fun givePictureUpLater() {
         pictureTimeout?.cancel()
         pictureTimeout = scope.launch {
             delay(PictureReturnTimeoutMs)

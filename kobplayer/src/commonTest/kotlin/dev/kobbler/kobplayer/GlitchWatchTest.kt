@@ -53,6 +53,15 @@ class GlitchWatchTest {
     }
 
     @Test
+    fun `playing on from a pause or buffering compares against the last steady sample`() {
+        val watch = GlitchWatch()
+        val placeholder = PictureSample(0, 0, 0, 0, steady = false, showsPicture = false)
+        val resumed = PictureSample(400_000_000, 1_635_634, 0, 0, steady = true, showsPicture = true)
+        assertNull(watch.sample(placeholder))
+        assertNull(watch.sample(resumed))
+    }
+
+    @Test
     fun `a clock running fast for ten seconds is reported`() {
         val run = Run()
         run.seconds(10) { second() }

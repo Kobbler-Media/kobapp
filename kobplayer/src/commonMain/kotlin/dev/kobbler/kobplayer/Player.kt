@@ -322,15 +322,18 @@ fun clampSeekTarget(ms: Long, durationMs: Long): Long =
 /** What a play/pause tap should do to a player in a given state. */
 enum class PlayPauseIntent { Play, Pause, None }
 
-enum class SurfaceReturnRedraw { Now, Deferred, None }
+enum class SurfaceReturnRedraw { Now, Deferred, NextPicture, None }
 
 // A surface handed back mid-title gets a decoder that has lost its reference frames;
 // without a seek the screen stays black until the stream's next keyframe. A paused title
 // waits for its video track to be reselected first, or for play, whichever comes first.
+// A title being opened again (the app back to a player that went idle meanwhile) has
+// nothing to redraw, so the last frame stands in until the open's first picture.
 fun surfaceReturnRedraw(current: PlayerState): SurfaceReturnRedraw = when (current) {
     PlayerState.PLAYING, PlayerState.BUFFERING -> SurfaceReturnRedraw.Now
     PlayerState.PAUSED -> SurfaceReturnRedraw.Deferred
-    PlayerState.IDLE, PlayerState.LOADING, PlayerState.FINISHED, PlayerState.ERROR -> SurfaceReturnRedraw.None
+    PlayerState.IDLE, PlayerState.LOADING -> SurfaceReturnRedraw.NextPicture
+    PlayerState.FINISHED, PlayerState.ERROR -> SurfaceReturnRedraw.None
 }
 
 /**
