@@ -3,7 +3,6 @@ package dev.kobbler.app.ui.detail
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -44,14 +43,7 @@ class DiscoverMoviePageTest {
 
     private fun discoverMovie(formFactor: FormFactor = FormFactor.TV, test: DesktopComposeUiTest.() -> Unit) =
         detailPage(Destination.DiscoverItemDetail("movie", "tmdb", "10681"), routes(), canStream = true, formFactor = formFactor) {
-            // The details and the streaming probe answer separately; the actions row needs both.
-            waitUntil(timeoutMillis = 10_000) {
-                onAllNodesWithText(synopsis).fetchSemanticsNodes().isNotEmpty() &&
-                    onAllNodesWithText("Play").fetchSemanticsNodes().isNotEmpty() &&
-                    onAllNodesWithText("RELEASE AVAILABILITY").fetchSemanticsNodes().isNotEmpty() &&
-                    onAllNodesWithContentDescription("Stream options").fetchSemanticsNodes().isNotEmpty() &&
-                    onAllNodesWithContentDescription("Want").fetchSemanticsNodes().isNotEmpty()
-            }
+            waitForIdle()
             test()
         }
 
