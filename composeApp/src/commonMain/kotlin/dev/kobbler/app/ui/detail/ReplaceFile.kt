@@ -82,7 +82,7 @@ internal class ReplaceFileState(
         busy = true
         scope.launch {
             try {
-                api.replaceLibraryFile(media, id, file.id)
+                api.replaceLibraryFile(file.media, id, file.id)
                 toast.show("Replacement search started")
             } catch (e: CancellationException) {
                 throw e
@@ -150,7 +150,11 @@ internal fun ReplaceFileDialogs(state: ReplaceFileState, accent: Color) {
     if (state.confirming != null) {
         ConfirmDialog(
             title = ReplaceFileLabel,
-            body = "Replace this file? The current file will be deleted and a new search started.",
+            body = if (state.confirming?.media == LibraryMedia.Audiobook) {
+                "Replace this audiobook? All of its files will be deleted and a new search started."
+            } else {
+                "Replace this file? The current file will be deleted and a new search started."
+            },
             confirmLabel = "Replace",
             danger = true,
             onConfirm = state::confirm,

@@ -90,8 +90,12 @@ private fun ActionRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = KobappTheme.colors
-    // Ebook files only: the server's replace takes a book_files row, never an audiobook track.
-    val replace = rememberReplaceFile(LibraryMedia.Book, book.id.takeIf { book.isInLibrary && book.formats.isNotEmpty() }, api, toast)
+    val replace = rememberReplaceFile(
+        LibraryMedia.Book,
+        book.id.takeIf { book.isInLibrary && (book.formats.isNotEmpty() || book.hasAudiobook) },
+        api,
+        toast,
+    )
     val readable = book.formats.any { it.uppercase() in ReadableFormats }
     val (readPercent, listenPercent) = rememberBookProgress(book, api, readable)
     val downloads = rememberBookDownloads(book, accent)

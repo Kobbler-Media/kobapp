@@ -216,6 +216,63 @@ class ReplaceFileTest {
         }
     }
 
+    private fun audioFile(id: String, index: Int) =
+        """{"id":"$id","file_index":$index,"format":"MP3","filename":"Thud-0$index.mp3","file_size":40000000,"duration_seconds":3600.0,"available":true}"""
+
+    private fun bookPage(
+        book: Book,
+        files: String,
+        test: DesktopComposeUiTest.(StubServer) -> Unit,
+    ) = runUiTest(width = 1280, height = 900) {
+        DataCache.clear()
+        val routes = mapOf<String, (HttpExchange) -> String>(
+            "/api/v1/library/books/${book.id}/files" to { _ -> files },
+            "/api/v1/admin/library/audiobook/${book.id}/replace" to { _ -> "{}" },
+        )
+        StubServer(routes).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "token")
+            setContent {
+                KobappTheme(formFactor = FormFactor.Desktop) {
+                    BookDetailScreen(book = book, api = api, formFactor = FormFactor.Desktop, onBack = {}, onRead = {}, onListen = {})
+                }
+            }
+            waitForIdle()
+            test(stub)
+        }
+    }
+
+    private val audiobook = Book(id = "b2", title = "Thud!", author = "Pratchett", coverUrl = "", hasAudiobook = true, isInLibrary = true)
+    private val audioOnly =
+        """{"files":[],"audio_files":[${audioFile("a1", 0)},${audioFile("a2", 1)},${audioFile("a3", 2)}],"audio_summary":{"count":3,"total_size":120000000,"total_duration_seconds":10800.0,"format":"MP3"}}"""
+
+    @Test
+    fun `an audiobook is replaced whole, after a confirm that says so`() = bookPage(audiobook, audioOnly) { stub ->
+        val before = DataCache.versionOf("book-b2")
+        performAction("Replace file")
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(AUDIOBOOK_CONFIRM_TEXT).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Replace").performClick()
+        waitUntil(timeoutMillis = UiTimeoutMs) { replaced(stub, REPLACE_AUDIOBOOK) != null }
+        assertEquals("a1", replaced(stub, REPLACE_AUDIOBOOK), "any track names the audiobook; the server takes them all")
+        awaitToast("Replacement search started")
+        assertTrue(DataCache.versionOf("book-b2") > before, "the book page is refetched")
+    }
+
+    @Test
+    fun `a book with both offers its ebook and its audiobook, and replaces the one picked`() = bookPage(
+        audiobook.copy(formats = listOf("epub")),
+        """{"files":[{"id":"bf1","format":"epub","size_bytes":800000,"filename":"Thud.epub","file_path":"/books/Thud.epub","available":true}],""" +
+            audioOnly.removePrefix("""{"files":[],"""),
+    ) { stub ->
+        performAction("Replace file")
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Thud.epub").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Audiobook").performClick()
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(AUDIOBOOK_CONFIRM_TEXT).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Replace").performClick()
+        waitUntil(timeoutMillis = UiTimeoutMs) { replaced(stub, REPLACE_AUDIOBOOK) != null }
+        assertEquals("a1", replaced(stub, REPLACE_AUDIOBOOK))
+        assertFalse(REPLACE_BOOK_B2 in stub.requestBodies, "the ebook stays")
+    }
+
     @Test
     fun `a viewer's book page does not offer it`() = runUiTest(width = 1280, height = 900) {
         setContent {
@@ -235,6 +292,9 @@ class ReplaceFileTest {
         const val REPLACE_MOVIE = "/api/v1/admin/library/movie/m1/replace"
         const val REPLACE_EPISODE = "/api/v1/admin/library/tv_episode/e3-3/replace"
         const val REPLACE_BOOK = "/api/v1/admin/library/book/b1/replace"
+        const val REPLACE_AUDIOBOOK = "/api/v1/admin/library/audiobook/b2/replace"
+        const val REPLACE_BOOK_B2 = "/api/v1/admin/library/book/b2/replace"
         const val CONFIRM_TEXT = "Replace this file? The current file will be deleted and a new search started."
+        const val AUDIOBOOK_CONFIRM_TEXT = "Replace this audiobook? All of its files will be deleted and a new search started."
     }
 }

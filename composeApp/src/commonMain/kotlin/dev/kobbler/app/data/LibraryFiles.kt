@@ -8,9 +8,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
-enum class LibraryMedia(internal val wire: String) { Movie("movie"), Episode("tv_episode"), Book("book") }
+enum class LibraryMedia(internal val wire: String) { Movie("movie"), Episode("tv_episode"), Book("book"), Audiobook("audiobook") }
 
-data class LibraryFile(val id: String, val name: String, val kind: String?, val sizeBytes: Long?)
+data class LibraryFile(val id: String, val name: String, val kind: String?, val sizeBytes: Long?, val media: LibraryMedia)
 
 @Serializable
 internal data class VideoFileDto(
@@ -21,7 +21,7 @@ internal data class VideoFileDto(
     // A flattened string for movies, the parsed release object for episodes.
     val quality: JsonElement? = null,
 ) {
-    fun toModel() = LibraryFile(id, filePath.substringAfterLast('/'), qualityLabel() ?: format?.uppercase(), fileSize)
+    fun toModel(media: LibraryMedia) = LibraryFile(id, filePath.substringAfterLast('/'), qualityLabel() ?: format?.uppercase(), fileSize, media)
 
     private fun qualityLabel(): String? = when (quality) {
         is JsonPrimitive -> quality.contentOrNull
@@ -31,7 +31,30 @@ internal data class VideoFileDto(
 }
 
 @Serializable
-internal data class BookFilesDto(val files: List<BookFileDto> = emptyList())
+internal data class BookFilesDto(
+    val files: List<BookFileDto> = emptyList(),
+    @SerialName("audio_files") val audioFiles: List<AudioFileRefDto> = emptyList(),
+    @SerialName("audio_summary") val audioSummary: AudioSummaryDto? = null,
+) {
+    // The audiobook is one entry, not a track each: the server replaces every track of the release.
+    fun toModels(): List<LibraryFile> = files.map { it.toModel() } + listOfNotNull(
+        audioFiles.firstOrNull()?.let { first ->
+            val count = audioSummary?.count ?: audioFiles.size
+            val format = audioSummary?.format?.uppercase()?.let { "$it " }.orEmpty()
+            LibraryFile(first.id, "Audiobook", "$count ${format}file${if (count == 1) "" else "s"}", audioSummary?.totalSize, LibraryMedia.Audiobook)
+        },
+    )
+}
+
+@Serializable
+internal data class AudioFileRefDto(val id: String)
+
+@Serializable
+internal data class AudioSummaryDto(
+    val count: Int,
+    val format: String? = null,
+    @SerialName("total_size") val totalSize: Long? = null,
+)
 
 @Serializable
 internal data class BookFileDto(
@@ -40,5 +63,5 @@ internal data class BookFileDto(
     val format: String? = null,
     @SerialName("size_bytes") val sizeBytes: Long? = null,
 ) {
-    fun toModel() = LibraryFile(id, filename, format?.uppercase(), sizeBytes)
+    fun toModel() = LibraryFile(id, filename, format?.uppercase(), sizeBytes, LibraryMedia.Book)
 }
