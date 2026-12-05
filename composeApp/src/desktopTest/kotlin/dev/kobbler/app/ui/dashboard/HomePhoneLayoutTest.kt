@@ -11,7 +11,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.kobbler.app.theme.KobappDimens
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalKobappDimens
+import dev.kobbler.app.ui.navigation.phoneDimens
 import dev.kobbler.app.ui.components.fontSize
 import dev.kobbler.app.ui.dashboard.home.HomePhone
 import dev.kobbler.app.ui.player.StubServer
@@ -43,7 +47,9 @@ class HomePhoneLayoutTest {
                 val homeData = kotlinx.coroutines.runBlocking { api.getDiscover() }
                 setContent {
                     KobappTheme(formFactor = FormFactor.Phone) {
-                        HomePhone(homeData, api, onContinueClick = {}, onRecentClick = {}, onDiscoverItemClick = {})
+                        CompositionLocalProvider(LocalKobappDimens provides phoneDimens(KobappDimens(), width.dp)) {
+                            HomePhone(homeData, api, onContinueClick = {}, onRecentClick = {}, onDiscoverItemClick = {})
+                        }
                     }
                 }
                 waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Queued 1").fetchSemanticsNodes().isNotEmpty() }

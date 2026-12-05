@@ -77,7 +77,6 @@ fun StremioContinueCard(
     entry: StremioContinueItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp? = null,
 ) {
     val item = entry.item
     PosterCard(
@@ -88,7 +87,6 @@ fun StremioContinueCard(
         statusBadge = item.libraryStatus,
         progress = entry.progress,
         onClick = onClick,
-        width = width,
         modifier = modifier,
     )
 }
@@ -121,7 +119,6 @@ fun ForYouCard(
     api: KobblerApi,
     onClick: (DiscoverItem) -> Unit,
     modifier: Modifier = Modifier,
-    width: Dp? = null,
 ) {
     val item = entry.item
     val wantScope = rememberCoroutineScope()
@@ -134,7 +131,6 @@ fun ForYouCard(
         statusBadge = card.status,
         contextMenuItems = card.menu,
         onClick = { onClick(item) },
-        width = width,
         modifier = modifier,
     )
 }

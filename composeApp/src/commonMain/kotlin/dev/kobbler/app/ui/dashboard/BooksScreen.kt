@@ -303,7 +303,7 @@ private fun AllBooksGrid(
         val density = LocalDensity.current
         var gridWidthPx by remember { mutableIntStateOf(0) }
         val railBleedEnd = railEnd + with(density) {
-            fixedGridSlackPx(gridWidthPx, gutter.roundToPx(), railEnd.roundToPx(), dimens.posterWidth.roundToPx(), dimens.s3.roundToPx()).toDp()
+            browseGridSlackPx(formFactor == FormFactor.Phone, gridWidthPx, gutter.roundToPx(), railEnd.roundToPx(), dimens.posterWidth.roundToPx(), dimens.s3.roundToPx()).toDp()
         }
 
         Box(Modifier.fillMaxSize()) {
@@ -318,7 +318,7 @@ private fun AllBooksGrid(
             FocusEdgeSlack {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.FixedSize(dimens.posterWidth),
+                columns = browseGridCells(dimens.posterWidth, phone = formFactor == FormFactor.Phone),
                 contentPadding = PaddingValues(
                     start = gutter, top = dimens.s4 + LocalTopChromeOverlap.current, bottom = dimens.s4,
                     end = railEnd,
@@ -385,6 +385,7 @@ private fun AllBooksGrid(
                         onClick = { onBookClick(book) },
                         onLongClick = { progressBook = book },
                         modifier = Modifier
+                            .fillMaxWidth()
                             .spotlightOn(pointer) { book.spotlight() }.showingBadge(swiper, book.spotlight())
                             .focusKey("book.${book.id}", preferredEntry = gridIsEntry && bookIdx == 0)
                             .browseCell(focus, book.id, book.title, bookIdx + headerCount, gridState),

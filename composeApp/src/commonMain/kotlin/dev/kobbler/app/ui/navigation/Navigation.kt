@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import kotlin.math.roundToInt
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -566,21 +565,6 @@ private fun DrawerContent(
 
 // -- Mobile scaffold --
 
-// Poster width a phone aims for before the row is split evenly; picking the column
-// count by rounding keeps every phone in the 100-125dp band instead of letting one
-// 360dp screen fall to a single 140dp column.
-private val PhoneIdealPoster = 118.dp
-
-internal fun phoneDimens(base: KobappDimens, contentWidth: Dp): KobappDimens {
-    if (contentWidth <= 0.dp) return base
-    val available = contentWidth - base.pageGutterPhone * 2
-    val columns = (available / PhoneIdealPoster).roundToInt().coerceIn(2, 6)
-    // GridCells.FixedSize floors the fit, so a card that exactly fills the row can round
-    // down a column; the 1dp shave keeps the row strictly inside its measured width.
-    val poster = ((available - base.s3 * (columns - 1)) / columns - 1.dp).coerceIn(88.dp, 200.dp)
-    return base.copy(posterWidth = poster, wideCardWidth = poster * 1.8f)
-}
-
 @Composable
 private fun MobileScaffold(nav: NavigationState, navConfig: NavConfig, api: KobblerApi, formFactor: FormFactor, player: dev.kobbler.kobplayer.Player?, gps: GlobalPlayerState, serverUrl: String = "", onLogout: () -> Unit = {}) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -980,13 +964,7 @@ internal fun DesktopScaffold(
                 val density = androidx.compose.ui.platform.LocalDensity.current
                 var contentWidthDp by remember { mutableStateOf(0.dp) }
                 val adaptiveSpacing = remember(contentWidthDp, baseSpacing, formFactor) {
-                    if (contentWidthDp <= 0.dp) baseSpacing
-                    else {
-                        val target = if (formFactor == FormFactor.TV) 7f else 5.5f
-                        val cardW = ((contentWidthDp - baseSpacing.s4 * 2) / target - baseSpacing.s2)
-                            .coerceIn(100.dp, 220.dp)
-                        baseSpacing.copy(posterWidth = cardW, wideCardWidth = (cardW * 1.8f).coerceIn(180.dp, 400.dp))
-                    }
+                    wideDimens(baseSpacing, contentWidthDp, tv = formFactor == FormFactor.TV)
                 }
 
                 CompositionLocalProvider(LocalKobappDimens provides adaptiveSpacing) {

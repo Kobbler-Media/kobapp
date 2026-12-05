@@ -15,7 +15,12 @@ class BrowseGridTest {
         )
         for ((args, slack) in cases) {
             val (viewport, start, end, cell, gap) = args
-            assertEquals(slack, fixedGridSlackPx(viewport, start, end, cell, gap), "$args")
+            assertEquals(slack, browseGridSlackPx(phone = false, viewport, start, end, cell, gap), "$args")
         }
+    }
+
+    @Test
+    fun phoneColumnsShareTheRowOut() {
+        assertEquals(0, browseGridSlackPx(phone = true, 560, 20, 20, 100, 12))
     }
 }

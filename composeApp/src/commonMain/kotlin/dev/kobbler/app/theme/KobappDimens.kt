@@ -34,9 +34,9 @@ data class KobappDimens(
     val sidebarExpanded: Dp = 240.dp,
 
     // The one portrait card width and the one landscape card width. Every poster
-    // (grid cell, carousel tile) is posterWidth; every 16:9 card is wideCardWidth,
-    // sized so its art is as tall as a poster card is wide. Navigation.kt rescales
-    // both from the measured content width; nothing else may size a card.
+    // (grid cell, carousel tile) is posterWidth; every 16:9 card is wideCardWidth.
+    // AdaptiveDimens.kt rescales both from the measured content width to Home's
+    // sizes; nothing else may size a card.
     val posterWidth: Dp = 140.dp,
     val wideCardWidth: Dp = 280.dp,
 

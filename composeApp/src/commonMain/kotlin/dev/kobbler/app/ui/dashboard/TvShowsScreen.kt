@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import dev.kobbler.app.ui.components.BrowseSkeleton
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -253,7 +252,7 @@ fun TvShowsScreen(
         val density = LocalDensity.current
         var gridWidthPx by remember { mutableIntStateOf(0) }
         val railBleedEnd = railEnd + with(density) {
-            fixedGridSlackPx(gridWidthPx, gutter.roundToPx(), railEnd.roundToPx(), spacing.posterWidth.roundToPx(), spacing.s3.roundToPx()).toDp()
+            browseGridSlackPx(formFactor == FormFactor.Phone, gridWidthPx, gutter.roundToPx(), railEnd.roundToPx(), spacing.posterWidth.roundToPx(), spacing.s3.roundToPx()).toDp()
         }
 
         Box(Modifier.fillMaxSize()) {
@@ -268,7 +267,7 @@ fun TvShowsScreen(
             FocusEdgeSlack {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.FixedSize(spacing.posterWidth),
+                columns = browseGridCells(spacing.posterWidth, phone = formFactor == FormFactor.Phone),
                 contentPadding = PaddingValues(
                     start = gutter, end = railEnd,
                     top = spacing.s4 + LocalTopChromeOverlap.current, bottom = spacing.s6,
@@ -406,6 +405,7 @@ fun TvShowsScreen(
                         onClick = { onShowClick(show) },
                         contextMenuItems = rememberShowCardActions(show, api, onShowPlay),
                         modifier = Modifier
+                            .fillMaxWidth()
                             .spotlightOn(pointer) { show.spotlight() }.showingBadge(swiper, show.spotlight())
                             .focusKey("grid.${show.id}", preferredEntry = gridIsEntry && index == 0)
                             .browseCell(focus, show.id, show.title, lazyIndex, gridState),

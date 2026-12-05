@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.*
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import dev.kobbler.app.ui.components.BrowseSkeleton
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -217,7 +216,7 @@ fun MoviesScreen(
         val density = LocalDensity.current
         var gridWidthPx by remember { mutableIntStateOf(0) }
         val railBleedEnd = railEnd + with(density) {
-            fixedGridSlackPx(gridWidthPx, gutter.roundToPx(), railEnd.roundToPx(), dimens.posterWidth.roundToPx(), dimens.s3.roundToPx()).toDp()
+            browseGridSlackPx(formFactor == FormFactor.Phone, gridWidthPx, gutter.roundToPx(), railEnd.roundToPx(), dimens.posterWidth.roundToPx(), dimens.s3.roundToPx()).toDp()
         }
 
         Box(Modifier.fillMaxSize()) {
@@ -233,7 +232,7 @@ fun MoviesScreen(
             LazyVerticalGrid(
                 modifier = Modifier.scrollsUnderTopChrome(gridState).onSizeChanged { gridWidthPx = it.width }.focusRequester(gridFocus).swallowUpAtTop(focus, topRowKey),
                 state = gridState,
-                columns = GridCells.FixedSize(dimens.posterWidth),
+                columns = browseGridCells(dimens.posterWidth, phone = formFactor == FormFactor.Phone),
                 contentPadding = PaddingValues(
                     start = gutter, end = railEnd,
                     top = dimens.s4 + LocalTopChromeOverlap.current, bottom = dimens.s6,
@@ -362,6 +361,7 @@ fun MoviesScreen(
                         onClick = { onMovieClick(movie) },
                         contextMenuItems = rememberMovieCardActions(movie, api, onMoviePlay),
                         modifier = Modifier
+                            .fillMaxWidth()
                             .spotlightOn(pointer) { movie.spotlight() }.showingBadge(swiper, movie.spotlight())
                             .focusKey("grid.${movie.id}", preferredEntry = gridIsEntry && index == 0)
                             .browseCell(focus, movie.id, movie.title, lazyIndex, gridState),

@@ -21,6 +21,8 @@ import dev.kobbler.app.ui.components.ShimmerBox
 import dev.kobbler.app.ui.components.SkeletonPage
 import dev.kobbler.app.ui.components.SkeletonRail
 import dev.kobbler.app.ui.components.pageGutter
+import dev.kobbler.app.ui.navigation.PhoneRailGap
+import dev.kobbler.app.ui.navigation.UpNextCardGap
 
 /** Sized from the same rules as [HomePhone] and [HomeWide], so it lines up with the page that replaces it. */
 @Composable
@@ -36,8 +38,6 @@ private fun PhoneHomeSkeleton() {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val content = maxWidth - gutter * 2
         val heroHeight = minOf(content * (10f / 16f), maxHeight * 0.55f)
-        val upNextWidth = minOf((content - UpNextCardGap) * 0.62f, UpNextCardMaxWidth)
-        val posterWidth = railPosterWidth(content)
         // Rails run on to the screen's edge, as HomePhone's bleed does; only the hero keeps both gutters.
         Column(Modifier.padding(start = gutter)) {
             ShimmerBox(Modifier.padding(end = gutter).fillMaxWidth().height(heroHeight), cornerRadius = 14.dp)
@@ -45,13 +45,13 @@ private fun PhoneHomeSkeleton() {
             SectionHeadingSkeleton()
             Spacer(Modifier.height(8.dp))
             SkeletonRail(UpNextCardGap) {
-                repeat(3) { ShimmerBox(Modifier.width(upNextWidth).aspectRatio(16f / 9f), cornerRadius = 10.dp) }
+                repeat(3) { ShimmerBox(Modifier.width(KobappTheme.dimens.wideCardWidth).aspectRatio(16f / 9f), cornerRadius = 10.dp) }
             }
             Spacer(Modifier.height(16.dp))
             SectionHeadingSkeleton()
             Spacer(Modifier.height(10.dp))
             SkeletonRail(PhoneRailGap) {
-                repeat(5) { PosterSkeleton(posterWidth) }
+                repeat(5) { PosterSkeleton() }
             }
         }
     }
@@ -61,7 +61,7 @@ private fun PhoneHomeSkeleton() {
 private fun WideHomeSkeleton() {
     val dimens = KobappTheme.dimens
     val gutter = pageGutter()
-    val upNextWidth = dimens.posterWidth * 1.5f
+    val upNextWidth = dimens.wideCardWidth
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // HomeWide gives the backdrop whatever Up Next and the first rail leave of the
         // screen; these are those two rows' heights, card plus heading and padding.

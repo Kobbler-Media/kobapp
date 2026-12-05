@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
@@ -418,10 +417,6 @@ private fun UpNextStrip(
                             onClick = { onClick(i) },
                             actions = rememberUpNextActions(item, api, onHide),
                             modifier = Modifier
-                                // As wide as a poster from the rows below turned on its side, so
-                                // the page reads as one grid; the art keeps the backdrop's 16:9
-                                // because a narrower crop cuts off titles drawn into its edges.
-                                .width(KobappTheme.dimens.posterWidth * 1.5f)
                                 .testTag("$UpNextCardTag.$i")
                                 .focusKey("item.$i", preferredEntry = i == 0)
                                 .spotlightOn(spotlight) { item.spotlight() }

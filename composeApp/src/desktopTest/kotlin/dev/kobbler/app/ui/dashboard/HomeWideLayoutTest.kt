@@ -20,7 +20,11 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
+import androidx.compose.runtime.CompositionLocalProvider
+import dev.kobbler.app.theme.KobappDimens
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalKobappDimens
+import dev.kobbler.app.ui.navigation.wideDimens
 import dev.kobbler.app.ui.dashboard.home.HomeWide
 import dev.kobbler.app.ui.dashboard.home.RecentCardTag
 import dev.kobbler.app.ui.dashboard.home.UpNextCardTag
@@ -60,13 +64,15 @@ class HomeWideLayoutTest {
                 val homeData = kotlinx.coroutines.runBlocking { api.getDiscover() }
                 setContent {
                     KobappTheme(formFactor = formFactor) {
-                        HomeWide(
-                            homeData = homeData,
-                            api = api,
-                            onContinueClick = {},
-                            onRecentClick = {},
-                            onDiscoverItemClick = {},
-                        )
+                        CompositionLocalProvider(LocalKobappDimens provides wideDimens(KobappDimens(), width.dp, tv = formFactor == FormFactor.TV)) {
+                            HomeWide(
+                                homeData = homeData,
+                                api = api,
+                                onContinueClick = {},
+                                onRecentClick = {},
+                                onDiscoverItemClick = {},
+                            )
+                        }
                     }
                 }
                 waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Recent 1").fetchSemanticsNodes().isNotEmpty() }

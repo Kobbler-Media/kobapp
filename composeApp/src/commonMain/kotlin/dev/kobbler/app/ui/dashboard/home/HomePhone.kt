@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -71,6 +70,8 @@ import dev.kobbler.app.ui.components.bottomItemKey
 import dev.kobbler.app.ui.components.rememberSpotlightState
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.bleedHorizontally
+import dev.kobbler.app.ui.navigation.PhoneRailGap
+import dev.kobbler.app.ui.navigation.UpNextCardGap
 
 @Composable
 fun HomePhone(
@@ -131,10 +132,7 @@ fun HomePhone(
         }
         // Turned sideways the page is twice as wide and half as tall: a 16:10 hero across
         // the full width would be taller than the screen.
-        // Every rail sits inside the list's gutters; measured once here rather than by a
-        // subcomposition per rail as each scrolls into view.
-        val railWidth = maxWidth - gutter * 2
-        val heroHeight = minOf(railWidth * (10f / 16f), maxHeight * 0.55f)
+        val heroHeight = minOf((maxWidth - gutter * 2) * (10f / 16f), maxHeight * 0.55f)
         LazyColumn(
             state = listState,
             modifier = Modifier.scrollsUnderTopChrome(listState).fillMaxSize(),
@@ -166,10 +164,7 @@ fun HomePhone(
                         // swipe ambiguous. The trailing peek is what advertises the rest.
                         Box {
                             // Continue watching earns the loudest treatment after the hero, so
-                            // these are backdrop cards rather than the compact list rows. Just
-                            // under two fit, which puts the next card's edge permanently on
-                            // screen — that peek is what says "swipe".
-                            val cardWidth = minOf((railWidth - UpNextCardGap) * 0.62f, UpNextCardMaxWidth)
+                            // these are backdrop cards rather than the compact list rows.
                             val stackState = rememberLazyListState()
                             SpotlightOnRowScroll(spotlight, stackState) { stack.getOrNull(it)?.spotlight() }
                             LazyRow(
@@ -189,7 +184,7 @@ fun HomePhone(
                                         offline = continueAvailableOffline(item.mediaType, item.mediaId),
                                         onClick = { item.source?.let(onContinueClick) },
                                         actions = rememberUpNextActions(item, api, queue.hide),
-                                        modifier = Modifier.width(cardWidth).showingBadge(spotlight, item.spotlight()),
+                                        modifier = Modifier.showingBadge(spotlight, item.spotlight()),
                                     )
                                 }
                             }
@@ -203,10 +198,9 @@ fun HomePhone(
                     PhoneRail(
                         title = "Recently Added",
                         items = homeData.recentlyAdded,
-                        width = railWidth,
                         spotlight = spotlight,
                         spotlightOf = { it.spotlight() },
-                    ) { item, cardWidth ->
+                    ) { item ->
                         PosterCard(
                             title = item.title,
                             imageUrl = item.imageUrl,
@@ -215,7 +209,6 @@ fun HomePhone(
                             offline = recentAvailableOffline(item.itemType, item.id),
                             watched = item.watched,
                             onClick = { onRecentClick(item) },
-                            width = cardWidth,
                             modifier = Modifier.showingBadge(spotlight, item.spotlight()),
                         )
                     }
@@ -227,14 +220,12 @@ fun HomePhone(
                     PhoneRail(
                         title = StremioContinueTitle,
                         items = homeData.stremioContinue,
-                        width = railWidth,
                         spotlight = spotlight,
                         spotlightOf = { it.item.spotlight() },
-                    ) { entry, cardWidth ->
+                    ) { entry ->
                         StremioContinueCard(
                             entry = entry,
                             onClick = { onDiscoverItemClick(entry.item) },
-                            width = cardWidth,
                             modifier = Modifier.showingBadge(spotlight, entry.item.spotlight()),
                         )
                     }
@@ -246,15 +237,13 @@ fun HomePhone(
                     PhoneRail(
                         title = ForYouTitle,
                         items = homeData.forYou,
-                        width = railWidth,
                         spotlight = spotlight,
                         spotlightOf = { it.item.spotlight() },
-                    ) { entry, cardWidth ->
+                    ) { entry ->
                         ForYouCard(
                             entry = entry,
                             api = api,
                             onClick = onDiscoverItemClick,
-                            width = cardWidth,
                             modifier = Modifier.showingBadge(spotlight, entry.item.spotlight()),
                         )
                     }
@@ -268,10 +257,9 @@ fun HomePhone(
                     PhoneRail(
                         title = section.title,
                         items = section.items,
-                        width = railWidth,
                         spotlight = spotlight,
                         spotlightOf = { it.spotlight() },
-                    ) { item, cardWidth ->
+                    ) { item ->
                         val card = rememberDiscoverCard(item, api, wantScope, onDiscoverItemClick)
                         PosterCard(
                             title = item.title,
@@ -284,7 +272,6 @@ fun HomePhone(
                             statusBadge = card.status,
                             contextMenuItems = card.menu,
                             onClick = { onDiscoverItemClick(item) },
-                            width = cardWidth,
                             modifier = Modifier.showingBadge(spotlight, item.spotlight()),
                         )
                     }
@@ -359,16 +346,14 @@ private fun PhoneHero(item: UpNextItem, actions: List<CardAction>, height: Dp, o
 private fun <T> PhoneRail(
     title: String,
     items: List<T>,
-    width: Dp,
     spotlight: SpotlightState,
     spotlightOf: (T) -> Spotlight,
-    card: @Composable (T, Dp) -> Unit,
+    card: @Composable (T) -> Unit,
 ) {
     val gutter = KobappTheme.dimens.pageGutterPhone
     Column {
         SectionHeading(title = title, accent = null)
         Spacer(Modifier.height(10.dp))
-        val cardWidth = railPosterWidth(width)
         val rowState = rememberLazyListState()
         SpotlightOnRowScroll(spotlight, rowState) { items.getOrNull(it)?.let(spotlightOf) }
         LazyRow(
@@ -377,7 +362,7 @@ private fun <T> PhoneRail(
             contentPadding = PaddingValues(horizontal = gutter),
             horizontalArrangement = Arrangement.spacedBy(PhoneRailGap),
         ) {
-            items(items) { card(it, cardWidth) }
+            items(items) { card(it) }
         }
     }
 }
@@ -385,20 +370,3 @@ private fun <T> PhoneRail(
 private val PhoneBackdropFade = 240.dp
 private const val PhoneBackdropDimTop = 0.2f
 private const val PhoneBackdropDimScrolled = 0.5f
-
-internal val PhoneRailGap = 10.dp
-private val RailPeek = 26.dp
-private val RailPosterTarget = 120.dp
-
-// At least three cards and the edge of a fourth: an exact three-up row reads as a
-// complete set and nobody thinks to swipe. A wider screen adds cards rather than
-// growing them.
-internal fun railPosterWidth(available: Dp): Dp {
-    val count = maxOf(3, ((available - RailPeek + PhoneRailGap) / (RailPosterTarget + PhoneRailGap)).toInt())
-    return (available - PhoneRailGap * (count - 1) - RailPeek) / count
-}
-
-// Just under two cards fit across, so the next card's edge says "swipe"; past this width
-// the card is only more picture.
-internal val UpNextCardMaxWidth = 260.dp
-internal val UpNextCardGap = 12.dp
