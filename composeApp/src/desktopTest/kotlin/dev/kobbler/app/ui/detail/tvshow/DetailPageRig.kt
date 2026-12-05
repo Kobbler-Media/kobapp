@@ -78,11 +78,12 @@ internal fun showPage(
     androidFocus: AndroidLikeFocus? = null,
     nav: NavigationState = NavigationState(),
     formFactor: FormFactor = FormFactor.TV,
+    canWant: Boolean = true,
     test: DesktopComposeUiTest.(StubServer) -> Unit,
 ) = detailPage(
     Destination.TvShowDetail("show-1"),
     mapOf<String, (HttpExchange) -> String>(SHOW_PATH to { _ -> json }) + routes,
-    canStream, gps, androidFocus, nav, formFactor, test = test,
+    canStream, gps, androidFocus, nav, formFactor, canWant = canWant, test = test,
 )
 
 /** A detail page driven by a remote, through the real scaffold: it is what maps the D-pad to focus moves. */
@@ -97,13 +98,14 @@ internal fun detailPage(
     formFactor: FormFactor = FormFactor.TV,
     width: Int = 960,
     height: Int = 540,
+    canWant: Boolean = true,
     test: DesktopComposeUiTest.(StubServer) -> Unit,
 ) = runUiTest(width = width, height = height) {
     DataCache.clear()
     // The page probes for streaming itself, and an unanswered probe turns it back off.
     val probe = "/api/v1/library/stats" to { _: HttpExchange -> """{"kobload_configured":$canStream}""" }
     StubServer(mapOf(probe) + routes).use { stub ->
-        val api = KobblerApi(HttpClient(), stub.url, "token", canManageKids = true).also { it.canStream = canStream }
+        val api = KobblerApi(HttpClient(), stub.url, "token", canWant = canWant, canManageKids = true).also { it.canStream = canStream }
         setContent {
             val auth = AuthState(rememberCoroutineScope(), formFactor)
             // The default focus memory is process-wide; a page reopened by a later test

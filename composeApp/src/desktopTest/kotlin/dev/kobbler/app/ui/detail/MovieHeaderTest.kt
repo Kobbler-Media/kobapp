@@ -27,7 +27,8 @@ class MovieHeaderTest {
         duration = "1h 39m", contentRating = "R", rating = 3.5f, genres = listOf("Horror", "Drama"),
         runtimeMinutes = 99, watchPositionSeconds = 300,
     )
-    private val api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token")
+    // A viewer's row: a contributor's Replace file is meant to be the first thing into More.
+    private val api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token", canWant = false)
 
     private fun movie(formFactor: FormFactor, width: Int, height: Int, test: androidx.compose.ui.test.DesktopComposeUiTest.() -> Unit) =
         runUiTest(width = width, height = height) {

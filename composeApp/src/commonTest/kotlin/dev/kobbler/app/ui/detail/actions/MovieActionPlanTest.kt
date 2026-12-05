@@ -6,6 +6,7 @@ import dev.kobbler.app.ui.detail.actions.MovieAction.FromStart
 import dev.kobbler.app.ui.detail.actions.MovieAction.Keep
 import dev.kobbler.app.ui.detail.actions.MovieAction.Kids
 import dev.kobbler.app.ui.detail.actions.MovieAction.Play
+import dev.kobbler.app.ui.detail.actions.MovieAction.Replace
 import dev.kobbler.app.ui.detail.actions.MovieAction.Resume
 import dev.kobbler.app.ui.detail.actions.MovieAction.SetWatched
 import dev.kobbler.app.ui.detail.actions.MovieAction.Streams
@@ -75,6 +76,21 @@ class MovieActionPlanTest {
             "keep and kids access come last",
             online.copy(canKeep = true, canManageKids = true),
             listOf(Play, Download, SetWatched(true), Watchlist, Keep, Kids),
+        ),
+        Case(
+            "a contributor can replace the file, after everything else",
+            online.copy(canKeep = true, canManageKids = true, canReplace = true),
+            listOf(Play, Download, SetWatched(true), Watchlist, Keep, Kids, Replace),
+        ),
+        Case(
+            "with no file there is nothing to replace",
+            online.copy(canReplace = true, movie = movie.copy(filePath = null)),
+            listOf(Want(wanted = false), Watchlist),
+        ),
+        Case(
+            "offline, nothing is replaced",
+            online.copy(canReplace = true, offline = true, playableOffline = true, downloadStarted = true),
+            listOf(Play, Download),
         ),
     )
 

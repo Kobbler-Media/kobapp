@@ -12,10 +12,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.Book
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.LibraryMedia
 import dev.kobbler.app.data.isWantedStatus
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.platform.FormFactor
@@ -51,6 +53,7 @@ fun BookDetailScreen(
     modifier: Modifier = Modifier,
 ) {
     val accent = KobappTheme.colors.accBooks
+    val toast = rememberToastState()
     BookDetailLayout(
         book = book,
         formFactor = formFactor,
@@ -67,9 +70,11 @@ fun BookDetailScreen(
                 onRead = onRead,
                 onListen = onListen,
                 onViewComic = onViewComic,
+                toast = toast,
                 modifier = anchor,
             )
         },
+        overlay = { ToastOverlay(toast, Modifier.align(Alignment.BottomCenter)) },
     )
 }
 
@@ -81,9 +86,12 @@ private fun ActionRow(
     onRead: (fromStart: Boolean) -> Unit,
     onListen: (fromStart: Boolean) -> Unit,
     onViewComic: () -> Unit,
+    toast: ToastState,
     modifier: Modifier = Modifier,
 ) {
     val colors = KobappTheme.colors
+    // Ebook files only: the server's replace takes a book_files row, never an audiobook track.
+    val replace = rememberReplaceFile(LibraryMedia.Book, book.id.takeIf { book.isInLibrary && book.formats.isNotEmpty() }, api, toast)
     val readable = book.formats.any { it.uppercase() in ReadableFormats }
     val (readPercent, listenPercent) = rememberBookProgress(book, api, readable)
     val downloads = rememberBookDownloads(book, accent)
@@ -104,6 +112,7 @@ private fun ActionRow(
             canDownloadAudio = downloads.canAudio,
             wantable = !book.isInLibrary && api.canWant,
             wanted = wantedHere || isWantedStatus(book.wantStatus),
+            replaceable = replace != null,
         ),
     )
     val actions = plan.mapIndexed { i, action ->
@@ -136,6 +145,7 @@ private fun ActionRow(
             BookAction.ViewComic -> RowAction("comic", "View comic", Icons.Outlined.AutoStories, onViewComic)
             BookAction.DownloadBook -> downloads.textAction
             BookAction.DownloadAudio -> downloads.audioAction
+            BookAction.Replace -> replaceFileAction(replace!!)
             is BookAction.Want -> RowAction(
                 key = "want",
                 label = if (action.wanted) "Wanted" else "Want",
@@ -150,6 +160,7 @@ private fun ActionRow(
             )
         }
     }
+    if (replace != null) ReplaceFileDialogs(replace, accent)
     DetailActionRow(actions = actions, accent = accent, wide = false, modifier = modifier)
 }
 

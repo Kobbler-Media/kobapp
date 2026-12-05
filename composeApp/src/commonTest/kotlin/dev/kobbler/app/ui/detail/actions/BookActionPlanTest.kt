@@ -5,6 +5,7 @@ import dev.kobbler.app.ui.detail.actions.BookAction.DownloadBook
 import dev.kobbler.app.ui.detail.actions.BookAction.Listen
 import dev.kobbler.app.ui.detail.actions.BookAction.Read
 import dev.kobbler.app.ui.detail.actions.BookAction.ReadComic
+import dev.kobbler.app.ui.detail.actions.BookAction.Replace
 import dev.kobbler.app.ui.detail.actions.BookAction.ViewComic
 import dev.kobbler.app.ui.detail.actions.BookAction.Want
 import dev.kobbler.app.ui.detail.actions.Stage.Finished
@@ -71,6 +72,12 @@ class BookActionPlanTest {
             listOf(DownloadAudio),
         ),
         Case("nothing to open offers nothing", BookActionState(), emptyList()),
+        Case("a contributor can replace the book's file, last", both.copy(replaceable = true), listOf(Read(Unstarted), Listen(Unstarted), DownloadBook, DownloadAudio, Replace)),
+        Case(
+            "offline, nothing is replaced",
+            BookActionState(readable = true, replaceable = true, offline = true, text = BookMedium(onDevice = true)),
+            listOf(Read(Unstarted)),
+        ),
     )
 
     @Test

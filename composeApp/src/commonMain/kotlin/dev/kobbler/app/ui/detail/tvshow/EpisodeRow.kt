@@ -15,6 +15,7 @@ import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.ui.offline.EpisodeDownloadButton
 import dev.kobbler.app.ui.offline.OfflineBadge
 import dev.kobbler.app.ui.offline.rememberOfflineItem
+import dev.kobbler.app.ui.offline.rememberOnline
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -66,6 +67,13 @@ import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.LibraryMedia
+import dev.kobbler.app.ui.detail.ReplaceFileDialogs
+import dev.kobbler.app.ui.detail.ReplaceFileIcon
+import dev.kobbler.app.ui.detail.ReplaceFileLabel
+import dev.kobbler.app.ui.detail.ReplaceFileState
+import dev.kobbler.app.ui.detail.ToastState
+import dev.kobbler.app.ui.detail.rememberReplaceFile
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
@@ -96,6 +104,7 @@ fun LazyListScope.episodeList(
     seasonFocus: SeasonFocus? = null,
     isUpcoming: ((Episode) -> Boolean)? = null,
     onDownload: ((Episode) -> Unit)? = null,
+    toast: ToastState? = null,
 ) {
     if (season == null) return
     // Above the first row is the tab strip, and a geometric search up out of the list
@@ -115,6 +124,7 @@ fun LazyListScope.episodeList(
         key = { idx, ep -> ep.id ?: "${season.number}:$idx" },
         contentType = { _, _ -> "episode" },
     ) { idx, ep ->
+        val online = rememberOnline()
         val canPlayLocal = ep.filePath != null && supportsVideoPlayback
         val canStream = onStreamEpisode != null && supportsVideoPlayback
         EpisodeRow(
@@ -136,6 +146,7 @@ fun LazyListScope.episodeList(
             } else null,
             wanted = ep.isWantedNow(wantOverrides),
             offline = rememberOfflineItem(OfflineKind.Episode, ep.id),
+            replace = toast?.let { rememberReplaceFile(LibraryMedia.Episode, ep.id.takeIf { ep.filePath != null && online }, api, it) },
             onDownload = if (onDownload != null && canPlayLocal && ep.id != null) { { onDownload(ep) } } else null,
             onWant = if (api != null && ep.id != null && ep.canBeWanted(api.canWant) && !ep.isWantedNow(wantOverrides)) {
                 {
@@ -182,6 +193,7 @@ private fun EpisodeRow(
     airsSoon: Boolean,
     wanted: Boolean,
     offline: OfflineItem?,
+    replace: ReplaceFileState?,
     onDownload: (() -> Unit)?,
     onClick: () -> Unit,
     onStreamPick: (() -> Unit)?,
@@ -205,7 +217,9 @@ private fun EpisodeRow(
         if (onMarkEarlierWatched != null) {
             add(CardAction("Mark earlier episodes watched", { scope.launch { onMarkEarlierWatched() } }, Icons.Outlined.DoneAll))
         }
+        if (replace != null) add(CardAction(ReplaceFileLabel, replace::start, ReplaceFileIcon))
     }
+    if (replace != null) ReplaceFileDialogs(replace, accent)
 
     val container = modifier
         .fillMaxWidth()

@@ -3,6 +3,8 @@ package dev.kobbler.app.ui.components
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import dev.kobbler.app.theme.KobappTheme
 
 @Composable
@@ -27,9 +29,11 @@ internal fun ConfirmDialog(
             ) { Text(confirmLabel, color = colors.bg, style = KobappTheme.type.body) }
         },
         dismissButton = {
+            // Cancel, not the action: an OK pressed by habit must not be what deletes something.
             KobButton(
                 onClick = onDismiss,
                 style = KobButtonStyle.Ghost,
+                modifier = Modifier.focusRequester(rememberFocusOnAppear()),
             ) { Text("Cancel", color = colors.textHi, style = KobappTheme.type.body) }
         },
         containerColor = colors.elev1,

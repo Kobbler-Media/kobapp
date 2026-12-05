@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.LibraryMedia
 import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.data.Movie
@@ -108,6 +109,7 @@ private fun ActionRow(
 ) {
     val colors = KobappTheme.colors
     val kids = rememberMovieKidsAccess(movie, api, toast)
+    val replace = rememberReplaceFile(LibraryMedia.Movie, movie.id, api, toast)
     val play: (Boolean) -> Unit = if (movie.filePath != null) onPlay else (onStream ?: onPlay)
     val total = movie.runtimeMinutes?.times(60)
     var inList by remember(movie.inWatchlist) { mutableStateOf(movie.inWatchlist) }
@@ -131,6 +133,7 @@ private fun ActionRow(
             canWant = api.canWant,
             canKeep = keep != null,
             canManageKids = kids != null,
+            canReplace = replace != null,
         ),
     )
     val actions = plan.map { action ->
@@ -178,8 +181,10 @@ private fun ActionRow(
             )
             MovieAction.Keep -> keepAction(keep!!)
             MovieAction.Kids -> kidsAction(kids!!)
+            MovieAction.Replace -> replaceFileAction(replace!!)
         }
     }
     if (kids != null) KidsAccessDialog(kids, accent)
+    if (replace != null) ReplaceFileDialogs(replace, accent)
     DetailActionRow(actions = actions, accent = accent, wide = wide, modifier = modifier)
 }

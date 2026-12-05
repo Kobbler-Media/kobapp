@@ -10,6 +10,7 @@ internal sealed interface BookAction {
     data object DownloadBook : BookAction
     data object DownloadAudio : BookAction
     data class Want(val wanted: Boolean) : BookAction
+    data object Replace : BookAction
 }
 
 internal data class BookMedium(
@@ -30,6 +31,7 @@ internal data class BookActionState(
     val canDownloadAudio: Boolean = false,
     val wantable: Boolean = false,
     val wanted: Boolean = false,
+    val replaceable: Boolean = false,
 )
 
 internal const val FinishedPercent = 95.0
@@ -58,5 +60,6 @@ internal fun bookActions(state: BookActionState): List<BookAction> = with(state)
         if (comic && (!offline || text.onDevice)) add(if (readable) BookAction.ViewComic else BookAction.ReadComic)
         addAll(downloads)
         if (wantable && !offline) add(BookAction.Want(wanted))
+        if (replaceable && !offline) add(BookAction.Replace)
     }
 }

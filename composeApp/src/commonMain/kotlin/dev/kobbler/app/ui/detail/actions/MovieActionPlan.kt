@@ -16,6 +16,7 @@ internal sealed interface MovieAction {
     data object Watchlist : MovieAction
     data object Keep : MovieAction
     data object Kids : MovieAction
+    data object Replace : MovieAction
 }
 
 internal data class MovieActionState(
@@ -30,6 +31,7 @@ internal data class MovieActionState(
     val canWant: Boolean = false,
     val canKeep: Boolean = false,
     val canManageKids: Boolean = false,
+    val canReplace: Boolean = false,
 )
 
 internal fun movieActions(state: MovieActionState): List<MovieAction> = with(state) {
@@ -55,5 +57,6 @@ internal fun movieActions(state: MovieActionState): List<MovieAction> = with(sta
         add(Watchlist)
         if (canKeep) add(Keep)
         if (canManageKids) add(Kids)
+        if (canReplace && hasFile) add(Replace)
     }
 }

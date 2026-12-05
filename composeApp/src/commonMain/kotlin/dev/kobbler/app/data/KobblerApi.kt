@@ -2549,6 +2549,25 @@ class KobblerApi(
     }
 
     /** Want a book. */
+    suspend fun libraryFiles(media: LibraryMedia, id: String): List<LibraryFile> = when (media) {
+        LibraryMedia.Movie -> decode<List<VideoFileDto>>(get("/api/v1/admin/movies/$id/files")).map { it.toModel() }
+        LibraryMedia.Episode -> decode<List<VideoFileDto>>(get("/api/v1/admin/tv/episodes/$id/files")).map { it.toModel() }
+        LibraryMedia.Book -> decode<BookFilesDto>(get("/api/v1/library/books/$id/files")).files.map { it.toModel() }
+    }
+
+    /** Deletes the file, rejects its release and wants the title again, so a new search starts. */
+    suspend fun replaceLibraryFile(media: LibraryMedia, id: String, fileId: String) {
+        post("/api/v1/admin/library/${media.wire}/$id/replace", buildJsonObject { put("file_id", fileId); put("reason", JsonNull) }.toString())
+        when (media) {
+            LibraryMedia.Movie -> invalidateMovies()
+            LibraryMedia.Episode -> invalidateTvShows()
+            LibraryMedia.Book -> {
+                invalidateBooks()
+                DataCache.invalidate("book-$id")
+            }
+        }
+    }
+
     suspend fun wantBookById(bookId: String) {
         post("/api/v1/library/books/$bookId/want", "{}")
         invalidateBooks()

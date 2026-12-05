@@ -134,6 +134,7 @@ fun TvShowDetailScreen(
                 onStreamEpisodePick = onStreamEpisodePick,
                 seasonFocus = seasonFocus,
                 onDownload = offline?.let { engine -> { ep -> engine.downloadEpisodes(shown, listOf(ep)) } },
+                toast = toast,
             )
         },
         topBarStatus = { WatchedCount(shown, watchedOverrides) },
