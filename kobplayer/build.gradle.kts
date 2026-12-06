@@ -68,12 +68,17 @@ kotlin {
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.kotlinx.coroutines.swing)
+                implementation(libs.nucleus.window.runtime)
             }
         }
 
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.kotlinx.coroutines.test)
+        }
+
+        getByName("desktopTest").dependencies {
+            implementation(libs.nucleus.application)
         }
 
         wasmJsMain.dependencies {
@@ -109,6 +114,23 @@ tasks.named<Test>("desktopTest") {
     dependsOn(unpackLibvlc)
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("kobplayer.libvlc.dir", libvlcDir.get().dir("lib").asFile.path)
+}
+
+// Plays media in a real Nucleus window and measures it (PlaybackProbe.kt). playback-probe.sh
+// runs it inside a headless KWin: -Pprobe.wayland names that compositor's socket.
+tasks.register<JavaExec>("playbackProbe") {
+    dependsOn(unpackLibvlc)
+    val test = kotlin.jvm("desktop").compilations.getByName("test")
+    classpath(test.output.allOutputs, test.runtimeDependencyFiles)
+    mainClass.set("dev.kobbler.kobplayer.PlaybackProbeKt")
+    javaLauncher.set(tasks.named<Test>("desktopTest").flatMap { it.javaLauncher })
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-XX:+UseCompactObjectHeaders")
+    systemProperty("kobplayer.libvlc.dir", libvlcDir.get().dir("lib").asFile.path)
+    providers.gradleProperty("probe.wayland").orNull?.let { socket ->
+        environment("WAYLAND_DISPLAY", socket)
+        environment.remove("DISPLAY")
+    }
+    args(providers.gradleProperty("probe.args").getOrElse("").split(' ').filter(String::isNotBlank))
 }
 
 if (hostIsMac) {

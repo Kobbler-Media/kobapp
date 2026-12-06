@@ -15,10 +15,9 @@ class VlcLogFileTest {
 
     @Test
     fun writesTheAudioOutputLogToTheGivenFile() {
-        DesktopPlayer.prepareLibraries()
         val log = File.createTempFile("vlc", ".log").apply { delete() }
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        val player = DesktopPlayer(scope.coroutineContext, PlayerConfig(hardwareAcceleration = false), vlcLogFile = log.path)
+        val player = testPlayer(scope.coroutineContext, PlayerConfig(hardwareAcceleration = false), log.path)
         try {
             player.load(MediaSource.Url(resourceUrl("red_176x100_sar4-3.mkv")))
             runBlocking { withTimeout(10_000) { player.state.first { it == PlayerState.PLAYING } } }

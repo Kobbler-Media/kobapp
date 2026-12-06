@@ -1,105 +1,152 @@
 package dev.kobbler.kobplayer
 
 import androidx.compose.runtime.mutableIntStateOf
+import org.jetbrains.skia.BackendTexture
 import org.jetbrains.skia.Canvas
+import org.jetbrains.skia.ColorType
+import org.jetbrains.skia.DirectContext
+import org.jetbrains.skia.Image
 import org.jetbrains.skia.Rect
-import java.lang.foreign.Arena
+import org.jetbrains.skia.SamplingMode
+import org.jetbrains.skia.SurfaceOrigin
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.ValueLayout.ADDRESS
-import java.lang.foreign.ValueLayout.JAVA_BYTE
+import java.lang.foreign.ValueLayout.JAVA_BOOLEAN
 import java.lang.foreign.ValueLayout.JAVA_INT
+import java.lang.invoke.MethodHandle
 import java.lang.invoke.MethodHandles
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
-// Raw libvlc callbacks rather than a ready-made RGB surface: that hides the chroma the
-// decoder proposes and hands VLC a single buffer, so every frame was converted to RGB on
-// the CPU and copied again under the renderer's feet.
-internal class VlcVideoSink(
-    private val onPicture: (FrameLayout) -> Unit,
-) {
+/**
+ * VLC's own GL renderer draws each picture (scaled, converted, subtitled) into a texture the
+ * UI then samples in place. A GPU-decoded picture never leaves the GPU on the way.
+ */
+internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) {
     val frameVersion = mutableIntStateOf(0)
 
     @Volatile
     var renderingEnabled = false
 
+    /** The size the UI shows the picture at, which VLC renders at. */
+    @Volatile
+    var reportedSize: Pair<Int, Int>? = null
+        private set
+
     private val extraFrames = AtomicInteger(0)
+
+    /** Frames VLC finished for showing, and the ones the UI drew; the rest were overtaken first. */
+    val framesRendered = AtomicLong()
+    val framesDrawn = AtomicLong()
+
+    /** Frames the UI's GL context could not take in: it had no context current to do it with. */
+    val importsFailed = AtomicLong()
 
     @Volatile
     private var current: Binding? = null
 
-    // A player taken over while stuck can still call back whenever it comes unstuck: its
-    // pictures go to frames of its own until it is released.
+    // A player taken over while stuck can still call back whenever it comes unstuck: it
+    // renders into frames of its own until it is released.
     private val bindings = ConcurrentHashMap<Long, Binding>()
-
-    private val frames: FrameSet? get() = current?.frames
 
     @Volatile
     private var blank = false
 
-    private val painter = FramePainter()
-    private var shown: FrameSet? = null
-    private var shownFrame: DecodedFrame? = null
+    private var shown: GlFrames? = null
+    private var importedInto: DirectContext? = null
     private var shownSerial = -1L
+    private var shownImage: Image? = null
+    private val images = HashMap<GlFrames.Slot, Image>()
+
+    val renderSize: Pair<Int, Int>? get() = current?.frames?.let { it.width to it.height }
 
     fun attach(player: MemorySegment) {
         val binding = Binding()
         bindings[player.address()] = binding
         current = binding
-        VideoCallbacks.attach(player, binding)
+        VideoOutputCallbacks.attach(player, binding)
     }
 
     fun detach(player: MemorySegment) {
-        bindings.remove(player.address())?.let(VideoCallbacks::detach)
+        bindings.remove(player.address())?.let(VideoOutputCallbacks::detach)
+    }
+
+    fun reportSize(width: Int, height: Int) {
+        val size = width.coerceIn(1, MaxTextureSize) to height.coerceIn(1, MaxTextureSize)
+        if (size == reportedSize) return
+        reportedSize = size
+        current?.reportSize(size)
+        onSize(size.first, size.second)
     }
 
     inner class Binding {
         @Volatile
-        var frames: FrameSet? = null
+        var frames: GlFrames? = null
+            private set
 
-        fun format(chroma: MemorySegment, width: MemorySegment, height: MemorySegment, pitches: MemorySegment, lines: MemorySegment): Int {
-            val proposed = String(chroma.toArray(JAVA_BYTE), Charsets.US_ASCII).trimEnd('\u0000')
-            // vmem passes {coded, visible} for each: the track list learns the visible size an
-            // instant later, and a sink that asked it got the coded size whenever it won the race.
-            val (w, h) = negotiatedSize(width.get(JAVA_INT, 0), height.get(JAVA_INT, 0), width.get(JAVA_INT, 4) to height.get(JAVA_INT, 4))
-            val layout = FrameLayout(PixelFormat.forDecoderChroma(proposed, SkiaTextures.alpha16 != null), w, h)
-            MemorySegment.copy(layout.format.fourcc.toByteArray(Charsets.US_ASCII), 0, chroma, JAVA_BYTE, 0, 4)
-            width.set(JAVA_INT, 0, w)
-            height.set(JAVA_INT, 0, h)
-            layout.planes.forEachIndexed { i, plane ->
-                pitches.setAtIndex(JAVA_INT, i.toLong(), plane.pitch)
-                lines.setAtIndex(JAVA_INT, i.toLong(), plane.lines)
+        private var gl: GlContext? = null
+        private var resize: MethodHandle? = null
+        private var resizeOpaque: MemorySegment = MemorySegment.NULL
+
+        fun setup(): Boolean {
+            val display = VideoGl.awaitDisplay()
+            if (display == null) {
+                System.err.println("kobplayer: the UI never said which EGL display it renders on; no video")
+                return false
             }
-            frames = FrameSet(layout)
-            if (this === current) onPicture(layout)
-            return VlcPicturePool
+            gl = GlContext.create(display, GlApi.Gles)
+            return gl != null
         }
 
         fun cleanup() {
-            frames?.vlcReleased()
-        }
-
-        fun lock(planes: MemorySegment): MemorySegment {
-            val set = frames!!
-            val slot = set.mailbox.lock()
-            val base = set.slots[slot].address()
-            set.layout.planes.forEachIndexed { i, plane ->
-                planes.setAtIndex(ADDRESS, i.toLong(), MemorySegment.ofAddress(base + plane.offset))
+            val gl = gl ?: return
+            if (gl.makeCurrent()) {
+                frames?.release()
+                gl.release()
             }
-            return MemorySegment.ofAddress(slot + 1L)
+            frames = null
+            gl.destroy()
+            this.gl = null
         }
 
-        fun unlock(picture: MemorySegment) {
-            frames?.mailbox?.unlock(slotOf(picture))
+        fun updateOutput(width: Int, height: Int): Boolean {
+            val gl = gl ?: return false
+            frames?.release()
+            frames = GlFrames(gl, width, height).also { it.bindBack() }
+            return true
         }
 
-        fun display(picture: MemorySegment) {
-            if (this === current && (renderingEnabled || extraFrames.getAndUpdate { if (it > 0) it - 1 else 0 } > 0)) {
-                frames?.mailbox?.publish(slotOf(picture))
+        fun makeCurrent(enter: Boolean): Boolean {
+            val gl = gl ?: return false
+            if (!enter) {
+                gl.release()
+                return true
+            }
+            return gl.makeCurrent().also { if (it) frames?.bindBack() }
+        }
+
+        fun swap() {
+            val frames = frames ?: return
+            val show = this === current && (renderingEnabled || extraFrames.getAndUpdate { if (it > 0) it - 1 else 0 } > 0)
+            frames.finishBack(show)
+            if (show) {
+                framesRendered.incrementAndGet()
                 blank = false
                 frameVersion.intValue++
             }
+        }
+
+        @Synchronized
+        fun setWindow(report: MemorySegment, opaque: MemorySegment) {
+            resize = if (report == MemorySegment.NULL) null else downcall(report, null, ADDRESS, JAVA_INT, JAVA_INT)
+            resizeOpaque = opaque
+            reportedSize?.let(::reportSize)
+        }
+
+        @Synchronized
+        fun reportSize(size: Pair<Int, Int>) {
+            resize?.invoke(resizeOpaque, size.first, size.second)
         }
     }
 
@@ -107,103 +154,107 @@ internal class VlcVideoSink(
 
     fun clear() {
         blank = true
-        frames?.mailbox?.clear()
+        current?.frames?.mailbox?.clear()
         frameVersion.intValue++
     }
 
-    fun draw(canvas: Canvas, dst: Rect) {
-        val frame = latestFrame() ?: return
-        painter.draw(canvas, frame, dst)
+    /** Render thread only; false when there is no picture to draw. */
+    fun draw(canvas: Canvas, dst: Rect, host: GlHost): Boolean {
+        val image = latestImage(host) ?: return false
+        canvas.drawImageRect(image, Rect.makeWH(image.width.toFloat(), image.height.toFloat()), dst, SamplingMode.LINEAR, null, true)
+        return true
     }
 
-    // Render thread only. A new picture format keeps the last picture of the old one on
-    // screen until the first picture of the new one lands — no black flash on a variant
-    // switch.
-    fun latestFrame(): DecodedFrame? {
-        if (blank) return dropShown()
-        val set = frames ?: return dropShown()
-        val slot = set.mailbox.acquire() ?: return if (set === shown) dropShown() else shownFrame
-        val serial = set.mailbox.frontSerial
-        if (set !== shown) {
-            painter.forget()
-            shown?.releasedByRenderer()
-            set.heldByRenderer()
-            shown = set
-        } else if (serial == shownSerial) {
-            return shownFrame
+    // A new size keeps the last picture of the old one on screen until the first picture
+    // at the new one lands — no black flash on a resize or a variant switch.
+    private fun latestImage(host: GlHost): Image? {
+        // Nucleus replaces the window's GL context on a resize or a fullscreen switch; textures
+        // imported into the old one mean nothing in the new.
+        if (host.skia !== importedInto) {
+            forget()
+            importedInto = host.skia
         }
-        shownSerial = serial
-        return DecodedFrame(set.layout, set.slots[slot]).also { shownFrame = it }
+        if (blank) return forget()
+        val frames = current?.frames ?: return forget()
+        val slot = frames.mailbox.acquire() ?: return if (frames === shown) forget() else shownImage
+        if (frames !== shown) {
+            forget()
+            shown = frames
+        }
+        val serial = frames.mailbox.frontSerial
+        val frame = frames.slots[slot]
+        frame.drawn.getAndSet(null)?.let { drawn ->
+            host.current {
+                Egl.waitSync(frames.display, drawn)
+                Egl.destroySync(frames.display, drawn)
+            }
+        }
+        val image = images[frame] ?: imported(host, frames, frame)?.also { images[frame] = it }
+        if (image == null) {
+            importsFailed.incrementAndGet()
+            return shownImage
+        }
+        if (serial != shownSerial) {
+            shownSerial = serial
+            framesDrawn.incrementAndGet()
+        }
+        shownImage = image
+        return image
     }
 
-    private fun dropShown(): DecodedFrame? {
-        painter.forget()
-        shown?.releasedByRenderer()
+    private fun imported(host: GlHost, frames: GlFrames, frame: GlFrames.Slot): Image? = host.current {
+        frames.whileLive {
+            val texture = Gl.textureOf(frame.image)
+            BackendTexture.makeGL(frames.width, frames.height, false, texture, Gl.TEXTURE_2D, Gl.RGBA8).use { backend ->
+                Image.adoptTextureFrom(host.skia, backend, SurfaceOrigin.BOTTOM_LEFT, ColorType.RGBA_8888)
+            }
+        }.also { host.skia.resetGLAll() }
+    }
+
+    private fun forget(): Image? {
+        images.values.forEach(Image::close)
+        images.clear()
         shown = null
-        shownFrame = null
+        shownSerial = -1
+        shownImage = null
         return null
     }
 
-    private fun slotOf(picture: MemorySegment) = (picture.address() - 1).toInt()
-
-    class FrameSet(val layout: FrameLayout) {
-        val mailbox = FrameMailbox(VlcPicturePool + 2)
-        private val arena = Arena.ofShared()
-        val slots: List<MemorySegment> = List(VlcPicturePool + 2) { arena.allocate(layout.frameBytes, 64) }
-
-        private var vlcDone = false
-        private var rendererHolds = false
-        private var closed = false
-
-        @Synchronized
-        fun vlcReleased() {
-            vlcDone = true
-            closeIfUnused()
-        }
-
-        @Synchronized
-        fun heldByRenderer() {
-            rendererHolds = true
-        }
-
-        @Synchronized
-        fun releasedByRenderer() {
-            rendererHolds = false
-            closeIfUnused()
-        }
-
-        private fun closeIfUnused() {
-            if (vlcDone && !rendererHolds && !closed) {
-                closed = true
-                arena.close()
-            }
-        }
+    private companion object {
+        const val MaxTextureSize = 8192
     }
 }
 
-/** One set of video callbacks for every player, each told apart by the opaque it was given. */
+/** A C function looking up GL and EGL entry points, shaped as Skia and VLC both call it: (opaque, name). */
+internal val glProcLookup: MemorySegment get() = VideoOutputCallbacks.getProcAddress
+
+/** One set of output callbacks for every player, each told apart by the opaque it was given. */
 @Suppress("unused")
-private object VideoCallbacks {
+private object VideoOutputCallbacks {
     private val sinks = ConcurrentHashMap<Long, VlcVideoSink.Binding>()
     private val ids = AtomicLong()
     private val opaques = ConcurrentHashMap<VlcVideoSink.Binding, Long>()
 
-    // PICTURE_PLANE_MAX: what VLC's pitches, lines and planes arrays hold.
-    private const val Planes = 5L
+    private const val Gles2 = 2
 
     private val lookup = MethodHandles.lookup()
-    private val format = upcall(lookup, this, "format", JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS)
+    private val setup = upcall(lookup, this, "setup", JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS)
     private val cleanup = upcall(lookup, this, "cleanup", null, ADDRESS)
-    private val lock = upcall(lookup, this, "lock", ADDRESS, ADDRESS, ADDRESS)
-    private val unlock = upcall(lookup, this, "unlock", null, ADDRESS, ADDRESS, ADDRESS)
-    private val display = upcall(lookup, this, "display", null, ADDRESS, ADDRESS)
+    private val window = upcall(lookup, this, "window", null, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS)
+    private val updateOutput = upcall(lookup, this, "updateOutput", JAVA_BOOLEAN, ADDRESS, ADDRESS, ADDRESS)
+    private val swap = upcall(lookup, this, "swap", null, ADDRESS)
+    private val makeCurrent = upcall(lookup, this, "makeCurrent", JAVA_BOOLEAN, ADDRESS, JAVA_BOOLEAN)
+    val getProcAddress = upcall(lookup, this, "getProcAddress", ADDRESS, ADDRESS, ADDRESS)
 
     fun attach(player: MemorySegment, binding: VlcVideoSink.Binding) {
         val id = ids.incrementAndGet()
         sinks[id] = binding
         opaques[binding] = id
-        LibVlc.videoSetFormatCallbacks.invoke(player, format, cleanup)
-        LibVlc.videoSetCallbacks.invoke(player, lock, unlock, display, MemorySegment.ofAddress(id))
+        val set = LibVlc.videoSetOutputCallbacks.invoke(
+            player, Gles2, setup, cleanup, window, updateOutput, swap, makeCurrent, getProcAddress,
+            MemorySegment.NULL, MemorySegment.NULL, MemorySegment.ofAddress(id),
+        ) as Boolean
+        check(set) { "libVLC refused GL output callbacks" }
     }
 
     fun detach(binding: VlcVideoSink.Binding) {
@@ -212,30 +263,39 @@ private object VideoCallbacks {
 
     private fun sink(opaque: MemorySegment) = sinks[opaque.address()]
 
-    private fun format(opaque: MemorySegment, chroma: MemorySegment, width: MemorySegment, height: MemorySegment, pitches: MemorySegment, lines: MemorySegment): Int {
-        var pool = 0
-        guarded {
-            val binding = sinks[opaque.reinterpret(ADDRESS.byteSize()).get(ADDRESS, 0).address()] ?: return@guarded
-            pool = binding.format(
-                chroma.reinterpret(4),
-                width.reinterpret(8),
-                height.reinterpret(8),
-                pitches.reinterpret(JAVA_INT.byteSize() * Planes),
-                lines.reinterpret(JAVA_INT.byteSize() * Planes),
-            )
-        }
-        return pool
+    // The only callback handed a pointer to the opaque rather than the opaque itself.
+    private fun setup(opaque: MemorySegment, config: MemorySegment, out: MemorySegment): Boolean {
+        var ok = false
+        guarded { ok = sinks[opaque.reinterpret(ADDRESS.byteSize()).get(ADDRESS, 0).address()]?.setup() ?: false }
+        return ok
     }
 
     private fun cleanup(opaque: MemorySegment) = guarded { sink(opaque)?.cleanup() }
 
-    private fun lock(opaque: MemorySegment, planes: MemorySegment): MemorySegment {
-        var picture = MemorySegment.NULL
-        guarded { sink(opaque)?.let { picture = it.lock(planes.reinterpret(ADDRESS.byteSize() * Planes)) } }
-        return picture
+    private fun window(opaque: MemorySegment, resize: MemorySegment, move: MemorySegment, press: MemorySegment, release: MemorySegment, reportOpaque: MemorySegment) =
+        guarded { sink(opaque)?.setWindow(resize, reportOpaque) }
+
+    // VLC fills the output in itself (RGBA, full range, BT.709, sRGB) and holds us to it.
+    private fun updateOutput(opaque: MemorySegment, config: MemorySegment, output: MemorySegment): Boolean {
+        var ok = false
+        guarded {
+            val size = config.reinterpret(2 * JAVA_INT.byteSize())
+            ok = sink(opaque)?.updateOutput(size.get(JAVA_INT, 0), size.get(JAVA_INT, 4)) ?: false
+        }
+        return ok
     }
 
-    private fun unlock(opaque: MemorySegment, picture: MemorySegment, planes: MemorySegment) = guarded { sink(opaque)?.unlock(picture) }
+    private fun swap(opaque: MemorySegment) = guarded { sink(opaque)?.swap() }
 
-    private fun display(opaque: MemorySegment, picture: MemorySegment) = guarded { sink(opaque)?.display(picture) }
+    private fun makeCurrent(opaque: MemorySegment, enter: Boolean): Boolean {
+        var ok = false
+        guarded { ok = sink(opaque)?.makeCurrent(enter) ?: false }
+        return ok
+    }
+
+    private fun getProcAddress(opaque: MemorySegment, name: MemorySegment): MemorySegment {
+        var address = MemorySegment.NULL
+        guarded { name.cString()?.let { address = Egl.proc(it) } }
+        return address
+    }
 }

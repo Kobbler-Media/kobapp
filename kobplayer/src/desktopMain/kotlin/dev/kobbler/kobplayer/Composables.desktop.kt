@@ -5,19 +5,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.skiaCanvas
-import org.jetbrains.skia.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+import dev.nucleusframework.window.tao.TaoOpenGlRenderContext
+import dev.nucleusframework.window.tao.rememberTaoGpuRenderContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import org.jetbrains.skia.DirectContext
+import org.jetbrains.skia.Rect
 
 @Composable
 actual fun rememberPlayer(config: PlayerConfig): Player {
@@ -59,17 +66,23 @@ actual fun VideoSurface(
     val ratio by player.aspectRatio.collectAsState()
     val videoSize by player.videoSize.collectAsState()
     val crop by player.pictureCrop.collectAsState()
+    var container by remember { mutableStateOf(IntSize.Zero) }
+    val host = rememberNucleusGlHost()
 
-    Box(modifier) {
+    val (vw, vh) = videoSize
+    val frame = videoFrameRect(ratio, vw, vh, container.width, container.height, crop)
+    if (video != null && frame.width > 0 && frame.height > 0) {
+        SideEffect { video.reportSize(frame.width, frame.height) }
+    }
+
+    Box(modifier.onSizeChanged { container = it }) {
         Canvas(Modifier.matchParentSize()) {
-            if (video == null) return@Canvas
+            if (video == null || host == null) return@Canvas
             video.frameVersion.intValue
-            val (vw, vh) = videoSize
-            val frame = videoFrameRect(ratio, vw, vh, size.width.toInt(), size.height.toInt(), crop)
             clipRect {
                 drawIntoCanvas {
                     val rect = Rect.makeXYWH(frame.left.toFloat(), frame.top.toFloat(), frame.width.toFloat(), frame.height.toFloat())
-                    video.draw(it.skiaCanvas, rect)
+                    video.draw(it.skiaCanvas, rect, host)
                 }
             }
         }
@@ -95,4 +108,34 @@ actual fun rememberPlayerAsync(config: PlayerConfig): Player? {
     }
 
     return player
+}
+
+/**
+ * Tells the players which GPU and EGL display the window renders with. Call it at the window's
+ * root: a title opened before then decodes on the CPU, since only the UI's own GPU can hand
+ * VLC's pictures over without a copy.
+ */
+@Composable
+fun OfferVideoDisplay() {
+    rememberNucleusGlHost()
+}
+
+@Composable
+internal fun rememberNucleusGlHost(): GlHost? {
+    val host = (rememberTaoGpuRenderContext() as? TaoOpenGlRenderContext)?.let { remember(it) { NucleusGlHost(it) } }
+    // Outside a draw, Nucleus lends its context only while no new one is on the way.
+    LaunchedEffect(host) {
+        if (host == null) return@LaunchedEffect
+        while (true) {
+            host.current(Egl::currentDisplay)?.let { return@LaunchedEffect VideoGl.offer(it) }
+            withFrameNanos {}
+        }
+    }
+    return host
+}
+
+private class NucleusGlHost(private val context: TaoOpenGlRenderContext) : GlHost {
+    override val skia: DirectContext get() = context.skiaContext
+
+    override fun <T> current(block: () -> T): T? = context.withContextCurrent(block)
 }

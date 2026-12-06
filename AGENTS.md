@@ -61,7 +61,7 @@ swipes stay plain scrolls. Desktop Kotlin targets JVM 25: GraalVM's native-image
 
 **Native image:** `./gradlew :composeApp:createGraalvmNativeDistributable` (needs `patchelf`;
 ~5 min, ~6.5 GB RAM) builds `composeApp/build/compose/binaries/main/graalvm-app/kobapp/`. Every
-libVLC call and callback shape must be listed in kobplayer's
+libVLC, EGL and GL call and callback shape must be listed in kobplayer's
 `META-INF/native-image/dev.kobbler/kobplayer/reachability-metadata.json`; `NativeImageMetadataTest`
 fails on a missing one.
 
@@ -86,7 +86,23 @@ calls libhvf, which only iOS 18.4+ has, and ld ignores a weak library named from
   made once per process, each player told apart by its opaque pointer. An exception escaping
   an upcall kills the JVM, so every body runs inside `guarded`. Struct layouts follow the
   kobvlc headers (`include/vlc/`): re-check them when the VLC commit moves.
-- Video: VLC decodes into our own buffers via raw libvlc callbacks (`VlcVideoSink`); YUV→RGB
-  and scaling run in a Skia shader (`FramePainter`). GPU decoding goes through VLC's VA-API
-  decoder device, chosen per load with kobvlc's `libvlc_video_set_decoder_device`; the
-  "Video decoding" setting (`Player.setVideoDecoding`) picks the GPU.
+- Video: VLC's own GL renderer (`libvlc_video_set_output_callbacks`, GLES2) draws each
+  picture, scaled, colour-converted and subtitled, into textures of an EGL context of ours
+  (`VlcVideoSink`, `GlFrames`). The context lives on the EGL display Nucleus renders on
+  (`VideoGl`, offered by `OfferVideoDisplay()` at the window root), so each texture is an EGLImage Skia samples in
+  place: a VA-API picture goes decoder → VLC's dmabuf interop → screen without touching the
+  CPU. VLC renders at the size `VideoSurface` reports and fills it exactly (aspect forced to
+  it). GPU decoding goes through VLC's VA-API decoder device, chosen per load with kobvlc's
+  `libvlc_video_set_decoder_device`; the "Video decoding" setting (`Player.setVideoDecoding`)
+  picks the GPU (`decoderDevice`). VA-API decodes only on the GPU the UI renders on: a picture
+  from another GPU fails VLC's GL import, and libavcodec's fall back to the CPU then aborts the
+  process. NVIDIA always goes through NVDEC, which falls back cleanly. libavcodec is held to
+  VA-API (`avcodec-hw`): its VDPAU hwaccel aborts the process under frame threading.
+- Tests render through `TestGl` (desktopTest): an EGL display on the VA-API GPU and a Skia
+  context on it, standing in for Nucleus. A test that makes a `DesktopPlayer` goes through
+  `testPlayer`/`withPlayer` so VLC has a display to render on.
+- `kobplayer/playback-probe.sh [--seconds N] [--burn N] media[@auto|@cpu|@/dev/dri/renderDN] …`
+  plays each case muted in a real Nucleus window under a headless KWin and reports the VLC
+  path, CPU and GPU-engine use, frame pacing and drops, plus a readback PNG (`--out`, default
+  `build/probe`). `PROBE_GPU=/dev/dri/renderDN` picks the GPU the UI renders on; `--burn`
+  adds busy loops to measure playback on a loaded machine.

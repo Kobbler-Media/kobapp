@@ -27,10 +27,13 @@ private fun descriptor(result: MemoryLayout?, args: Array<out MemoryLayout>) =
 internal val downcallShapes: MutableSet<FunctionDescriptor> = ConcurrentHashMap.newKeySet()
 internal val upcallShapes: MutableSet<FunctionDescriptor> = ConcurrentHashMap.newKeySet()
 
-internal fun SymbolLookup.function(name: String, result: MemoryLayout?, vararg args: MemoryLayout): MethodHandle {
+internal fun SymbolLookup.function(name: String, result: MemoryLayout?, vararg args: MemoryLayout): MethodHandle =
+    downcall(find(name).orElseThrow { UnsatisfiedLinkError(name) }, result, *args)
+
+internal fun downcall(address: MemorySegment, result: MemoryLayout?, vararg args: MemoryLayout): MethodHandle {
     val descriptor = descriptor(result, args)
     downcallShapes += descriptor
-    return linker.downcallHandle(find(name).orElseThrow { UnsatisfiedLinkError(name) }, descriptor)
+    return linker.downcallHandle(address, descriptor)
 }
 
 /**
@@ -125,12 +128,15 @@ internal object LibVlc {
     val audioSetVolume = function("libvlc_audio_set_volume", JAVA_INT, ADDRESS, JAVA_INT)
     val audioSetMute = function("libvlc_audio_set_mute", null, ADDRESS, JAVA_INT)
 
-    val videoSetCallbacks = function("libvlc_video_set_callbacks", null, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS)
-    val videoSetFormatCallbacks = function("libvlc_video_set_format_callbacks", null, ADDRESS, ADDRESS, ADDRESS)
+    val videoSetOutputCallbacks = function(
+        "libvlc_video_set_output_callbacks", JAVA_BOOLEAN,
+        ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS,
+    )
+    val videoSetAspectRatio = function("libvlc_video_set_aspect_ratio", null, ADDRESS, ADDRESS)
     val videoTakeSnapshot = function("libvlc_video_take_snapshot", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT)
 
-    // libvlc_video_set_callbacks() pins video callbacks to software decoding; kobvlc's libvlc
-    // adds this to choose again (patches/vlc in github.com/Kobbler-Media/kobvlc).
+    // kobvlc's libvlc adds this to pick the GPU, down to its render node, a player decodes on
+    // (patches/vlc in github.com/Kobbler-Media/kobvlc).
     val videoSetDecoderDevice = function("libvlc_video_set_decoder_device", null, ADDRESS, ADDRESS, ADDRESS)
 
     fun new(options: List<String>): MemorySegment = Arena.ofConfined().use { arena ->
@@ -200,10 +206,12 @@ internal object TrackLayout {
     fun id(track: MemorySegment): String? = track.track().get(ADDRESS, id).cString()
     fun name(track: MemorySegment): String? = track.track().get(ADDRESS, name).cString()
 
-    /** libvlc_video_track_t's sample aspect ratio, num to den. */
-    fun sampleAspectRatio(videoTrack: MemorySegment): Pair<Int, Int>? {
+    /** libvlc_video_track_t's picture size and sample aspect ratio, as the size it is shown at. */
+    fun displaySize(videoTrack: MemorySegment): Pair<Int, Int>? {
         val video = videoTrack.track().get(ADDRESS, u).takeUnless { it == MemorySegment.NULL }?.reinterpret(16) ?: return null
-        return video.get(JAVA_INT, 8) to video.get(JAVA_INT, 12)
+        val (height, width) = video.get(JAVA_INT, 0) to video.get(JAVA_INT, 4)
+        if (width <= 0 || height <= 0) return null
+        return displaySize(width, height, video.get(JAVA_INT, 8), video.get(JAVA_INT, 12))
     }
 }
 

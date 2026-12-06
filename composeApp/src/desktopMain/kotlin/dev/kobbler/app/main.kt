@@ -16,6 +16,7 @@ import dev.nucleusframework.application.nucleusApplication
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import dev.kobbler.app.ui.player.PlaybackExit
+import dev.kobbler.kobplayer.OfferVideoDisplay
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.skia.Image
@@ -94,6 +95,7 @@ private fun app(args: Array<String>) = nucleusApplication(args) {
             } else false
         },
     ) {
+        OfferVideoDisplay()
         Box(Modifier.dropScrollEchoes()) {
             App(
                 onToggleFullscreen = ::toggleFullscreen,

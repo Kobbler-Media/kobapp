@@ -11,7 +11,7 @@ internal class DesktopVlcBinding(val player: MemorySegment) : VlcBinding {
         LibVlc.videoSetDecoderDevice.invoke(player, arena.allocateFrom(device.name), device.path?.let(arena::allocateFrom) ?: MemorySegment.NULL)
         val media = LibVlc.mediaNewLocation.invoke(arena.allocateFrom(url)) as MemorySegment
         check(media != MemorySegment.NULL) { "libVLC cannot open $url" }
-        options.forEach { LibVlc.mediaAddOption.invoke(media, arena.allocateFrom(":$it")) }
+        (options + device.vlcOptions).forEach { LibVlc.mediaAddOption.invoke(media, arena.allocateFrom(":$it")) }
         LibVlc.playerSetMedia.invoke(player, media)
         LibVlc.mediaRelease.invoke(media)
         LibVlc.playerPlay.invoke(player)
@@ -35,15 +35,20 @@ internal class DesktopVlcBinding(val player: MemorySegment) : VlcBinding {
         Arena.ofConfined().use { LibVlc.videoTakeSnapshot.invoke(player, 0, it.allocateFrom(path), 0, 0) }
     }
 
-    /** The selected video track's sample aspect ratio, or the first one's while none is selected. */
-    fun videoSampleAspectRatio(): Pair<Int, Int>? {
+    /** The size the selected video track is shown at, or the first one's while none is selected. */
+    fun videoDisplaySize(): Pair<Int, Int>? {
         val selected = LibVlc.playerGetSelectedTrack.invoke(player, VlcTrackType.Video.libVlc) as MemorySegment
         if (selected != MemorySegment.NULL) {
-            return TrackLayout.sampleAspectRatio(selected).also { LibVlc.trackRelease.invoke(selected) }
+            return TrackLayout.displaySize(selected).also { LibVlc.trackRelease.invoke(selected) }
         }
         return withTracklist(VlcTrackType.Video) { list, count ->
-            if (count == 0L) null else TrackLayout.sampleAspectRatio(LibVlc.tracklistAt.invoke(list, 0L) as MemorySegment)
+            if (count == 0L) null else TrackLayout.displaySize(LibVlc.tracklistAt.invoke(list, 0L) as MemorySegment)
         }
+    }
+
+    // The UI already fitted the picture to its ratio and crop: VLC fills exactly what it is given.
+    fun fillOutput(width: Int, height: Int) = Arena.ofConfined().use {
+        LibVlc.videoSetAspectRatio.invoke(player, it.allocateFrom("$width:$height"))
     }
 
     override val inputState: VlcInputState

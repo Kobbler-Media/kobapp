@@ -1,28 +1,31 @@
 package dev.kobbler.kobplayer
 
-internal const val VlcPicturePool = 3
+// VLC draws into one frame, the renderer holds one front and one pending, and one more lets
+// a frame the GPU may still be sampling rest before VLC draws into it again.
+internal const val FrameSlots = 4
 
-// VLC holds at most VlcPicturePool pictures, the renderer one front and one pending: with
-// two slots beyond the pool, lock() always finds a slot nobody can be reading.
 internal class FrameMailbox(private val slotCount: Int) {
-    private val heldByVlc = BooleanArray(slotCount)
+    private val drawing = BooleanArray(slotCount)
     private var pending = NONE
     private var front = NONE
+    private var last = NONE
 
+    /** Counts frames promoted to the front: a reader tells a new frame from a redraw by it. */
     var frontSerial = 0L
         @Synchronized get
         private set
 
     @Synchronized
     fun lock(): Int {
-        val slot = (0 until slotCount).first { !heldByVlc[it] && it != pending && it != front }
-        heldByVlc[slot] = true
+        val slot = (1..slotCount).map { (last + it).mod(slotCount) }.first { !drawing[it] && it != pending && it != front }
+        drawing[slot] = true
+        last = slot
         return slot
     }
 
     @Synchronized
     fun unlock(slot: Int) {
-        heldByVlc[slot] = false
+        drawing[slot] = false
     }
 
     @Synchronized

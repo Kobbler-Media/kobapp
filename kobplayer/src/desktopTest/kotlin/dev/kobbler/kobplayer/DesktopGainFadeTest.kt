@@ -40,9 +40,8 @@ class DesktopGainFadeTest {
     }
 
     private fun session(block: Session.() -> Unit) {
-        DesktopPlayer.prepareLibraries()
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-        val player = DesktopPlayer(scope.coroutineContext, PlayerConfig(hardwareAcceleration = false))
+        val player = testPlayer(scope.coroutineContext, PlayerConfig(hardwareAcceleration = false))
         try {
             Session(player, scope).block()
         } finally {

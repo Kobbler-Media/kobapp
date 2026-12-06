@@ -26,7 +26,7 @@ hlsjs = "1.7.4"
 # Built by github.com/Kobbler-Media/kobvlc from one VLC for all three: libvlcjni's port to the
 # reworked libvlc API (MR !246) on Android, the C API itself on desktop (java.lang.foreign) and iOS.
 libvlc-android = "4.0.0-f3db8b22-kob2"
-libvlc-linux = "4.0.0-f3db8b22-kob2"
+libvlc-linux = "4.0.0-f3db8b22-kob3"
 libvlc-ios = "4.0.0-f3db8b22-kob2"
 androidx-benchmark = "1.5.0"
 androidx-uiautomator = "2.4.1"
@@ -75,6 +75,7 @@ play-services-cast-framework = { module = "com.google.android.gms:play-services-
 play-services-cast-tv = { module = "com.google.android.gms:play-services-cast-tv", version.ref = "play-cast-tv" }
 androidx-media = { module = "androidx.media:media", version.ref = "androidx-media" }
 nucleus-application = { module = "dev.nucleusframework:nucleus.nucleus-application", version.ref = "nucleus" }
+nucleus-window-runtime = { module = "dev.nucleusframework:nucleus.window-runtime", version.ref = "nucleus" }
 dbus-java-core = { module = "com.github.hypfvieh:dbus-java-core", version.ref = "dbus-java" }
 dbus-java-transport-unixsocket = { module = "com.github.hypfvieh:dbus-java-transport-native-unixsocket", version.ref = "dbus-java" }
 libvlc-android = { module = "dev.kobbler.vlc:libvlc-all", version.ref = "libvlc-android" }

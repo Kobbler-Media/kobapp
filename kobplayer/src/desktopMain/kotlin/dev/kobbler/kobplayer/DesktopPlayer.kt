@@ -13,7 +13,7 @@ import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 import kotlin.coroutines.CoroutineContext
 
-/** libVLC 4 through its C API (java.lang.foreign), drawing into our own buffers. */
+/** libVLC 4 through its C API (java.lang.foreign), rendering into textures the UI draws. */
 internal class DesktopPlayer(
     parentContext: CoroutineContext,
     config: PlayerConfig,
@@ -27,22 +27,11 @@ internal class DesktopPlayer(
     private val logFile = vlcLogFile?.let { VlcLogFile(instance, it) }
 
     internal val video: VlcVideoSink? = if (!config.audioOnly) {
-        VlcVideoSink(
-            onPicture = { layout ->
-                pictureLayout = layout
-                updateVideoSize()
-            },
-        )
+        VlcVideoSink(onSize = { width, height -> vlc { fillOutput(width, height) } })
     } else null
 
-    // The picture can be negotiated before the track list has its aspect ratio; the size is
-    // worked out again when the track catches up.
-    @Volatile private var pictureLayout: FrameLayout? = null
-
     override fun updateVideoSize() {
-        val layout = pictureLayout ?: return
-        val (num, den) = binding.videoSampleAspectRatio() ?: (0 to 0)
-        _videoSize.value = displaySize(layout.width, layout.height, num, den)
+        binding.videoDisplaySize()?.let { _videoSize.value = it }
     }
 
     override val native: NativePlayer get() = NativePlayer.LibVlc(vlcPlayer, instance)
@@ -166,12 +155,14 @@ internal class DesktopPlayer(
     internal val gpuDecodeRequested get() = device?.let { it.name != "none" } ?: false
 
     override fun beforeOpen(source: MediaSource.Url) {
-        device = decoderDevice(source, decoding)
         gain.set(0)
     }
 
     override fun DesktopVlcBinding.startTitle(source: MediaSource.Url) {
-        start(vlcMrl(source.url), vlcMediaOptions(source, config), device ?: decoderDevice(source, decoding))
+        val device = decoderDevice(decoding, video?.let { VideoGl.renderNode() })
+        this@DesktopPlayer.device = device
+        start(vlcMrl(source.url), vlcMediaOptions(source, config), device)
+        video?.reportedSize?.let { (width, height) -> fillOutput(width, height) }
         // New media may reset audio state; a muted preload must not leak.
         if (_isMuted.value) setMute(true)
     }
@@ -222,17 +213,6 @@ internal class DesktopPlayer(
         if (isPreloading.value == preloading) return
         isPreloading.value = preloading
         if (preloading) gain.set(0) else gain.rampTo(FADE_IN_MS, ::userVolume)
-    }
-
-    override fun selectSubtitleTrack(track: TrackInfo?) {
-        super.selectSubtitleTrack(track)
-        val source = loadedSource ?: return
-        val ordinal = _subtitleTracks.value.indexOf(track)
-        // VLC can only draw subtitles into a picture the CPU decoded — reopen there.
-        if (track != null && gpuDecodeRequested && ordinal >= 0) {
-            load(source.copy(subtitleOrdinal = ordinal, subtitlesOff = false, startTimeSec = (_currentMs.value / 1000).toInt()))
-            _selectedSubtitleTrack.value = track
-        }
     }
 
     override suspend fun takeScreenshot(path: String) {
