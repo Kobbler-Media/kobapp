@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Subtitles and scrub thumbnails of a download are fetched from the app's own loopback proxy. -->
+<!-- DLNA renderers speak only plain HTTP, at whatever LAN address they have, and the app's own
+     loopback proxy serves a download's subtitles and thumbnails over it too. -->
 <network-security-config>
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-    </domain-config>
+    <base-config cleartextTrafficPermitted="true" />
 </network-security-config>
