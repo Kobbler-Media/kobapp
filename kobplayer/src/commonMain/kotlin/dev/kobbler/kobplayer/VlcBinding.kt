@@ -43,7 +43,13 @@ internal fun vlcMediaOptions(source: MediaSource.Url, config: PlayerConfig): Lis
     return buildList {
         add("http-user-agent=${headers["user-agent"] ?: config.httpUserAgent}")
         add("network-caching=${source.networkCacheMs ?: config.networkCacheMs}")
-        add(vlcDemuxOption(source))
+        when (val playlist = source.discPlaylist) {
+            null -> add(vlcDemuxOption(source))
+            else -> {
+                add("no-bluray-menu")
+                add("bluray-playlist=$playlist")
+            }
+        }
         if (config.audioOnly) add("no-video")
         headers["referer"]?.let { add("http-referrer=$it") }
         source.audioLanguage?.let { add("audio-language=$it") }

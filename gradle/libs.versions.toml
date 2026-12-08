@@ -25,8 +25,8 @@ hlsjs = "1.7.4"
 # Bluetooth sink wakes from idle (first play, every unpause); 4 resyncs without a glitch.
 # Built by github.com/Kobbler-Media/kobvlc from one VLC for all three: libvlcjni's port to the
 # reworked libvlc API (MR !246) on Android, the C API itself on desktop (java.lang.foreign) and iOS.
-libvlc-android = "4.0.0-f3db8b22-kob2"
-libvlc-linux = "4.0.0-f3db8b22-kob3"
+libvlc-android = "4.0.0-f3db8b22-kob4"
+libvlc-linux = "4.0.0-f3db8b22-kob4"
 libvlc-ios = "4.0.0-f3db8b22-kob2"
 androidx-benchmark = "1.5.0"
 androidx-uiautomator = "2.4.1"

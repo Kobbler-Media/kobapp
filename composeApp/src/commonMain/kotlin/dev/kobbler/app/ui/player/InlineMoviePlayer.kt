@@ -210,7 +210,7 @@ fun InlineMoviePlayer(
         val alreadyLoaded = snapshotFlow {
             val debrid = debridFallback || (movie.filePath == null && api.canStream)
             when {
-                gps.mediaId == movie.id -> true
+                gps.mediaId == movie.id && gps.discExtra == null -> true
                 debrid && (onDisk != null || streamResult?.options?.isNotEmpty() == true) -> false
                 else -> null
             }
@@ -316,7 +316,7 @@ fun InlineMoviePlayer(
                 } else {
                     scope.launch {
                         try {
-                            if (gps.mediaId == movie.id && !fromStart) {
+                            if (gps.mediaId == movie.id && gps.discExtra == null && !fromStart) {
                                 PlaybackTrace.begin("play movie ${movie.title} (prewarmed)")
                                 gps.playUnmuted(player)
                                 gps.isFullscreen = true
@@ -369,6 +369,9 @@ fun InlineMoviePlayer(
             onStream = if (isDebrid && supportsVideoPlayback) autoPlayDebrid else null,
             onStreamPick = if (isDebrid && supportsVideoPlayback) {
                 { pickMovieStream() }
+            } else null,
+            onPlayExtra = if (player != null && supportsVideoPlayback) {
+                { extra -> scope.launch { gps.playExtra(player, api, movie, extra) } }
             } else null,
         )
       }

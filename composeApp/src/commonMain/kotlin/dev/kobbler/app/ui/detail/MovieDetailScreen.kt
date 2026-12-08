@@ -35,6 +35,10 @@ import dev.kobbler.app.data.LibraryMedia
 import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.data.Movie
+import dev.kobbler.app.data.MovieExtra
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.produceState
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.deviceRegion
 import dev.kobbler.app.platform.supportsVideoPlayback
@@ -56,8 +60,12 @@ fun MovieDetailScreen(
     onStreamPick: (() -> Unit)? = null,
     streaming: StreamingAvailability = StreamingAvailability.Hidden,
     keep: KeepAction? = null,
+    onPlayExtra: ((MovieExtra) -> Unit)? = null,
 ) {
     val accent = KobappTheme.colors.accMovies
+    val extras by produceState(emptyList<MovieExtra>(), movie.id, movie.filePath) {
+        if (onPlayExtra != null && movie.filePath != null) value = runCatching { api.getMovieExtras(movie.id) }.getOrDefault(emptyList())
+    }
     val toast = rememberToastState()
     // The player opens on the logo; fetched only then, it was the last thing to appear.
     PrefetchToDisk(listOfNotNull(movie.logoUrl))
@@ -78,6 +86,9 @@ fun MovieDetailScreen(
         onPersonClick = onPersonClick,
         modifier = modifier,
         aside = releaseStrip.takeIf { movie.filePath == null && movie.isWanted },
+        extras = if (onPlayExtra != null && extras.isNotEmpty()) {
+            { gutter -> MovieExtrasRow(extras, accent, onPlayExtra, Modifier.fillMaxWidth().padding(horizontal = gutter)) }
+        } else null,
         actions = { wide, anchor ->
             ActionRow(
                 movie = movie, api = api, accent = accent,

@@ -33,3 +33,6 @@ expect fun videoDecoderChoices(): List<VideoDecoderChoice>
 expect fun deviceDecodesInterlaced(): Boolean
 
 expect fun deviceHdrFormats(): List<String>
+
+/** Disc images this platform's libVLC opens itself (`bluray`), played through [MediaSource.Url.discPlaylist]. */
+expect fun deviceDiscFormats(): List<String>

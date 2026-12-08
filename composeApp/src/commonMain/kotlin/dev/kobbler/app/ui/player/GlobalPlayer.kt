@@ -166,6 +166,9 @@ class GlobalPlayerState {
     // The library file behind the current session, when it is a local one. Skip
     // detection addresses its events to a file id, so a player has to know its own.
     var fileId by mutableStateOf<String?>(null)
+    // A playlist on the movie's disc other than its film. It is the same movie id, but none
+    // of the film's progress, download or resume belongs to it.
+    var discExtra by mutableStateOf<Int?>(null)
     var trackLoudness by mutableStateOf<Map<Int, Loudness>>(emptyMap())
     // Source video dimensions reported by the server. Drive aspect-ratio bucket
     // lookup before the player reports videoSize. Null until session is loaded
@@ -472,19 +475,21 @@ class GlobalPlayerState {
         destination: Destination?,
         seekToSec: Int = 0,
         session: dev.kobbler.app.data.KobblerApi.StreamSession? = null,
+        discExtra: Int? = null,
     ) {
+        val sameTitle = id == mediaId && discExtra == this.discExtra
         // Handed back, not waited on. The server kills the session's transcodes and reaps
         // them before it answers, and none of that is an input to opening the next stream
         // — awaiting it put a variable, sometimes long, stall in front of every switch.
         val oldSid = sessionId
-        keptAudio = if (id == mediaId) playingServerAudio ?: keptAudio else null
-        if (id != mediaId) viewerPause.forget()
+        keptAudio = if (sameTitle) playingServerAudio ?: keptAudio else null
+        if (!sameTitle) viewerPause.forget()
         viewerPause.follow(player, teardownScope) { mutedForPreload }
-        if (oldSid != null && id != mediaId) {
+        if (oldSid != null && !sameTitle) {
             teardownScope.launch { api.closeSession(oldSid) }
         }
 
-        if (id != mediaId) {
+        if (!sameTitle) {
             recoveryMarks.clear()
             debridPlayback = null
             // Art raised by beginPreparing belongs to this load; anything older is another title's.
@@ -517,6 +522,7 @@ class GlobalPlayerState {
         skipSegments = session?.skipSegments ?: emptyList()
         thumbnailsUrl = session?.thumbnailsUrl
         fileId = session?.fileId
+        this.discExtra = discExtra
         trackLoudness = session?.audioTracks.orEmpty().loudnessByStream()
         videoWidth = session?.videoWidth
         videoHeight = session?.videoHeight
@@ -592,6 +598,7 @@ class GlobalPlayerState {
                 live = type in LiveMediaTypes,
                 durationHintMs = session?.let { durationHintMs(it, timeline) },
                 reopenAt = session?.let { transcodeReopen(api, it, timeline) },
+                discPlaylist = session?.discPlaylist,
             ),
         )
         // Pause immediately — prefetch only, don't start playback.
@@ -709,6 +716,7 @@ class GlobalPlayerState {
         skipSegments = emptyList()
         thumbnailsUrl = null
         fileId = null
+        discExtra = null
         trackLoudness = emptyMap()
         videoWidth = null
         videoHeight = null

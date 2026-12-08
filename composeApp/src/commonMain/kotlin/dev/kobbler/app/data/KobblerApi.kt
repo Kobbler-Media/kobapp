@@ -4,6 +4,7 @@ import dev.kobbler.app.platform.browserCapabilities
 import dev.kobbler.app.platform.connectRoundTripMs
 import dev.kobbler.kobplayer.Loudness
 import dev.kobbler.kobplayer.deviceDecodesInterlaced
+import dev.kobbler.kobplayer.deviceDiscFormats
 import dev.kobbler.kobplayer.deviceHdrFormats
 import dev.kobbler.app.platform.AppVersion
 import dev.kobbler.app.platform.clientKind
@@ -388,6 +389,8 @@ data class CreateSessionRequest(
      * the length of the title.
      */
     @SerialName("start_time") val startTime: Int? = null,
+    /** A title on the movie's disc other than its film, from its extras. */
+    @SerialName("disc_playlist") val discPlaylist: Int? = null,
     /** `progressive` asks for a transcode as one MPEG-TS response too, for a renderer that plays no HLS. */
     val delivery: String? = null,
 )
@@ -407,6 +410,7 @@ data class ClientCapabilities(
     @SerialName("max_height") val maxHeight: Int? = null,
     @SerialName("hdr_formats") val hdrFormats: List<String>? = null,
     @SerialName("max_h264_level") val maxH264Level: Int? = null,
+    @SerialName("disc_formats") val discFormats: List<String> = emptyList(),
 )
 
 @Serializable
@@ -437,7 +441,12 @@ data class SessionResponse(
     @SerialName("video_width") val videoWidth: Int? = null,
     @SerialName("video_height") val videoHeight: Int? = null,
     val picture: PictureArea? = null,
+    /** Set when the player is handed a Blu-ray image to open itself, rather than a stream cut from it. */
+    val disc: DiscPlaybackDto? = null,
 )
+
+@Serializable
+data class DiscPlaybackDto(val format: String, val playlist: Int)
 
 /**
  * Where the server rebased this session's timeline to, if it did.
@@ -2139,6 +2148,7 @@ class KobblerApi(
     private val originProfiles: OriginProfiles = OriginProfiles.Persistent,
     private val decodesInterlaced: () -> Boolean = ::deviceDecodesInterlaced,
     private val hdrFormats: () -> List<String> = ::deviceHdrFormats,
+    private val discFormats: () -> List<String> = ::deviceDiscFormats,
     internal val offline: OfflineHooks? = null,
 ) {
     /** True if kobload/debrid streaming is configured on the server. Set during initial load. */
@@ -3606,7 +3616,11 @@ class KobblerApi(
     }.toString()
 
     internal fun capabilities() =
-        browserCapabilities() ?: VLC_CAPABILITIES.copy(supportsInterlaced = decodesInterlaced(), hdrFormats = hdrFormats())
+        browserCapabilities() ?: VLC_CAPABILITIES.copy(
+            supportsInterlaced = decodesInterlaced(),
+            hdrFormats = hdrFormats(),
+            discFormats = discFormats(),
+        )
 
     private fun capabilitiesJson() = json.encodeToJsonElement(ClientCapabilities.serializer(), capabilities())
 
@@ -4538,6 +4552,8 @@ class KobblerApi(
         val durationSeconds: Double = 0.0,
         /** The transcode as one MPEG-TS stream, when it was asked for. */
         val progressiveUrl: String? = null,
+        /** The disc playlist to open when [url] is a whole Blu-ray image. */
+        val discPlaylist: Int? = null,
     )
 
     /**
@@ -4553,9 +4569,14 @@ class KobblerApi(
         startTimeSec: Int? = null,
         audioTitle: String? = null,
         heard: AudioTrackDto? = null,
+        discPlaylist: Int? = null,
     ): StreamSession? =
-        offline?.playbackSession("movie", movieId) { createDownloadSession("movie", movieId) }
-            ?: createDirectSession("movie", movieId, startTimeSec, audioTitle, heard)
+        // A download keeps only the film, so an extra always comes from the server.
+        offline?.takeIf { discPlaylist == null }?.playbackSession("movie", movieId) { createDownloadSession("movie", movieId) }
+            ?: createDirectSession("movie", movieId, startTimeSec, audioTitle, heard, discPlaylist = discPlaylist)
+
+    suspend fun getMovieExtras(movieId: String): List<MovieExtra> =
+        decode(get("/api/v1/admin/movies/$movieId/extras"))
 
     /** Get a streaming session for an episode. See [getMovieStreamSession]. */
     suspend fun getEpisodeStreamSession(
@@ -4576,7 +4597,8 @@ class KobblerApi(
         val reqBody = json.encodeToString(CreateSessionRequest.serializer(), CreateSessionRequest(
             mediaType = mediaType,
             mediaId = mediaId,
-            capabilities = capabilities(),
+            // A disc's original is the whole image; what a download keeps is its film.
+            capabilities = capabilities().copy(discFormats = emptyList()),
             preferredAudioLanguage = prefs.audioLanguage,
             preferredSubtitleLanguage = prefs.subtitleLanguage,
             subtitlesEnabled = prefs.subtitlesEnabled,
@@ -4710,6 +4732,7 @@ class KobblerApi(
         heard: AudioTrackDto? = null,
         capabilities: ClientCapabilities = capabilities(),
         delivery: String? = null,
+        discPlaylist: Int? = null,
     ): StreamSession? {
         val qualityPref = UserSettings.getString(KEY_STREAMING_QUALITY) ?: "auto"
         val forceTranscode = qualityPref != "auto"
@@ -4731,6 +4754,7 @@ class KobblerApi(
             preferredSubtitleLanguage = prefs.subtitleLanguage,
             subtitlesEnabled = prefs.subtitlesEnabled,
             startTime = startTimeSec,
+            discPlaylist = discPlaylist,
             delivery = delivery,
         ))
         // 404 is "this media has no file we can play", which is the caller's cue to go
@@ -4808,6 +4832,7 @@ class KobblerApi(
             method = method,
             durationSeconds = durationSeconds,
             progressiveUrl = progressiveUrl?.let { resolveUrl(apiUrl, it) },
+            discPlaylist = disc?.playlist,
         )
     }
 

@@ -94,6 +94,8 @@ sealed class MediaSource {
          * seek there on its own calls it; VLC waits out the segments instead.
          */
         val reopenAt: (suspend (playerMs: Long) -> Reopened?)? = null,
+        /** [url] is a whole Blu-ray image, played from the title holding this playlist (its `.mpls` number). */
+        val discPlaylist: Int? = null,
     ) : MediaSource()
 }
 

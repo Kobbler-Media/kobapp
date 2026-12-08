@@ -58,6 +58,7 @@ internal fun MovieDetailLayout(
     modifier: Modifier = Modifier,
     topBarStatus: @Composable () -> Unit = {},
     aside: (@Composable () -> Unit)? = null,
+    extras: (@Composable (gutter: Dp) -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val colors = KobappTheme.colors
@@ -163,6 +164,11 @@ internal fun MovieDetailLayout(
                     gutter = gutter,
                     onPersonClick = onPersonClick,
                 )
+            }
+
+            if (extras != null) {
+                Spacer(Modifier.height(if (isPhone) 24.dp else 48.dp))
+                extras(gutter)
             }
 
             Spacer(Modifier.height(64.dp))

@@ -481,7 +481,7 @@ private suspend fun GlobalPlayerState.reopenVod(
     // from zero has nothing to seek into.
     val rebaseTo = resumeRequestSeconds(resumeSec)
     val session = when (type) {
-        "movie" -> api.getMovieStreamSession(id, rebaseTo, rememberedAudioTitle(playbackTitleKey), heardAudio(id))
+        "movie" -> api.getMovieStreamSession(id, rebaseTo, rememberedAudioTitle(playbackTitleKey), heardAudio(id), discExtra)
         else -> api.getEpisodeStreamSession(id, rebaseTo, rememberedAudioTitle(playbackTitleKey), heardAudio(id))
     } ?: return false
     if (mediaId != id) {
@@ -508,6 +508,7 @@ internal suspend fun GlobalPlayerState.loadInPlace(
     destination = detailDestination,
     seekToSec = resumeSeekSeconds(resumeSec, session.serverStartSeconds),
     session = session,
+    discExtra = discExtra,
 )
 
 /**

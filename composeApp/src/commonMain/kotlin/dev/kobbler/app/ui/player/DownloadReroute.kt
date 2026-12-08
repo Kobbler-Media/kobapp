@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 internal fun RouteDownloadsThroughProxy(gps: GlobalPlayerState, player: Player, api: KobblerApi) {
     val engine = Offline.engine ?: return
     LaunchedEffect(gps, player, api) {
-        combine(engine.store.index, snapshotFlow { Triple(gps.mediaType, gps.mediaId, gps.lastStreamUrl) }) { index, (type, id, url) ->
+        combine(engine.store.index, snapshotFlow { Triple(gps.mediaType, gps.mediaId.takeIf { gps.discExtra == null }, gps.lastStreamUrl) }) { index, (type, id, url) ->
             val kind = when (type) {
                 "movie" -> OfflineKind.Movie
                 "episode" -> OfflineKind.Episode
