@@ -34,8 +34,8 @@ import kotlin.time.TimeSource
  */
 internal const val DIRECT_START_BUDGET_MS = 6_000L
 
-// A whole Blu-ray image is opened by range reads of its file system, index and every
-// playlist before the first frame: 7s on the LAN through the proxy.
+// A Blu-ray image takes about 30 small range reads (file system, index, the playlist and
+// its clip info) before the first frame, each a round trip, which is slow off the LAN.
 internal const val DISC_START_BUDGET_MS = 15_000L
 internal const val TRANSCODE_START_BUDGET_MS = 12_000L
 internal const val LIVE_START_BUDGET_MS = 15_000L
