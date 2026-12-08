@@ -33,6 +33,10 @@ import kotlin.time.TimeSource
  * failure it already knows about never waits for one of them.
  */
 internal const val DIRECT_START_BUDGET_MS = 6_000L
+
+// A whole Blu-ray image is opened by range reads of its file system, index and every
+// playlist before the first frame: 7s on the LAN through the proxy.
+internal const val DISC_START_BUDGET_MS = 15_000L
 internal const val TRANSCODE_START_BUDGET_MS = 12_000L
 internal const val LIVE_START_BUDGET_MS = 15_000L
 
@@ -59,6 +63,7 @@ private const val SLOW_PROBE_INTERVAL_MS = 1_500L
 
 internal fun GlobalPlayerState.startBudgetMs(method: String?): Long = when {
     isLive -> LIVE_START_BUDGET_MS
+    streamSession?.discPlaylist != null -> DISC_START_BUDGET_MS
     method == "direct_play" -> DIRECT_START_BUDGET_MS
     else -> TRANSCODE_START_BUDGET_MS
 }

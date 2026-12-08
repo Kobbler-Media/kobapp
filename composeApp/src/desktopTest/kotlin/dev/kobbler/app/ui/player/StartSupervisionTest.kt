@@ -55,6 +55,16 @@ class StartSupervisionTest {
         )
     }
 
+    /** libbluray reads the disc's file system, index and every playlist before the first frame. */
+    @Test
+    fun `a disc image gets longer than a file to open`() {
+        val gps = GlobalPlayerState().apply {
+            streamSession = dev.kobbler.app.data.KobblerApi.StreamSession(url = "u", sessionId = "s", discPlaylist = 800)
+        }
+        assertEquals(DISC_START_BUDGET_MS, gps.startBudgetMs("direct_play"))
+        assertTrue(DISC_START_BUDGET_MS > DIRECT_START_BUDGET_MS)
+    }
+
     /** The server already knows. Asking is one request; timing out is the whole budget. */
     @Test
     fun `a session the server has failed is called immediately`() = runTest {
