@@ -74,7 +74,7 @@ class FocusScope {
         if (parent.isEmpty()) return
         val siblings = firstSeen.filter { it.substringBeforeLast('.', "") == parent }
         val at = siblings.indexOf(key)
-        vanished.value = listOf(key) + siblings.drop(at + 1) + siblings.take(at).reversed()
+        vanished.value = if (at < 0) listOf(key) + siblings else listOf(key) + siblings.drop(at + 1) + siblings.take(at).reversed()
     }
 
     internal suspend fun handOffVanished() {

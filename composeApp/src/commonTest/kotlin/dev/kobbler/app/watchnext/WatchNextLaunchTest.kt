@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class WatchNextLaunchTest {
-    private val launch = WatchNextLaunch("p1", "/tv/episodes/e1", "Grey's Anatomy", "S23E02 - Slippin' & Slidin")
+    private val launch = WatchNextLaunch("p1", "/tv/episodes/e1", "Grey's Anatomy", "S23E02 - Slippin' & Slidin", "https://kob.example/api/v1/admin/tv/shows/s1/logo?v=2&w=640")
 
     @Test
     fun deepLinkRoundTripsThroughItsUri() {
@@ -32,6 +32,8 @@ class WatchNextLaunchTest {
         assertEquals("/tv/episodes/e1", item.link)
         assertEquals(MediaType.TvShow, item.mediaType)
         assertEquals("Grey's Anatomy", item.title)
+        assertEquals("https://kob.example/api/v1/admin/tv/shows/s1/logo?v=2&w=640", item.logoUrl)
+        assertNull(launch.copy(logoUrl = null).toContinueItem().logoUrl)
         assertEquals(MediaType.Movie, launch.copy(link = "/movies/m1").toContinueItem().mediaType)
         assertEquals(MediaType.SportsEvent, launch.copy(link = "/sports/events/x").toContinueItem().mediaType)
     }

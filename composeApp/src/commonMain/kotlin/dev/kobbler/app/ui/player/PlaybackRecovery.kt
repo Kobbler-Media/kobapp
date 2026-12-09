@@ -218,6 +218,9 @@ val GlobalPlayerState.canRecoverSession: Boolean
         else -> !isLive && mediaType in RecoverableMediaTypes
     }
 
+// PLAYING comes before the decoder's first picture; a start that never shows one is the stall watch's business.
+private const val TRACE_PICTURE_WAIT_MS = 15_000L
+
 /**
  * One collector for everything that says playback is not happening.
  *
@@ -233,7 +236,10 @@ suspend fun GlobalPlayerState.watchPlayback(player: Player, api: KobblerApi) = c
         startRequests.collect {
             when (val outcome = superviseStart(player, api)) {
                 StartOutcome.Playing -> {
-                    PlaybackTrace.end()
+                    launch {
+                        withTimeoutOrNull(TRACE_PICTURE_WAIT_MS) { player.pictureShown.first { it } }
+                        PlaybackTrace.end()
+                    }
                     debridPlayback?.onPlaying(sessionId)
                 }
                 StartOutcome.Abandoned -> {}

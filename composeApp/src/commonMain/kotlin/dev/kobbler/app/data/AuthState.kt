@@ -26,6 +26,7 @@ import dev.kobbler.app.platform.clientKind
 import dev.kobbler.app.platform.deviceLabel
 import dev.kobbler.app.platform.hostedServer
 import dev.kobbler.app.platform.ioDispatcher
+import dev.kobbler.app.watchnext.HomeWatchNext
 
 private const val LEGACY_KEY_API_URL = "kobbler_api_url"
 private const val LEGACY_KEY_TOKEN = "kobbler_token"
@@ -128,6 +129,7 @@ class AuthState(
     private val formFactor: FormFactor = FormFactor.Phone,
     private val store: KeyValueStore = PlatformKeyValueStore,
     private val hosted: HostedServer? = hostedServer(),
+    private val launchProfileId: () -> String? = { HomeWatchNext.launches.value?.profileId },
 ) {
     var screen by mutableStateOf(AuthScreen.Loading)
         private set
@@ -199,6 +201,11 @@ class AuthState(
     private var hostedAdopted = false
 
     private fun decideInitialScreen() {
+        // A launcher link names its profile: start there rather than flash the picker or another profile's home.
+        profiles.firstOrNull { it.id == launchProfileId() && !it.hasPin && !it.needsRelink }?.let {
+            confirmProfile(it.id)
+            return
+        }
         screen = when {
             hostedAdopted && currentProfile?.hasPin != true -> AuthScreen.LoggedIn
             profiles.isEmpty() -> AuthScreen.Login

@@ -73,6 +73,6 @@ private fun InProgressItem.toSpec(profileId: String, apiUrl: String): WatchNextP
         durationMs = durationMs,
         positionMs = positionMs,
         lastEngagementMs = updatedAt?.let { runCatching { Instant.parse(it).toEpochMilliseconds() }.getOrNull() } ?: 0L,
-        launch = WatchNextLaunch(profileId, link, title, subtitle),
+        launch = WatchNextLaunch(profileId, link, title, subtitle, resolveUrlOrNull(apiUrl, logoUrl)),
     )
 }

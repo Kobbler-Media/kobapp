@@ -117,6 +117,16 @@ data class Season(
     val id: String? = null,
 )
 
+/**
+ * The show as a link to one of its episodes opens it: that episode is the one to play and the
+ * season to show, wherever the show itself would be continued from.
+ */
+fun TvShow.continuingFrom(episodeId: String?): TvShow {
+    if (episodeId == null || continueEpisode?.episodeId == episodeId) return this
+    val (si, ei) = seasons.indexOfEpisode(episodeId) ?: return this
+    return copy(continueEpisode = ContinueEpisode(si, ei, episodeId))
+}
+
 fun List<Season>.indexOfEpisode(episodeId: String): Pair<Int, Int>? {
     forEachIndexed { sIdx, season ->
         val eIdx = season.episodes.indexOfFirst { it.id == episodeId }

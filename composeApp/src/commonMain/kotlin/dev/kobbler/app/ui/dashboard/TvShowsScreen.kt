@@ -437,10 +437,7 @@ fun TvShowsScreen(
                         scope.launch {
                             try {
                                 val firstByLetter = if (sportsOnly) api.getSportsFirstByLetter(letter) else api.getTvFirstByLetter(letter, genre, showStatus)
-                                // around_before=0 makes the server drop the cursor and
-                                // return page one (kobbler movies.rs/tv.rs `else` branch),
-                                // so ask for one leading item and scroll past it.
-                                val result = fetch(around = firstByLetter.id, aroundBefore = 1)
+                                val result = fetch(around = firstByLetter.id, aroundBefore = LetterJumpLead)
                                 val items = api.showListToModels(result.items)
                                 shows.clear()
                                 shows.addAll(items)

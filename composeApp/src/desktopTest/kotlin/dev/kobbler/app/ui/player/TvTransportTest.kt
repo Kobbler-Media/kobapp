@@ -267,6 +267,10 @@ class TvTransportTest {
         val player = FakePlayer()
         player.play()
         showPlayingMovie(player)
+        // Left on, every idle wait advances the clock for as long as the machine takes to
+        // settle, which under load ran out the five seconds before the first check.
+        mainClock.autoAdvance = false
+        onNode(isFocused()).performKeyInput { pressKey(Key.DirectionUp) }
 
         mainClock.advanceTimeBy(4_000)
         waitForIdle()

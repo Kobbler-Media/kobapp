@@ -403,10 +403,7 @@ private fun AllBooksGrid(
                         scope.launch {
                             try {
                                 val firstByLetter = api.getBookFirstByLetter(letter, format)
-                                // around_before=0 makes the server drop the cursor and
-                                // return page one (kobbler movies.rs/tv.rs `else` branch),
-                                // so ask for one leading item and scroll past it.
-                                val result = api.getBooks(around = firstByLetter.id, aroundBefore = 1, format = format)
+                                val result = api.getBooks(around = firstByLetter.id, aroundBefore = LetterJumpLead, format = format)
                                 val newBooks = api.bookListToModels(result.items)
                                 books.clear()
                                 books.addAll(newBooks)

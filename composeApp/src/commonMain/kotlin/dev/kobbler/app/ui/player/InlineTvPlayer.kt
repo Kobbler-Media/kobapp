@@ -44,13 +44,14 @@ fun InlineTvPlayer(
     onPersonClick: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
-    var prefetchedSessionId by remember { mutableStateOf<String?>(null) }
+    // Cleared once the player has it: the player closes the session it plays on the way out.
+    var warmSession by remember { mutableStateOf<KobblerApi.StreamSession?>(null) }
     var prefetchedEpisodeId by remember { mutableStateOf<String?>(null) }
 
     // The prewarmed session is a real one on the server, held for a press that may be a
     // long time coming. Asking is the touch that keeps it, and how we learn it has gone.
-    KeepSessionWarm(api, prefetchedSessionId.takeIf { gps.mediaId == null }) {
-        prefetchedSessionId = null
+    KeepSessionWarm(api, warmSession?.sessionId.takeIf { gps.mediaId == null }) {
+        warmSession = null
         prefetchedEpisodeId = null
     }
 
@@ -158,12 +159,13 @@ fun InlineTvPlayer(
             val session = start?.session
             if (start != null && session != null) {
                 prefetchedEpisodeId = episodeId
-                prefetchedSessionId = session.sessionId
+                warmSession = session
                 val (seasonObj, episode) = findEpisode(show, episodeId)
                 // Only when the player is on its way to the screen — see the same guard in
                 // InlineMoviePlayer. Opening the stream picks the decoder, and it needs a
                 // surface to pick a hardware one.
                 if (!autoPlay) return@LaunchedEffect
+                warmSession = null
                 gps.isFullscreen = true
                 gps.loadEpisode(
                     player = player, api = api, show = show,
@@ -233,7 +235,7 @@ fun InlineTvPlayer(
             if (weOwnPlayer && !gps.isFullscreen && !gps.isMiniPlayer) {
                 player?.let { gps.stop(it, api, gps.teardownScope) }
             } else if (!weOwnPlayer) {
-                prefetchedSessionId?.let { sid -> gps.teardownScope.launch { api.closeSession(sid) } }
+                warmSession?.let { gps.teardownScope.launch { api.closeSession(it.sessionId) } }
             }
         }
     }
@@ -373,10 +375,16 @@ fun InlineTvPlayer(
                         } else {
                             PlaybackTrace.begin("play episode $episodeId (cold)")
                             gps.isFullscreen = true
-                            val oldSid = if (gps.mediaId != null) gps.sessionId else prefetchedSessionId
-                            if (oldSid != null) gps.teardownScope.launch { api.closeSession(oldSid) }
+                            val warm = warmSession.takeIf { gps.mediaId == null && prefetchedEpisodeId == episodeId }
+                            val spent = listOfNotNull(gps.sessionId.takeIf { gps.mediaId != null }, warmSession?.sessionId)
+                            warmSession = null
 
-                            val start = startPlayback(api, "episode", episodeId, fromStart = fromStart, audioTitle = rememberedAudioTitle("episode", episodeId, show.id))
+                            val start = startPlayback(
+                                api, "episode", episodeId, fromStart = fromStart,
+                                audioTitle = rememberedAudioTitle("episode", episodeId, show.id),
+                                warm = warm,
+                            )
+                            spent.filter { it != start?.session?.sessionId }.forEach { sid -> gps.teardownScope.launch { api.closeSession(sid) } }
                             if (start != null) {
                                 gps.loadEpisode(
                                     player = player, api = api, show = show,

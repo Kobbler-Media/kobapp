@@ -436,6 +436,11 @@ class GlobalPlayerState {
     // player has already let go of the title.
     var lastSaved: Pair<String, Int>? = null
 
+    // A load names its title before it waits for the surface. A play() in that wait would reach
+    // the player ahead of the stream it means, and VLC restarts the title it held before.
+    private var opening = false
+    private var playOnOpen = false
+
     val isActive: Boolean get() = mediaId != null || preparingFor != null
 
     /** A cast this device joined has nothing open here, and still needs its transport. */
@@ -577,33 +582,41 @@ class GlobalPlayerState {
         // without one, which on Android means software for the rest of that stream.
         // Bounded: a platform that hands the decoder its own surface reports ready at
         // once, and an audio-only source must not be held up by a window it never wants.
-        val hasOutput = withTimeoutOrNull(2_000) { player.videoOutputReady.first { it } } != null
-        // Named in the trace rather than swallowed. Giving up here is not a slow start,
-        // it is a silent drop to software decoding for the whole title — which is exactly
-        // how it went unnoticed before there was anything watching for it.
-        PlaybackTrace.mark(if (hasOutput) "surface" else "surface MISSING")
-        if (!hasOutput) noteStartEvent("no video output after 2s, opened anyway: decodes in software")
-        openStream(
-            player,
-            dev.kobbler.kobplayer.MediaSource.Url(
-                // Tokenised here rather than stored: lastStreamUrl above goes into failure
-                // reports, and a credential does not belong in one.
-                api.playerUrl(streamUrl),
-                fieldCoded = liveFieldCoded,
-                networkCacheMs = api.networkCacheMsFor(streamUrl, BufferClass.of(type)),
-                audioLanguage = intent.audioLanguage,
-                subtitleOrdinal = intent.subtitleOrdinal,
-                subtitlesOff = intent.subtitlesOff,
-                startTimeSec = seekToSec.takeIf { it > RESUME_MIN_SECONDS },
-                live = type in LiveMediaTypes,
-                durationHintMs = session?.let { durationHintMs(it, timeline) },
-                reopenAt = session?.let { transcodeReopen(api, it, timeline) },
-                discPlaylist = session?.discPlaylist,
-            ),
-        )
-        // Pause immediately — prefetch only, don't start playback.
-        // Callers must explicitly call player.play() when ready.
-        player.pause()
+        opening = true
+        try {
+            val hasOutput = withTimeoutOrNull(2_000) { player.videoOutputReady.first { it } } != null
+            // Named in the trace rather than swallowed. Giving up here is not a slow start,
+            // it is a silent drop to software decoding for the whole title — which is exactly
+            // how it went unnoticed before there was anything watching for it.
+            PlaybackTrace.mark(if (hasOutput) "surface" else "surface MISSING")
+            if (!hasOutput) noteStartEvent("no video output after 2s, opened anyway: decodes in software")
+            openStream(
+                player,
+                dev.kobbler.kobplayer.MediaSource.Url(
+                    // Tokenised here rather than stored: lastStreamUrl above goes into failure
+                    // reports, and a credential does not belong in one.
+                    api.playerUrl(streamUrl),
+                    fieldCoded = liveFieldCoded,
+                    networkCacheMs = api.networkCacheMsFor(streamUrl, BufferClass.of(type)),
+                    audioLanguage = intent.audioLanguage,
+                    subtitleOrdinal = intent.subtitleOrdinal,
+                    subtitlesOff = intent.subtitlesOff,
+                    startTimeSec = seekToSec.takeIf { it > RESUME_MIN_SECONDS },
+                    live = type in LiveMediaTypes,
+                    durationHintMs = session?.let { durationHintMs(it, timeline) },
+                    reopenAt = session?.let { transcodeReopen(api, it, timeline) },
+                    discPlaylist = session?.discPlaylist,
+                ),
+            )
+            // Pause immediately — prefetch only, don't start playback.
+            // Callers must explicitly call player.play() when ready.
+            player.pause()
+        } catch (e: CancellationException) {
+            playOnOpen = false
+            throw e
+        } finally {
+            opening = false
+        }
 
         // Idempotent: the output is attached before the stream opens, because that is the
         // only moment a hardware decoder can be chosen. This covers the platforms that
@@ -622,6 +635,10 @@ class GlobalPlayerState {
         // waiting for it cost two seconds of every start and delivered nothing.
         teardownScope.launch { reconcileTracksToServerPick(player, intent) }
         PlaybackTrace.mark("tracks")
+        if (playOnOpen) {
+            playOnOpen = false
+            playUnmuted(player)
+        }
     }
 
     internal fun openStream(player: dev.kobbler.kobplayer.Player, source: dev.kobbler.kobplayer.MediaSource) {
@@ -676,6 +693,7 @@ class GlobalPlayerState {
         // run on and report a failure over whatever screen the viewer went to.
         startSerial++
         debridPlayback?.abandon()
+        playOnOpen = false
         player.stop()
         player.setMuted(false)
         mutedForPreload = false
@@ -992,6 +1010,10 @@ class GlobalPlayerState {
 
     /** Unmute if we muted for preload, then play. */
     fun playUnmuted(player: dev.kobbler.kobplayer.Player) {
+        if (opening) {
+            playOnOpen = true
+            return
+        }
         if (viewerPause.holds() || castSession != null && mediaType in CastableTypes) {
             endPreload(player)
             return

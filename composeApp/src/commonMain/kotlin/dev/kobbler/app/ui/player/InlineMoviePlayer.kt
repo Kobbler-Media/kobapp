@@ -327,19 +327,20 @@ fun InlineMoviePlayer(
                                 // owns the video surface, and the surface is what decides
                                 // whether the decoder can be a hardware one.
                                 gps.isFullscreen = true
-                                // The player closes its session on the way out, so the one
-                                // prewarmed when this screen opened is dead by the second
-                                // play — VLC gets a 404 and reports it as a playback error.
-                                // Reaching here means the player is not holding this title,
-                                // so the prewarm is spent either way; mint a live one.
+                                // The warm session is live only while the player holds nothing:
+                                // the player closes the session it plays on the way out, and the
+                                // page mints the next warm one once it has.
                                 // Restarting a title the player already holds: load() keeps the
                                 // session of a same-id reload, so it is ours to hand back.
                                 val held = gps.sessionId.takeIf { gps.mediaId == movie.id }
-                                setOfNotNull(prefetchedSession?.sessionId, held).forEach { spent ->
+                                val start = startPlayback(
+                                    api, "movie", movie.id, shown.resumeSeconds, fromStart,
+                                    rememberedAudioTitle("movie", movie.id, null),
+                                    warm = prefetchedSession.takeIf { gps.mediaId == null },
+                                ) ?: throw IllegalStateException("Server returned no stream URL for movie ${movie.id}")
+                                setOfNotNull(prefetchedSession?.sessionId, held).minus(start.session.sessionId).forEach { spent ->
                                     gps.teardownScope.launch { api.closeSession(spent) }
                                 }
-                                val start = startPlayback(api, "movie", movie.id, shown.resumeSeconds, fromStart, rememberedAudioTitle("movie", movie.id, null))
-                                    ?: throw IllegalStateException("Server returned no stream URL for movie ${movie.id}")
                                 prefetchedSession = start.session
                                 gps.load(
                                     player = player, api = api,
@@ -447,3 +448,4 @@ private suspend fun playDebridSession(
  */
 private suspend fun movieProgress(api: KobblerApi, movie: Movie): Int =
     api.getMovieProgress(movie.id) ?: movie.resumeSeconds ?: 0
+

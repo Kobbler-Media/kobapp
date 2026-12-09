@@ -178,6 +178,19 @@ class DesktopPlaybackTest {
         assertEquals(PlayerState.IDLE, player.state.value)
     }
 
+    // libVLC keeps the stopped title as its media, and its play() starts it again: a stray play
+    // after a stop reopened a session the app had already closed.
+    @Test
+    fun `a play after a stop starts nothing`() = withPlayer { player ->
+        player.load(MediaSource.Url(resourceUrl("red_176x100_subtitled.mkv")))
+        player.state.await("playing") { it == PlayerState.PLAYING }
+        player.stop()
+        player.play()
+        delay(1_500)
+        assertEquals(PlayerState.IDLE, player.state.value)
+        assertEquals(0L, player.currentMs.value)
+    }
+
     // An input libVLC 4 is told to pause before it can is stopped instead, and a stream over
     // HTTP only becomes pausable once it is open.
     @Test

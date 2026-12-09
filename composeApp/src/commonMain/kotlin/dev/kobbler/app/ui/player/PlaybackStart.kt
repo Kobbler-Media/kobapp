@@ -25,6 +25,8 @@ data class PlaybackStart(
  * [savedFallback] is the position already on the library object the screen was drawn
  * from — used when the server has no watch state to report, so a resume still lands.
  * [fromStart] skips the saved position entirely, rebase included.
+ * [warm] is a session the page minted ahead of the press; it is played rather than minting
+ * another unless it was rebased, which ties it to the position it was minted for.
  */
 suspend fun startPlayback(
     api: KobblerApi,
@@ -33,6 +35,7 @@ suspend fun startPlayback(
     savedFallback: Int? = null,
     fromStart: Boolean = false,
     audioTitle: String? = null,
+    warm: KobblerApi.StreamSession? = null,
 ): PlaybackStart? = coroutineScope {
     // The buffer the stream opens with is sized from this, so it is timed alongside the
     // session rather than left to whatever requests happened to come before.
@@ -47,7 +50,7 @@ suspend fun startPlayback(
     // rebase can be asked for in the same request rather than waiting on the authoritative
     // one — which is then only needed for the residual seek.
     val rebaseTo = if (fromStart) null else resumeRequestSeconds(savedFallback)
-    val session = when (type) {
+    val session = warm?.takeIf { !fromStart && it.serverStartSeconds == null } ?: when (type) {
         "movie" -> api.getMovieStreamSession(id, rebaseTo, audioTitle)
         else -> api.getEpisodeStreamSession(id, rebaseTo, audioTitle)
     }

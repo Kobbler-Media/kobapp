@@ -137,16 +137,21 @@ class BrowseGridRemoteTest {
         assertTrue(seen.all { it == null || abs(it - rowTop) < 1f }, "the row moved off $rowTop on a sideways press: $seen")
     }
 
-    private fun DesktopComposeUiTest.walkIntoBar(): String {
-        repeat(4) { press(Key.DirectionDown) }
+    private fun DesktopComposeUiTest.walkIntoBar(rowsDown: Int = 4): String {
+        repeat(rowsDown) { press(Key.DirectionDown) }
         var cell = focusedTitle()!!
         repeat(12) {
             press(Key.DirectionRight)
-            val now = focusedTitle()!!
+            val now = focusedTitle() ?: error("RIGHT from $cell left the grid for something other than the bar: ${focused()?.config}")
             if (now in letters) return cell
             cell = now
         }
         error("never reached the alphabet bar; on $cell")
+    }
+
+    @Test
+    fun `right along every row ends in the alphabet bar`() = onTvGrid {
+        walkIntoBar(rowsDown = 0)
     }
 
     @Test

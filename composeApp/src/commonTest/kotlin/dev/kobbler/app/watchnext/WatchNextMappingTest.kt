@@ -21,10 +21,11 @@ class WatchNextMappingTest {
         poster: String? = "/api/v1/admin/tv/shows/s1/poster",
         backdrop: String? = "/api/v1/admin/tv/shows/s1/backdrop",
         link: String = if (mediaType == "movie") "/movies/$id" else "/tv/episodes/$id",
+        logo: String? = null,
     ) = InProgressItem(
         mediaType = mediaType, mediaId = id, title = title, subtitle = subtitle, imageUrl = poster, link = link,
         progressPercent = percent, positionSeconds = position, durationSeconds = duration, updatedAt = updatedAt,
-        backdropUrl = backdrop,
+        backdropUrl = backdrop, logoUrl = logo,
     )
 
     private fun map(vararg items: InProgressItem) = watchNextPrograms(items.toList(), profileId = "p1", apiUrl = api)
@@ -43,6 +44,12 @@ class WatchNextMappingTest {
         assertEquals(1_320_000L, spec.durationMs)
         assertEquals(1793587718814L, spec.lastEngagementMs)
         assertEquals(WatchNextLaunch("p1", "/tv/episodes/e1", "South Park", "S01E02 - Weight Gain 4000"), spec.launch)
+    }
+
+    @Test
+    fun theLaunchCarriesTheTitlesLogoSoTheStartShowsIt() {
+        assertEquals("$api/api/v1/admin/tv/shows/s1/logo", map(item(logo = "/api/v1/admin/tv/shows/s1/logo")).single().launch.logoUrl)
+        assertNull(map(item()).single().launch.logoUrl)
     }
 
     @Test

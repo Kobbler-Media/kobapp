@@ -209,6 +209,7 @@ fun searchScopesFor(config: NavConfig): List<SearchScope> {
 class NavigationState {
     private val _stack = mutableStateListOf<Destination>(Destination.Tab.Home)
     val current: Destination get() = _stack.last()
+    val depth: Int get() = _stack.size
     val currentTab: Destination.Tab get() = _stack.filterIsInstance<Destination.Tab>().lastOrNull() ?: Destination.Tab.Home
 
     // Search is a page but not a Destination, so the stack alone would land BACK from a
@@ -1119,10 +1120,15 @@ private fun ScreenContent(
             }
         }
         if (isOnDetail) {
-            Box(Modifier.fillMaxSize()) {
-                FocusScopeHost(id = nav.current, restoreEnabled = contentActive && !covered) {
-                    pageFocus?.Track()
-                    DetailContent(nav, api, formFactor, player, gps, modifier)
+            // Per stack entry: a page pushed over one for the same title, as the TV launcher's
+            // Watch Next row does, would otherwise inherit its state and never act on its own
+            // autoplay intent.
+            key(nav.depth, nav.current) {
+                Box(Modifier.fillMaxSize()) {
+                    FocusScopeHost(id = nav.current, restoreEnabled = contentActive && !covered) {
+                        pageFocus?.Track()
+                        DetailContent(nav, api, formFactor, player, gps, modifier)
+                    }
                 }
             }
         }
@@ -1368,7 +1374,8 @@ private fun DetailContent(
                 },
                 onRefresh = retry,
             )
-            AsyncContent(state, skeleton = { DetailSkeleton() }, onRetry = retry, onBack = { nav.goBack() }, modifier = modifier) { s ->
+            AsyncContent(state, skeleton = { DetailSkeleton() }, onRetry = retry, onBack = { nav.goBack() }, modifier = modifier) { fetched ->
+                val s = remember(fetched, dest) { fetched.continuingFrom(dest.showId.takeIf { dest.isEpisodeId }) }
                 InlineTvPlayer(
                     show = s,
                     api = api,

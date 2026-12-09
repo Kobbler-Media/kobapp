@@ -379,10 +379,7 @@ fun MoviesScreen(
                         scope.launch {
                             try {
                                 val firstByLetter = api.getMovieFirstByLetter(letter, genre)
-                                // around_before=0 makes the server drop the cursor and
-                                // return page one (kobbler movies.rs/tv.rs `else` branch),
-                                // so ask for one leading item and scroll past it.
-                                val result = fetch(around = firstByLetter.id, aroundBefore = 1)
+                                val result = fetch(around = firstByLetter.id, aroundBefore = LetterJumpLead)
                                 val items = api.movieListToModels(result.items)
                                 movies.clear()
                                 movies.addAll(items)

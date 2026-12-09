@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
@@ -45,6 +46,8 @@ internal class BrowseFocus {
     var letterJump by mutableStateOf<LetterJump?>(null)
     var cellId by mutableStateOf<String?>(null)
     val barExit = FocusRequester()
+    val barEntry = FocusRequester()
+    var barShown by mutableStateOf(false)
     val barExitId: String? get() = letterJump?.id ?: cellId
 
     fun onGridFocus(id: String, title: String, lazyIndex: Int, grid: LazyGridState) {
@@ -64,6 +67,15 @@ internal class BrowseFocus {
 internal class LetterJump(val lazyIndex: Int, val id: String)
 
 /**
+ * Titles fetched ahead of the first under a picked letter. With one, a letter at the end of
+ * the list came back as a window too short to scroll: it sat at the top of the page, where
+ * the grid prepends the page before and pushed the letter a screen down. A multiple of every
+ * column count, so the letter starts its row. Not zero: the server reads around_before=0 as
+ * a request for page one.
+ */
+internal const val LetterJumpLead = 24
+
+/**
  * A grid cell: reports its focus to [focus], and stands as the alphabet bar's way back
  * while it is the letter just picked or the cell the bar was entered from. Leaving
  * composition drops that claim, so the bar never aims at a requester with no node.
@@ -73,7 +85,16 @@ internal fun Modifier.browseCell(focus: BrowseFocus, id: String, title: String, 
     DisposableEffect(focus, id) { onDispose { if (focus.cellId == id) focus.cellId = null } }
     val isExit by remember(focus, id) { derivedStateOf { focus.barExitId == id } }
     return (if (isExit) focusRequester(focus.barExit) else this)
+        // The header shares the grid's top, so geometry alone takes the top row's last cell
+        // to its search button rather than the bar.
+        .focusProperties { if (focus.barShown && grid.endsRow(lazyIndex)) right = focus.barEntry }
         .onFocusChanged { if (it.isFocused) focus.onGridFocus(id, title, lazyIndex, grid) }
+}
+
+private fun LazyGridState.endsRow(lazyIndex: Int): Boolean {
+    val items = layoutInfo.visibleItemsInfo
+    val item = items.firstOrNull { it.index == lazyIndex } ?: return false
+    return items.none { it.row == item.row && it.column > item.column }
 }
 
 @Composable
@@ -104,10 +125,15 @@ internal fun BoxScope.BrowseAlphabetBar(
     focus: BrowseFocus,
     onLetterClick: (String) -> Unit,
 ) {
+    DisposableEffect(focus) {
+        focus.barShown = true
+        onDispose { focus.barShown = false }
+    }
     AlphabetBar(
         letters = letters,
         exitLeft = if (focus.barExitId != null) focus.barExit else grid,
         currentLetter = focus.letter,
+        entry = focus.barEntry,
         onLetterClick = onLetterClick,
         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
     )

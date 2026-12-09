@@ -364,6 +364,12 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     }
 
     override fun play() {
+        // libVLC keeps a stopped title as its media and play() would open it again, on a
+        // session the app has already closed.
+        if (loadedSource == null) {
+            trail.note("play with nothing loaded")
+            return
+        }
         trail.note("play")
         val asked = ++transportRequests
         scope.launch {

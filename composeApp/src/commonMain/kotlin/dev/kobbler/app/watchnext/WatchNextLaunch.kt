@@ -15,12 +15,14 @@ data class WatchNextLaunch(
     val link: String,
     val title: String,
     val subtitle: String?,
+    val logoUrl: String? = null,
 ) {
     fun toUri(host: String): String = URLBuilder("$Scheme://$host$Path").apply {
         parameters.append("profile", profileId)
         parameters.append("link", link)
         parameters.append("title", title)
         subtitle?.let { parameters.append("subtitle", it) }
+        logoUrl?.let { parameters.append("logo", it) }
     }.buildString()
 
     fun toContinueItem(): ContinueItem = ContinueItem(
@@ -36,6 +38,7 @@ data class WatchNextLaunch(
         progress = 0f,
         link = link,
         started = true,
+        logoUrl = logoUrl,
     )
 }
 
@@ -48,6 +51,7 @@ fun parseWatchNextLaunch(uri: String?): WatchNextLaunch? {
         link = params["link"] ?: return null,
         title = params["title"].orEmpty(),
         subtitle = params["subtitle"],
+        logoUrl = params["logo"],
     )
 }
 

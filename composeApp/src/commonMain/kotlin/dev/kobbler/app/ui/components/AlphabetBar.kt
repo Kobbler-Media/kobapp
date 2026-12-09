@@ -55,6 +55,7 @@ fun AlphabetBar(
     onLetterClick: (String) -> Unit,
     exitLeft: FocusRequester? = null,
     currentLetter: String? = null,
+    entry: FocusRequester = remember { FocusRequester() },
     modifier: Modifier = Modifier,
 ) {
     if (letters.isEmpty()) return
@@ -63,12 +64,12 @@ fun AlphabetBar(
     // to whichever letter happens to sit level with the grid item — the middle of the
     // alphabet, wherever you came from. Entering as a group instead lets us put focus on
     // the letter the list is already showing.
-    val entry = remember { FocusRequester() }
     val entryLetter = currentLetter?.takeIf { it in letters }
+    val enterAt = entryLetter ?: letters.first()
     Column(
         modifier = modifier
             .focusKeyGroup("alphabet")
-            .focusProperties { onEnter = { if (entryLetter != null) entry.requestFocus() } }
+            .focusProperties { onEnter = { entry.requestFocus() } }
             .focusGroup()
             .width(AlphabetBarWidth)
             .clip(RoundedCornerShape(topStart = 10.dp, bottomStart = 10.dp))
@@ -85,7 +86,7 @@ fun AlphabetBar(
                     .weight(1f, fill = false)
                     .defaultMinSize(minHeight = 22.dp)
                     .focusKey("letter.$letter", entryEligible = false)
-                    .then(if (isCurrent) Modifier.focusRequester(entry) else Modifier)
+                    .then(if (letter == enterAt) Modifier.focusRequester(entry) else Modifier)
                     // The root key handler is a preview handler: it runs moveFocus(Left)
                     // before this node sees the key, and falls back to the sidebar when
                     // that returns false. Only an explicit target makes moveFocus succeed.
