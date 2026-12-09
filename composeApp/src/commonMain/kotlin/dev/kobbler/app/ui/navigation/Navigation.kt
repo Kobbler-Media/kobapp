@@ -1045,6 +1045,7 @@ private fun navigateContinueItem(
             newTitle = item.title,
             newSubtitle = item.subtitle,
             newPosterUrl = item.imageUrl,
+            newLogoUrl = item.logoUrl,
             stream = false,
         )
     }

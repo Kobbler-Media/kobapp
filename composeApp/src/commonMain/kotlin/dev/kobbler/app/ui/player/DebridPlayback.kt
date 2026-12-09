@@ -50,6 +50,7 @@ internal class DebridPlayback(
     private val want: WantAction?,
     private val title: String,
     private val posterUrl: String?,
+    private val logoUrl: String?,
     private val context: List<String>,
     private var claim: (suspend () -> InstantStart?)? = null,
     private var local: (suspend () -> StreamOption?)? = null,
@@ -337,6 +338,7 @@ internal class DebridPlayback(
                             newTitle = title,
                             newSubtitle = null,
                             newPosterUrl = posterUrl,
+                            newLogoUrl = logoUrl,
                             onCancel = {
                                 retry?.cancel()
                                 gps.cancelPreparing()

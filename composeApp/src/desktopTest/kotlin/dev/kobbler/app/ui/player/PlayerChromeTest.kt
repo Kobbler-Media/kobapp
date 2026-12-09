@@ -35,6 +35,7 @@ class PlayerChromeTest {
                     PlayerOverlay(
                         title = "Film",
                         isPlaying = false,
+                        pictureShown = false,
                         position = MutableStateFlow(0L),
                         durationMs = 60_000L,
                         onPlayPause = { rig.playPauses++ },

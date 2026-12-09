@@ -282,6 +282,7 @@ fun InlineMoviePlayer(
                 newTitle = movie.title,
                 newSubtitle = movie.year.takeIf { it > 0 }?.toString(),
                 newPosterUrl = movie.posterUrl,
+                newLogoUrl = movie.logoUrl,
                 onCancel = {
                     resolving?.cancel()
                     gps.cancelPreparing()
@@ -407,6 +408,7 @@ private suspend fun tryPlayWithFallback(
         want = movie.takeIf { it.canBeWanted(api.canWant) }?.let { WantAction { api.wantMovieById(it.id) } },
         title = movie.title,
         posterUrl = movie.posterUrl,
+        logoUrl = movie.logoUrl,
         context = listOf("Movie: ${movie.title}", "ID: ${movie.id}"),
         claim = claim,
         local = local,

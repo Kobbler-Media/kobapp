@@ -156,6 +156,7 @@ data class InProgressItem(
     @SerialName("duration_seconds") val durationSeconds: Double? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
 )
 
 @Serializable
@@ -2111,6 +2112,7 @@ private fun InProgressItem.toContinueItem(base: String): ContinueItem = Continue
     subtitle = subtitle,
     imageUrl = resolveUrl(base, imageUrl),
     backdropUrl = resolveUrlOrNull(base, backdropUrl),
+    logoUrl = resolveUrlOrNull(base, logoUrl),
     progress = (progressPercent?.div(100.0))?.toFloat() ?: 0f,
     link = link,
     started = (positionSeconds ?: 0) > 0 || (progressPercent ?: 0.0) > 0.0,
@@ -4087,6 +4089,7 @@ class KobblerApi(
                 description = str("description"),
                 posterUrl = resolveUrl(apiUrl, str("poster_url") ?: str("cover_url")),
                 backdropUrl = resolveUrlOrNull(apiUrl, str("backdrop_url")),
+                logoUrl = resolveUrlOrNull(apiUrl, str("logo_url")),
                 genres = strList("genres").ifEmpty { strList("subjects") },
                 rating = dbl("rating"),
                 cast = cast,

@@ -53,6 +53,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpOffset
@@ -209,11 +210,17 @@ fun VideoPlayerOverlay(
     modifier: Modifier = Modifier,
     isLive: Boolean = false,
     /**
-     * The stream is still opening. Suppresses every control — they are drawn from a
-     * position and a duration that do not exist yet — and pulses the title's artwork
-     * in their place.
+     * The stream is still opening. Suppresses every control: they are drawn from a
+     * position and a duration that do not exist yet.
      */
     loading: Boolean = false,
+    /**
+     * A picture of this title has been on screen. Until then its logo breathes over the
+     * surface; a player that only says it is playing may be seconds from its first frame.
+     */
+    pictureShown: Boolean,
+    /** What the start is doing, under the logo. */
+    startNote: String? = null,
     thumbnailPreview: (@Composable (seekFraction: Float) -> Unit)? = null,
     /** The frame nearest a chapter's start, for the TV chapter row. */
     chapterThumbnail: (@Composable (startMs: Long) -> Unit)? = null,
@@ -963,21 +970,11 @@ fun VideoPlayerOverlay(
             }
         }
 
-        // Branding overlay — fades out once playback has begun
-        //
-        // "Has begun", not "is playing": this instance is composed fresh whenever the
-        // player comes back from the background or out of PiP, and a paused title has
-        // never reported playing to it. Keyed on isPlaying alone, the logo was redrawn
-        // over the transport of something twenty minutes in, and the only way out was to
-        // press the play button underneath it. A playhead that has moved is the durable
-        // fact, so it seeds the state; the flag then latches on the live signal.
-        var hasStartedPlaying by remember { mutableStateOf(playbackHasBegun(isPlaying, position.value)) }
-        if (isPlaying) hasStartedPlaying = true
         BrandingOverlay(
-            visible = !hasStartedPlaying,
-            breathing = loading && !hasStartedPlaying,
+            visible = !pictureShown,
             logoUrl = logoUrl,
             title = title,
+            note = startNote,
             colors = colors,
         )
 
@@ -995,15 +992,6 @@ fun VideoPlayerOverlay(
         }
     }
 }
-
-/**
- * Has this title played at all yet?
- *
- * The playhead is the part that survives the player being torn down and rebuilt, which is
- * what a background/foreground round trip does to it.
- */
-internal fun playbackHasBegun(isPlaying: Boolean, positionMs: Long): Boolean =
-    isPlaying || positionMs > 0
 
 /**
  * A slow breath for the title artwork while a stream opens.
@@ -1027,59 +1015,95 @@ private fun brandingBreath(active: Boolean): State<Float> {
     )
 }
 
-// Every animated value here is read in the draw phase: the breath runs at display rate for
-// the whole time a stream opens, and a read in composition re-ran the overlay each frame.
 @Composable
 private fun BrandingOverlay(
     visible: Boolean,
-    breathing: Boolean,
     logoUrl: String?,
     title: String,
+    note: String?,
     colors: PlayerColors,
 ) {
     val brandingAlpha = animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
         animationSpec = tween(durationMillis = 800),
     )
-    val breath = brandingBreath(breathing)
     val shown by remember { derivedStateOf { brandingAlpha.value > 0f } }
     if (!shown) return
     Box(
         modifier = Modifier.fillMaxSize()
             .drawBehind { drawRect(Color.Black.copy(alpha = 0.6f * brandingAlpha.value)) }
-            .graphicsLayer { alpha = brandingAlpha.value * breath.value },
+            .graphicsLayer { alpha = brandingAlpha.value },
         contentAlignment = Alignment.Center,
     ) {
-        // The title held the space while the logo loaded and faded out under it, so it
-        // flashed up on every start; it now only stands in for a logo there isn't.
-        var load by remember(logoUrl) { mutableStateOf(LogoLoad.Loading) }
-        val shows = branding(logoUrl, load)
-        if (logoUrl != null && load != LogoLoad.Failed) {
-            AsyncImage(
-                model = logoUrl, contentDescription = title,
-                contentScale = ContentScale.Fit,
-                onState = {
-                    load = when (it) {
-                        is AsyncImagePainter.State.Success -> LogoLoad.Loaded
-                        is AsyncImagePainter.State.Error -> LogoLoad.Failed
-                        else -> LogoLoad.Loading
-                    }
-                },
-                modifier = Modifier.widthIn(max = 320.dp).heightIn(max = 120.dp),
-            )
+        TitleBranding(logoUrl, title, note, breathing = visible, color = colors.primary, noteColor = colors.primaryDim)
+    }
+}
+
+/**
+ * The title's logo (its name when there is none) breathing while nothing of it is on
+ * screen yet, over a line saying what is happening.
+ */
+@Composable
+fun TitleBranding(
+    logoUrl: String?,
+    title: String,
+    note: String?,
+    modifier: Modifier = Modifier,
+    breathing: Boolean = true,
+    color: Color = Color.White,
+    noteColor: Color = Color.White.copy(alpha = 0.7f),
+) {
+    // Read in the draw phase only: the breath runs at display rate for the whole time a
+    // stream opens, and a read in composition re-ran the overlay each frame.
+    val breath = brandingBreath(breathing)
+    Column(
+        modifier.testTag(TITLE_BRANDING_TAG),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.graphicsLayer { alpha = breath.value }, contentAlignment = Alignment.Center) {
+            // The title held the space while the logo loaded and faded out under it, so it
+            // flashed up on every start; it now only stands in for a logo there isn't.
+            var load by remember(logoUrl) { mutableStateOf(LogoLoad.Loading) }
+            val shows = branding(logoUrl, load)
+            if (logoUrl != null && load != LogoLoad.Failed) {
+                AsyncImage(
+                    model = logoUrl, contentDescription = title,
+                    contentScale = ContentScale.Fit,
+                    onState = {
+                        load = when (it) {
+                            is AsyncImagePainter.State.Success -> LogoLoad.Loaded
+                            is AsyncImagePainter.State.Error -> LogoLoad.Failed
+                            else -> LogoLoad.Loading
+                        }
+                    },
+                    modifier = Modifier.widthIn(max = 320.dp).heightIn(max = 120.dp),
+                )
+            }
+            if (shows == Branding.Title) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                    ),
+                    color = color, textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 48.dp),
+                )
+            }
         }
-        if (shows == Branding.Title) {
+        if (note != null) {
+            Spacer(Modifier.height(20.dp))
             Text(
-                title,
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-                ),
-                color = colors.primary, textAlign = TextAlign.Center,
+                note,
+                style = MaterialTheme.typography.bodyMedium,
+                color = noteColor,
+                textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 48.dp),
             )
         }
     }
 }
+
+const val TITLE_BRANDING_TAG = "title-branding"
 
 internal enum class LogoLoad { Loading, Loaded, Failed }
 

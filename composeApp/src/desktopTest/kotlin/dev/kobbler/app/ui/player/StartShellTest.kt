@@ -7,6 +7,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -16,26 +19,35 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.FocusScopeStore
+import dev.kobbler.kobplayer.PlayerState
+import dev.kobbler.kobplayer.ui.TITLE_BRANDING_TAG
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
  * Between the tap and the first frame the viewer used to look at a black surface — through
  * the search, the resolve and a slow server — with nothing to say any of it was moving.
+ * The title's logo breathes there instead, with a quiet line under it saying what is
+ * happening, until a picture is up.
  */
 @OptIn(ExperimentalTestApi::class)
 class StartShellTest {
 
-    private fun shell(state: GlobalPlayerState, assertions: ComposeUiTest.() -> Unit) = runUiTest {
+    private fun shell(
+        state: GlobalPlayerState,
+        player: FakePlayer = FakePlayer(),
+        assertions: ComposeUiTest.() -> Unit,
+    ) = runUiTest {
         mainClock.autoAdvance = false
         setContent {
             Box(Modifier.size(960.dp, 540.dp)) {
                 FocusScopeHost(id = "test", store = FocusScopeStore()) {
                     KobappTheme(formFactor = FormFactor.TV) {
                         FullscreenVideoPlayer(
-                            player = FakePlayer().apply { durationMs.value = 9_444_000 },
+                            player = player.apply { durationMs.value = 9_444_000 },
                             state = state,
                             api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token"),
                             formFactor = FormFactor.TV,
@@ -86,8 +98,50 @@ class StartShellTest {
         )
     }
 
+    private fun continuingLocal() = GlobalPlayerState().apply {
+        beginPreparing(
+            id = "/movies/m1",
+            newTitle = "Arrival",
+            newSubtitle = null,
+            newPosterUrl = "http://127.0.0.1:1/poster.jpg",
+            newLogoUrl = "http://127.0.0.1:1/logo.png",
+            stream = false,
+        )
+    }
+
+    private fun underTitle(text: String) = hasText(text) and hasAnyAncestor(hasTestTag(TITLE_BRANDING_TAG))
+
+    private fun playingWithoutPicture() = FakePlayer().apply {
+        state.value = PlayerState.PLAYING
+        isPlaying.value = true
+    }
+
     @Test
-    fun `a library file loaded after a stream sheds the stream shell`() {
+    fun `the title stays up until the first picture, not just until the player says it is playing`() {
+        val player = playingWithoutPicture()
+        shell(starting(debrid = false).apply { isStarting = false }, player) {
+            onNodeWithTag(TITLE_BRANDING_TAG).assertExists()
+            player.positionReported.value = true
+            mainClock.advanceTimeBy(1_000)
+            onNodeWithTag(TITLE_BRANDING_TAG).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `a title already showing pictures is not branded again when the player comes back`() {
+        val player = FakePlayer().apply {
+            state.value = PlayerState.PAUSED
+            currentMs.value = 1_380_000
+            positionReported.value = true
+        }
+        shell(starting(debrid = false).apply { isStarting = false }, player) {
+            mainClock.advanceTimeBy(1_000)
+            onNodeWithTag(TITLE_BRANDING_TAG).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `a library file loaded after a stream sheds the stream's words`() {
         val state = finding().also { loadEpisode(it) }
         runBlocking {
             state.load(
@@ -100,47 +154,42 @@ class StartShellTest {
             )
         }
         shell(state) {
-            onNodeWithTag(START_BACKDROP_TAG).assertDoesNotExist()
+            onNodeWithTag(TITLE_BRANDING_TAG).assertExists()
             onNodeWithText("Starting…").assertDoesNotExist()
         }
     }
 
-    private fun continuingLocal() = GlobalPlayerState().apply {
-        beginPreparing(
-            id = "/movies/m1",
-            newTitle = "Arrival",
-            newSubtitle = null,
-            newPosterUrl = "http://127.0.0.1:1/poster.jpg",
-            stream = false,
-        )
-    }
-
     @Test
-    fun `a library file opens on its title alone, not the stream shell`() = shell(starting(debrid = false)) {
-        onNodeWithTag(START_BACKDROP_TAG).assertDoesNotExist()
+    fun `a library file opens on its title alone`() = shell(starting(debrid = false)) {
+        onNode(underTitle("Slow Horses")).assertExists()
         onNodeWithText("Starting…").assertDoesNotExist()
-        onNodeWithText("Slow Horses").assertExists()
     }
 
     @Test
     fun `resuming a library file raises no stream shell while it resolves`() = shell(continuingLocal()) {
-        onNodeWithTag(START_BACKDROP_TAG).assertDoesNotExist()
+        onNode(underTitle("Arrival")).assertExists()
+        onNodeWithText("Searching…").assertDoesNotExist()
         onNodeWithText("Cancel").assertDoesNotExist()
     }
 
     @Test
-    fun `a stream keeps its shell through the load that opens it`() {
+    fun `a start called off forgets its logo`() {
+        assertNull(continuingLocal().apply { cancelPreparing() }.logoUrl)
+    }
+
+    @Test
+    fun `a cached stream opens on its title alone`() {
         val state = finding().also { loadEpisode(it) }
         shell(state) {
-            onNodeWithTag(START_BACKDROP_TAG).assertExists()
-            onNodeWithText("Starting…").assertIsDisplayed()
+            onNode(underTitle("Slow Horses")).assertIsDisplayed()
+            onNodeWithText("Starting…").assertDoesNotExist()
         }
     }
 
     @Test
-    fun `the search is a quiet word over the artwork, not a dialog`() = shell(finding()) {
-        onNodeWithTag(START_BACKDROP_TAG).assertExists()
-        onNodeWithText("Searching…").assertIsDisplayed()
+    fun `the search is the title alone, not a dialog`() = shell(finding()) {
+        onNode(underTitle("Slow Horses")).assertIsDisplayed()
+        onNodeWithText("Searching…").assertDoesNotExist()
         onNodeWithText("Finding a stream…").assertDoesNotExist()
         onNodeWithText("Cancel").assertDoesNotExist()
     }
@@ -175,25 +224,26 @@ class StartShellTest {
     }
 
     @Test
-    fun `an opening stream keeps the artwork and says it is starting`() = shell(starting()) {
-        onNodeWithTag(START_BACKDROP_TAG).assertExists()
-        onNodeWithText("Starting…").assertIsDisplayed()
-    }
-
-    @Test
-    fun `a slow start says how the feed is doing`() = shell(starting("Buffering · 24 MB")) {
-        onNodeWithText("Buffering · 24 MB").assertIsDisplayed()
+    fun `an opening stream shows its title without a status`() = shell(starting()) {
+        onNode(underTitle("Slow Horses")).assertIsDisplayed()
         onNodeWithText("Starting…").assertDoesNotExist()
     }
 
     @Test
-    fun `caching says it is queued and offers another release`() {
+    fun `a slow start says how the feed is doing`() = shell(starting("Buffering · 24 MB")) {
+        onNode(underTitle("Buffering · 24 MB")).assertIsDisplayed()
+        onNodeWithText("Starting…").assertDoesNotExist()
+    }
+
+    @Test
+    fun `caching says it is queued under the title and offers another release`() {
         var chose = false
         val state = finding().apply {
             beginCachingPreparation("Slow Horses", onCancel = {}, onChooseRelease = { chose = true })
             cachingNote = "Queued on Real-Debrid — it hasn't started downloading yet"
         }
         shell(state) {
+            onNodeWithTag(TITLE_BRANDING_TAG).assertExists()
             onNodeWithText("Queued on Real-Debrid — it hasn't started downloading yet").assertIsDisplayed()
             onNodeWithText("Cancel").assertIsDisplayed()
             onNodeWithText("Choose another release").performClick()

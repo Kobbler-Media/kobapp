@@ -47,6 +47,7 @@ private const val FrameRateProbeSettleMs = 1_000L
 private const val FrameRateProbeWindowMs = 4_000L
 
 private const val AudioClockPollMs = 250L
+private const val FirstPicturePollMs = 100L
 private const val GlitchPollMs = 1_000L
 private const val StuckFrames = 12
 
@@ -433,6 +434,24 @@ internal class AndroidPlayer(
     override fun onPosition(timeUs: Long) {
         if (awaitingPicture) markPictureReturned()
         super.onPosition(timeUs)
+        if (!hasVideoTrack) onPictureShown()
+    }
+
+    // VLC's position reports trail the first picture by seconds on a TV box, so the first one
+    // is read off its display count instead.
+    override val reportsPictures: Boolean get() = !config.audioOnly
+
+    private var firstPictureWatch: Job? = null
+
+    private fun watchForFirstPicture() {
+        firstPictureWatch?.cancel()
+        if (!reportsPictures) return
+        firstPictureWatch = scope.launch {
+            while (!pictureShown.value) {
+                delay(FirstPicturePollMs)
+                if ((onVlc { media?.stats?.displayedPictures } ?: 0L) > 0) onPictureShown()
+            }
+        }
     }
 
     override fun onLength(lengthUs: Long) {
@@ -462,6 +481,7 @@ internal class AndroidPlayer(
         _contentFrameRate.value = 0f
         armFrameRateProbe()
         audioClock.reset()
+        watchForFirstPicture()
         updateModeSwitchAllowed()
         // Before play(), never after. play() opens the elementary stream, and that
         // is the one moment a decoder is chosen; a window that arrives later is a

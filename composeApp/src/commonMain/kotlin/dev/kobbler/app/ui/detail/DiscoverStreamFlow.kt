@@ -107,6 +107,7 @@ internal class DiscoverStreams(
             newSubtitle = episode?.label,
             newPosterUrl = d.posterUrl,
             newBackdropUrl = d.backdropUrl,
+            newLogoUrl = d.logoUrl,
             note = FINDING_NOTE,
             onCancel = {
                 job?.cancel()
@@ -155,6 +156,7 @@ internal class DiscoverStreams(
             want = wantFor(d, episode),
             title = d.title,
             posterUrl = d.posterUrl,
+            logoUrl = d.logoUrl,
             context = listOfNotNull("Discover ${d.mediaType}: ${d.title}", episode?.label),
             claim = claim,
         )
@@ -194,7 +196,7 @@ internal class DiscoverStreams(
                     d.year?.toString(),
                     d.runtime?.let { "${it / 60}h ${it % 60}m" },
                 ).joinToString(" • "),
-                newPosterUrl = d.posterUrl, newLogoUrl = null,
+                newPosterUrl = d.posterUrl, newLogoUrl = d.logoUrl,
                 destination = if (episode == null) Destination.MovieDetail(libraryId) else Destination.TvShowDetail(libraryId),
                 seekToSec = resumeSeekSeconds(resumeSec, session.serverStartSeconds),
                 session = session,

@@ -118,6 +118,17 @@ class DesktopPlaybackTest {
         assertEquals(false, player.positionReported.value, "a stopped player still claims a clock")
     }
 
+    @Test
+    fun `a title's first picture is reported, and a new load forgets the last one's`() = withPlayer { player ->
+        player.load(MediaSource.Url(resourceUrl("red_176x100_sar4-3.mkv")))
+        player.pictureShown.await("first title's picture") { it }
+        player.load(MediaSource.Url(resourceUrl("red_176x100_subtitled.mkv"), startTimeSec = 5))
+        assertEquals(false, player.pictureShown.value, "the last title's picture counted for this one")
+        player.pictureShown.await("this title's picture") { it }
+        player.stop()
+        assertEquals(false, player.pictureShown.value, "a stopped player still claims a picture")
+    }
+
     // How the app starts every title, Up Next included: load at the resume point, pause at
     // once, play when ready.
     @Test

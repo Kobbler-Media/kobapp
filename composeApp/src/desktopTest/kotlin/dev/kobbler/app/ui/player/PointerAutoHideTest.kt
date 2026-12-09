@@ -79,6 +79,7 @@ class PointerAutoHideTest {
             VideoPlayerOverlay(
                 title = "A Movie",
                 isPlaying = true,
+                pictureShown = true,
                 position = MutableStateFlow(60_000L),
                 durationMs = 7_680_000L,
                 onPlayPause = {},

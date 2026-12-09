@@ -196,6 +196,12 @@ interface Player {
      * ignored the open-time start never went near.
      */
     val positionReported: StateFlow<Boolean>
+    /**
+     * A picture of the current title has been shown since the last [load]. A player that
+     * says it is playing can be seconds from its first frame; on Android, VLC's position
+     * reports trail the first picture by as much again.
+     */
+    val pictureShown: StateFlow<Boolean> get() = positionReported
     val durationMs: StateFlow<Long>
     val error: StateFlow<Throwable?>
 

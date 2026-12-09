@@ -51,6 +51,12 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     protected val _positionReported = MutableStateFlow(false)
     override val positionReported: StateFlow<Boolean> = _positionReported.asStateFlow()
 
+    private val _pictureShown = MutableStateFlow(false)
+    override val pictureShown: StateFlow<Boolean> = _pictureShown.asStateFlow()
+
+    /** Reports [onPictureShown] itself; otherwise the first position report stands for the first picture. */
+    protected open val reportsPictures: Boolean get() = false
+
     protected val _durationMs = MutableStateFlow(0L)
     override val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
 
@@ -216,6 +222,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         inputRetired = false
         hasStartedPlaying = false
         _positionReported.value = false
+        _pictureShown.value = false
         _state.value = PlayerState.LOADING
         _isBuffering.value = true
     }
@@ -283,6 +290,11 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         }
         if (publishPositionEvents()) _currentMs.value = publishedPosition(_currentMs.value, timeMs)
         _positionReported.value = true
+        if (!reportsPictures) _pictureShown.value = true
+    }
+
+    protected fun onPictureShown() {
+        if (!inputRetired) _pictureShown.value = true
     }
 
     protected open fun onLength(lengthUs: Long) {
@@ -313,6 +325,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         _bufferPercent.value = 0f
         _currentMs.value = source.startTimeSec?.let { it * 1000L } ?: 0L
         _positionReported.value = false
+        _pictureShown.value = false
         _durationMs.value = 0L
         _error.value = null
         hasStartedPlaying = false
@@ -404,6 +417,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         _state.value = PlayerState.IDLE
         _currentMs.value = 0L
         _positionReported.value = false
+        _pictureShown.value = false
         _durationMs.value = 0L
         _isBuffering.value = false
         _bufferPercent.value = 0f

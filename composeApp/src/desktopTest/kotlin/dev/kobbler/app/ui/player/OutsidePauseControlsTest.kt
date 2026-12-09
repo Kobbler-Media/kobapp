@@ -56,6 +56,7 @@ class OutsidePauseControlsTest {
             val player = FakePlayer().apply {
                 durationMs.value = 1_800_000
                 currentMs.value = 600_000
+                positionReported.value = true
                 isPlaying.value = true
                 state.value = PlayerState.PLAYING
             }

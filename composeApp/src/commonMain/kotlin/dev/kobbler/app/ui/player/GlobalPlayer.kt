@@ -899,6 +899,7 @@ class GlobalPlayerState {
         newPosterUrl: String?,
         note: String? = null,
         newBackdropUrl: String? = null,
+        newLogoUrl: String? = null,
         onCancel: (() -> Unit)? = null,
         stream: Boolean = true,
     ) {
@@ -913,6 +914,7 @@ class GlobalPlayerState {
         subtitle = newSubtitle
         posterUrl = newPosterUrl
         backdropUrl = newBackdropUrl
+        logoUrl = newLogoUrl
         preparingNote = note
         onPreparingCancel = onCancel
         loadingError = null
@@ -940,6 +942,7 @@ class GlobalPlayerState {
         subtitle = null
         posterUrl = null
         backdropUrl = null
+        logoUrl = null
         preparingNote = null
         onPreparingCancel = null
     }

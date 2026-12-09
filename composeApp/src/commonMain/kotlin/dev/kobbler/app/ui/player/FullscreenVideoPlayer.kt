@@ -138,7 +138,7 @@ fun FullscreenVideoPlayer(
     val mediaType = state.mediaType
     // Raised by beginPreparing before there is a session: the stream is still being found.
     if (mediaId == null || mediaType == null) {
-        if (state.isPreparing && state.isStreamStart) PendingStart(state, KobappTheme.colors.accentFor(section))
+        if (state.isPreparing) PendingStart(state, KobappTheme.colors.accentFor(section))
         return
     }
 
@@ -365,6 +365,7 @@ fun FullscreenVideoPlayer(
     }
 
     val isPlaying by player.isPlaying.collectAsState()
+    val pictureUp by player.pictureShown.collectAsState()
     val paused = player.state.collectAsState().value == PlayerState.PAUSED
 
     // Everything below this line is in absolute media time; the player's own clock only
@@ -631,7 +632,6 @@ fun FullscreenVideoPlayer(
       Box(Modifier.focusKeyGroup("player").focusInert(overlaid)) {
         if (videoSurface != null) videoSurface(Modifier.fillMaxSize())
         else VideoSurface(player, Modifier.fillMaxSize())
-        StartBackdrop(state)
 
         val skip = activeSkip?.takeIf { state.handoff == null }
         val resumeOffer = state.resumeOffer?.takeIf { state.handoff == null }
@@ -668,6 +668,9 @@ fun FullscreenVideoPlayer(
                 chapters = overlayChapters,
                 isLive = state.isLive && !state.liveTimeshift && !liveEdgeBar,
                 loading = state.isStarting && !state.isPreparing,
+                // The preparing shell carries its own logo.
+                pictureShown = pictureUp && !state.isStarting || state.isPreparing,
+                startNote = state.startNote(),
                 thumbnailPreview = if (thumbnailCues.isNotEmpty()) { seekFraction ->
                     ThumbnailPreview(
                         cues = thumbnailCues,
@@ -785,10 +788,6 @@ fun FullscreenVideoPlayer(
                 },
             )
 
-            StartingNote(
-                state,
-                Modifier.align(Alignment.BottomCenter).safeContentPadding().padding(bottom = dimens.s6),
-            )
             PlayerNote(
                 state,
                 Modifier.align(Alignment.TopCenter).safeContentPadding().padding(top = dimens.s6),

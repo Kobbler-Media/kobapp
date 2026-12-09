@@ -320,6 +320,7 @@ fun InlineTvPlayer(
             newTitle = show.title,
             newSubtitle = "S${season.number} E${episode.number} • ${episode.title}",
             newPosterUrl = show.posterUrl,
+            newLogoUrl = show.logoUrl,
             onCancel = {
                 search?.cancel()
                 gps.cancelPreparing()
@@ -610,6 +611,7 @@ internal suspend fun tryPlayTvWithFallback(
         want = episode?.takeIf { it.canBeWanted(api.canWant) }?.let { WantAction { api.wantEpisode(episodeId) } },
         title = show.title,
         posterUrl = show.posterUrl,
+        logoUrl = show.logoUrl,
         context = listOf(
             "Show: ${show.title}",
             "Episode: S${season?.number ?: "?"}E${episode?.number ?: "?"} ${episode?.title ?: ""}",

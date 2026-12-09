@@ -44,6 +44,7 @@ class PlayerSkipOfferTest {
                 PlayerOverlay(
                     title = "Film",
                     isPlaying = true,
+                    pictureShown = true,
                     position = MutableStateFlow(60_000L),
                     durationMs = 600_000L,
                     onPlayPause = {},

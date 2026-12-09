@@ -33,6 +33,7 @@ class PlayerControlLabelsTest {
                 PlayerOverlay(
                     title = "Film",
                     isPlaying = true,
+                    pictureShown = true,
                     position = MutableStateFlow(0L),
                     durationMs = 600_000L,
                     onPlayPause = {},
