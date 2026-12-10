@@ -40,4 +40,4 @@ interface OfflineHooks {
     fun isLocalSession(sessionId: String): Boolean
 }
 
-class OfflineException : Exception("Can't reach the server. Downloaded titles are still available in Offline.")
+class OfflineException(cause: Throwable? = null) : Exception("Can't reach the server. Downloaded titles are still available in Offline.", cause)

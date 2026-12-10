@@ -19,6 +19,7 @@ import dev.kobbler.app.data.StreamSearchResult
 import dev.kobbler.app.data.StreamTarget
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.data.indexOfEpisode
+import dev.kobbler.app.offline.OfflineException
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.ui.detail.TvShowDetailScreen
@@ -498,6 +499,7 @@ private fun playNeighbourEpisode(
     target: Triple<Int, Int, Episode>,
     onStartCaching: (walk: DebridPlayback, caching: WalkResult.Caching, sIdx: Int, eIdx: Int, episodeId: String) -> Unit,
     allowDebridFallback: Boolean = true,
+    autoAdvance: Boolean = false,
 ) {
     val (sIdx, eIdx, ep) = target
     val epId = ep.id ?: return
@@ -545,6 +547,11 @@ private fun playNeighbourEpisode(
                 // Starting it manually still searches.
                 gps.stop(player, api, scope)
             }
+        } catch (e: OfflineException) {
+            // Running past a download with no server is the end of what can be watched,
+            // as the end of a show is; a skip the viewer asked for still says why.
+            if (autoAdvance && player != null) gps.stop(player, api, scope)
+            else gps.failWith(e, listOf("Switching episode failed", "Show: ${show.title}", "Episode: S${season.number}E${ep.number} ${ep.title}"))
         } catch (e: Exception) {
             gps.failWith(e, listOf(
                 "Switching episode failed",
@@ -569,7 +576,7 @@ private fun onEpisodeFinishedHandler(
         // Auto-advance follows the current source: stored playback only advances
         // to the next stored file; debrid playback keeps streaming. Explicit skips
         // and manual starts always keep the debrid fallback.
-        playNeighbourEpisode(scope, api, player, gps, show, next, onStartCaching, allowDebridFallback = gps.isDebrid)
+        playNeighbourEpisode(scope, api, player, gps, show, next, onStartCaching, allowDebridFallback = gps.isDebrid, autoAdvance = true)
     } else if (player != null && gps.mediaId != null) {
         gps.stop(player, api, scope)
     }

@@ -2380,7 +2380,7 @@ class KobblerApi(
             throw e
         } catch (e: Exception) {
             offline.onNetworkFailure()
-            if (!offline.queueWrite(offlineOwner, method, path, body)) throw e
+            if (!offline.queueWrite(offlineOwner, method, path, body)) throw OfflineException(e)
             ""
         }
         offline.onWrite(path, body)
