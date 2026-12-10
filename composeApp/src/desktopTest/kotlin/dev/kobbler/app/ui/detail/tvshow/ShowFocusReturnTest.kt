@@ -59,7 +59,7 @@ class ShowFocusReturnTest {
     fun `wanting an episode from its row moves focus to the next action`() = streamablePage {
         toFirstEpisode("Want episode")
         press(Key.Enter)
-        assertFocusSettlesOn("Stream options")
+        assertFocusSettlesOn("Save episode offline")
     }
 
     @Test

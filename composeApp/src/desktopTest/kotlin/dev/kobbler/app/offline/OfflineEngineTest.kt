@@ -27,6 +27,8 @@ import kotlin.test.assertTrue
 class OfflineEngineTest {
     private val film = Random(3).nextBytes(2 * 1024 * 1024 + 17)
     private val directPath = "/api/v1/admin/playback/sessions/s1/direct"
+    private val streamPath = "/api/v1/admin/stream/d1/play"
+    private val wants = java.util.concurrent.atomic.AtomicInteger()
     private val copy720 = Random(11).nextBytes(700_000)
     private val exportPath = "/api/v1/admin/offline/exports/x1/file"
     private val exportPolls = java.util.concurrent.atomic.AtomicInteger()
@@ -40,6 +42,7 @@ class OfflineEngineTest {
     private val files = RangeServer(
         mapOf(
             directPath to film,
+            streamPath to film,
             exportPath to copy720,
             "/api/v1/admin/books/b1/reader-pack" to packManifest.encodeToByteArray(),
             "/api/v1/admin/books/b1/reader-pack/chapters/0" to packChapter.encodeToByteArray(),
@@ -77,8 +80,17 @@ class OfflineEngineTest {
             },
             "/api/v1/admin/playback/sessions/s1" to { _ -> "{}" },
             "/subs/en.vtt" to { _ -> vtt },
+            "/api/v1/admin/stream/local" to { _ -> streamOption("h1") },
+            "/api/v1/admin/stream/search" to { _ -> """{"options":[${streamOption("h1")},${streamOption("h2")}]}""" },
+            "/api/v1/admin/stream/resolve" to { _ ->
+                """{"session_id":"d1","method":"direct_play","direct_url":"${files.url(streamPath)}"}"""
+            },
+            "/api/v1/admin/tv/episodes/e2/want" to { _ -> wants.incrementAndGet(); "{}" },
         ),
     )
+    private fun streamOption(release: String) =
+        """{"id":"opt-$release","release_title":"Show.$release.1080p","release_key":"$release","files":[{"id":0}],"debrid_provider":"rd","debrid_provider_id":"p1"}"""
+
     private fun exportJson(state: String, progress: Double) =
         """{"export_id":"x1","state":"$state","progress":$progress,"file_url":"${files.url(exportPath)}"}"""
 
@@ -355,5 +367,80 @@ class OfflineEngineTest {
         kotlinx.coroutines.delay(100)
         assertTrue(before === engine.completeKeys.value)
         assertEquals(setOf(key), before)
+    }
+
+    private fun queued() = engine.enqueue(OfflineItem(OfflineKind.Movie, "m1", "Film", files = listOf(OfflineFile(MediaFilePath))))
+
+    @Test
+    fun aLostConnectionKeepsTheBackgroundRunGoingUntilItComesBack() = runBlocking {
+        goOffline()
+        queued()
+        val plan = engine.backgroundRun(graceMs = 60_000)
+        assertEquals(null, kotlinx.coroutines.withTimeoutOrNull(500) { plan.first { it != BackgroundRun.Run } })
+        serverUp = true
+        engine.reachability.check()
+        assertEquals(BackgroundRun.Run, withTimeout(5_000) { plan.first() })
+    }
+
+    @Test
+    fun aConnectionGoneLongerThanTheGraceHandsTheQueueOn() = runBlocking {
+        goOffline()
+        queued()
+        assertEquals(BackgroundRun.AwaitNetwork, withTimeout(5_000) { engine.backgroundRun(graceMs = 100).first() })
+    }
+
+    @Test
+    fun withNothingQueuedTheBackgroundRunIsDone() = runBlocking {
+        downloaded()
+        goOffline()
+        assertEquals(BackgroundRun.Done, withTimeout(5_000) { engine.backgroundRun(graceMs = 60_000).first() })
+    }
+
+    @Test
+    fun anEpisodeTheServerOnlyStreamsIsSavedFromItsStreamWithoutWantingIt() = runBlocking {
+        val show = kobbler.getShow("s1")
+        val episode = show.seasons.flatMap { it.episodes }.single { it.id == "e2" }
+        val key = OfflineItem.keyOf(OfflineKind.Episode, "e2")
+        engine.downloadEpisodes(show, listOf(episode), fromStream = true)
+        withTimeout(20_000) { engine.store.index.first { it.items[key]?.state in setOf(OfflineState.Complete, OfflineState.Failed) } }
+        val item = engine.store.item(key)!!
+        assertEquals(OfflineState.Complete, item.state, item.error)
+        assertContentEquals(film, java.io.File(engine.store.absolutePath(key, MediaFilePath)).readBytes())
+        assertEquals(0, wants.get())
+        assertEquals(0, sessionsOpened.get())
+    }
+
+    @Test
+    fun aMovieTheServerOnlyStreamsIsSavedFromItsStream() = runBlocking {
+        engine.downloadMovie(dev.kobbler.app.data.Movie(id = "m1", title = "Film", year = 2020, posterUrl = "", filePath = null))
+        withTimeout(20_000) { engine.store.index.first { it.items[key]?.state in setOf(OfflineState.Complete, OfflineState.Failed) } }
+        assertEquals(OfflineState.Complete, engine.store.item(key)!!.state, engine.store.item(key)!!.error)
+        assertContentEquals(film, java.io.File(engine.store.absolutePath(key, MediaFilePath)).readBytes())
+        assertEquals(0, sessionsOpened.get())
+    }
+
+    @Test
+    fun aSeasonSavesTheEpisodesTheServerOnlyStreamsFromTheirStream() = runBlocking {
+        val show = kobbler.getShow("s1")
+        engine.downloadEpisodes(show, show.seasons.flatMap { it.episodes }, fromStream = true)
+        assertEquals(false, engine.store.item(OfflineItem.keyOf(OfflineKind.Episode, "e1"))?.streamed)
+        assertEquals(true, engine.store.item(OfflineItem.keyOf(OfflineKind.Episode, "e2"))?.streamed)
+    }
+
+    @Test
+    fun aStreamedSaveResumesFromTheReleaseItStartedOnThoughAnotherIsCachedNow() = runBlocking {
+        engine.enqueue(OfflineItem(OfflineKind.Movie, "m1", "Film", files = listOf(OfflineFile(MediaFilePath)), streamed = true, sourceId = "stream:h2:0"))
+        withTimeout(20_000) { engine.store.index.first { it.items[key]?.state in setOf(OfflineState.Complete, OfflineState.Failed) } }
+        assertEquals(OfflineState.Complete, engine.store.item(key)!!.state, engine.store.item(key)!!.error)
+        val resolved = api.requestBodies.getValue("/api/v1/admin/stream/resolve")
+        assertTrue(resolved.contains("\"release_key\":\"h2\""), resolved)
+        assertEquals("stream:h2:0", engine.store.item(key)!!.sourceId)
+    }
+
+    @Test
+    fun savingAShowFromStreamsQueuesWhatItOnlyStreamsAndFollowsItSo() = runBlocking {
+        engine.downloadShow(kobbler.getShow("s1"), fromStream = true)
+        assertEquals(true, engine.store.item(OfflineItem.keyOf(OfflineKind.Episode, "e2"))?.streamed)
+        assertEquals(true, engine.store.index.value.subscriptions["s1"]?.fromStream)
     }
 }

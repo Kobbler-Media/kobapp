@@ -49,7 +49,7 @@ internal fun movieActions(state: MovieActionState): List<MovieAction> = with(sta
             )
             if (resumeAt != null) add(FromStart)
         }
-        if (canDownload && hasFile && canPlayVideo && (!offline || downloadStarted)) add(Download)
+        if (canDownload && (hasFile || canStream) && canPlayVideo && (!offline || downloadStarted)) add(Download)
         if (offline) return@buildList
         if (canPickStream) add(Streams)
         if (canWant && movie.filePath == null) add(Want(movie.isWanted))

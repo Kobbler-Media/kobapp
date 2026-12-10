@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
+import dev.kobbler.app.platform.supportsVideoPlayback
 import kotlinx.coroutines.launch
 
 /**
@@ -38,11 +39,12 @@ internal fun seasonMenu(
     if (api == null || season == null) return null
     val canMark = season.episodes.any { it.id != null && !it.isWatchedNow(watchedOverrides) }
     val canWant = season.id != null && season.episodes.any { it.canBeWanted(api.canWant) && !it.isWantedNow(wantOverrides) }
-    val canDownload = seasonHasDownloadActions(season)
+    val canStream = api.canStream && supportsVideoPlayback
+    val canDownload = seasonHasDownloadActions(season, canStream)
     if (!canMark && !canWant && !canDownload) return null
 
     return { close ->
-        if (canDownload) SeasonDownloadItems(show, season, accent, scope, close)
+        if (canDownload) SeasonDownloadItems(show, season, canStream, accent, scope, close)
         if (canMark) {
             OverflowItem(
                 key = "markSeasonWatched",

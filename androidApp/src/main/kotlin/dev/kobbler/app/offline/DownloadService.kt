@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 
@@ -45,7 +46,10 @@ class DownloadService : Service() {
                 .collect { (index, active) -> notifications.notify(DownloadNotificationId, downloadNotification(this@DownloadService, index, active)) }
         }
         scope.launch {
-            engine.hasPendingWork.collect { pending -> if (!pending) stopSelf() }
+            if (engine.backgroundRun().first { it != BackgroundRun.Run } == BackgroundRun.AwaitNetwork) {
+                NewEpisodesWorker.resumeOnNetwork(this@DownloadService)
+            }
+            stopSelf()
         }
     }
 

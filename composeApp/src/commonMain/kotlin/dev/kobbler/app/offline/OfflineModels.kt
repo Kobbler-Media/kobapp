@@ -47,6 +47,8 @@ data class OfflineItem(
     /** Which bytes the media file holds: an export id or the server's file id. Others are never mixed in. */
     val sourceId: String? = null,
     val kidsAllowed: Boolean = true,
+    /** Saved from the title's stream: the server has no library file of it, and none is made. */
+    val streamed: Boolean = false,
     val state: OfflineState = OfflineState.Queued,
     val error: String? = null,
     val addedAtMs: Long = 0,
@@ -86,6 +88,7 @@ data class ShowSubscription(
     val title: String,
     val posterUrl: String? = null,
     val knownEpisodeIds: Set<String> = emptySet(),
+    val fromStream: Boolean = false,
 )
 
 @Serializable

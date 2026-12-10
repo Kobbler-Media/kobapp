@@ -133,7 +133,9 @@ fun TvShowDetailScreen(
                 onStreamEpisode = onStreamEpisode,
                 onStreamEpisodePick = onStreamEpisodePick,
                 seasonFocus = seasonFocus,
-                onDownload = offline?.let { engine -> { ep -> engine.downloadEpisodes(shown, listOf(ep)) } },
+                onDownload = offline?.let { engine ->
+                    { ep -> engine.downloadEpisodes(shown, listOf(ep), fromStream = true) }
+                },
                 toast = toast,
             )
         },

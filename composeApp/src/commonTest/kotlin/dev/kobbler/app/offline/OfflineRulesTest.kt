@@ -50,4 +50,24 @@ class OfflineRulesTest {
         val subscription = ShowSubscription("s", "Show", knownEpisodeIds = setOf("e1", "e2"))
         assertEquals(listOf("e3"), newEpisodes(show, subscription).map { it.id })
     }
+
+    @Test
+    fun aShowSavedFromStreamsTakesEpisodesOutSinceYesterdayWithoutAFile() {
+        val today = kotlinx.datetime.LocalDate(2026, 12, 10)
+        val show = TvShow(
+            id = "s", title = "Show", year = 2020, posterUrl = "",
+            seasons = listOf(
+                Season(1, listOf(
+                    Episode("e1", 1, "Known", airDate = kotlinx.datetime.LocalDate(2026, 12, 1)),
+                    Episode("e2", 2, "Aired", airDate = kotlinx.datetime.LocalDate(2026, 12, 9)),
+                    Episode("e3", 3, "Today", airDate = today),
+                    Episode("e4", 4, "Undated"),
+                    Episode("e5", 5, "Filed", filePath = "/e"),
+                )),
+            ),
+        )
+        val streams = ShowSubscription("s", "Show", knownEpisodeIds = setOf("e1"), fromStream = true)
+        assertEquals(listOf("e2", "e5"), newEpisodes(show, streams, today).map { it.id })
+        assertEquals(listOf("e5"), newEpisodes(show, streams.copy(fromStream = false), today).map { it.id })
+    }
 }

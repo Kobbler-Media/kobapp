@@ -11,6 +11,7 @@ import dev.kobbler.app.android.R
 
 internal const val DownloadNotificationId = 4201
 private const val ChannelId = "kobbler_downloads"
+private val NotPending = setOf(OfflineState.Complete, OfflineState.Failed)
 
 internal fun ensureDownloadChannel(context: Context) {
     if (Build.VERSION.SDK_INT < 26) return
@@ -22,7 +23,7 @@ internal fun ensureDownloadChannel(context: Context) {
 }
 
 internal fun downloadNotification(context: Context, index: OfflineIndex?, activeKey: String?): Notification {
-    val pending = index?.items?.values?.filter { it.state != OfflineState.Complete && it.state != OfflineState.Failed }.orEmpty()
+    val pending = index?.items?.values?.filter { it.state !in NotPending }.orEmpty()
     val active = activeKey?.let { index?.items?.get(it) }
     val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
     val content = launch?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE) }

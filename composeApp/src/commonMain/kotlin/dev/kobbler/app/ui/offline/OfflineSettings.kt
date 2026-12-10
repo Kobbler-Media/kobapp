@@ -103,8 +103,9 @@ internal fun OfflineSettings() {
             onConfirm = {
                 confirmRemoveAll = false
                 scope.launch {
-                    index.items.keys.forEach { engine.remove(it) }
+                    // Unfollowed first, so a subscription check running meanwhile cannot queue episodes again.
                     index.subscriptions.keys.forEach { engine.unsubscribe(it) }
+                    index.items.keys.forEach { engine.remove(it) }
                 }
             },
             onDismiss = { confirmRemoveAll = false },

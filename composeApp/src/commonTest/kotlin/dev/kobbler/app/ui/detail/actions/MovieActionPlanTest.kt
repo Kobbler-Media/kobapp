@@ -48,7 +48,7 @@ class MovieActionPlanTest {
         Case(
             "no file but a stream plays it and offers the picker",
             online.copy(movie = movie.copy(filePath = null), canStream = true, canPickStream = true),
-            listOf(Play, Streams, Want(wanted = false), SetWatched(true), Watchlist),
+            listOf(Play, Download, Streams, Want(wanted = false), SetWatched(true), Watchlist),
         ),
         Case("not downloadable offers no download", online.copy(canDownload = false), listOf(Play, SetWatched(true), Watchlist)),
         Case(

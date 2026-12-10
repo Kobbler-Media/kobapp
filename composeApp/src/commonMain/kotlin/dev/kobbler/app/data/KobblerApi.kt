@@ -4452,6 +4452,30 @@ class KobblerApi(
     suspend fun keepStatus(sessionId: String): KeepProgress =
         decode<KeepDto>(get("/api/v1/admin/stream/$sessionId/keep")).toModel()
 
+    /**
+     * A stream to save a title from: the release already on the server's disk, else the one a
+     * play would pick. Null when there is none; throws while the debrid host is still fetching it.
+     */
+    /**
+     * [sourceId] is the release a save already holds bytes of: it is resolved again even when
+     * the server has since cached another, so the save resumes instead of starting over.
+     */
+    internal suspend fun streamForDownload(mediaType: String, mediaId: String, sourceId: String?): Pair<StreamOption, StreamSession>? {
+        val local = localStreamOption(mediaType, mediaId)
+        val option = local?.takeIf { sourceId == null || it.downloadSource == sourceId }
+            ?: streamSearch(
+                movieId = mediaId.takeIf { mediaType == "movie" },
+                episodeId = mediaId.takeIf { mediaType == "episode" },
+            ).options.let { found -> found.firstOrNull { it.downloadSource == sourceId } ?: local ?: found.firstOrNull() }
+            ?: return null
+        return when (val resolved = streamResolve(option, mediaType, mediaId, capabilities = capabilities().copy(discFormats = emptyList()))) {
+            is StreamResolveResult.Ready -> option to resolved.session
+            is StreamResolveResult.Caching -> error("The debrid host is still fetching ${option.releaseTitle}")
+        }
+    }
+
+    internal val StreamOption.downloadSource get() = "stream:${releaseKey ?: id}:$fileId"
+
     /** A kept stream lands as a file on a library title the cached pages still show as streamable. */
     fun invalidateKept() {
         invalidateMovies()
@@ -4927,6 +4951,26 @@ class KobblerApi(
             if (cursor != null) append("&cursor=$cursor")
         }
         return decode<DownloadsResponse>(get(path))
+    }
+
+    /** Off the list only: its files stay with the download client and the library. */
+    suspend fun removeDownload(id: String) {
+        delete("/api/v1/admin/downloads/$id")
+    }
+
+    suspend fun cancelDownload(id: String) {
+        post("/api/v1/admin/downloads/$id/cancel", "{}")
+    }
+
+    /** Every download in [statuses], page after page, until none is left or none will go. */
+    suspend fun removeDownloads(statuses: Collection<String>) {
+        while (true) {
+            val ids = getDownloads(status = statuses.joinToString(","), limit = 100).items
+                .mapNotNull { (it["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content }
+            if (ids.isEmpty()) return
+            val removed = ids.count { id -> runCatching { removeDownload(id) }.isSuccess }
+            if (removed == 0) return
+        }
     }
 
     suspend fun getRecentStreams(): List<RecentStreamDto> =

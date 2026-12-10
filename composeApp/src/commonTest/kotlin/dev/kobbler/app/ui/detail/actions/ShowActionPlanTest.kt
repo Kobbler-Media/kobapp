@@ -101,6 +101,11 @@ class ShowActionPlanTest {
             listOf(WantShow, Watchlist),
         ),
         Case(
+            "a show the server only streams is saved offline from its streams",
+            online.copy(show = show(file = { _, _ -> false }), canStream = true),
+            listOf(DownloadAll, AutoDownload, WantShow, Watchlist),
+        ),
+        Case(
             "a streamable next episode is streamed and can be wanted",
             online.copy(show = show(watched = { s, _ -> s < 2 }, file = { s, _ -> s < 2 }, continueAt = Triple(2, 0, 0))),
             listOf(Stream(at(2, 0), 0), WantEpisode(at(2, 0), "e2-1"), DownloadAll, AutoDownload, StartOver, WantShow, Watchlist),

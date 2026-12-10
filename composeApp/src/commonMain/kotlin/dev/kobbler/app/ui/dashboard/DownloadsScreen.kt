@@ -12,6 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -41,7 +44,11 @@ import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.components.FocusEdgeSlack
+import dev.kobbler.app.ui.components.ConfirmDialog
+import dev.kobbler.app.ui.components.KobChip
+import dev.kobbler.app.ui.detail.tvshow.IconBtn
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -66,6 +73,9 @@ private enum class DownloadFilter(val label: String, val statuses: String?) {
 private val DownloadFilterLabels = DownloadFilter.entries.map { it.label }
 
 private val ActiveStatuses = setOf("pending", "queued", "searching", "downloading", "processing")
+
+// needs_review is left out: it is waiting on the viewer, not finished.
+private val FinishedStatuses = setOf("completed", "imported", "failed", "error")
 
 @Composable
 internal fun DownloadsScreen(
@@ -161,6 +171,34 @@ internal fun DownloadsScreen(
     }
 
     val activeCount = rows.count { it.status in ActiveStatuses }
+    val scope = rememberCoroutineScope()
+    var confirmClear by remember { mutableStateOf(false) }
+
+    fun remove(row: DownloadRow) {
+        rows = rows - row
+        scope.launch {
+            runCatching { if (row.status in ActiveStatuses) api.cancelDownload(row.id) else api.removeDownload(row.id) }
+                .onFailure { runCatching { rows = fetch() } }
+        }
+    }
+
+    if (confirmClear) {
+        ConfirmDialog(
+            title = "Clear finished downloads?",
+            body = "Done and failed downloads come off this list. What they brought into the library stays.",
+            confirmLabel = "Clear",
+            danger = false,
+            onConfirm = {
+                confirmClear = false
+                rows = rows.filterNot { it.status in FinishedStatuses }
+                scope.launch {
+                    runCatching { api.removeDownloads(FinishedStatuses) }
+                    runCatching { rows = fetch() }
+                }
+            },
+            onDismiss = { confirmClear = false },
+        )
+    }
 
     PinnedHeader(
         header = {
@@ -172,12 +210,25 @@ internal fun DownloadsScreen(
                     compact = compact,
                     trailing = sectionSwitch,
                     secondaryRow = {
-                        SegmentedFilter(
-                            options = DownloadFilterLabels,
-                            selectedIndex = filterIdx,
-                            accent = accent,
-                            onSelected = { filterIdx = it },
-                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(dimens.s3),
+                            verticalArrangement = Arrangement.spacedBy(dimens.s2),
+                        ) {
+                            SegmentedFilter(
+                                options = DownloadFilterLabels,
+                                selectedIndex = filterIdx,
+                                accent = accent,
+                                onSelected = { filterIdx = it },
+                            )
+                            if (rows.any { it.status in FinishedStatuses }) {
+                                KobChip(
+                                    "Clear finished",
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                    leading = { Icon(Icons.Outlined.DeleteSweep, null, modifier = Modifier.size(16.dp)) },
+                                    onClick = { confirmClear = true },
+                                )
+                            }
+                        }
                     },
                 )
             }
@@ -207,7 +258,7 @@ internal fun DownloadsScreen(
                     modifier = Modifier.scrollsUnderTopChrome(listState).fillMaxSize(),
                 ) {
                     items(rows, key = { it.id }) { row ->
-                        DownloadListItem(row, accent, onItemClick)
+                        DownloadListItem(row, accent, onItemClick, onRemove = { remove(row) })
                     }
                 }
             }
@@ -232,6 +283,7 @@ private fun DownloadListItem(
     item: DownloadRow,
     accent: Color,
     onItemClick: (DownloadTarget) -> Unit,
+    onRemove: () -> Unit,
 ) {
     val colors = KobappTheme.colors
     val focusState = rememberTvFocusState()
@@ -299,6 +351,14 @@ private fun DownloadListItem(
                 )
             }
         }
+        val active = item.status in ActiveStatuses
+        IconBtn(
+            icon = if (active) Icons.Outlined.Close else Icons.Outlined.Delete,
+            description = if (active) "Cancel ${item.title}" else "Remove ${item.title} from the list",
+            focusKey = "remove",
+            tint = colors.textLo,
+            onClick = onRemove,
+        )
     }
 }
 

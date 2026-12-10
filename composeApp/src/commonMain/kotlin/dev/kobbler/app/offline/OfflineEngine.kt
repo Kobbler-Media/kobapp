@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -21,6 +22,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
+
+enum class BackgroundRun { Run, AwaitNetwork, Done }
 
 /** Every response fetched inside it is kept for [owner], so its pages open with no network. */
 class OfflineCapture(val owner: String) : AbstractCoroutineContextElement(OfflineCapture) {
@@ -71,10 +74,22 @@ class OfflineEngine(
     /** One download's state, changing only when that download does. */
     fun item(key: String): kotlinx.coroutines.flow.Flow<OfflineItem?> = store.index.map { it.items[key] }.distinctUntilChanged()
 
-    /** Whether there is a download the connection would let run now. */
-    val hasPendingWork: kotlinx.coroutines.flow.Flow<Boolean> =
+    /**
+     * What a runner with no UI should do about the queue. A lost connection only counts once
+     * it has lasted [graceMs]: a blip that stopped the runner left the queue stalled until the
+     * app came to the front again.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun backgroundRun(graceMs: Long = NetworkGraceMs): kotlinx.coroutines.flow.Flow<BackgroundRun> =
         kotlinx.coroutines.flow.combine(store.index, reachability.online) { index, online ->
-            online && index.items.values.any { it.state in OfflineDownloader.Runnable }
+            when {
+                index.items.values.none { it.state in OfflineDownloader.Runnable } -> BackgroundRun.Done
+                online -> BackgroundRun.Run
+                else -> BackgroundRun.AwaitNetwork
+            }
+        }.distinctUntilChanged().transformLatest {
+            if (it == BackgroundRun.AwaitNetwork) delay(graceMs)
+            emit(it)
         }
 
     /** Signed in as a Kids profile: downloads its server would refuse it stay out of reach. */
@@ -164,9 +179,17 @@ class OfflineEngine(
     /** A session for the title's tracks, subtitles and thumbnails; its own file is used only when it is sent as is. */
     internal suspend fun openDownloadSession(item: OfflineItem): KobblerApi.StreamSession {
         val api = _api.value ?: throw UpstreamUnavailable("Not signed in")
-        val session = api.createDownloadSession(mediaTypeOf(item.kind), item.mediaId)
-            ?: throw UpstreamUnavailable("The server has no file for ${item.title}")
-        val url = if (session.method == DirectPlay && adoptSource(item.key, session.fileId?.let { "file:$it" })) api.playerUrl(session.url) else null
+        val type = mediaTypeOf(item.kind)
+        val (session, source) = if (item.streamed) {
+            val (option, session) = api.streamForDownload(type, item.mediaId, item.sourceId)
+                ?: throw UpstreamUnavailable("The server found no stream of ${item.title}")
+            session to with(api) { option.downloadSource }
+        } else {
+            val session = api.createDownloadSession(type, item.mediaId)
+                ?: throw UpstreamUnavailable("The server has no file for ${item.title}")
+            session to session.fileId?.let { "file:$it" }
+        }
+        val url = if (session.method == DirectPlay && adoptSource(item.key, source)) api.playerUrl(session.url) else null
         mediaLock.withLock {
             url?.let { directUrls[item.key] = it }
             downloadSessions.put(item.key, session.sessionId)?.let { old -> scope.launch { api.closeSession(old) } }
@@ -363,6 +386,7 @@ class OfflineEngine(
         private const val InUseMs = 10 * 60 * 1000L
         private const val ExportPollMs = 3_000L
         private const val ExportQuietMs = 10 * 60 * 1000L
+        private const val NetworkGraceMs = 5 * 60 * 1000L
 
         fun mediaTypeOf(kind: OfflineKind) = if (kind == OfflineKind.Movie) "movie" else "episode"
     }

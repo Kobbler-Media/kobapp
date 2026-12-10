@@ -2,7 +2,9 @@ package dev.kobbler.app.offline
 
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.TvShow
+import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.Settings
+import kotlinx.datetime.LocalDate
 
 enum class CleanupPolicy(val label: String) {
     Keep("Keep until removed"),
@@ -45,9 +47,15 @@ fun dueForCleanup(items: Collection<OfflineItem>, policy: CleanupPolicy, nowMs: 
         }
     }
 
-/** An episode is new to a subscription once it has a file and has not been downloaded for it before. */
-fun newEpisodes(show: TvShow, subscription: ShowSubscription): List<Episode> =
-    show.seasons.flatMap { it.episodes }.filter { it.id != null && it.filePath != null && it.id !in subscription.knownEpisodeIds }
+/**
+ * An episode is new to a subscription once it has a file, or for one saved from streams once it
+ * aired before today (releases turn up hours after airing), and has not been downloaded for it before.
+ */
+fun newEpisodes(show: TvShow, subscription: ShowSubscription, today: LocalDate = localToday()): List<Episode> =
+    show.seasons.flatMap { it.episodes }.filter { ep ->
+        ep.id != null && ep.id !in subscription.knownEpisodeIds &&
+            (ep.filePath != null || (subscription.fromStream && ep.airDate?.let { it < today } == true))
+    }
 
 /** Device settings for downloads that run with the app closed; only Android has any. */
 object BackgroundDownloads {

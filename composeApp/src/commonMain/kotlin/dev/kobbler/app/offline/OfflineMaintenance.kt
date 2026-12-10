@@ -59,7 +59,7 @@ class OfflineMaintenance(private val engine: OfflineEngine, private val scope: C
             val show = quietly { api.getShow(subscription.showId) } ?: continue
             val fresh = newEpisodes(show, subscription)
             if (fresh.isEmpty()) continue
-            engine.downloadEpisodes(show, fresh)
+            engine.downloadEpisodes(show, fresh, subscription.fromStream)
             engine.subscribe(subscription.copy(knownEpisodeIds = subscription.knownEpisodeIds + fresh.mapNotNull { it.id }))
         }
     }

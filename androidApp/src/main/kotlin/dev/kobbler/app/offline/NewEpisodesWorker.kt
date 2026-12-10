@@ -6,6 +6,8 @@ import android.os.Build
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
@@ -17,8 +19,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 
 /**
- * Fetches new episodes of followed shows while the app is closed, so they are there the
- * next time the device leaves the house.
+ * Carries downloads on while the app is closed: new episodes of followed shows, and a queue
+ * a lost connection left unfinished.
  */
 class NewEpisodesWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -26,14 +28,20 @@ class NewEpisodesWorker(context: Context, params: WorkerParameters) : CoroutineW
         val engine = Offline.engine ?: return Result.success()
         if (engine.store.index.value.subscriptions.isEmpty() && engine.store.index.value.items.isEmpty()) return Result.success()
         if (!engine.attachStoredProfile()) return Result.success()
+        // What the process last knew may be from before the network came back.
+        engine.reachability.check()
         engine.maintenance.runOnce()
-        if (!engine.hasPendingWork.first()) return Result.success()
+        when (engine.backgroundRun(graceMs = 0).first()) {
+            BackgroundRun.Done -> return Result.success()
+            BackgroundRun.AwaitNetwork -> return Result.retry()
+            BackgroundRun.Run -> Unit
+        }
         ensureDownloadChannel(applicationContext)
         // From the background Android may refuse the foreground promotion; a plain worker still
-        // gets its ten minutes, and whatever is left resumes on the next run or app start.
+        // gets its ten minutes, and a retry picks up what is left.
         val promoted = runCatching { setForeground(foregroundInfo()) }.isSuccess
-        withTimeoutOrNull(if (promoted) MaxRunMs else PlainRunMs) { engine.hasPendingWork.first { !it } }
-        return Result.success()
+        val ended = withTimeoutOrNull(if (promoted) MaxRunMs else PlainRunMs) { engine.backgroundRun().first { it != BackgroundRun.Run } }
+        return if (ended == BackgroundRun.Done) Result.success() else Result.retry()
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo()
@@ -50,6 +58,7 @@ class NewEpisodesWorker(context: Context, params: WorkerParameters) : CoroutineW
 
     companion object {
         private const val WorkName = "offline-new-episodes"
+        private const val ResumeName = "offline-resume"
         private const val MaxRunMs = 4 * 60 * 60 * 1000L
         private const val PlainRunMs = 9 * 60 * 1000L
 
@@ -57,6 +66,14 @@ class NewEpisodesWorker(context: Context, params: WorkerParameters) : CoroutineW
             val app = context.applicationContext
             BackgroundDownloads.onPolicyChanged = { enqueue(app, ExistingPeriodicWorkPolicy.UPDATE) }
             enqueue(app, ExistingPeriodicWorkPolicy.KEEP)
+        }
+
+        /** The queue outlived the connection: carry on once there is a network again, app open or not. */
+        fun resumeOnNetwork(context: Context) {
+            val request = OneTimeWorkRequestBuilder<NewEpisodesWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context).enqueueUniqueWork(ResumeName, ExistingWorkPolicy.KEEP, request)
         }
 
         private fun enqueue(context: Context, policy: ExistingPeriodicWorkPolicy) {

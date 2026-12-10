@@ -78,7 +78,8 @@ internal fun ShowActions(
     var monitored by remember(show.isMonitored) { mutableStateOf(show.isMonitored) }
     val kids = rememberShowKidsAccess(show, api, toast)
     val engine = LocalOfflineEngine.current
-    val downloads = rememberShowDownloads(show)
+    val canStream = api?.canStream == true && supportsVideoPlayback
+    val downloads = rememberShowDownloads(show, canStream)
 
     val plan = showActions(
         ShowActionState(
@@ -91,6 +92,7 @@ internal fun ShowActions(
             connected = api != null,
             canWant = api?.canWant == true,
             downloads = downloads,
+            canStream = canStream,
             canKeep = keep != null,
             canManageKids = kids != null,
         ),
@@ -171,12 +173,12 @@ internal fun ShowActions(
                 },
             )
             ShowAction.DownloadAll ->
-                RowAction("downloadShow", "Save all episodes offline", Icons.Outlined.DownloadForOffline, { engine?.downloadShow(show) })
+                RowAction("downloadShow", "Save all episodes offline", Icons.Outlined.DownloadForOffline, { engine?.downloadShow(show, canStream) })
             ShowAction.AutoDownload -> {
                 val following = downloads?.following == true
                 RowAction(
                     "autoDownload", "Save new episodes offline", Icons.Outlined.SystemUpdateAlt,
-                    { engine?.setAutoDownload(show, !following) }, selected = following,
+                    { engine?.setAutoDownload(show, !following, canStream) }, selected = following,
                 )
             }
             ShowAction.StartOver ->

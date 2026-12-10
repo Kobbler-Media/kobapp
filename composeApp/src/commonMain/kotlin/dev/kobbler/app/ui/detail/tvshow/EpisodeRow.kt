@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.DoneAll
 import dev.kobbler.app.offline.OfflineItem
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
+import dev.kobbler.app.offline.savableOffline
 import dev.kobbler.app.ui.offline.EpisodeDownloadButton
 import dev.kobbler.app.ui.offline.OfflineBadge
 import dev.kobbler.app.ui.offline.rememberOfflineItem
@@ -127,6 +128,8 @@ fun LazyListScope.episodeList(
         val online = rememberOnline()
         val canPlayLocal = ep.filePath != null && supportsVideoPlayback
         val canStream = onStreamEpisode != null && supportsVideoPlayback
+        val airsSoon = isUpcoming?.invoke(ep) ?: (!canPlayLocal && ep.filePath == null && !canStream)
+        val savesStream = !canPlayLocal && canStream && !airsSoon && ep.savableOffline(canStream)
         EpisodeRow(
             // Toggling watched clears the saved position, which `ep` cannot know.
             episode = if (ep.id != null && ep.id in watchedOverrides) ep.copy(watchProgress = null) else ep,
@@ -136,7 +139,7 @@ fun LazyListScope.episodeList(
             watched = ep.isWatchedNow(watchedOverrides),
             canPlayLocal = canPlayLocal,
             canStream = canStream,
-            airsSoon = isUpcoming?.invoke(ep) ?: (!canPlayLocal && ep.filePath == null && !canStream),
+            airsSoon = airsSoon,
             onClick = {
                 if (ep.filePath != null) onPlayEpisode(seasonIdx, idx, false)
                 else if (onStreamEpisode != null) onStreamEpisode(seasonIdx, idx)
@@ -147,7 +150,7 @@ fun LazyListScope.episodeList(
             wanted = ep.isWantedNow(wantOverrides),
             offline = rememberOfflineItem(OfflineKind.Episode, ep.id),
             replace = toast?.let { rememberReplaceFile(LibraryMedia.Episode, ep.id.takeIf { ep.filePath != null && online }, api, it) },
-            onDownload = if (onDownload != null && canPlayLocal && ep.id != null) { { onDownload(ep) } } else null,
+            onDownload = if (onDownload != null && ep.id != null && (canPlayLocal || savesStream)) { { onDownload(ep) } } else null,
             onWant = if (api != null && ep.id != null && ep.canBeWanted(api.canWant) && !ep.isWantedNow(wantOverrides)) {
                 {
                     // Optimistic like the watched toggle: the round-trip enqueues a

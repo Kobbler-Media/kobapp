@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.detail.actions
 
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.TvShow
+import dev.kobbler.app.offline.savableOffline
 import dev.kobbler.app.ui.detail.isWantedNow
 import dev.kobbler.app.ui.detail.isWatchedNow
 import dev.kobbler.app.ui.detail.actions.ShowAction.*
@@ -43,6 +44,7 @@ internal data class ShowActionState(
     val connected: Boolean = true,
     val canWant: Boolean = false,
     val downloads: ShowDownloads? = null,
+    val canStream: Boolean = false,
     val canKeep: Boolean = false,
     val canManageKids: Boolean = false,
 )
@@ -62,8 +64,8 @@ internal fun showActions(state: ShowActionState): List<ShowAction> = with(state)
         val wantable = resumeEpisode?.takeIf { connected && online && it.canBeWanted(canWant) && !it.isWantedNow(wanted) }
         val resumeAt = show.continueEpisode?.let { EpisodeRef(it.seasonIdx, it.episodeIdx) }
         if (wantable?.id != null && resumeAt != null) add(WantEpisode(resumeAt, wantable.id))
-        val hasFiles = show.seasons.any { s -> s.episodes.any { it.filePath != null } }
-        if (downloads != null && online && canPlayVideo && hasFiles) {
+        val savable = show.seasons.any { s -> s.episodes.any { it.savableOffline(canStream) } }
+        if (downloads != null && online && canPlayVideo && savable) {
             if (!downloads.allHeld || !downloads.following) add(DownloadAll)
             add(AutoDownload)
         }
