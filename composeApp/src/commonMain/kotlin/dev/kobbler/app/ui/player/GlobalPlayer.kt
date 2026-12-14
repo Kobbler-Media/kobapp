@@ -266,8 +266,7 @@ class GlobalPlayerState {
     // a debrid search, a live probe and a session negotiation are not the same wait.
     var preparingNote by mutableStateOf<String?>(null)
 
-    // How a slow start's feed is doing, once it has been slow long enough to say.
-    var startProgress by mutableStateOf<String?>(null)
+    var startWait by mutableStateOf<StartWait?>(null)
 
     var playerNote by mutableStateOf<String?>(null)
         private set

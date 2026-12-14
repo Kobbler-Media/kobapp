@@ -43,12 +43,14 @@ class StartLivenessTest {
     }
 
     @Test
-    fun feedLines() = listOf(
-        null to null,
-        feed() to null,
-        feed(served = 24_000_000) to "Buffering · 24 MB",
-        feed(served = 1_500_000_000) to "Buffering · 1.5 GB",
-        feed(served = 300) to "Buffering · 1 KB",
-        feed(bps = 3_000_000) to "Fetching the source · 3 MB/s",
-    ).forEach { (f, line) -> assertEquals(line, startFeedLine(f), "$f") }
+    fun waits() = listOf(
+        Triple(0L, false, null),
+        Triple(SLOW_START_AFTER_MS - 1, true, null),
+        Triple(SLOW_START_AFTER_MS, false, StartWait.Slow),
+        Triple(STILL_CONNECTING_AFTER_MS - 1, false, StartWait.Slow),
+        Triple(STILL_CONNECTING_AFTER_MS, true, StartWait.Slow),
+        Triple(STILL_CONNECTING_AFTER_MS, false, StartWait.Stuck),
+    ).forEach { (waited, servedGrew, wait) ->
+        assertEquals(wait, startWait(waited, servedGrew), "waited $waited, served grew $servedGrew")
+    }
 }

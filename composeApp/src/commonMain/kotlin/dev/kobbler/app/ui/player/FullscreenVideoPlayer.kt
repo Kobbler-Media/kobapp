@@ -366,6 +366,7 @@ fun FullscreenVideoPlayer(
 
     val isPlaying by player.isPlaying.collectAsState()
     val pictureUp by player.pictureShown.collectAsState()
+    val buffered by player.bufferPercent.collectAsState()
     val paused = player.state.collectAsState().value == PlayerState.PAUSED
 
     // Everything below this line is in absolute media time; the player's own clock only
@@ -485,7 +486,7 @@ fun FullscreenVideoPlayer(
         val foreignAudio = prefs.subtitlesEnabled && playingAudio?.isForeignTo(prefs.audioLanguage) == true
         val languages = listOfNotNull(prefs.subtitleLanguage, prefs.audioLanguage).distinct()
         if (!foreignAudio && server.none { it.isForced }) return@LaunchedEffect
-        val wanted = player.subtitleTracks.mapNotNull { it.unaskedBy(server, foreignAudio, languages) }.first()
+        val wanted = player.subtitleTracks.mapNotNull { it.unaskedBy(server, foreignAudio, languages, playingAudio?.language) }.first()
         if (!viewerPickedSubtitles && player.selectedSubtitleTrack.value == null) player.selectSubtitleTrack(wanted)
     }
 
@@ -670,7 +671,7 @@ fun FullscreenVideoPlayer(
                 loading = state.isStarting && !state.isPreparing,
                 // The preparing shell carries its own logo.
                 pictureShown = pictureUp && !state.isStarting || state.isPreparing,
-                startNote = state.startNote(),
+                startStatus = state.startStatus(buffered),
                 thumbnailPreview = if (thumbnailCues.isNotEmpty()) { seekFraction ->
                     ThumbnailPreview(
                         cues = thumbnailCues,

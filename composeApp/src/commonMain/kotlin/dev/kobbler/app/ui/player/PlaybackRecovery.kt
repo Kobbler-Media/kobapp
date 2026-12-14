@@ -153,7 +153,7 @@ internal suspend fun GlobalPlayerState.superviseStart(
             }
             if (player.state.value == PlayerState.PLAYING) return StartOutcome.Playing
             if (loadingError != null || startSerial != serial) return StartOutcome.Abandoned
-            startProgress = if (waited >= FEED_NOTE_AFTER_MS) startFeedLine(feed) else null
+            startWait = startWait(waited, servedGrew)
             val probe = StartProbe(waited, readyAt?.let { waited - it }, budget, feed, servedGrew, downloadGrew)
             when (val verdict = judgeStart(probe)) {
                 StartVerdict.Wait -> {}
@@ -161,7 +161,7 @@ internal suspend fun GlobalPlayerState.superviseStart(
             }
         }
     } finally {
-        startProgress = null
+        startWait = null
     }
 }
 

@@ -52,6 +52,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -219,8 +220,8 @@ fun VideoPlayerOverlay(
      * surface; a player that only says it is playing may be seconds from its first frame.
      */
     pictureShown: Boolean,
-    /** What the start is doing, under the logo. */
-    startNote: String? = null,
+    /** How a slow start is coming along, under the logo. */
+    startStatus: StartStatus? = null,
     thumbnailPreview: (@Composable (seekFraction: Float) -> Unit)? = null,
     /** The frame nearest a chapter's start, for the TV chapter row. */
     chapterThumbnail: (@Composable (startMs: Long) -> Unit)? = null,
@@ -974,7 +975,7 @@ fun VideoPlayerOverlay(
             visible = !pictureShown,
             logoUrl = logoUrl,
             title = title,
-            note = startNote,
+            status = startStatus,
             colors = colors,
         )
 
@@ -1020,7 +1021,7 @@ private fun BrandingOverlay(
     visible: Boolean,
     logoUrl: String?,
     title: String,
-    note: String?,
+    status: StartStatus?,
     colors: PlayerColors,
 ) {
     val brandingAlpha = animateFloatAsState(
@@ -1035,70 +1036,113 @@ private fun BrandingOverlay(
             .graphicsLayer { alpha = brandingAlpha.value },
         contentAlignment = Alignment.Center,
     ) {
-        TitleBranding(logoUrl, title, note, breathing = visible, color = colors.primary, noteColor = colors.primaryDim)
+        TitleBranding(logoUrl, title, status, breathing = visible, color = colors.primary, noteColor = colors.primaryDim)
     }
 }
 
 /**
  * The title's logo (its name when there is none) breathing while nothing of it is on
- * screen yet, over a line saying what is happening.
+ * screen yet, over what is happening. The logo holds the centre whatever hangs below it,
+ * so a status coming and going never moves it.
  */
 @Composable
 fun TitleBranding(
     logoUrl: String?,
     title: String,
-    note: String?,
+    status: StartStatus? = null,
     modifier: Modifier = Modifier,
     breathing: Boolean = true,
     color: Color = Color.White,
     noteColor: Color = Color.White.copy(alpha = 0.7f),
+    below: @Composable ColumnScope.() -> Unit = {},
 ) {
     // Read in the draw phase only: the breath runs at display rate for the whole time a
     // stream opens, and a read in composition re-ran the overlay each frame.
     val breath = brandingBreath(breathing)
-    Column(
+    CentredOver(
         modifier.testTag(TITLE_BRANDING_TAG),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.graphicsLayer { alpha = breath.value }, contentAlignment = Alignment.Center) {
-            // The title held the space while the logo loaded and faded out under it, so it
-            // flashed up on every start; it now only stands in for a logo there isn't.
-            var load by remember(logoUrl) { mutableStateOf(LogoLoad.Loading) }
-            val shows = branding(logoUrl, load)
-            if (logoUrl != null && load != LogoLoad.Failed) {
-                AsyncImage(
-                    model = logoUrl, contentDescription = title,
-                    contentScale = ContentScale.Fit,
-                    onState = {
-                        load = when (it) {
-                            is AsyncImagePainter.State.Success -> LogoLoad.Loaded
-                            is AsyncImagePainter.State.Error -> LogoLoad.Failed
-                            else -> LogoLoad.Loading
-                        }
-                    },
-                    modifier = Modifier.widthIn(max = 320.dp).heightIn(max = 120.dp),
-                )
+        over = {
+            Box(Modifier.graphicsLayer { alpha = breath.value }, contentAlignment = Alignment.Center) {
+                // The title held the space while the logo loaded and faded out under it, so it
+                // flashed up on every start; it now only stands in for a logo there isn't.
+                var load by remember(logoUrl) { mutableStateOf(LogoLoad.Loading) }
+                val shows = branding(logoUrl, load)
+                if (logoUrl != null && load != LogoLoad.Failed) {
+                    AsyncImage(
+                        model = logoUrl, contentDescription = title,
+                        contentScale = ContentScale.Fit,
+                        onState = {
+                            load = when (it) {
+                                is AsyncImagePainter.State.Success -> LogoLoad.Loaded
+                                is AsyncImagePainter.State.Error -> LogoLoad.Failed
+                                else -> LogoLoad.Loading
+                            }
+                        },
+                        modifier = Modifier.widthIn(max = 320.dp).heightIn(max = 120.dp),
+                    )
+                }
+                if (shows == Branding.Title) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+                        ),
+                        color = color, textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 48.dp),
+                    )
+                }
             }
-            if (shows == Branding.Title) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
-                    ),
-                    color = color, textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 48.dp),
-                )
+        },
+        under = {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (status != null) {
+                    Spacer(Modifier.height(28.dp))
+                    StartRing(status, noteColor)
+                }
+                below()
             }
-        }
-        if (note != null) {
-            Spacer(Modifier.height(20.dp))
-            Text(
-                note,
-                style = MaterialTheme.typography.bodyMedium,
-                color = noteColor,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 48.dp),
-            )
+        },
+    )
+}
+
+@Composable
+private fun StartRing(status: StartStatus, color: Color) {
+    val ring = Modifier.size(28.dp)
+    val track = color.copy(alpha = 0.18f)
+    val fraction = status.fraction
+    if (fraction == null) {
+        CircularProgressIndicator(color = color, trackColor = track, strokeWidth = 3.dp, modifier = ring)
+    } else {
+        // libVLC reports the cache in jumps; easing between them reads as filling, not ticking.
+        val shown by animateFloatAsState(fraction, tween(durationMillis = 400))
+        CircularProgressIndicator(progress = { shown }, color = color, trackColor = track, strokeWidth = 3.dp, modifier = ring)
+    }
+    status.note?.let {
+        Spacer(Modifier.height(12.dp))
+        Text(
+            it,
+            style = MaterialTheme.typography.bodyMedium,
+            color = color,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 48.dp),
+        )
+    }
+}
+
+/**
+ * [over] at the centre with [under] hanging beneath it: the height [under] takes is
+ * mirrored above, so the parent centres [over] alone.
+ */
+@Composable
+private fun CentredOver(modifier: Modifier, over: @Composable () -> Unit, under: @Composable () -> Unit) {
+    Layout(contents = listOf(over, under), modifier = modifier) { (overs, unders), constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val top = overs.single().measure(loose)
+        val bottom = unders.single().measure(loose)
+        val width = maxOf(top.width, bottom.width).coerceAtLeast(constraints.minWidth)
+        layout(width, top.height + 2 * bottom.height) {
+            top.place((width - top.width) / 2, bottom.height)
+            bottom.place((width - bottom.width) / 2, bottom.height + top.height)
         }
     }
 }

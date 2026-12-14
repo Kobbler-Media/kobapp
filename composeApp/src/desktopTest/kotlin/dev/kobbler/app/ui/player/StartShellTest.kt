@@ -12,7 +12,13 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
@@ -24,6 +30,7 @@ import dev.kobbler.kobplayer.ui.TITLE_BRANDING_TAG
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -75,7 +82,7 @@ class StartShellTest {
         )
     }
 
-    private fun starting(progress: String? = null, debrid: Boolean = true) = GlobalPlayerState().apply {
+    private fun starting(wait: StartWait? = null, debrid: Boolean = true) = GlobalPlayerState().apply {
         isDebrid = debrid
         mediaType = "episode"
         mediaId = "ep-1"
@@ -84,7 +91,7 @@ class StartShellTest {
         backdropUrl = "http://127.0.0.1:1/backdrop.jpg"
         isFullscreen = true
         isStarting = true
-        startProgress = progress
+        startWait = wait
     }
 
     private fun loadEpisode(state: GlobalPlayerState) = runBlocking {
@@ -110,6 +117,25 @@ class StartShellTest {
     }
 
     private fun underTitle(text: String) = hasText(text) and hasAnyAncestor(hasTestTag(TITLE_BRANDING_TAG))
+
+    private fun titleBounds(state: GlobalPlayerState): DpRect {
+        lateinit var bounds: DpRect
+        shell(state) { bounds = onAllNodes(underTitle("Slow Horses"))[0].getBoundsInRoot() }
+        return bounds
+    }
+
+    @Test
+    fun `the title holds still when a status line comes and goes under it`() {
+        val cases = mapOf(
+            "a slow start's ring" to starting(StartWait.Stuck),
+            "caching" to finding().apply {
+                beginCachingPreparation("Slow Horses", onCancel = {}, onChooseRelease = {})
+                cachingNote = "Queued on Real-Debrid — it hasn't started downloading yet"
+            },
+        )
+        val still = titleBounds(starting())
+        for ((name, state) in cases) assertEquals(still, titleBounds(state), "the title moved for $name")
+    }
 
     private fun playingWithoutPicture() = FakePlayer().apply {
         state.value = PlayerState.PLAYING
@@ -223,16 +249,48 @@ class StartShellTest {
         assertTrue(!state.isPreparing && !state.isFullscreen, "the shell stayed up")
     }
 
+    private fun ring(range: ProgressBarRangeInfo) = hasProgressBarRangeInfo(range) and hasAnyAncestor(hasTestTag(TITLE_BRANDING_TAG))
+
+    private val anyRing = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo) and
+        hasAnyAncestor(hasTestTag(TITLE_BRANDING_TAG))
+
     @Test
     fun `an opening stream shows its title without a status`() = shell(starting()) {
         onNode(underTitle("Slow Horses")).assertIsDisplayed()
         onNodeWithText("Starting…").assertDoesNotExist()
+        onNode(anyRing).assertDoesNotExist()
     }
 
     @Test
-    fun `a slow start says how the feed is doing`() = shell(starting("Buffering · 24 MB")) {
-        onNode(underTitle("Buffering · 24 MB")).assertIsDisplayed()
-        onNodeWithText("Starting…").assertDoesNotExist()
+    fun `a slow start spins without words until data arrives`() = shell(starting(StartWait.Slow)) {
+        onNode(ring(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        onNodeWithText("Buffering", substring = true).assertDoesNotExist()
+        onNodeWithText(STILL_CONNECTING_NOTE).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a slow start's ring fills with the player's buffer`() {
+        val player = FakePlayer().apply { bufferPercent.value = 0.4f }
+        shell(starting(StartWait.Slow), player) {
+            mainClock.advanceTimeBy(1_000)
+            onNode(ring(ProgressBarRangeInfo(0.4f, 0f..1f))).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun `a start that has gone quiet says it is still connecting`() = shell(starting(StartWait.Stuck)) {
+        onNode(ring(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        onNode(underTitle(STILL_CONNECTING_NOTE)).assertIsDisplayed()
+    }
+
+    @Test
+    fun `a quiet start whose data has begun shows the fill, not the apology`() {
+        val player = FakePlayer().apply { bufferPercent.value = 0.6f }
+        shell(starting(StartWait.Stuck), player) {
+            mainClock.advanceTimeBy(1_000)
+            onNode(ring(ProgressBarRangeInfo(0.6f, 0f..1f))).assertIsDisplayed()
+            onNodeWithText(STILL_CONNECTING_NOTE).assertDoesNotExist()
+        }
     }
 
     @Test

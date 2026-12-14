@@ -3,7 +3,6 @@ package dev.kobbler.app.ui.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,14 +25,17 @@ import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.kobfocus.focusInert
+import dev.kobbler.kobplayer.ui.StartStatus
 import dev.kobbler.kobplayer.ui.TitleBranding
 
 private val LiveTypes = setOf("livetv", "iptv")
 
-/** The line under an opening title's logo: how the feed is, once a start is slow. */
-internal fun GlobalPlayerState.startNote(): String? = when {
-    !isStarting || isPreparing || mediaType in LiveTypes -> null
-    else -> startProgress
+/** The ring under an opening title's logo, once a start is slow: [buffered] is the player's cache fill. */
+internal fun GlobalPlayerState.startStatus(buffered: Float): StartStatus? {
+    if (!isStarting || isPreparing || mediaType in LiveTypes) return null
+    val wait = startWait ?: return null
+    val fraction = buffered.takeIf { it > 0f }
+    return StartStatus(fraction, STILL_CONNECTING_NOTE.takeIf { wait == StartWait.Stuck && fraction == null })
 }
 
 /** A passing word over playback that does not interrupt it. */
@@ -81,19 +83,15 @@ internal fun PreparingShell(
             .background(colors.bg.copy(alpha = 0.85f)),
         contentAlignment = Alignment.Center,
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
+        val resolvingLibraryFile = !state.isStreamStart && !state.recoveryNotice && state.cachingProgress == null
+        TitleBranding(
+            logoUrl = state.logoUrl,
+            title = state.title.takeIf { it.isNotBlank() } ?: "Connecting…",
+            color = colors.textHi,
+            noteColor = colors.textMd,
             modifier = Modifier.widthIn(max = 420.dp).padding(horizontal = dimens.s5),
         ) {
-            TitleBranding(
-                logoUrl = state.logoUrl,
-                title = state.title.takeIf { it.isNotBlank() } ?: "Connecting…",
-                note = null,
-                color = colors.textHi,
-                noteColor = colors.textMd,
-            )
-            val resolvingLibraryFile = !state.isStreamStart && !state.recoveryNotice && state.cachingProgress == null
-            if (searching || resolvingLibraryFile) return@Column
+            if (searching || resolvingLibraryFile) return@TitleBranding
             Spacer(Modifier.height(dimens.s5))
             val progress = state.cachingProgress
             if (progress != null) CachingStatus(state, progress, accent) else FindingStatus(state)

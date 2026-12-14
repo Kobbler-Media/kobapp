@@ -380,12 +380,12 @@ class StartSupervisionTest {
     }
 
     @Test
-    fun `the feed is described once a start has been slow for a moment`() = runTest {
+    fun `a start is marked slow once it has been slow for a moment`() = runTest {
         val gps = watching(method = "direct_play")
-        val seen = java.util.concurrent.CopyOnWriteArrayList<String?>()
+        val seen = java.util.concurrent.CopyOnWriteArrayList<StartWait?>()
         val player = stalled()
         val routes = timeline(
-            0L to { _ -> seen += gps.startProgress; status("ready", feed(served = 24_000_000, idleMs = 100)) },
+            0L to { _ -> seen += gps.startWait; status("ready", feed(served = 24_000_000, idleMs = 100)) },
             player = player, playsAtMs = 5_000,
         )
         StubServer(routes).use { stub ->
@@ -393,9 +393,9 @@ class StartSupervisionTest {
 
             gps.superviseStart(player, api, probeIntervalMs = 50)
 
-            assertEquals(null, seen.first(), "described the feed before the start was slow")
-            assertTrue("Buffering · 24 MB" in seen, "never described the feed: $seen")
-            assertEquals(null, gps.startProgress, "left the description up after the start")
+            assertEquals(null, seen.first(), "marked slow before the start was slow")
+            assertTrue(StartWait.Slow in seen, "never marked slow: $seen")
+            assertEquals(null, gps.startWait, "left the mark up after the start")
         }
     }
 }

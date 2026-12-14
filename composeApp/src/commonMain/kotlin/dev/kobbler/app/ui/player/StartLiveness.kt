@@ -5,8 +5,16 @@ import dev.kobbler.app.data.SessionFeed
 /** How long a feed may send the player nothing before a start is called lost. */
 internal const val FEED_IDLE_STALL_MS = 10_000L
 
-/** A start this slow is worth a word on how the feed is doing. */
-internal const val FEED_NOTE_AFTER_MS = 2_500L
+/**
+ * A start this slow gets a ring under its title. Anything quicker shows the title alone: a
+ * spinner gone as soon as it appears is worse than none.
+ */
+internal const val SLOW_START_AFTER_MS = 2_500L
+
+/** A slow start with nothing new reaching the player for this long says it is still trying. */
+internal const val STILL_CONNECTING_AFTER_MS = 10_000L
+
+internal const val STILL_CONNECTING_NOTE = "Still connecting…"
 
 /**
  * One look at a start that has not played yet.
@@ -63,16 +71,10 @@ private fun SessionFeed.sourceHealthy(downloadGrew: Boolean): Boolean {
     return (downloadBps ?: 0) > 0 || downloadGrew || complete
 }
 
-/** The quiet line under a slow start, so a wait that is moving reads as moving. */
-internal fun startFeedLine(feed: SessionFeed?): String? = when {
-    feed == null -> null
-    feed.bytesServed > 0 -> "Buffering · ${formatBytes(feed.bytesServed)}"
-    (feed.downloadBps ?: 0) > 0 -> "Fetching the source · ${formatBytes(feed.downloadBps!!)}/s"
-    else -> null
-}
+enum class StartWait { Slow, Stuck }
 
-internal fun formatBytes(bytes: Long): String = when {
-    bytes >= 1_000_000_000 -> "${(bytes / 100_000_000) / 10.0} GB"
-    bytes >= 1_000_000 -> "${bytes / 1_000_000} MB"
-    else -> "${maxOf(1, bytes / 1_000)} KB"
+internal fun startWait(waitedMs: Long, servedGrew: Boolean): StartWait? = when {
+    waitedMs < SLOW_START_AFTER_MS -> null
+    waitedMs >= STILL_CONNECTING_AFTER_MS && !servedGrew -> StartWait.Stuck
+    else -> StartWait.Slow
 }

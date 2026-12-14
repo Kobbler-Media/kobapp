@@ -13,6 +13,7 @@ import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobplayer.AspectRatio
 import dev.kobbler.kobplayer.TrackInfo
 import dev.kobbler.kobplayer.ui.OverlayChapter
+import dev.kobbler.kobplayer.ui.StartStatus
 import dev.kobbler.kobplayer.ui.PlayerChrome
 import dev.kobbler.kobplayer.ui.PlayerColors
 import dev.kobbler.kobplayer.ui.SeekBarRegion
@@ -52,7 +53,7 @@ fun PlayerOverlay(
     isLive: Boolean = false,
     loading: Boolean = false,
     pictureShown: Boolean,
-    startNote: String? = null,
+    startStatus: StartStatus? = null,
     thumbnailPreview: (@Composable (seekFraction: Float) -> Unit)? = null,
     chapterThumbnail: (@Composable (startMs: Long) -> Unit)? = null,
     sideGestures: SideGestureConfig? = null,
@@ -96,7 +97,7 @@ fun PlayerOverlay(
         isLive = isLive,
         loading = loading,
         pictureShown = pictureShown,
-        startNote = startNote,
+        startStatus = startStatus,
         thumbnailPreview = thumbnailPreview,
         chapterThumbnail = chapterThumbnail,
         sideGestures = sideGestures,
