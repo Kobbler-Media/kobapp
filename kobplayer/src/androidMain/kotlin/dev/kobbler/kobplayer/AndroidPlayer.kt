@@ -478,6 +478,9 @@ internal class AndroidPlayer(
         // The last title's geometry would size this one's frame until its own tracks report.
         _videoSize.value = 0 to 0
         _decodedPicture.value = null
+        // A frame standing in is the last open's; this one's first picture is what lifts it.
+        awaitingPicture = true
+        givePictureUpLater()
         _contentFrameRate.value = 0f
         armFrameRateProbe()
         audioClock.reset()

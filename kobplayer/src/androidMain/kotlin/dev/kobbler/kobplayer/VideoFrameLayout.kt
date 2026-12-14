@@ -132,13 +132,17 @@ internal class VideoFrameLayout(context: Context, val surface: SurfaceView) : Fr
         scaleType = ImageView.ScaleType.FIT_XY
         visibility = View.GONE
     }
-    private var captured: Bitmap? = null
+    private val held = HeldFrame<Bitmap>()
     private var frameBuffer: Bitmap? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     // The surface still holds a picture at pause, and is gone by the time it is reported lost.
     private val lifecycleObserver = LifecycleEventObserver { _, event ->
-        if (event == Lifecycle.Event.ON_PAUSE) captureFrame()
+        when (event) {
+            Lifecycle.Event.ON_PAUSE -> captureFrame()
+            Lifecycle.Event.ON_RESUME -> held.appReturned()
+            else -> Unit
+        }
     }
     private var observedLifecycle: Lifecycle? = null
 
@@ -149,7 +153,7 @@ internal class VideoFrameLayout(context: Context, val surface: SurfaceView) : Fr
     }
 
     fun holdFrame() {
-        val frame = captured ?: return
+        val frame = held.surfaceLost() ?: return
         heldFrame.setImageBitmap(frame)
         heldFrame.visibility = View.VISIBLE
     }
@@ -157,7 +161,7 @@ internal class VideoFrameLayout(context: Context, val surface: SurfaceView) : Fr
     fun releaseFrame() {
         heldFrame.visibility = View.GONE
         heldFrame.setImageDrawable(null)
-        captured = null
+        held.released()
     }
 
     private fun captureFrame() {
@@ -165,10 +169,10 @@ internal class VideoFrameLayout(context: Context, val surface: SurfaceView) : Fr
         val width = (surface.width / 2).coerceAtLeast(1)
         val height = (surface.height / 2).coerceAtLeast(1)
         val bitmap = frameBuffer
-            ?.takeIf { it.width == width && it.height == height && heldFrame.visibility != View.VISIBLE }
+            ?.takeIf { it.width == width && it.height == height && held.shown == null }
             ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { frameBuffer = it }
         PixelCopy.request(surface, bitmap, { result ->
-            captured = bitmap.takeIf { result == PixelCopy.SUCCESS }
+            held.copied(bitmap.takeIf { result == PixelCopy.SUCCESS })
         }, mainHandler)
     }
 
