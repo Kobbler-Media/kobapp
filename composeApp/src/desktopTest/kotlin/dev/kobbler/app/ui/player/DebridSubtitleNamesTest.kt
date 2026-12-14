@@ -94,6 +94,20 @@ class DebridSubtitleNamesTest {
     }
 
     @Test
+    fun `with no language set, a forced track in another language than the audio stays off`() {
+        val player = FakePlayer().apply { subtitleTracks.value = vlcTracks }
+        val state = debridState().apply {
+            serverAudioTracks = listOf(audio("eng"))
+            selectedServerAudioIndex = 1
+        }
+        play(state, player) {
+            waitUntil(timeoutMillis = UiTimeoutMs) { state.serverSubtitleTracks.isNotEmpty() }
+            waitForIdle()
+        }
+        assertEquals(null, player.selectedSubtitleTrack.value?.id)
+    }
+
+    @Test
     fun `a viewer's own subtitle pick is not overridden`() {
         val player = FakePlayer().apply {
             subtitleTracks.value = vlcTracks

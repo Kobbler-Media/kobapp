@@ -84,18 +84,22 @@ class TrackLabelsTest {
     @Test
     fun `a forced track is shown unasked only in a language the viewer reads`() {
         val vlc = listOf(TrackInfo("t1", "Track 1"), TrackInfo("t2", "Track 2"))
-        fun shown(forcedLanguage: String?, vararg reads: String) = vlc.unaskedBy(
+        fun shown(forcedLanguage: String?, vararg reads: String, heard: String? = null) = vlc.unaskedBy(
             listOf(
                 PlaybackSubtitleTrackDto(streamIndex = 2, language = forcedLanguage, isForced = true),
                 PlaybackSubtitleTrackDto(streamIndex = 3, language = "eng"),
             ),
             foreignAudio = false,
             languages = reads.toList(),
+            audioLanguage = heard,
         )?.id
         assertEquals(null, shown("cze", "eng"), "Czech forced under English")
         assertEquals("t1", shown("en", "eng"))
         assertEquals("t1", shown("eng", "fre", "eng"), "the audio language is read too")
         assertEquals("t1", shown(null, "eng"), "an untagged forced track is given the benefit of the doubt")
-        assertEquals("t1", shown("cze"), "no language preference, nothing to rule it out")
+        assertEquals("t1", shown("cze"), "no language preference and untagged audio, nothing to rule it out")
+        assertEquals(null, shown("fre", heard = "eng"), "with no preference, English audio says the viewer reads English")
+        assertEquals("t1", shown("en", heard = "eng"))
+        assertEquals(null, shown("eng", "fre", heard = "eng"), "a preference outranks the audio heard")
     }
 }

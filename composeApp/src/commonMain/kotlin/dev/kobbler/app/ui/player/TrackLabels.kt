@@ -28,19 +28,22 @@ internal fun List<TrackInfo>.labelledBy(server: List<PlaybackSubtitleTrackDto>):
 }
 
 /**
- * The track shown without being asked for: a forced one in a language the viewer reads,
- * otherwise their first language under audio in another. A track the release merely
+ * The track shown without being asked for: a forced one in a language the viewer reads (with
+ * none set, the language of the audio playing), otherwise their first language under audio
+ * in another. A track the release merely
  * flags default is not it. Mirrors the server's `decide_subtitles`.
  */
 internal fun List<TrackInfo>.unaskedBy(
     server: List<PlaybackSubtitleTrackDto>,
     foreignAudio: Boolean,
     languages: List<String>,
+    audioLanguage: String?,
 ): TrackInfo? {
     val ordered = alignedWith(server) ?: return null
+    val reads = languages.ifEmpty { listOfNotNull(audioLanguage?.takeUnless(::isUntagged)) }
     // Releases ship a forced track per dubbed language; one the viewer can't read translates nothing.
     val forced = ordered.indexOfFirst { track ->
-        track.isForced && (isUntagged(track.language) || languages.isEmpty() || languages.any { sameLanguage(track.language, it) })
+        track.isForced && (isUntagged(track.language) || reads.isEmpty() || reads.any { sameLanguage(track.language, it) })
     }
     val wanted = if (forced < 0 && foreignAudio) ordered.indexOfFirst { sameLanguage(it.language, languages.firstOrNull()) } else forced
     return getOrNull(wanted)
