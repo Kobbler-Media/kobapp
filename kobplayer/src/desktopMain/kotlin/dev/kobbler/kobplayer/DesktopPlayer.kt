@@ -18,7 +18,7 @@ internal class DesktopPlayer(
     parentContext: CoroutineContext,
     config: PlayerConfig,
     vlcLogFile: String? = System.getenv("KOBPLAYER_VLC_LOG"),
-) : VlcPlayer<DesktopVlcBinding>(parentContext, config) {
+) : VlcPlayer<DesktopVlcBinding>(parentContext, config), DesktopVideoPlayer {
 
     private val instance = createPlayerLock.withLock {
         LibVlc.new(config.readAhead.vlcOptions + if (config.verboseLogging) listOf("-vv") else emptyList())
@@ -26,7 +26,7 @@ internal class DesktopPlayer(
 
     private val logFile = vlcLogFile?.let { VlcLogFile(instance, it) }
 
-    internal val video: VlcVideoSink? = if (!config.audioOnly) {
+    override val video: VlcVideoSink? = if (!config.audioOnly) {
         VlcVideoSink(onSize = { width, height -> vlc { fillOutput(width, height) } })
     } else null
 

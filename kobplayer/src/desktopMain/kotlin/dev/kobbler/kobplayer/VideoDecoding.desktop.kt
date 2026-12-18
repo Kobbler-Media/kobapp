@@ -48,4 +48,6 @@ actual fun deviceHdrFormats(): List<String> = listOf("hdr10", "hlg")
 
 actual fun deviceDiscFormats(engine: PlayerEngine): List<String> = listOf("bluray")
 
-actual fun playerEngines(): List<PlayerEngine> = listOf(PlayerEngine.Vlc)
+// kobmpv builds libmpv for Linux only.
+actual fun playerEngines(): List<PlayerEngine> =
+    if (System.getProperty("os.name").startsWith("Linux")) listOf(PlayerEngine.Vlc, PlayerEngine.Mpv) else listOf(PlayerEngine.Vlc)

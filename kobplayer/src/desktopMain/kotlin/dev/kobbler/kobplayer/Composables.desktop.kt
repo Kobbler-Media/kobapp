@@ -29,14 +29,10 @@ import org.jetbrains.skia.Rect
 @Composable
 actual fun rememberPlayer(config: PlayerConfig): Player {
     val scope = rememberCoroutineScope()
-    val player = remember {
-        DesktopPlayer(scope.coroutineContext, config)
-    }
+    val player = remember { createPlayer(config, scope.coroutineContext) }
 
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            DesktopPlayer.prepareLibraries()
-        }
+        if (config.engine == PlayerEngine.Vlc) withContext(Dispatchers.IO) { DesktopPlayer.prepareLibraries() }
     }
 
     DisposableEffect(player) {
@@ -46,9 +42,11 @@ actual fun rememberPlayer(config: PlayerConfig): Player {
     return player
 }
 
-fun createPlayer(config: PlayerConfig, parentContext: kotlin.coroutines.CoroutineContext = Dispatchers.Main): Player {
-    return DesktopPlayer(parentContext, config)
-}
+fun createPlayer(config: PlayerConfig, parentContext: kotlin.coroutines.CoroutineContext = Dispatchers.Main): Player =
+    when (config.engine) {
+        PlayerEngine.Vlc -> DesktopPlayer(parentContext, config)
+        PlayerEngine.Mpv -> DesktopMpvPlayer(parentContext, config)
+    }
 
 @Composable
 actual fun rememberPlayerFactory(): (PlayerConfig) -> Player {
@@ -62,10 +60,11 @@ actual fun VideoSurface(
     modifier: Modifier,
     overlay: @Composable (Player) -> Unit,
 ) {
-    val video = (player as DesktopPlayer).video
+    val desktop = player as DesktopVideoPlayer
+    val video = desktop.video
     val ratio by player.aspectRatio.collectAsState()
     val videoSize by player.videoSize.collectAsState()
-    val crop by player.pictureCrop.collectAsState()
+    val crop by desktop.pictureCrop.collectAsState()
     var container by remember { mutableStateOf(IntSize.Zero) }
     val host = rememberNucleusGlHost()
 
@@ -98,8 +97,8 @@ actual fun rememberPlayerAsync(config: PlayerConfig): Player? {
 
     LaunchedEffect(config) {
         player = withContext(Dispatchers.IO) {
-            DesktopPlayer.prepareLibraries()
-            DesktopPlayer(scope.coroutineContext, config)
+            if (config.engine == PlayerEngine.Vlc) DesktopPlayer.prepareLibraries()
+            createPlayer(config, scope.coroutineContext)
         }
     }
 

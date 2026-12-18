@@ -75,6 +75,38 @@ one exception is `-weak-lhvf` (in `OTHER_LDFLAGS` and `libvlc.def`): FreeType's 
 calls libhvf, which only iOS 18.4+ has, and ld ignores a weak library named from an object file.
 `-Pkobvlc.ios=<kobvlc>/work/ios/libvlc.xcframework` builds against a local kobvlc build.
 
+The mpv engine on iOS (`IosMpvPlayer`) links kobmpv's `libmpv.xcframework` (`libmpv-ios`) the same
+way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGLLayer`).
+`-Pkobmpv.ios=<kobmpv>/work/ios/libmpv.xcframework` builds against a local kobmpv build.
+
+## Desktop mpv
+
+- Settings → Player picks VLC 4 (default) or mpv, from the next launch. Desktop mpv
+  (`DesktopMpvPlayer`, `LibMpv`, `DesktopMpvClient`) loads kobmpv's `libmpv-linux-x64`
+  through `java.lang.foreign` (`-Pkobmpv.linux=<kobmpv>/work/linux/pkg` for a local build) and
+  renders through mpv's render API into the same `GlFrames` textures as VLC (`MpvVideoSink`).
+  mpv refuses to start under a non-C `LC_NUMERIC`, so `LibMpv.newHandle` sets it first.
+- The state machine is common (`MpvPlayerBase`) across Android, desktop and iOS. Pause for a
+  preload is set before `loadfile`, never as a per-file option: mpv applies those when the file
+  starts, over any `play()` sent in between.
+- Android: `adb shell setprop log.tag.kobplayer DEBUG` makes the next player log mpv verbosely
+  (`VERBOSE`: mpv's debug level).
+- Blu-ray images play raw, as on VLC: mpv loads `bd://mpls/<playlist>/<image URL>#playlist=<playlist>`
+  (`mpvTarget`), and kobmpv's libbluray hooks read the image over HTTP, listing only that playlist. They are installed once per process:
+  `Mpv.installDiscIo` on Android, `libkobmpv-bd.so` from `LibMpv` on desktop. iOS reports no
+  disc formats.
+- Android output matches VLC's: MediaCodec pictures go straight to the screen (`vo=mediacodec_embed`),
+  so the device switches display rate and HDR for them and the GPU does no work. mpv has no
+  subtitle surface like libVLC's, so a text track's lines reach the app as `Player.subtitleText`
+  (`PlayerSubtitleOverlay`), and only an image track (PGS, DVB) or software decoding moves the
+  picture onto `gpu-next` (`mpvAndroidVo`), `profile=fast` on TVs, whose GPUs can't run the
+  default path at 1080p60.
+- A channel (`live`) starts only once its cache holds `cache-pause-wait`, as VLC plays its
+  network-caching behind the input; at the live edge every tuner hiccup starved the audio.
+  mpv's growing live `duration` is published in 1 s steps (`publishedLength`), and the media
+  session (`Media3PlayerAdapter`) republishes only when a length becomes known or unknown: each
+  republish reaches the system and Bluetooth, so a channel's growth rides the periodic sync.
+
 ## Desktop libVLC
 
 - Desktop calls VLC 4's C API directly through `java.lang.foreign` (`LibVlc`,

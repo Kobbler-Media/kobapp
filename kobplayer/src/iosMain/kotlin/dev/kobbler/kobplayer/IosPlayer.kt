@@ -30,7 +30,7 @@ import kotlin.coroutines.CoroutineContext
 internal class IosPlayer(
     parentContext: CoroutineContext,
     config: PlayerConfig,
-) : VlcPlayer<IosVlcBinding>(parentContext, config) {
+) : VlcPlayer<IosVlcBinding>(parentContext, config), UIKitVideo {
 
     private val instance: CPointer<libvlc_instance_t> = memScoped {
         val options = config.readAhead.vlcOptions + if (config.verboseLogging) listOf("-vv") else emptyList()
@@ -100,8 +100,7 @@ internal class IosPlayer(
 
     private var container: UIView? = null
 
-    /** The view the picture goes into, made on first use. Main thread. */
-    internal fun videoView(): UIView = container ?: UIView().also { view ->
+    override fun videoView(): UIView = container ?: UIView().also { view ->
         view.backgroundColor = UIColor.blackColor
         view.userInteractionEnabled = false
         container = view

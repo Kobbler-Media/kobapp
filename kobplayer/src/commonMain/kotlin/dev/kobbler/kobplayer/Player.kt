@@ -228,6 +228,8 @@ interface Player {
     // -- Subtitles --
     val subtitleTracks: StateFlow<List<TrackInfo>>
     val selectedSubtitleTrack: StateFlow<TrackInfo?>
+    /** The current subtitle's text, when the app draws a selected track rather than the player. */
+    val subtitleText: StateFlow<String?> get() = NoSubtitleText
 
     // -- Chapters --
     val chapters: StateFlow<List<Chapter>>
@@ -423,10 +425,18 @@ fun stateAfterClockAdvance(current: PlayerState, preloading: Boolean = false): P
     }
 
 private val AlwaysReady: StateFlow<Boolean> = MutableStateFlow(true)
+private val NoSubtitleText: StateFlow<String?> = MutableStateFlow(null)
 
 // Android's libVLC reports the clock with every picture; each report recomposes whatever
 // shows the position. A step this size still moves a seconds readout on time.
 private const val PositionPublishStepMs = 200L
 
-fun publishedPosition(published: Long, reported: Long): Long =
-    if (reported < published || reported - published >= PositionPublishStepMs) reported else published
+fun publishedPosition(published: Long, reported: Long): Long = published(published, reported, PositionPublishStepMs)
+
+// A live stream's length grows with every packet, and each change recomposes what shows it.
+private const val LengthPublishStepMs = 1_000L
+
+fun publishedLength(published: Long, reported: Long): Long = published(published, reported, LengthPublishStepMs)
+
+private fun published(published: Long, reported: Long, stepMs: Long): Long =
+    if (reported < published || reported - published >= stepMs) reported else published

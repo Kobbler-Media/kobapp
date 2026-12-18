@@ -6,12 +6,14 @@ import java.lang.reflect.Proxy
 
 class StubPlayer(initial: PlayerState = PlayerState.PLAYING, muted: Boolean = false) {
     val state = MutableStateFlow(initial)
+    val duration = MutableStateFlow(0L)
     val direct = mutableListOf<String>()
 
     val player: Player = Proxy.newProxyInstance(Player::class.java.classLoader, arrayOf(Player::class.java)) { _, method, _ ->
         when (method.name) {
             "getState" -> state
-            "getCurrentMs", "getDurationMs" -> MutableStateFlow(0L)
+            "getCurrentMs" -> MutableStateFlow(0L)
+            "getDurationMs" -> duration
             "getPlaybackSpeed" -> MutableStateFlow(1f)
             "isMuted" -> MutableStateFlow(muted)
             "isBuffering", "isPlaying" -> MutableStateFlow(false)

@@ -27,7 +27,9 @@ internal class GlFrames(private val gl: GlContext, val width: Int, val height: I
 
     private var released = false
 
-    fun bindBack() = Gl.bindFramebuffer(slots[back].framebuffer)
+    val backFramebuffer: Int get() = slots[back].framebuffer
+
+    fun bindBack() = Gl.bindFramebuffer(backFramebuffer)
 
     /** VLC finished drawing the back frame: [show] it or not, and draw the next one elsewhere. */
     fun finishBack(show: Boolean) {

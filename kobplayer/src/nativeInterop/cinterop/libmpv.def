@@ -1,0 +1,5 @@
+package = libmpv
+headers = mpv/client.h mpv/render.h mpv/render_gl.h
+headerFilter = mpv/*
+staticLibraries = libmpv.a
+nonStrictEnums = mpv_error mpv_format mpv_event_id mpv_end_file_reason mpv_log_level mpv_render_param_type mpv_render_update_flag

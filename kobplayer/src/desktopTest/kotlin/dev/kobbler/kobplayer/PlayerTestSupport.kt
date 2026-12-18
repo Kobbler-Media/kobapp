@@ -44,11 +44,26 @@ internal fun testPlayer(context: CoroutineContext, config: PlayerConfig, vlcLog:
     return DesktopPlayer(context, config, vlcLog)
 }
 
+internal fun withMpvPlayer(
+    config: PlayerConfig = PlayerConfig(hardwareAcceleration = false, engine = PlayerEngine.Mpv),
+    block: suspend (DesktopMpvPlayer) -> Unit,
+) {
+    val scope = Dispatchers.Default + SupervisorJob()
+    VideoGl.offer(TestGl.display)
+    val player = DesktopMpvPlayer(scope, config)
+    try {
+        runBlocking { withTimeout(20_000) { block(player) } }
+    } finally {
+        player.release()
+        scope.cancel()
+    }
+}
+
 internal suspend fun <T> StateFlow<T>.await(what: String, predicate: (T) -> Boolean): T =
     runCatching { withTimeout(10_000) { first(predicate) } }.getOrElse { error("$what; last $value") }
 
 /** The sink's newest frame as the UI would paint it, once one passes [accept]. */
-internal fun awaitFrame(sink: VlcVideoSink, host: TestGlHost = TestGl, accept: (Bitmap) -> Boolean = { true }): Bitmap? {
+internal fun awaitFrame(sink: DesktopVideo, host: TestGlHost = TestGl, accept: (Bitmap) -> Boolean = { true }): Bitmap? {
     val deadline = System.nanoTime() + 10_000_000_000
     while (System.nanoTime() < deadline) {
         host.paint(sink)?.takeIf(accept)?.let { return it }
@@ -122,7 +137,7 @@ internal open class TestGlHost(val display: MemorySegment) : GlHost {
         }
     }
 
-    fun paint(sink: VlcVideoSink): Bitmap? = current {
+    fun paint(sink: DesktopVideo): Bitmap? = current {
         val (w, h) = sink.renderSize ?: return@current null
         Surface.makeRenderTarget(skia, false, ImageInfo.makeN32Premul(w, h)).use { surface ->
             if (!sink.draw(surface.canvas, Rect.makeWH(w.toFloat(), h.toFloat()), this)) return@current null

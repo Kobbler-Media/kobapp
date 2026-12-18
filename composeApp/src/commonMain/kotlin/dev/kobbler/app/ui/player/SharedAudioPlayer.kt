@@ -10,18 +10,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.PlayerConfig
+import dev.kobbler.kobplayer.PlayerEngine
 import dev.kobbler.kobplayer.rememberPlayerFactory
 import kotlinx.coroutines.launch
 
 /**
  * The app's one audio-only player, beside the one video player. Built on first use and kept
- * after — most sessions never play audio, and a libVLC per press was the alternative.
+ * after — most sessions never play audio, and a native player per press was the alternative.
  */
-class SharedAudioPlayer(private val build: (PlayerConfig) -> Player) {
+class SharedAudioPlayer(private val engine: PlayerEngine, private val build: (PlayerConfig) -> Player) {
     var current by mutableStateOf<Player?>(null)
         private set
 
-    fun get(): Player = current ?: build(PlayerConfig(audioOnly = true)).also { current = it }
+    fun get(): Player = current ?: build(PlayerConfig(audioOnly = true, engine = engine)).also { current = it }
 
     fun release() {
         current?.release()
@@ -30,13 +31,13 @@ class SharedAudioPlayer(private val build: (PlayerConfig) -> Player) {
 }
 
 val LocalSharedAudioPlayer = staticCompositionLocalOf {
-    SharedAudioPlayer { error("No SharedAudioPlayer is provided here") }
+    SharedAudioPlayer(activePlayerEngine) { error("No SharedAudioPlayer is provided here") }
 }
 
 @Composable
 fun rememberSharedAudioPlayer(): SharedAudioPlayer {
     val factory = rememberPlayerFactory()
-    val shared = remember { SharedAudioPlayer(factory) }
+    val shared = remember { SharedAudioPlayer(activePlayerEngine, factory) }
     DisposableEffect(shared) { onDispose { shared.release() } }
     return shared
 }

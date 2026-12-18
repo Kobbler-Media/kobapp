@@ -11,6 +11,10 @@
     {
       "type": "dev.kobbler.kobplayer.LogCallback",
       "allDeclaredMethods": true
+    },
+    {
+      "type": "dev.kobbler.kobplayer.MpvRenderCallbacks",
+      "allDeclaredMethods": true
     }
   ],
   "foreign": {
@@ -327,6 +331,45 @@
       {
         "returnType": "void*",
         "parameterTypes": [
+          "void*"
+        ]
+      },
+      {
+        "returnType": "void*",
+        "parameterTypes": [
+          "void*",
+          "jdouble"
+        ]
+      },
+      {
+        "returnType": "void*",
+        "parameterTypes": [
+          "jint"
+        ]
+      },
+      {
+        "returnType": "jint",
+        "parameterTypes": [
+          "void*",
+          "jlong",
+          "void*",
+          "jint"
+        ]
+      },
+      {
+        "returnType": "jint",
+        "parameterTypes": [
+          "void*",
+          "void*",
+          "jint",
+          "void*"
+        ]
+      },
+      {
+        "returnType": "jint",
+        "parameterTypes": [
+          "void*",
+          "jlong",
           "void*"
         ]
       }

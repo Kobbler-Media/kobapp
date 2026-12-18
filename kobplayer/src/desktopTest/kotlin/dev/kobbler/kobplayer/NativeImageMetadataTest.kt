@@ -8,7 +8,7 @@ import java.lang.foreign.ValueLayout
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** A native image refuses any libVLC call or callback whose shape its metadata does not list. */
+/** A native image refuses any libVLC or libmpv call or callback whose shape its metadata does not list. */
 class NativeImageMetadataTest {
 
     @Test
@@ -22,6 +22,11 @@ class NativeImageMetadataTest {
             player.currentMs.await("under way") { it > 300 }
         }
         log.delete()
+        withMpvPlayer { player ->
+            player.load(MediaSource.Url(resourceUrl("red_176x100_chapters.mkv")))
+            player.currentMs.await("mpv under way") { it > 300 }
+            awaitFrame(player.video!!)
+        }
 
         val metadata = javaClass.getResource("/META-INF/native-image/dev.kobbler/kobplayer/reachability-metadata.json")!!.readText()
         assertListed(metadata.substringAfter("\"downcalls\"").substringBefore("\"upcalls\""), "downcalls", downcallShapes)

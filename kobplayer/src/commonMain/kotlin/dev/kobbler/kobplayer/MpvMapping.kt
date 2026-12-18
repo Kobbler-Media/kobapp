@@ -7,19 +7,21 @@ internal fun mpvFileOptions(
     source: MediaSource.Url,
     config: PlayerConfig,
     hwdec: String,
-    paused: Boolean,
 ): List<Pair<String, String>> {
     val headers = source.headers.mapKeys { it.key.lowercase() }
     return buildList {
-        add("pause" to if (paused) "yes" else "no")
         add("hwdec" to hwdec)
         add("user-agent" to (headers["user-agent"] ?: config.httpUserAgent))
         headers["referer"]?.let { add("referrer" to it) }
-        // The share of the cache a stall waits to refill, as VLC's network-caching is.
+        // VLC's network-caching: buffered before every start and seek, and refilled after a
+        // stall. mpv alone would start on the first frame and stall at once; on a channel, it
+        // would play at the live edge, where every hiccup of the tuner starves the audio.
         add("cache-pause-wait" to ((source.networkCacheMs ?: config.networkCacheMs) / 1000.0).toString())
+        add("cache-pause-initial" to "yes")
         source.startTimeSec?.let { add("start" to it.toString()) }
         if (config.audioOnly) add("vid" to "no")
-        if (source.fieldCoded) add("deinterlace" to "yes")
+        // MediaCodec's zero-copy pictures never reach mpv's filters; the decoder deinterlaces those.
+        if (source.fieldCoded && hwdec != "mediacodec") add("deinterlace" to "yes")
         source.audioLanguage?.let { add("alang" to it) }
         when {
             source.subtitlesOff -> add("sid" to "no")
@@ -28,20 +30,39 @@ internal fun mpvFileOptions(
     }
 }
 
+// The suffix is kobmpv's (common/kobmpv_bd.h): libbluray reads that playlist alone.
+// Image subtitles mpv can only draw into the picture; text ones the app draws over it.
+private val imageSubtitleCodecs = setOf("hdmv_pgs_subtitle", "dvb_subtitle", "dvd_subtitle", "xsub", "dvb_teletext")
+
+// As VLC: MediaCodec's pictures go straight to the screen, where the device can switch the
+// display's rate and HDR mode for them; mpv's GPU output stands in when it has to draw on them.
+internal fun mpvAndroidVo(hwdec: String, subtitleCodec: String?): String =
+    if (hwdec == "mediacodec" && subtitleCodec !in imageSubtitleCodecs) "mediacodec_embed" else "gpu-next"
+
+internal fun mpvTarget(source: MediaSource.Url): String =
+    source.discPlaylist?.let { "bd://mpls/$it/${source.url}#playlist=$it" } ?: source.url
+
 // mpv's %length% quoting, so a value may hold commas and equals signs.
 internal fun mpvOptionList(options: List<Pair<String, String>>): String =
     options.joinToString(",") { (key, value) -> "$key=%${value.encodeToByteArray().size}%$value" }
 
 /**
- * Zero-copy MediaCodec unless the source is field-coded: mpv deinterlaces on the CPU, so a
- * decoder known to decode fields copies its pictures back, and any other decodes in software
- * (see [FieldDecodeVerdict] for the decoders that take fields and emit nothing).
+ * Zero-copy MediaCodec, as VLC decodes: a field-coded source stays on a decoder known to decode
+ * fields, which deinterlaces as it outputs (a copy back for mpv's CPU deinterlacer is far too slow
+ * on a TV box). Any other decoder may take fields and emit nothing ([FieldDecodeVerdict]), so
+ * mpv decodes and deinterlaces those in software.
  */
 internal fun mpvHwdec(hardwareAcceleration: Boolean, fieldCoded: Boolean, verdict: FieldDecodeVerdict): String = when {
     !hardwareAcceleration -> "no"
-    !fieldCoded -> "mediacodec"
-    verdict == FieldDecodeVerdict.HardwareDecodes -> "mediacodec-copy"
+    !fieldCoded || verdict == FieldDecodeVerdict.HardwareDecodes -> "mediacodec"
     else -> "no"
+}
+
+/** Zero-copy VideoToolbox, copied back to memory for mpv's CPU deinterlacer when the source is field-coded. */
+internal fun mpvVideoToolboxHwdec(hardwareAcceleration: Boolean, fieldCoded: Boolean): String = when {
+    !hardwareAcceleration -> "no"
+    fieldCoded -> "videotoolbox-copy"
+    else -> "videotoolbox"
 }
 
 internal data class MpvAudioOutput(val spdif: String, val channels: String)

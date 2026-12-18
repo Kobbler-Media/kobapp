@@ -23,6 +23,7 @@ import dev.kobbler.app.ui.player.LocalSharedAudioPlayer
 import dev.kobbler.app.ui.player.SharedAudioPlayer
 import dev.kobbler.app.ui.player.StubServer
 import dev.kobbler.kobplayer.PlayerConfig
+import dev.kobbler.kobplayer.PlayerEngine
 import io.ktor.client.HttpClient
 import java.util.UUID
 import kotlin.test.Test
@@ -40,7 +41,7 @@ class ReaderListenAlongTest {
     private class Rig {
         val made = mutableListOf<Pair<PlayerConfig, FakePlayer>>()
         val open = mutableStateOf(true)
-        val audio = SharedAudioPlayer { config -> FakePlayer().also { made += config to it } }
+        val audio = SharedAudioPlayer(PlayerEngine.Mpv) { config -> FakePlayer().also { made += config to it } }
     }
 
     private fun tvReader(test: ComposeUiTest.(Rig) -> Unit) {
@@ -96,6 +97,7 @@ class ReaderListenAlongTest {
         waitUntil(timeoutMillis = UiTimeoutMs) { rig.made.singleOrNull()?.second?.calls?.contains("play") == true }
         val (config, player) = rig.made.single()
         assertTrue(config.audioOnly, "listen-along asked for a video player")
+        assertEquals(PlayerEngine.Mpv, config.engine, "listen-along ignored the player engine setting")
         assertTrue(player.loadedUrl.orEmpty().contains("f1"), "listen-along loaded ${player.loadedUrl}, not the audiobook")
         return player
     }

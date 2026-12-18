@@ -22,10 +22,13 @@ class PlayerEngineSettingTest {
         assertEquals(PlayerEngine.Vlc, playerEngineSetting())
     }
 
-    // A choice carried over from a device that offers it (a restored backup) must not pick an
-    // engine this build cannot load; the desktop offers VLC alone.
     @Test
-    fun anEngineThisPlatformLacksFallsBackToTheDefault() = withStored("mpv") {
+    fun theDesktopPlaysThroughMpvWhenChosen() = withStored("mpv") {
+        assertEquals(PlayerEngine.Mpv, playerEngineSetting())
+    }
+
+    @Test
+    fun anUnknownChoiceFallsBackToTheDefault() = withStored("gstreamer") {
         assertEquals(PlayerEngine.Vlc, playerEngineSetting())
     }
 }

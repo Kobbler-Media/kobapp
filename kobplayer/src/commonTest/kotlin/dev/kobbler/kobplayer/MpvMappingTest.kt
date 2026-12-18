@@ -5,8 +5,8 @@ import kotlin.test.assertEquals
 
 class MpvMappingTest {
 
-    private fun options(source: MediaSource.Url, config: PlayerConfig = PlayerConfig(), paused: Boolean = false) =
-        mpvFileOptions(source, config, hwdec = "mediacodec", paused = paused).toMap()
+    private fun options(source: MediaSource.Url, config: PlayerConfig = PlayerConfig()) =
+        mpvFileOptions(source, config, hwdec = "mediacodec").toMap()
 
     @Test
     fun aTitleOpensWhereAndHowItWasAskedFor() {
@@ -14,8 +14,8 @@ class MpvMappingTest {
         val url = "https://x/y.mkv"
         listOf(
             Case("defaults", MediaSource.Url(url), PlayerConfig(),
-                mapOf("pause" to "no", "hwdec" to "mediacodec", "user-agent" to "Mozilla/5.0", "cache-pause-wait" to "1.5",
-                    "start" to null, "vid" to null, "sid" to null, "deinterlace" to null)),
+                mapOf("pause" to null, "hwdec" to "mediacodec", "user-agent" to "Mozilla/5.0", "cache-pause-wait" to "1.5",
+                    "start" to null, "vid" to null, "sid" to null, "deinterlace" to null, "cache-pause-initial" to "yes")),
             Case("resume", MediaSource.Url(url, startTimeSec = 754), PlayerConfig(), mapOf("start" to "754")),
             Case("headers win over the config", MediaSource.Url(url, headers = mapOf("User-Agent" to "kob", "Referer" to "https://r/")),
                 PlayerConfig(), mapOf("user-agent" to "kob", "referrer" to "https://r/")),
@@ -24,7 +24,6 @@ class MpvMappingTest {
             Case("subtitles off", MediaSource.Url(url, subtitlesOff = true, subtitleOrdinal = 2), PlayerConfig(), mapOf("sid" to "no")),
             Case("subtitle ordinal is 0-based, mpv ids 1-based", MediaSource.Url(url, subtitleOrdinal = 0), PlayerConfig(), mapOf("sid" to "1")),
             Case("audio only", MediaSource.Url(url), PlayerConfig(audioOnly = true), mapOf("vid" to "no")),
-            Case("field-coded broadcast", MediaSource.Url(url, fieldCoded = true), PlayerConfig(), mapOf("deinterlace" to "yes")),
         ).forEach { case ->
             val got = options(case.source, case.config)
             case.expected.forEach { (key, value) -> assertEquals(value, got[key], "${case.name}: $key in $got") }
@@ -32,8 +31,32 @@ class MpvMappingTest {
     }
 
     @Test
-    fun aPreloadOpensPaused() {
-        assertEquals("yes", options(MediaSource.Url("https://x/y"), paused = true)["pause"])
+    fun aDiscImageOpensThroughLibblurayAtItsPlaylist() {
+        assertEquals("https://x/y.mkv", mpvTarget(MediaSource.Url("https://x/y.mkv")))
+        assertEquals("bd://mpls/800/https://x/disc.iso?t=1#playlist=800", mpvTarget(MediaSource.Url("https://x/disc.iso?t=1", discPlaylist = 800)))
+    }
+
+    @Test
+    fun androidPicturesGoStraightToTheScreenUnlessMpvMustDrawOnThem() {
+        data class Case(val hwdec: String, val subtitleCodec: String?, val expected: String)
+        listOf(
+            Case("mediacodec", null, "mediacodec_embed"),
+            Case("mediacodec", "subrip", "mediacodec_embed"),
+            Case("mediacodec", "ass", "mediacodec_embed"),
+            Case("mediacodec", "hdmv_pgs_subtitle", "gpu-next"),
+            Case("mediacodec", "dvb_subtitle", "gpu-next"),
+            Case("mediacodec", "dvd_subtitle", "gpu-next"),
+            Case("no", null, "gpu-next"),
+        ).forEach { assertEquals(it.expected, mpvAndroidVo(it.hwdec, it.subtitleCodec), it.toString()) }
+    }
+
+    @Test
+    fun mpvDeinterlacesOnlyPicturesItCanReach() {
+        val fieldCoded = MediaSource.Url("https://x/y.ts", fieldCoded = true)
+        listOf("mediacodec" to null, "no" to "yes", "videotoolbox-copy" to "yes", "auto-safe" to "yes").forEach { (hwdec, expected) ->
+            assertEquals(expected, mpvFileOptions(fieldCoded, PlayerConfig(), hwdec).toMap()["deinterlace"], hwdec)
+        }
+        assertEquals(null, mpvFileOptions(MediaSource.Url("https://x/y.ts"), PlayerConfig(), "no").toMap()["deinterlace"])
     }
 
     @Test
@@ -51,12 +74,24 @@ class MpvMappingTest {
             Case(false, false, FieldDecodeVerdict.HardwareDecodes, "no"),
             Case(true, false, FieldDecodeVerdict.Unknown, "mediacodec"),
             Case(true, false, FieldDecodeVerdict.HardwareEmitsNothing, "mediacodec"),
-            // Deinterlacing runs on the CPU, so a decoder known to decode fields copies its pictures back.
-            Case(true, true, FieldDecodeVerdict.HardwareDecodes, "mediacodec-copy"),
+            // As VLC does: a decoder known to decode fields keeps them, deinterlacing as it outputs.
+            Case(true, true, FieldDecodeVerdict.HardwareDecodes, "mediacodec"),
             Case(true, true, FieldDecodeVerdict.Unknown, "no"),
             Case(true, true, FieldDecodeVerdict.HardwareEmitsNothing, "no"),
         ).forEach { (hw, fieldCoded, verdict, expected) ->
             assertEquals(expected, mpvHwdec(hw, fieldCoded, verdict), "hw=$hw fieldCoded=$fieldCoded $verdict")
+        }
+    }
+
+    @Test
+    fun videoToolboxCopiesFieldCodedPicturesBackForTheCpuDeinterlacer() {
+        listOf(
+            Triple(false, false, "no"),
+            Triple(false, true, "no"),
+            Triple(true, false, "videotoolbox"),
+            Triple(true, true, "videotoolbox-copy"),
+        ).forEach { (hw, fieldCoded, expected) ->
+            assertEquals(expected, mpvVideoToolboxHwdec(hw, fieldCoded), "hw=$hw fieldCoded=$fieldCoded")
         }
     }
 

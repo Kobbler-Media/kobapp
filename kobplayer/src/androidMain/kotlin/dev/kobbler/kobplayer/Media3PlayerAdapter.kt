@@ -16,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -23,7 +25,7 @@ import kotlinx.coroutines.launch
  * [androidx.media3.common.Player] via [SimpleBasePlayer], enabling
  * use with Media3's [androidx.media3.session.MediaSession].
  *
- * State is read from the underlying VLC-backed player's StateFlows.
+ * State is read from the underlying player's StateFlows.
  * Commands are forwarded to the underlying player.
  *
  * Call [updateMetadata] to set title/artist/artwork for the media session.
@@ -53,7 +55,8 @@ class Media3PlayerAdapter(
     init {
         // Invalidate when player state changes
         scope.launch { player.state.collect { invalidateState() } }
-        scope.launch { player.durationMs.collect { invalidateState() } }
+        // A channel's length grows with every packet: the periodic sync below carries that.
+        scope.launch { player.durationMs.map { it > 0 }.distinctUntilChanged().collect { invalidateState() } }
         scope.launch { player.isBuffering.collect { invalidateState() } }
         scope.launch { player.playbackSpeed.collect { invalidateState() } }
 

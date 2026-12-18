@@ -10,9 +10,11 @@ plugins {
 // absent unless the host can build them.
 val hostIsMac = org.jetbrains.kotlin.konan.target.HostManager.hostIsMac
 
-// iOS links the static libvlc.xcframework kobvlc builds. -Pkobvlc.ios=<kobvlc>/work/ios/libvlc.xcframework
-// tries a local kobvlc build instead of the published one.
-val libvlcIosDir = layout.buildDirectory.dir("libvlc-ios")
+// iOS links the static xcframeworks kobvlc and kobmpv build, unpacked to build/<lib>-ios.
+// -Pkobvlc.ios=<kobvlc>/work/ios/libvlc.xcframework or -Pkobmpv.ios=<kobmpv>/work/ios/libmpv.xcframework
+// tries a local build instead of the published one.
+val iosLibraries = listOf("libvlc", "libmpv")
+fun iosLibraryDir(lib: String) = layout.buildDirectory.dir("$lib-ios")
 
 kotlin {
     targets.all {
@@ -44,10 +46,12 @@ kotlin {
 
     if (hostIsMac) {
         mapOf(iosArm64() to "ios-arm64", iosSimulatorArm64() to "ios-arm64-simulator").forEach { (target, slice) ->
-            target.compilations.getByName("main").cinterops.create("libvlc") {
-                val dir = libvlcIosDir.get().dir("libvlc.xcframework/$slice")
-                includeDirs(dir.dir("Headers"))
-                extraOpts("-libraryPath", dir.asFile.path)
+            iosLibraries.forEach { lib ->
+                target.compilations.getByName("main").cinterops.create(lib) {
+                    val dir = iosLibraryDir(lib).get().dir("$lib.xcframework/$slice")
+                    includeDirs(dir.dir("Headers"))
+                    extraOpts("-libraryPath", dir.asFile.path)
+                }
             }
         }
     }
@@ -111,10 +115,21 @@ val unpackLibvlc = tasks.register<Sync>("unpackLibvlc") {
     from(provider<Any> { local.orNull?.let(::file) ?: tarTree(libvlcLinux.singleFile) })
     into(libvlcDir)
 }
+// mpv for Linux as kobmpv builds it. -Pkobmpv.linux=<kobmpv>/work/linux/pkg tries a local build.
+val libmpvLinux = configurations.create("libmpvLinux") { isCanBeConsumed = false }
+dependencies { libmpvLinux("${libs.libmpv.linux.get()}@tar.gz") }
+val libmpvDir = layout.buildDirectory.dir("libmpv")
+val unpackLibmpv = tasks.register<Sync>("unpackLibmpv") {
+    onlyIf { org.jetbrains.kotlin.konan.target.HostManager.hostIsLinux }
+    val local = providers.gradleProperty("kobmpv.linux")
+    from(provider<Any> { local.orNull?.let(::file) ?: tarTree(libmpvLinux.singleFile) })
+    into(libmpvDir)
+}
 tasks.named<Test>("desktopTest") {
-    dependsOn(unpackLibvlc)
+    dependsOn(unpackLibvlc, unpackLibmpv)
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("kobplayer.libvlc.dir", libvlcDir.get().dir("lib").asFile.path)
+    systemProperty("kobplayer.libmpv.dir", libmpvDir.get().dir("lib").asFile.path)
 }
 
 // Plays media in a real Nucleus window and measures it (PlaybackProbe.kt). playback-probe.sh
@@ -135,12 +150,16 @@ tasks.register<JavaExec>("playbackProbe") {
 }
 
 if (hostIsMac) {
-    val libvlcIos = configurations.create("libvlcIos") { isCanBeConsumed = false }
-    dependencies { libvlcIos("${libs.libvlc.ios.get()}@tar.gz") }
-    val unpackLibvlcIos = tasks.register<Sync>("unpackLibvlcIos") {
-        val local = providers.gradleProperty("kobvlc.ios").orNull
-        if (local != null) from(local) { into("libvlc.xcframework") } else from(provider { tarTree(libvlcIos.singleFile) })
-        into(libvlcIosDir)
+    val published = mapOf("libvlc" to (libs.libvlc.ios to "kobvlc.ios"), "libmpv" to (libs.libmpv.ios to "kobmpv.ios"))
+    val unpackIosLibraries = iosLibraries.map { lib ->
+        val (module, localProperty) = published.getValue(lib)
+        val archive = configurations.create("${lib}Ios") { isCanBeConsumed = false }
+        dependencies { archive("${module.get()}@tar.gz") }
+        tasks.register<Sync>("unpack${lib.replaceFirstChar(Char::uppercase)}Ios") {
+            val local = providers.gradleProperty(localProperty).orNull
+            if (local != null) from(local) { into("$lib.xcframework") } else from(provider { tarTree(archive.singleFile) })
+            into(iosLibraryDir(lib))
+        }
     }
-    tasks.withType<org.jetbrains.kotlin.gradle.tasks.CInteropProcess>().configureEach { inputs.files(unpackLibvlcIos) }
+    tasks.withType<org.jetbrains.kotlin.gradle.tasks.CInteropProcess>().configureEach { inputs.files(unpackIosLibraries) }
 }

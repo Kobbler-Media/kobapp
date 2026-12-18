@@ -23,8 +23,9 @@ import java.util.concurrent.atomic.AtomicLong
  * VLC's own GL renderer draws each picture (scaled, converted, subtitled) into a texture the
  * UI then samples in place. A GPU-decoded picture never leaves the GPU on the way.
  */
-internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) {
-    val frameVersion = mutableIntStateOf(0)
+internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) : DesktopVideo {
+    private val imports = FrameImports()
+    override val frameVersion get() = imports.frameVersion
 
     @Volatile
     var renderingEnabled = false
@@ -38,10 +39,10 @@ internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) {
 
     /** Frames VLC finished for showing, and the ones the UI drew; the rest were overtaken first. */
     val framesRendered = AtomicLong()
-    val framesDrawn = AtomicLong()
+    val framesDrawn get() = imports.framesDrawn
 
     /** Frames the UI's GL context could not take in: it had no context current to do it with. */
-    val importsFailed = AtomicLong()
+    val importsFailed get() = imports.importsFailed
 
     @Volatile
     private var current: Binding? = null
@@ -50,16 +51,7 @@ internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) {
     // renders into frames of its own until it is released.
     private val bindings = ConcurrentHashMap<Long, Binding>()
 
-    @Volatile
-    private var blank = false
-
-    private var shown: GlFrames? = null
-    private var importedInto: DirectContext? = null
-    private var shownSerial = -1L
-    private var shownImage: Image? = null
-    private val images = HashMap<GlFrames.Slot, Image>()
-
-    val renderSize: Pair<Int, Int>? get() = current?.frames?.let { it.width to it.height }
+    override val renderSize: Pair<Int, Int>? get() = current?.frames?.let { it.width to it.height }
 
     fun attach(player: MemorySegment) {
         val binding = Binding()
@@ -72,7 +64,7 @@ internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) {
         bindings.remove(player.address())?.let(VideoOutputCallbacks::detach)
     }
 
-    fun reportSize(width: Int, height: Int) {
+    override fun reportSize(width: Int, height: Int) {
         val size = width.coerceIn(1, MaxTextureSize) to height.coerceIn(1, MaxTextureSize)
         if (size == reportedSize) return
         reportedSize = size
@@ -132,8 +124,7 @@ internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) {
             frames.finishBack(show)
             if (show) {
                 framesRendered.incrementAndGet()
-                blank = false
-                frameVersion.intValue++
+                imports.published()
             }
         }
 
@@ -152,73 +143,9 @@ internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) {
 
     fun allowFrames(count: Int) = extraFrames.set(count)
 
-    fun clear() {
-        blank = true
-        current?.frames?.mailbox?.clear()
-        frameVersion.intValue++
-    }
+    fun clear() = imports.clear(current?.frames)
 
-    /** Render thread only; false when there is no picture to draw. */
-    fun draw(canvas: Canvas, dst: Rect, host: GlHost): Boolean {
-        val image = latestImage(host) ?: return false
-        canvas.drawImageRect(image, Rect.makeWH(image.width.toFloat(), image.height.toFloat()), dst, SamplingMode.LINEAR, null, true)
-        return true
-    }
-
-    // A new size keeps the last picture of the old one on screen until the first picture
-    // at the new one lands — no black flash on a resize or a variant switch.
-    private fun latestImage(host: GlHost): Image? {
-        // Nucleus replaces the window's GL context on a resize or a fullscreen switch; textures
-        // imported into the old one mean nothing in the new.
-        if (host.skia !== importedInto) {
-            forget()
-            importedInto = host.skia
-        }
-        if (blank) return forget()
-        val frames = current?.frames ?: return forget()
-        val slot = frames.mailbox.acquire() ?: return if (frames === shown) forget() else shownImage
-        if (frames !== shown) {
-            forget()
-            shown = frames
-        }
-        val serial = frames.mailbox.frontSerial
-        val frame = frames.slots[slot]
-        frame.drawn.getAndSet(null)?.let { drawn ->
-            host.current {
-                Egl.waitSync(frames.display, drawn)
-                Egl.destroySync(frames.display, drawn)
-            }
-        }
-        val image = images[frame] ?: imported(host, frames, frame)?.also { images[frame] = it }
-        if (image == null) {
-            importsFailed.incrementAndGet()
-            return shownImage
-        }
-        if (serial != shownSerial) {
-            shownSerial = serial
-            framesDrawn.incrementAndGet()
-        }
-        shownImage = image
-        return image
-    }
-
-    private fun imported(host: GlHost, frames: GlFrames, frame: GlFrames.Slot): Image? = host.current {
-        frames.whileLive {
-            val texture = Gl.textureOf(frame.image)
-            BackendTexture.makeGL(frames.width, frames.height, false, texture, Gl.TEXTURE_2D, Gl.RGBA8).use { backend ->
-                Image.adoptTextureFrom(host.skia, backend, SurfaceOrigin.BOTTOM_LEFT, ColorType.RGBA_8888)
-            }
-        }.also { host.skia.resetGLAll() }
-    }
-
-    private fun forget(): Image? {
-        images.values.forEach(Image::close)
-        images.clear()
-        shown = null
-        shownSerial = -1
-        shownImage = null
-        return null
-    }
+    override fun draw(canvas: Canvas, dst: Rect, host: GlHost): Boolean = imports.draw(canvas, dst, host, current?.frames)
 
     private companion object {
         const val MaxTextureSize = 8192

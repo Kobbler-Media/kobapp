@@ -8,9 +8,9 @@ import kotlin.test.assertTrue
 class EngineCapabilitiesTest {
 
     @Test
-    fun onlyVlcOpensDiscImagesItself() {
+    fun bothEnginesOpenDiscImagesThemselves() {
         assertEquals(listOf("bluray"), deviceDiscFormats(PlayerEngine.Vlc))
-        assertEquals(emptyList(), deviceDiscFormats(PlayerEngine.Mpv))
+        assertEquals(listOf("bluray"), deviceDiscFormats(PlayerEngine.Mpv))
     }
 
     @Test

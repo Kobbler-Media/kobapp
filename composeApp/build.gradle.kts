@@ -177,10 +177,15 @@ val bundleLibvlc = tasks.register<Sync>("bundleLibvlc") {
     from(project(":kobplayer").tasks.named("unpackLibvlc"))
     into(appResources.map { it.dir("linux-x64/libvlc") })
 }
-tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(bundleLibvlc) }
+val bundleLibmpv = tasks.register<Sync>("bundleLibmpv") {
+    from(project(":kobplayer").tasks.named("unpackLibmpv"))
+    into(appResources.map { it.dir("linux-x64/libmpv") })
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(bundleLibvlc, bundleLibmpv) }
 tasks.withType<JavaExec>().matching { it.name.startsWith("hotRun") }.configureEach {
-    dependsOn(bundleLibvlc)
+    dependsOn(bundleLibvlc, bundleLibmpv)
     systemProperty("kobplayer.libvlc.dir", appResources.get().dir("linux-x64/libvlc/lib").asFile.path)
+    systemProperty("kobplayer.libmpv.dir", appResources.get().dir("linux-x64/libmpv/lib").asFile.path)
 }
 // Compose's desktop test runner wraps every test in a runTest that takes kotlinx-coroutines-test's
 // default timeout rather than the one it is handed, and on a machine busy with another build a

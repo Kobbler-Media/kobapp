@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -8,6 +9,8 @@ import dev.kobbler.app.data.Book
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.ui.player.audiobook.rememberAudiobookState
+import dev.kobbler.kobplayer.PlayerConfig
+import dev.kobbler.kobplayer.PlayerEngine
 import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +24,7 @@ class SharedAudioPlayerTest {
     fun `starting audio pauses the video, and starting video pauses the audio`() = runUiTest {
         val video = FakePlayer()
         val built = mutableListOf<FakePlayer>()
-        val audio = SharedAudioPlayer { FakePlayer().also { built += it } }
+        val audio = SharedAudioPlayer(PlayerEngine.Vlc) { FakePlayer().also { built += it } }
         setContent { ExclusiveAudio(video, audio) }
 
         video.play()
@@ -34,6 +37,19 @@ class SharedAudioPlayerTest {
         video.play()
         waitUntil { !built.single().isPlaying.value }
         assertTrue(video.isPlaying.value, "the video was paused by its own start")
+    }
+
+    @Test
+    fun `the audiobook player plays through the chosen engine`() = runUiTest {
+        val made = mutableListOf<PlayerConfig>()
+        val audio = SharedAudioPlayer(PlayerEngine.Mpv) { config -> FakePlayer().also { made += config } }
+        setContent {
+            CompositionLocalProvider(LocalSharedAudioPlayer provides audio) {
+                rememberAudiobookState(Book(id = "b", title = "B", author = "A", coverUrl = ""), KobblerApi(HttpClient(), "http://127.0.0.1:1", "t"))
+            }
+        }
+        waitForIdle()
+        assertEquals(listOf(PlayerConfig(audioOnly = true, engine = PlayerEngine.Mpv)), made)
     }
 
     @Test

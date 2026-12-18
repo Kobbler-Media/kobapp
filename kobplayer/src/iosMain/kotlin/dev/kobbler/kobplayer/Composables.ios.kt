@@ -14,11 +14,18 @@ import androidx.compose.ui.viewinterop.UIKitInteropProperties
 import androidx.compose.ui.viewinterop.UIKitView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+
+private fun newPlayer(parent: CoroutineContext, config: PlayerConfig): Player =
+    when (config.engine) {
+        PlayerEngine.Vlc -> IosPlayer(parent, config)
+        PlayerEngine.Mpv -> IosMpvPlayer(parent, config)
+    }
 
 @Composable
 actual fun rememberPlayer(config: PlayerConfig): Player {
     val scope = rememberCoroutineScope()
-    val player = remember { IosPlayer(scope.coroutineContext, config) }
+    val player = remember { newPlayer(scope.coroutineContext, config) }
 
     DisposableEffect(player) {
         onDispose { player.release() }
@@ -30,7 +37,7 @@ actual fun rememberPlayer(config: PlayerConfig): Player {
 @Composable
 actual fun rememberPlayerFactory(): (PlayerConfig) -> Player {
     val scope = rememberCoroutineScope()
-    return remember { { config -> IosPlayer(scope.coroutineContext, config) } }
+    return remember { { config -> newPlayer(scope.coroutineContext, config) } }
 }
 
 @Composable
@@ -39,7 +46,7 @@ actual fun rememberPlayerAsync(config: PlayerConfig): Player? {
     var player by remember { mutableStateOf<Player?>(null) }
 
     LaunchedEffect(config) {
-        player = withContext(Dispatchers.Default) { IosPlayer(scope.coroutineContext, config) }
+        player = withContext(Dispatchers.Default) { newPlayer(scope.coroutineContext, config) }
     }
 
     DisposableEffect(Unit) {
@@ -51,10 +58,10 @@ actual fun rememberPlayerAsync(config: PlayerConfig): Player? {
 
 @Composable
 actual fun VideoSurface(player: Player, modifier: Modifier, overlay: @Composable (Player) -> Unit) {
-    val ios = player as IosPlayer
+    val video = player as UIKitVideo
     Box(modifier) {
         UIKitView(
-            factory = ios::videoView,
+            factory = video::videoView,
             modifier = Modifier.matchParentSize(),
             properties = UIKitInteropProperties(interactionMode = null),
         )

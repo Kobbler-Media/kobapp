@@ -35,6 +35,16 @@ dependencyResolutionManagement {
             metadataSources { ivyDescriptor() }
             content { includeModule("dev.kobbler.mpv", "libmpv-android") }
         }
+        ivy("https://github.com/Kobbler-Media/kobmpv/releases/download") {
+            patternLayout { artifact("linux-v[revision]/[artifact]-[revision].[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("dev.kobbler.mpv", "libmpv-linux-x64") }
+        }
+        ivy("https://github.com/Kobbler-Media/kobmpv/releases/download") {
+            patternLayout { artifact("ios-v[revision]/[artifact]-[revision].[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("dev.kobbler.mpv", "libmpv-ios") }
+        }
         ivy("https://github.com/Kobbler-Media/kobvlc/releases/download") {
             patternLayout { artifact("linux-v[revision]/[artifact]-[revision].[ext]") }
             metadataSources { artifact() }
