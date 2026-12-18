@@ -123,6 +123,22 @@ class AudiobookStartTest {
         )
     }
 
+    /** A failed file never plays again on its own; trying again reopens it where the listener was. */
+    @Test
+    fun `trying again reopens the file at the position`() = runTest {
+        val player = FakePlayer().apply { durationMs.value = 3_600_000 }
+        val s = state(player)
+        s.playFileAt(1, positionMs = 0)
+        s.currentMs = 742_000
+        s.errorMessage = "could not open the stream"
+
+        s.retry()
+
+        assertNull(s.errorMessage)
+        assertEquals(1, s.currentFileIndex)
+        assertEquals(742, player.loadedSource?.startTimeSec)
+    }
+
     @Test
     fun `the start budget is not a magic sleep`() {
         assertTrue(AUDIOBOOK_START_BUDGET_MS >= 1_000)

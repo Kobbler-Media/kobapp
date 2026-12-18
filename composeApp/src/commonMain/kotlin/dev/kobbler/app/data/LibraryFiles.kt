@@ -6,11 +6,17 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 enum class LibraryMedia(internal val wire: String) { Movie("movie"), Episode("tv_episode"), Book("book"), Audiobook("audiobook") }
 
-data class LibraryFile(val id: String, val name: String, val kind: String?, val sizeBytes: Long?, val media: LibraryMedia)
+data class LibraryFile(
+    val id: String,
+    val name: String,
+    val kind: String?,
+    val sizeBytes: Long?,
+    val media: LibraryMedia,
+    val releaseTitle: String? = null,
+)
 
 @Serializable
 internal data class VideoFileDto(
@@ -20,12 +26,18 @@ internal data class VideoFileDto(
     val format: String? = null,
     // A flattened string for movies, the parsed release object for episodes.
     val quality: JsonElement? = null,
+    @SerialName("release_title") val releaseTitle: String? = null,
 ) {
-    fun toModel(media: LibraryMedia) = LibraryFile(id, filePath.substringAfterLast('/'), qualityLabel() ?: format?.uppercase(), fileSize, media)
+    fun toModel(media: LibraryMedia) = LibraryFile(
+        id, filePath.substringAfterLast('/'), qualityLabel() ?: format?.uppercase(), fileSize, media,
+        releaseTitle?.trim()?.ifEmpty { null },
+    )
 
     private fun qualityLabel(): String? = when (quality) {
         is JsonPrimitive -> quality.contentOrNull
-        is JsonObject -> quality["resolution"]?.jsonPrimitive?.contentOrNull
+        is JsonObject -> listOf("resolution", "source", "codec")
+            .mapNotNull { (quality[it] as? JsonPrimitive)?.contentOrNull?.ifEmpty { null } }
+            .joinToString(" ").ifEmpty { null }
         else -> null
     }
 }

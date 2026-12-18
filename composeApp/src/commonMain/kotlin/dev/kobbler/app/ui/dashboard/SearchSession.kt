@@ -16,6 +16,7 @@ import dev.kobbler.app.data.SearchSuggestion
  */
 class SearchSession {
     internal var library by mutableStateOf<SearchResponse?>(null)
+    internal var libraryFailure by mutableStateOf<String?>(null)
     internal var discover by mutableStateOf<DiscoverSearchResults?>(null)
     internal var live by mutableStateOf<LiveSearchResults?>(null)
     internal var iptv by mutableStateOf<List<IptvChannel>?>(null)
@@ -40,6 +41,7 @@ class SearchSession {
 
     internal fun clear() {
         library = null
+        libraryFailure = null
         discover = null
         live = null
         iptv = null

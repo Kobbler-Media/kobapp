@@ -34,9 +34,13 @@ class WantedFiltersSearchTest {
             val name = if (exchange.requestURI.query.orEmpty().contains("failed")) "Broken Grab" else "Running Grab"
             """{"items":[{"id":"$name","name":"$name","status":"downloading"}]}"""
         },
-        "/api/v1/admin/wanted" to { _ -> """{"items":[{"id":"b1","title":"Wanted Book","want_status":"wanted"}]}""" },
-        "/api/v1/admin/movies" to { _ -> """{"items":[{"id":"m1","title":"Wanted Film","year":2020}]}""" },
-        "/api/v1/admin/tv/shows" to { _ -> """{"items":[{"id":"s1","title":"Wanted Series","year":2020}]}""" },
+        "/api/v1/admin/wanted/items" to { _ ->
+            """{"items":[""" +
+                """{"kind":"book","id":"b1","title":"Wanted Book","want_status":"wanted","has_file":false},""" +
+                """{"kind":"movie","id":"m1","title":"Wanted Film","want_status":"wanted","has_file":false,"year":2020},""" +
+                """{"kind":"tv_season","id":"s1","title":"Wanted Series","want_status":"wanted","has_file":false,"show_id":"show1","season_identifier":"1","episodes":2}""" +
+                """]}"""
+        },
     )
 
     private fun downloadsPage(test: DesktopComposeUiTest.(NavigationState) -> Unit) = runUiTest(width = 1280, height = 900) {

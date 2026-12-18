@@ -98,6 +98,7 @@ data class RosterUser(
     val role: String = "viewer",
     val display_name: String? = null,
     val avatar_url: String? = null,
+    val is_kids: Boolean = false,
 )
 
 @Serializable

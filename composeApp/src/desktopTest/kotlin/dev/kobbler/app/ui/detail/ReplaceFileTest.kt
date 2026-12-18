@@ -42,8 +42,8 @@ class ReplaceFileTest {
     private val movie = Movie(id = "m1", title = "Heat", year = 1995, posterUrl = "", filePath = "stream")
     private val book = Book(id = "b1", title = "Thud!", author = "Pratchett", coverUrl = "", formats = listOf("epub"), isInLibrary = true)
 
-    private fun videoFile(id: String, name: String, quality: String) =
-        """{"id":"$id","file_path":"/media/$name","file_size":4200000000,"format":"mkv","quality":"$quality","available":true}"""
+    private fun videoFile(id: String, name: String, quality: String, release: String? = null) =
+        """{"id":"$id","file_path":"/media/$name","file_size":4200000000,"format":"mkv","quality":"$quality","release_title":${release?.let { "\"$it\"" } ?: "null"},"available":true}"""
 
     private fun replaced(stub: StubServer, path: String): String? =
         stub.requestBodies[path]?.let { Json.parseToJsonElement(it).jsonObject }?.let { body ->
@@ -106,6 +106,15 @@ class ReplaceFileTest {
         confirmReplace()
         waitUntil(timeoutMillis = UiTimeoutMs) { replaced(stub, REPLACE_MOVIE) != null }
         assertEquals("f2", replaced(stub, REPLACE_MOVIE))
+    }
+
+    @Test
+    fun `each version is named by the release it was downloaded as`() = moviePage(
+        "[${videoFile("f1", "Heat.1995.1080p.mkv", "1080p", release = "Heat.1995.1080p.BluRay.x264-GRP")},${videoFile("f2", "Heat.1995.2160p.mkv", "2160p")}]",
+    ) {
+        performAction("Replace file")
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Heat.1995.1080p.BluRay.x264-GRP").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("Heat.1995.2160p.mkv").assertExists()
     }
 
     @Test

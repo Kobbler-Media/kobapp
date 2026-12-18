@@ -57,4 +57,13 @@ class KidsProfileTest {
         }
         assertEquals(defaultNavConfig, navConfigFor(isKids = false))
     }
+
+    @Test
+    fun `a viewer has no downloads tab, whose routes need a contributor`() {
+        val viewer = navConfigFor(isKids = false, canWant = false)
+        for (tabs in listOf(viewer.bottomBarTabs, viewer.drawerTabs, viewer.sidebarTabs)) {
+            assertTrue(Destination.Tab.Downloads !in tabs, "$tabs")
+            assertTrue(Destination.Tab.Movies in tabs, "$tabs")
+        }
+    }
 }

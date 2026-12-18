@@ -125,7 +125,7 @@ internal fun ReplaceFileDialogs(state: ReplaceFileState, accent: Color) {
                 Column(Modifier.focusRequester(rememberFocusOnAppear())) {
                     state.choices.forEachIndexed { i, file ->
                         ChoiceRow(
-                            label = file.name,
+                            label = file.releaseTitle ?: file.name,
                             detail = listOfNotNull(file.kind, file.sizeBytes?.takeIf { it > 0 }?.let(::formatBytes))
                                 .joinToString(" · ").ifEmpty { null },
                             selected = false,

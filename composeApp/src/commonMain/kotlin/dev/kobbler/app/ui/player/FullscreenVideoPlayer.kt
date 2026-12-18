@@ -150,7 +150,7 @@ fun FullscreenVideoPlayer(
         )
     }
 
-    // A failed start leaves the player up under its error dialog, for the retry; the dialog
+    // A failed start leaves the player up under its error panel, for the retry; the panel
     // and the screen it is dismissed to belong in whatever way the phone is held.
     val holdsLandscape = state.loadingError == null
     DisposableEffect(holdsLandscape) {
@@ -558,7 +558,7 @@ fun FullscreenVideoPlayer(
     // the chrome underneath leaves focus traversal ([focusInert]) and stays put rather
     // than timing out — the control a layer was opened from has to still be there when it
     // closes. A tune's own preparing shell counts: it covers the player too.
-    val overlaid = showSubtitleSearch || state.isPreparing || sidePanel != null || playOnOpen
+    val overlaid = showSubtitleSearch || state.isPreparing || sidePanel != null || playOnOpen || state.loadingError != null
 
     // A panel registers into this same scope rather than hosting its own, so entry focus
     // for it is this scope's preferred pass — which lands on the current channel's or
@@ -889,6 +889,8 @@ fun FullscreenVideoPlayer(
                 },
             )
         }
+
+        PlaybackFailurePanel(state, player, api)
     }
 }
 

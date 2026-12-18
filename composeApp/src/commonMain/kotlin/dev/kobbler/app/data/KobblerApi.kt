@@ -29,12 +29,14 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import dev.kobbler.app.offline.OfflineException
 import dev.kobbler.app.offline.OfflineHooks
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
@@ -112,12 +114,18 @@ internal fun withPlaybackToken(url: String, token: String): String {
 private const val PlaybackTokenTtlHours = 24
 private val PlaybackTokenReuse = 20.hours
 
+/** Set by the API's stream routes: a fixed sentence for viewers, where the body has codes and paths. */
+internal const val FailureReasonHeader = "X-Kobbler-Error"
+
+private const val StreamFailureProbeMs = 3_000L
+
 class ApiException(
     val statusCode: Int,
     val statusDescription: String,
     val serverMessage: String? = null,
     val reason: String? = null,
-) : Exception(serverMessage ?: "Server error ($statusCode $statusDescription)")
+    val viewerReason: String? = null,
+) : Exception(viewerReason ?: serverMessage ?: "Server error ($statusCode $statusDescription)")
 
 private class ServerError(val message: String?, val reason: String?)
 
@@ -351,7 +359,18 @@ data class EpisodeDto(
     @SerialName("want_status") val wantStatus: String = "",
     val watched: Boolean? = null,
     @SerialName("watch_position_seconds") val watchPositionSeconds: Int? = null,
+    val file: EpisodeFileDto? = null,
 )
+
+@Serializable
+data class EpisodeFileDto(
+    @SerialName("file_size") val fileSize: Long? = null,
+    val quality: String? = null,
+    @SerialName("release_title") val releaseTitle: String? = null,
+    @SerialName("file_name") val fileName: String,
+) {
+    fun toModel() = FileCopy(releaseTitle?.trim()?.ifEmpty { null } ?: fileName, quality, fileSize)
+}
 
 @Serializable
 data class PositionSaved(val watched: Boolean? = null)
@@ -1151,27 +1170,6 @@ data class FilmographyCreditDto(
 @Serializable
 data class FilmographyResponseDto(val credits: List<FilmographyCreditDto>)
 
-// -- Wanted DTOs --
-
-@Serializable
-data class WantedItemDto(
-    val id: String,
-    val title: String,
-    val author: String? = null,
-    val series: String? = null,
-    @SerialName("series_index") val seriesIndex: Double? = null,
-    @SerialName("cover_url") val coverUrl: String? = null,
-    @SerialName("want_status") val wantStatus: String,
-    @SerialName("attempt_status") val attemptStatus: String? = null,
-    @SerialName("created_at") val createdAt: String? = null,
-)
-
-@Serializable
-data class WantedListResponse(
-    val items: List<WantedItemDto>,
-    @SerialName("status_counts") val statusCounts: kotlinx.serialization.json.JsonObject? = null,
-)
-
 // -- IPTV DTOs --
 
 @Serializable
@@ -1637,6 +1635,11 @@ data class UnreadCountResponse(
     val count: Int = 0,
 )
 
+@Serializable
+data class DeletedCountResponse(
+    val deleted: Int = 0,
+)
+
 // -- Recent Streams DTOs --
 
 @Serializable
@@ -1923,6 +1926,7 @@ internal fun ShowDetailDto.toTvShow(base: String): TvShow {
                         wantStatus = e.wantStatus,
                         airDate = parseIsoDate(e.airDate),
                         copyOnDisk = e.copyOnDisk,
+                        fileCopy = e.file?.toModel(),
                         watchProgress = if (e.watchPositionSeconds != null && e.runtime != null && e.runtime > 0)
                             (e.watchPositionSeconds / (e.runtime * 60f)).coerceIn(0f, 1f)
                         else null,
@@ -2399,6 +2403,27 @@ class KobblerApi(
         resp.checkedBody()
     }
 
+    /**
+     * Why the server gave up on a stream the player fetched by itself. Only the headers are
+     * read: the URL can be a whole film played direct.
+     */
+    suspend fun streamFailureReason(streamUrl: String): String? {
+        if (!streamUrl.startsWith("$apiUrl/")) return null
+        // Real time, not the caller's: on a test clock the timeout would fire before the reply.
+        return try {
+            withContext(Dispatchers.Default) {
+                withTimeoutOrNull(StreamFailureProbeMs) {
+                    httpClient.prepareGet(streamUrl) { header(HttpHeaders.Authorization, "Bearer $token") }
+                        .execute { response -> response.headers[FailureReasonHeader].takeUnless { response.status.isSuccess() } }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     internal suspend fun isReachable(): Boolean =
         httpClient.get("$apiUrl/health").status.isSuccess()
 
@@ -2419,7 +2444,7 @@ class KobblerApi(
                 ""
             }
             val error = parseServerError(body)
-            throw ApiException(status.value, status.description, error.message, error.reason)
+            throw ApiException(status.value, status.description, error.message, error.reason, headers[FailureReasonHeader])
         }
         // bodyAsText() suspends on network I/O. Dispatching it to Dispatchers.Default pins a
         // CPU worker for the whole read, so concurrent requests queue behind core count and
@@ -2553,6 +2578,17 @@ class KobblerApi(
     suspend fun wantSeason(seasonId: String) {
         post("/api/v1/admin/tv/seasons/$seasonId/want", "{}")
         invalidateTvShows()
+    }
+
+    suspend fun bulkEpisodes(episodeIds: List<String>, action: BulkEpisodeAction): BulkEpisodeResult {
+        val body = buildJsonObject {
+            put("episode_ids", JsonArray(episodeIds.map(::JsonPrimitive)))
+            put("action", action.wire)
+        }
+        val result = decode<BulkEpisodeResult>(post("/api/v1/admin/tv/episodes/bulk", body.toString()))
+        if (action != BulkEpisodeAction.Unwant) DataCache.invalidateWatchProgress()
+        invalidateTvShows()
+        return result
     }
 
     /** Want a book. */
@@ -3175,8 +3211,7 @@ class KobblerApi(
             get("/api/v1/admin/search/suggestions?q=${query.encodeURLParameter()}&media=${mediaTypes.joinToString(",")}&limit=$limit"),
         ).suggestions
 
-    private suspend fun searchExternalMovies(query: String): List<DiscoverItem> {
-        val provider = topVideoProvider("movie_search")
+    private suspend fun searchExternalMovies(query: String, provider: String?): List<DiscoverItem> {
         val providerQs = provider?.let { "&provider=${it.encodeURLParameter()}" } ?: ""
         val resp = get("/api/v1/admin/video-metadata/search/movies?q=${query.encodeURLParameter()}$providerQs")
         return decodeMap<ExternalMovieSearchResponse, List<DiscoverItem>>(resp) { r ->
@@ -3184,8 +3219,7 @@ class KobblerApi(
         }
     }
 
-    private suspend fun searchExternalTv(query: String): List<DiscoverItem> {
-        val provider = topVideoProvider("tv_search")
+    private suspend fun searchExternalTv(query: String, provider: String?): List<DiscoverItem> {
         val providerQs = provider?.let { "&provider=${it.encodeURLParameter()}" } ?: ""
         val resp = get("/api/v1/admin/video-metadata/search/tv?q=${query.encodeURLParameter()}$providerQs")
         return decodeMap<ExternalTvSearchResponse, List<DiscoverItem>>(resp) { r ->
@@ -3193,8 +3227,7 @@ class KobblerApi(
         }
     }
 
-    private suspend fun searchExternalBooks(query: String): List<DiscoverItem> {
-        val provider = topBookProvider("title_search")
+    private suspend fun searchExternalBooks(query: String, provider: String?): List<DiscoverItem> {
         val providerQs = provider?.let { "&provider=${it.encodeURLParameter()}" } ?: ""
         val resp = get("/api/v1/admin/metadata/search?title=${query.encodeURLParameter()}$providerQs")
         return decodeMap<ExternalBookSearchResponse, List<DiscoverItem>>(resp) { results ->
@@ -3225,20 +3258,30 @@ class KobblerApi(
         query: String,
         mediaTypes: Set<String> = setOf("movie", "tv", "book"),
     ): DiscoverSearchResults = coroutineScope {
-        val movies: kotlinx.coroutines.Deferred<List<DiscoverItem>>? = if ("movie" in mediaTypes) {
-            async { quiet(emptyList<DiscoverItem>()) { searchExternalMovies(query) } }
-        } else null
-        val tv: kotlinx.coroutines.Deferred<List<DiscoverItem>>? = if ("tv" in mediaTypes) {
-            async { quiet(emptyList<DiscoverItem>()) { searchExternalTv(query) } }
-        } else null
-        val books: kotlinx.coroutines.Deferred<List<DiscoverItem>>? = if ("book" in mediaTypes) {
-            async { quiet(emptyList<DiscoverItem>()) { searchExternalBooks(query) } }
-        } else null
+        fun source(type: String, search: suspend () -> Result<List<DiscoverItem>>) =
+            if (type in mediaTypes) type to async { search() } else null
+        val answers = listOfNotNull(
+            source("movie") { discoverSource(topVideoProvider("movie_search")) { searchExternalMovies(query, it) } },
+            source("tv") { discoverSource(topVideoProvider("tv_search")) { searchExternalTv(query, it) } },
+            source("book") { discoverSource(topBookProvider("title_search")) { searchExternalBooks(query, it) } },
+        ).associate { (type, answer) -> type to answer.await() }
         DiscoverSearchResults(
-            movies?.await() ?: emptyList(),
-            tv?.await() ?: emptyList(),
-            books?.await() ?: emptyList(),
+            movies = answers["movie"]?.getOrNull().orEmpty(),
+            tvShows = answers["tv"]?.getOrNull().orEmpty(),
+            books = answers["book"]?.getOrNull().orEmpty(),
+            failures = answers.mapNotNull { (type, answer) -> answer.exceptionOrNull()?.message?.let { type to it } }.toMap(),
         )
+    }
+
+    private suspend fun discoverSource(
+        provider: String?,
+        search: suspend (String?) -> List<DiscoverItem>,
+    ): Result<List<DiscoverItem>> = try {
+        Result.success(search(provider))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(Exception(searchFailure(e, "${providerLabel(provider)} didn't answer")))
     }
 
     // -- Provider resolution --
@@ -3917,53 +3960,21 @@ class KobblerApi(
 
     // -- Wanted --
 
-    suspend fun getWantedItems(): List<WantedItem> = coroutineScope {
-        val booksDeferred = async {
-            quiet(emptyList<WantedItem>()) {
-                decodeMap<WantedListResponse, List<WantedItem>>(get("/api/v1/admin/wanted")) { resp ->
-                    resp.items.map {
-                        WantedItem(
-                            id = it.id, title = it.title,
-                            subtitle = it.author ?: it.series ?: "",
-                            coverUrl = resolveUrl(apiUrl, it.coverUrl),
-                            wantStatus = it.wantStatus, attemptStatus = it.attemptStatus,
-                            mediaType = "book",
-                        )
-                    }
-                }
-            }
+    suspend fun getWantedItems(): List<WantedItem> =
+        decodeMap<WantedItemsResponse, List<WantedItem>>(get("/api/v1/admin/wanted/items")) { resp ->
+            resp.items.mapNotNull { it.toWantedItem(apiUrl) }
         }
-        val moviesDeferred = async {
-            quiet(emptyList<WantedItem>()) {
-                decodeMap<PaginatedMovies, List<WantedItem>>(get("/api/v1/admin/movies?want_status=wanted&is_in_library=false")) { resp ->
-                    resp.items.map {
-                        WantedItem(
-                            id = it.id, title = it.title,
-                            subtitle = it.year?.toString() ?: "",
-                            coverUrl = resolveUrl(apiUrl, it.posterUrl),
-                            wantStatus = it.wantStatus, attemptStatus = null,
-                            mediaType = "movie",
-                        )
-                    }
-                }
+
+    suspend fun bulkWanted(action: WantedAction, items: List<WantedItem>): WantedBulkResponse {
+        val body = buildJsonObject {
+            put("action", action.wire)
+            putJsonArray("items") {
+                items.forEach { add(buildJsonObject { put("kind", it.kind.wire); put("id", it.id) }) }
             }
-        }
-        val showsDeferred = async {
-            quiet(emptyList<WantedItem>()) {
-                decodeMap<PaginatedShows, List<WantedItem>>(get("/api/v1/admin/tv/shows?wanting=true")) { resp ->
-                    resp.items.map {
-                        WantedItem(
-                            id = it.id, title = it.title,
-                            subtitle = it.network ?: "",
-                            coverUrl = resolveUrl(apiUrl, it.posterUrl),
-                            wantStatus = "wanted", attemptStatus = null,
-                            mediaType = "tv_show",
-                        )
-                    }
-                }
-            }
-        }
-        booksDeferred.await() + moviesDeferred.await() + showsDeferred.await()
+        }.toString()
+        val result = decode<WantedBulkResponse>(post("/api/v1/admin/wanted/bulk", body))
+        if (action != WantedAction.Search) DataCache.invalidate("home", "dashboard", "movies", "tvshows", "books_all", "wanted")
+        return result
     }
 
     // -- Discover --
@@ -4648,9 +4659,18 @@ class KobblerApi(
      */
     fun libraryEvents(): kotlinx.coroutines.flow.Flow<LibraryEventFrame> = sharedLibraryEvents.events
 
+    /** True while the event stream has been down long enough that screens may be stale. */
+    val liveUpdatesPaused: kotlinx.coroutines.flow.Flow<Boolean> get() = sharedLibraryEvents.paused
+
+    fun retryLiveUpdates() {
+        eventStreamWake.trySend(Unit)
+    }
+
+    private val eventStreamWake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
     private val sharedLibraryEvents by lazy {
         SharedEventStream(
-            upstream = libraryEventStream(eventClient, apiUrl, token, json),
+            upstream = libraryEventStream(eventClient, apiUrl, token, json, eventStreamWake),
             foreground = AppForeground.state,
             scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default),
         )
@@ -4926,6 +4946,13 @@ class KobblerApi(
     suspend fun markAllNotificationsRead() {
         post("/api/v1/admin/notifications/inbox/mark-all-read", "{}")
     }
+
+    suspend fun deleteNotification(id: String) {
+        delete("/api/v1/admin/notifications/inbox/$id")
+    }
+
+    suspend fun clearReadNotifications(): Int =
+        decode<DeletedCountResponse>(delete("/api/v1/admin/notifications/inbox/read")).deleted
 
     // -- Downloads --
 

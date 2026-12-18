@@ -105,14 +105,27 @@ private fun LazyGridScope.sectionRows(
     }
 }
 
+internal fun LazyGridScope.searchFailureSections(failures: List<SearchFailure>, colors: KobappColors) {
+    failures.forEach { failure ->
+        fullWidthItem(key = "failed-${failure.source}") {
+            Column {
+                SectionHeader(failure.title, if (failure.source == "library") colors.accHome else discoverAccent(failure.source, colors), count = null)
+                Text(failure.message, style = KobappTheme.type.caption, color = colors.warn, modifier = Modifier.padding(vertical = 8.dp))
+            }
+        }
+    }
+}
+
+private fun discoverAccent(mediaType: String, colors: KobappColors): Color = when (mediaType) {
+    "movie" -> colors.accMovies
+    "tv" -> colors.accTv
+    "book" -> colors.accBooks
+    else -> colors.textLo
+}
+
 private fun sectionAccent(section: SearchSection, colors: KobappColors): Color = when (section) {
     is SearchSection.Library -> typeAccent(section.type, colors)
-    is SearchSection.Discover -> when (section.mediaType) {
-        "movie" -> colors.accMovies
-        "tv" -> colors.accTv
-        "book" -> colors.accBooks
-        else -> colors.textLo
-    }
+    is SearchSection.Discover -> discoverAccent(section.mediaType, colors)
     is SearchSection.LiveChannels, is SearchSection.LiveAirings -> colors.accLive
     is SearchSection.IptvChannels -> colors.accIptv
 }

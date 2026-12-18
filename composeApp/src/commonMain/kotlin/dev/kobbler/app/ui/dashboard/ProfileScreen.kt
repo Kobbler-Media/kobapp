@@ -67,6 +67,7 @@ import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LocalAuthState
+import dev.kobbler.app.data.roleLabel
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.auth.MAX_PIN_LENGTH
@@ -144,7 +145,7 @@ fun ProfileScreen(
                     ProfileHeroCardLarge(
                         displayName = profile.displayName,
                         email = profile.email,
-                        role = profile.role,
+                        roleName = roleLabel(profile.role, profile.isKids),
                         canWant = auth.canWant,
                         avatar = { ProfileAvatar(profile, size = 96.dp) },
                     )
@@ -244,7 +245,7 @@ internal enum class ProfilePinMode { Set, Clear }
 private fun ProfileHeroCardLarge(
     displayName: String,
     email: String?,
-    role: String,
+    roleName: String,
     canWant: Boolean,
     avatar: @Composable () -> Unit,
 ) {
@@ -279,15 +280,14 @@ private fun ProfileHeroCardLarge(
                 )
             }
             Spacer(Modifier.height(10.dp))
-            RoleBadge(role = role, canWant = canWant)
+            RoleBadge(label = roleName, canWant = canWant)
         }
     }
 }
 
 @Composable
-private fun RoleBadge(role: String, canWant: Boolean) {
+private fun RoleBadge(label: String, canWant: Boolean) {
     val colors = KobappTheme.colors
-    val label = if (canWant) "admin" else "viewer"
     val tint = if (canWant) colors.accSet else colors.textMd
     val icon: ImageVector = if (canWant) Icons.Outlined.AdminPanelSettings else Icons.Outlined.Visibility
     Row(
@@ -305,13 +305,6 @@ private fun RoleBadge(role: String, canWant: Boolean) {
             color = tint,
             style = KobappTheme.type.label.copy(fontWeight = FontWeight.SemiBold),
         )
-        if (role.isNotBlank() && role != label) {
-            Text(
-                "· $role",
-                color = colors.textLo,
-                style = KobappTheme.type.label,
-            )
-        }
     }
 }
 

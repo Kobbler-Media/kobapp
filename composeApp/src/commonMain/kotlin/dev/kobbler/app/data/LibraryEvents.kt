@@ -11,18 +11,25 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.JsonObject
@@ -71,7 +78,9 @@ internal class SharedEventStream(
     foreground: StateFlow<Boolean>,
     scope: CoroutineScope,
     stopTimeoutMs: Long = 5_000L,
+    pausedAfterMs: Long = 10_000L,
 ) {
+    private val running = MutableStateFlow(false)
     private val connected = MutableStateFlow(false)
 
     private val shared = foreground
@@ -80,11 +89,32 @@ internal class SharedEventStream(
                 emptyFlow()
             } else {
                 upstream
-                    .onEach { if (it.kind == STREAM_CONNECTED) connected.value = true }
-                    .onCompletion { connected.value = false }
+                    .onStart { running.value = true }
+                    .onEach {
+                        when (it.kind) {
+                            STREAM_CONNECTED -> connected.value = true
+                            STREAM_DROPPED -> connected.value = false
+                        }
+                    }
+                    .onCompletion {
+                        running.value = false
+                        connected.value = false
+                    }
+                    .filter { it.kind != STREAM_DROPPED }
             }
         }
         .shareIn(scope, SharingStarted.WhileSubscribed(stopTimeoutMs))
+
+    /**
+     * True once the stream has been wanted but down for [pausedAfterMs]: a phone changing
+     * networks drops it routinely, and that is not worth telling anyone about.
+     */
+    val paused: Flow<Boolean> = combine(running, connected) { wanted, up -> wanted && !up }
+        .distinctUntilChanged()
+        .transformLatest { down ->
+            if (down) delay(pausedAfterMs)
+            emit(down)
+        }
 
     val events: Flow<LibraryEventFrame> = shared.onSubscription {
         if (connected.value) emit(LibraryEventFrame(STREAM_CONNECTED, JsonObject(emptyMap())))
@@ -97,6 +127,9 @@ internal class SharedEventStream(
  * asks for current state on this instead.
  */
 const val STREAM_CONNECTED = "_stream_connected"
+
+/** Client-made too: the connection just ended. [SharedEventStream] keeps it from listeners. */
+internal const val STREAM_DROPPED = "_stream_dropped"
 
 /** A string field of the payload, or null when absent or not a string. */
 fun LibraryEventFrame.idField(name: String): String? =
@@ -125,10 +158,12 @@ private fun sseFrames(
     json: kotlinx.serialization.json.Json,
     maxReconnects: Int?,
     policy: ReconnectPolicy = ReconnectPolicy(),
+    wake: ReceiveChannel<Unit>? = null,
 ): Flow<LibraryEventFrame> = flow {
     var reconnects = 0
     var delayMs = 0L
     while (true) {
+        wake?.tryReceive()
         var outcome = StreamOutcome.Dropped
         try {
             httpClient.prepareGet(url) {
@@ -177,20 +212,22 @@ private fun sseFrames(
         } catch (_: Exception) {
             // Fall through to the delay and try again.
         }
+        emit(LibraryEventFrame(STREAM_DROPPED, JsonObject(emptyMap())))
         if (maxReconnects != null && ++reconnects > maxReconnects) return@flow
         delayMs = policy.next(delayMs, outcome)
-        delay(delayMs)
+        if (wake == null) delay(delayMs) else withTimeoutOrNull(delayMs) { wake.receive() }
     }
 }.flowOn(Dispatchers.Default)
 
-/** Library-wide events. The server holds this one open indefinitely. */
+/** Library-wide events. The server holds this one open indefinitely; a send on [wake] cuts a reconnect's wait short. */
 fun libraryEventStream(
     httpClient: HttpClient,
     apiUrl: String,
     token: String,
     json: kotlinx.serialization.json.Json,
+    wake: ReceiveChannel<Unit>,
 ): Flow<LibraryEventFrame> =
-    sseFrames(httpClient, "$apiUrl/api/v1/admin/events", token, json, maxReconnects = null)
+    sseFrames(httpClient, "$apiUrl/api/v1/admin/events", token, json, maxReconnects = null, wake = wake)
 
 /**
  * Events for one debrid playback session — probe, skip segments, thumbnails, download
@@ -209,6 +246,7 @@ fun debridSessionEventStream(
     json: kotlinx.serialization.json.Json,
 ): Flow<LibraryEventFrame> =
     sseFrames(httpClient, "$apiUrl/api/v1/admin/stream/$sessionId/status", token, json, maxReconnects = 3)
+        .filter { it.kind != STREAM_DROPPED }
         .takeWhile { it.kind != "done" }
 
 private fun parseFrame(
@@ -232,7 +270,8 @@ internal fun sseFramesForTest(
     token: String,
     json: kotlinx.serialization.json.Json,
     policy: ReconnectPolicy,
-): Flow<LibraryEventFrame> = sseFrames(httpClient, url, token, json, maxReconnects = null, policy = policy)
+    wake: ReceiveChannel<Unit>? = null,
+): Flow<LibraryEventFrame> = sseFrames(httpClient, url, token, json, maxReconnects = null, policy = policy, wake = wake)
 
 /** Test seam for [parseFrame], which is the only part of the stream worth unit testing. */
 internal fun parseFrameForTest(

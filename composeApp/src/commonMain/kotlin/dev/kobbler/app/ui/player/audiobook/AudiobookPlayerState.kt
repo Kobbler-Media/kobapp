@@ -32,7 +32,9 @@ import dev.kobbler.kobplayer.MediaSource
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.PlayerState
 import dev.kobbler.app.ui.player.LocalSharedAudioPlayer
+import dev.kobbler.app.ui.player.PendingSaves
 import dev.kobbler.app.ui.player.ProgressSaveScope
+import dev.kobbler.app.ui.player.ProgressSaves
 import dev.kobbler.app.ui.player.levelPlayer
 import dev.kobbler.app.ui.player.RESUME_MIN_SECONDS
 import dev.kobbler.app.ui.player.settleAt
@@ -62,6 +64,7 @@ class AudiobookPlayerState internal constructor(
     val api: KobblerApi,
     val player: Player,
     private val scope: CoroutineScope,
+    private val saves: PendingSaves = ProgressSaves,
 ) {
     var audioFiles by mutableStateOf<List<AudioFileDto>>(emptyList())
     private var playbackOrderChapters by mutableStateOf<List<UnifiedChapterDto>>(emptyList())
@@ -210,6 +213,8 @@ class AudiobookPlayerState internal constructor(
             }
         }
     }
+
+    fun retry() = play(currentFileIndex, currentMs)
 
     private fun play(index: Int, positionMs: Long) {
         scope.launch {
@@ -366,7 +371,7 @@ class AudiobookPlayerState internal constructor(
         val pos = player.currentMs.value / 1000.0
         val curGlobal = (fileTimeOffsetsMs.getOrNull(currentFileIndex) ?: 0L) + player.currentMs.value
         val progress = if (totalBookDurationMs > 0) (curGlobal.toDouble() / totalBookDurationMs * 100) else 0.0
-        ProgressSaveScope.launch { runCatching { api.saveAudioPosition(book.id, fileId, pos, progress) } }
+        ProgressSaveScope.launch { saves.save("book/${book.id}") { api.saveAudioPosition(book.id, fileId, pos, progress) } }
     }
 }
 

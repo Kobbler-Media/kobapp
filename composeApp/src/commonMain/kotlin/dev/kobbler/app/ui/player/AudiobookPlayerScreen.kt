@@ -57,6 +57,7 @@ import dev.kobbler.app.ui.player.audiobook.AudiobookPlayerState
 import dev.kobbler.app.ui.player.audiobook.ChapterListPanel
 import dev.kobbler.app.ui.player.audiobook.SleepMode
 import dev.kobbler.app.platform.castManager
+import dev.kobbler.app.ui.player.audiobook.AudiobookAutoSave
 import dev.kobbler.app.ui.player.audiobook.AudiobookCastHandoff
 import dev.kobbler.app.ui.detail.ToastOverlay
 import dev.kobbler.app.ui.player.audiobook.SleepTimerMenu
@@ -118,14 +119,7 @@ fun AudiobookPlayerScreen(
             } while (playing)
         }
     }
-    LaunchedEffect(state.player) {
-        while (true) {
-            delay(30_000)
-            if (state.player.currentMs.value > 0 && state.player.isPlaying.value) {
-                state.saveProgress()
-            }
-        }
-    }
+    AudiobookAutoSave(state)
 
     AudiobookPlayerContent(
         book = book,
@@ -178,17 +172,6 @@ internal fun AudiobookPlayerContent(
                     },
                 )
 
-                state.errorMessage?.let { msg ->
-                    Text(
-                        msg,
-                        color = colors.err,
-                        style = KobappTheme.type.bodySm,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = dimens.s4, vertical = dimens.s1),
-                    )
-                }
-
                 if (wide) {
                     WideLayout(book = book, state = state, modifier = Modifier.weight(1f))
                 } else {
@@ -198,6 +181,16 @@ internal fun AudiobookPlayerContent(
                 Spacer(Modifier.navigationBarsPadding())
             }
             ToastOverlay(state.notice, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+            state.errorMessage?.let { msg ->
+                PlaybackErrorPanel(
+                    title = "Couldn't play this",
+                    eyebrow = book.title,
+                    reason = if (state.dataLoaded) "This part of the book wouldn't play." else "The audiobook couldn't be loaded.",
+                    details = msg,
+                    onBack = onBack,
+                    onRetry = state::retry.takeIf { state.dataLoaded },
+                )
+            }
         }
     }
 }

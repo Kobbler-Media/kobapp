@@ -6,7 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -53,6 +57,7 @@ fun PosterCard(
     width: Dp? = null,
     offline: Boolean = false,
     watched: Boolean = false,
+    checked: Boolean? = null,
 ) {
     val dimens = KobappTheme.dimens
     val colors = KobappTheme.colors
@@ -128,6 +133,7 @@ fun PosterCard(
                     StatusPill(pill)
                 }
                 if (watched) WatchedMark()
+                if (checked != null) SelectMark(checked, acc)
             }
             if (progress != null) {
                 Box(
@@ -150,6 +156,28 @@ fun PosterCard(
         Spacer(Modifier.height(2.dp))
         MarqueeLine(subtitle.orEmpty(), KobappTheme.type.caption, colors.textLo, focus, Modifier.padding(horizontal = 2.dp))
         Spacer(Modifier.height(dimens.s1))
+    }
+}
+
+@Composable
+private fun SelectMark(checked: Boolean, accent: Color) {
+    val colors = KobappTheme.colors
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .background(if (checked) accent else Color.Black.copy(alpha = 0.55f))
+            .border(1.5.dp, if (checked) accent else Color.White.copy(alpha = 0.7f), CircleShape),
+    ) {
+        if (checked) {
+            Icon(
+                Icons.Outlined.Check,
+                contentDescription = "Selected",
+                tint = colors.bg,
+                modifier = Modifier.size(18.dp),
+            )
+        }
     }
 }
 

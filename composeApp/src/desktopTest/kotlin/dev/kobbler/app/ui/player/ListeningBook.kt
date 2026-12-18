@@ -14,11 +14,12 @@ private fun file(id: String, index: Int, seconds: Double) =
     AudioFileDto(id = id, fileIndex = index, format = "mp3", fileName = "$id.mp3", durationSeconds = seconds)
 
 /** Two files in, thirty seconds into the second, playing. */
-internal fun listeningBook(api: KobblerApi, player: FakePlayer) = AudiobookPlayerState(
+internal fun listeningBook(api: KobblerApi, player: FakePlayer, saves: PendingSaves = ProgressSaves) = AudiobookPlayerState(
     Book(id = "b1", title = "Treehouse", author = "Andy", coverUrl = "/covers/b1.jpg"),
     api,
     player,
     CoroutineScope(Dispatchers.Unconfined),
+    saves,
 ).apply {
     audioFiles = listOf(file("f1", 0, 600.0), file("f2", 1, 900.0))
     chapters = listOf(

@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -32,7 +33,7 @@ class LibraryEventStreamTest {
     fun tearDown() = scope.cancel()
 
     /** Answers [status]; a 200 sends one frame and then holds the connection open. */
-    private class SseStub(private val status: Int = 200) : AutoCloseable {
+    private class SseStub(private val status: Int = 200, private val holdMs: Long = 10_000) : AutoCloseable {
         val connections = AtomicInteger()
         private val release = CountDownLatch(1)
         private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
@@ -48,7 +49,7 @@ class LibraryEventStreamTest {
                 val out = exchange.responseBody
                 out.write("event: movie_updated\ndata: {\"kind\":\"movie_updated\"}\n\n".encodeToByteArray())
                 out.flush()
-                release.await(10, TimeUnit.SECONDS)
+                release.await(holdMs, TimeUnit.MILLISECONDS)
                 runCatching { out.close() }
             }
             executor = Executors.newCachedThreadPool()
@@ -63,13 +64,24 @@ class LibraryEventStreamTest {
 
     private fun hub(stub: SseStub, foreground: MutableStateFlow<Boolean> = MutableStateFlow(true)) =
         SharedEventStream(
-            upstream = libraryEventStream(HttpClient(), stub.url, "t", json),
+            upstream = libraryEventStream(HttpClient(), stub.url, "t", json, Channel()),
             foreground = foreground,
             scope = scope,
         )
 
-    private fun eventually(what: String, check: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 10_000
+    private fun pausing(
+        stub: SseStub,
+        policy: ReconnectPolicy,
+        foreground: MutableStateFlow<Boolean> = MutableStateFlow(true),
+    ) = SharedEventStream(
+        upstream = sseFramesForTest(HttpClient(), "${stub.url}/api/v1/admin/events", "t", json, policy),
+        foreground = foreground,
+        scope = scope,
+        pausedAfterMs = 300,
+    )
+
+    private fun eventually(what: String, withinMs: Long = 10_000, check: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + withinMs
         while (!check()) {
             if (System.currentTimeMillis() > deadline) throw AssertionError(what)
             Thread.sleep(20)
@@ -184,6 +196,60 @@ class LibraryEventStreamTest {
             assertEquals(1, connections.get(), "reconnected to a finished session")
         } finally {
             server.stop(0)
+        }
+    }
+
+    @Test
+    fun `a stream that stays down says live updates are paused, until the app is backgrounded`() {
+        SseStub(status = 503).use { stub ->
+            val foreground = MutableStateFlow(true)
+            val events = pausing(stub, ReconnectPolicy(baseMs = 10, maxMs = 40, rejectedMs = 60_000), foreground)
+            val paused = CopyOnWriteArrayList<Boolean>()
+            scope.launch { events.paused.collect { paused += it } }
+            scope.launch { events.events.collect {} }
+            Thread.sleep(150)
+            assertTrue(true !in paused, "called paused before the grace period was up")
+            eventually("never said live updates were paused") { paused.lastOrNull() == true }
+            foreground.value = false
+            eventually("still paused in the background, where nothing is meant to connect") { paused.lastOrNull() == false }
+        }
+    }
+
+    @Test
+    fun `a stream that drops and comes straight back is not called paused`() {
+        SseStub(holdMs = 0).use { stub ->
+            val events = pausing(stub, ReconnectPolicy(baseMs = 10, maxMs = 10, rejectedMs = 60_000))
+            val paused = CopyOnWriteArrayList<Boolean>()
+            scope.launch { events.paused.collect { paused += it } }
+            scope.launch { events.events.collect {} }
+            eventually("never reconnected") { stub.connections.get() >= 5 }
+            Thread.sleep(400)
+            assertTrue(true !in paused, "a brief reconnect was shown as paused")
+        }
+    }
+
+    @Test
+    fun `retry reconnects without waiting out the backoff`() {
+        SseStub(status = 401).use { stub ->
+            val wake = Channel<Unit>(Channel.CONFLATED)
+            val policy = ReconnectPolicy(baseMs = 60_000, maxMs = 60_000, rejectedMs = 60_000)
+            scope.launch {
+                sseFramesForTest(HttpClient(), "${stub.url}/api/v1/admin/events", "t", json, policy, wake).collect {}
+            }
+            eventually("never connected") { stub.connections.get() == 1 }
+            wake.trySend(Unit)
+            eventually("retry waited out the backoff", withinMs = 2_000) { stub.connections.get() == 2 }
+        }
+    }
+
+    @Test
+    fun `retrying live updates through the api reconnects the shared stream`() {
+        SseStub(status = 503).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "t")
+            scope.launch { api.libraryEvents().collect {} }
+            eventually("never connected") { stub.connections.get() == 1 }
+            api.retryLiveUpdates()
+            eventually("retry waited out the backoff", withinMs = 2_000) { stub.connections.get() == 2 }
         }
     }
 }

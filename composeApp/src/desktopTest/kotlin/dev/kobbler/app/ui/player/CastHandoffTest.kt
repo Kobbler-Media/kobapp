@@ -470,6 +470,7 @@ class CastHandoffTest {
             assertTrue("seek:300000" !in player.calls, "put the next episode's place on this one: ${player.calls}")
             assertTrue("play" !in player.calls, "resumed an episode the receiver had already finished: ${player.calls}")
             assertNull(gps.mediaId)
+            waitUntil(timeoutMillis = UiTimeoutMs) { resumed != null }
             assertEquals("episode" to "ep-2", resumed)
         }
     }

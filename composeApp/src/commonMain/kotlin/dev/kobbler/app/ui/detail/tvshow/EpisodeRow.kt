@@ -83,6 +83,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.detail.isWantedNow
 import dev.kobbler.app.ui.detail.isWatchedNow
+import dev.kobbler.app.ui.detail.line
 import dev.kobbler.app.ui.components.StripedArt
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvAutoGlow
@@ -149,6 +150,7 @@ fun LazyListScope.episodeList(
             } else null,
             wanted = ep.isWantedNow(wantOverrides),
             offline = rememberOfflineItem(OfflineKind.Episode, ep.id),
+            copy = ep.fileCopy?.takeIf { api?.canWant == true }?.let { "Copy: ${it.line()}" },
             replace = toast?.let { rememberReplaceFile(LibraryMedia.Episode, ep.id.takeIf { ep.filePath != null && online }, api, it) },
             onDownload = if (onDownload != null && ep.id != null && (canPlayLocal || savesStream)) { { onDownload(ep) } } else null,
             onWant = if (api != null && ep.id != null && ep.canBeWanted(api.canWant) && !ep.isWantedNow(wantOverrides)) {
@@ -196,6 +198,7 @@ private fun EpisodeRow(
     airsSoon: Boolean,
     wanted: Boolean,
     offline: OfflineItem?,
+    copy: String?,
     replace: ReplaceFileState?,
     onDownload: (() -> Unit)?,
     onClick: () -> Unit,
@@ -307,7 +310,7 @@ private fun EpisodeRow(
         // Touch, not a D-pad: the icons are hit directly, so the tile stays one
         // clickable surface and the synopsis under it stays part of that surface.
         Column(container.then(body).padding(horizontal = 10.dp, vertical = 12.dp)) {
-            CardMenu(menuActions, showMenu, menuAnchor, accent) { showMenu = false }
+            CardMenu(menuActions, showMenu, menuAnchor, accent, note = copy) { showMenu = false }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -363,7 +366,7 @@ private fun EpisodeRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            CardMenu(menuActions, showMenu, menuAnchor, accent) { showMenu = false }
+            CardMenu(menuActions, showMenu, menuAnchor, accent, note = copy) { showMenu = false }
             Text(
                 episode.number.pad2(),
                 style = KobappTheme.type.bodySm,

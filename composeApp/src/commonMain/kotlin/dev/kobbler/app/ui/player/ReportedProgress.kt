@@ -53,22 +53,22 @@ suspend fun GlobalPlayerState.reportProgress(
     // already has that second.
     if (mirror) reportedPositions[mediaId] = WatchedPoint(seconds, finished)
     val known = lastSaved?.takeIf { it.first == mediaId }?.second
-    if (!finished && known != null && abs(known - seconds) <= 1) return
-    lastSaved = mediaId to seconds
-    val watched = try {
-        when (mediaType) {
-            "movie" -> api.reportMovieProgress(mediaId, seconds)
-            "episode" -> api.reportEpisodeProgress(mediaId, seconds)
-            else -> null
+    if (!finished && known != null && abs(known - seconds) <= 1) return saves.supersede(mediaId)
+    val send: suspend () -> Boolean? = when (mediaType) {
+        "movie" -> { { api.reportMovieProgress(mediaId, seconds) } }
+        "episode" -> { { api.reportEpisodeProgress(mediaId, seconds) } }
+        else -> return
+    }
+    saves.save(mediaId) {
+        val watched = send()
+        // A retry can land after the player has moved on to another title, whose seed must stand.
+        if (lastSaved.let { it == null || it.first == mediaId }) lastSaved = mediaId to seconds
+        // The server finishes a title at its credits or 90% in, not only at its end. A change
+        // of verdict is written even on a mid-play save: it happens once a title, and skipping
+        // to the next episode leaves nothing but a mid-play save behind.
+        if (watched != null && (mirror || watched != (reportedPositions[mediaId]?.finished ?: false))) {
+            reportedPositions[mediaId] = WatchedPoint(seconds, finished || watched)
         }
-    } catch (_: Exception) {
-        null
-    } ?: return
-    // The server finishes a title at its credits or 90% in, not only at its end. A change
-    // of verdict is written even on a mid-play save: it happens once a title, and skipping
-    // to the next episode leaves nothing but a mid-play save behind.
-    if (mirror || watched != (reportedPositions[mediaId]?.finished ?: false)) {
-        reportedPositions[mediaId] = WatchedPoint(seconds, finished || watched)
     }
 }
 

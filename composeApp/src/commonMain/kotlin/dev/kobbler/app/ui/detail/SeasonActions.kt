@@ -1,21 +1,24 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.ui.offline.SeasonDownloadItems
-import androidx.compose.material.icons.outlined.Visibility
-import dev.kobbler.app.ui.offline.seasonHasDownloadActions
-
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkRemove
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import dev.kobbler.app.data.BulkEpisodeAction
+import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.supportsVideoPlayback
+import dev.kobbler.app.ui.offline.SeasonDownloadItems
+import dev.kobbler.app.ui.offline.seasonHasDownloadActions
 import kotlinx.coroutines.launch
 
 /**
@@ -37,15 +40,37 @@ internal fun seasonMenu(
     // Owned out here: menu content is disposed on close, cancelling anything it launched.
     val scope = rememberCoroutineScope()
     if (api == null || season == null) return null
-    val canMark = season.episodes.any { it.id != null && !it.isWatchedNow(watchedOverrides) }
+    val listed = season.episodes.filter { it.id != null }
+    val unwatched = listed.filterNot { it.isWatchedNow(watchedOverrides) }
+    val watched = listed.filter { it.isWatchedNow(watchedOverrides) }
+    val wanted = if (api.canWant) listed.filter { it.isWantedNow(wantOverrides) } else emptyList()
     val canWant = season.id != null && season.episodes.any { it.canBeWanted(api.canWant) && !it.isWantedNow(wantOverrides) }
     val canStream = api.canStream && supportsVideoPlayback
     val canDownload = seasonHasDownloadActions(season, canStream)
-    if (!canMark && !canWant && !canDownload) return null
+    if (unwatched.isEmpty() && watched.isEmpty() && wanted.isEmpty() && !canWant && !canDownload) return null
+
+    fun bulk(action: BulkEpisodeAction, episodes: List<Episode>, overrides: SnapshotStateMap<String, Boolean>, value: Boolean) {
+        val ids = episodes.mapNotNull { it.id }
+        val before = ids.associateWith { overrides[it] }
+        ids.forEach { overrides[it] = value }
+        scope.launch {
+            try {
+                runCatching { api.bulkEpisodes(ids, action) }
+                    .onSuccess { toast.show(bulkDone(action, it)) }
+                    .onFailure {
+                        before.forEach { (id, was) -> if (was == null) overrides.remove(id) else overrides[id] = was }
+                        toast.show("Could not change season ${season.number}")
+                    }
+            } finally {
+                // Acting on the last of it removes this menu, and its focus with it.
+                runCatching { fallbackFocus?.requestFocus() }
+            }
+        }
+    }
 
     return { close ->
         if (canDownload) SeasonDownloadItems(show, season, canStream, accent, scope, close)
-        if (canMark) {
+        if (unwatched.isNotEmpty()) {
             OverflowItem(
                 key = "markSeasonWatched",
                 icon = Icons.Outlined.Visibility,
@@ -53,23 +78,23 @@ internal fun seasonMenu(
                 accent = accent,
                 onClick = {
                     close()
-                    scope.launch {
-                        try {
-                            season.episodes.forEach { ep ->
-                                if (ep.id != null && !ep.isWatchedNow(watchedOverrides)) {
-                                    runCatching { api.setEpisodeWatched(ep.id, true) }
-                                        .onSuccess { watchedOverrides[ep.id] = true }
-                                }
-                            }
-                        } finally {
-                            // Marking the last of it removes this menu, and its focus with it.
-                            runCatching { fallbackFocus?.requestFocus() }
-                        }
-                    }
+                    bulk(BulkEpisodeAction.MarkWatched, unwatched, watchedOverrides, true)
                 },
             )
         }
-        if (canWant && season.id != null) {
+        if (watched.isNotEmpty()) {
+            OverflowItem(
+                key = "markSeasonUnwatched",
+                icon = Icons.Outlined.VisibilityOff,
+                label = "Mark season ${season.number} unwatched",
+                accent = accent,
+                onClick = {
+                    close()
+                    bulk(BulkEpisodeAction.MarkUnwatched, watched, watchedOverrides, false)
+                },
+            )
+        }
+        if (canWant) {
             OverflowItem(
                 key = "wantSeason",
                 icon = Icons.Outlined.Download,
@@ -87,6 +112,18 @@ internal fun seasonMenu(
                                 toast.show("Could not want that season")
                             }
                     }
+                },
+            )
+        }
+        if (wanted.isNotEmpty()) {
+            OverflowItem(
+                key = "unwantSeason",
+                icon = Icons.Outlined.BookmarkRemove,
+                label = "Unwant season ${season.number}",
+                accent = accent,
+                onClick = {
+                    close()
+                    bulk(BulkEpisodeAction.Unwant, wanted, wantOverrides, false)
                 },
             )
         }

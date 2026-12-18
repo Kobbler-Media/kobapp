@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.Icon
@@ -25,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.kobfocus.focusKey
+import dev.kobbler.kobfocus.focusKeyGroup
+import dev.kobbler.app.ui.detail.tvshow.IconBtn
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.NotificationDto
 import dev.kobbler.app.platform.FormFactor
@@ -53,6 +57,7 @@ fun NotificationsScreen(
 
     AsyncContent(state, skeleton = { ListSkeleton() }, onRetry = retry, modifier = modifier) { data ->
         var notifications by remember(data) { mutableStateOf(data.notifications) }
+        var confirmClear by remember { mutableStateOf(false) }
         val unreadCount = notifications.count { !it.read }
 
         // The header stays when the inbox is empty: it carries the switch back to Activity.
@@ -83,6 +88,16 @@ fun NotificationsScreen(
                                         Text("Mark all read", style = KobappTheme.type.caption)
                                     }
                                 }
+                                if (notifications.any { it.read }) {
+                                    KobButton(
+                                        onClick = { confirmClear = true },
+                                        style = KobButtonStyle.Ghost,
+                                        modifier = Modifier.focusKey("clear-read"),
+                                    ) {
+                                        Icon(Icons.Outlined.DeleteSweep, null, modifier = Modifier.size(16.dp))
+                                        Text("Clear read", style = KobappTheme.type.caption)
+                                    }
+                                }
                                 tabSwitch?.invoke()
                             }
                         },
@@ -107,17 +122,23 @@ fun NotificationsScreen(
                         modifier = Modifier.scrollsUnderTopChrome(listState).fillMaxSize(),
                     ) {
                         items(notifications, key = { it.id }) { notification ->
-                            var isRead by remember(notification.id) { mutableStateOf(notification.read) }
                             NotificationItem(
                                 notification = notification,
-                                isRead = isRead,
                                 accent = accent,
                                 onClick = {
-                                    if (!isRead) {
-                                        isRead = true
+                                    if (!notification.read) {
+                                        notifications = notifications.map { if (it.id == notification.id) it.copy(read = true) else it }
                                         scope.launch {
                                             try { api.markNotificationRead(notification.id) } catch (_: Exception) {}
                                         }
+                                    }
+                                },
+                                onDelete = {
+                                    scope.launch {
+                                        try {
+                                            api.deleteNotification(notification.id)
+                                            notifications = notifications.filterNot { it.id == notification.id }
+                                        } catch (_: Exception) {}
                                     }
                                 },
                             )
@@ -126,21 +147,68 @@ fun NotificationsScreen(
                 }
             }
         }
+
+        if (confirmClear) {
+            ConfirmDialog(
+                title = "Clear read notifications?",
+                body = "Every notification you have read is deleted. Unread ones stay.",
+                confirmLabel = "Clear",
+                danger = true,
+                onConfirm = {
+                    confirmClear = false
+                    scope.launch {
+                        try {
+                            api.clearReadNotifications()
+                            notifications = notifications.filterNot { it.read }
+                        } catch (_: Exception) {}
+                    }
+                },
+                onDismiss = { confirmClear = false },
+            )
+        }
     }
 }
 
 @Composable
 private fun NotificationItem(
     notification: NotificationDto,
+    accent: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    val colors = KobappTheme.colors
+    val isRead = notification.read
+    // The delete button is a sibling of the clickable body, not a child: a remote's Right
+    // only reaches a focus target that lies outside the focused one.
+    Row(
+        modifier = Modifier.fillMaxWidth().focusKeyGroup("notification.${notification.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        NotificationBody(notification, isRead, accent, onClick, Modifier.weight(1f))
+        IconBtn(
+            icon = Icons.Outlined.Delete,
+            description = "Delete ${notification.title}",
+            focusKey = "delete",
+            tint = colors.textLo,
+            onClick = onDelete,
+        )
+    }
+}
+
+@Composable
+private fun NotificationBody(
+    notification: NotificationDto,
     isRead: Boolean,
     accent: androidx.compose.ui.graphics.Color,
     onClick: () -> Unit,
+    modifier: Modifier,
 ) {
     val colors = KobappTheme.colors
     val focusState = rememberTvFocusState()
     Row(
-        modifier = Modifier.fillMaxWidth()
-            .focusKey("notification.${notification.id}")
+        modifier = modifier
+            .focusKey("body")
             .tvFocusGlow(focusState, cornerRadiusDp = 10f, scale = 1.02f)
             .clip(RoundedCornerShape(10.dp))
             .background(colors.elev1)

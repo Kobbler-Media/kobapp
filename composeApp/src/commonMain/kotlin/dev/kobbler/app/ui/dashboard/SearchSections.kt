@@ -41,10 +41,7 @@ sealed interface SearchSection {
         override val size get() = items.size
         override val collapsible get() = true
         override val expandKey get() = "disc:$mediaType"
-        override val title get() = when (mediaType) {
-            "movie" -> "Discover · Movies"; "tv" -> "Discover · TV Shows"
-            "book" -> "Discover · Books"; else -> "Discover · $mediaType"
-        }
+        override val title get() = discoverTitle(mediaType)
         override val firstRowKey get() = items.firstOrNull()?.let { "disc.${it.provider}.${it.providerId}" }
         override val firstTitle get() = items.firstOrNull()?.title
         override fun slice(from: Int, until: Int) = copy(items = items.subList(from, until))
@@ -86,6 +83,15 @@ sealed interface SearchSection {
         override fun slice(from: Int, until: Int) = copy(channels = channels.subList(from, until))
     }
 }
+
+/** A source that could not answer, read where its results would have been. [source] is "library" or a Discover media type. */
+data class SearchFailure(val source: String, val title: String, val message: String)
+
+fun searchFailures(library: String?, discover: DiscoverSearchResults?): List<SearchFailure> =
+    listOfNotNull(library?.let { SearchFailure("library", "Library", it) }) +
+        discover?.failures.orEmpty().entries
+            .sortedBy { discoverOrder(it.key) }
+            .map { (type, message) -> SearchFailure(type, discoverTitle(type), message) }
 
 /** Ordered as they are read, which is also roughly the order they answer in. */
 enum class SearchGroup { Library, Discover, LiveTv, Iptv }
@@ -196,6 +202,11 @@ private fun libraryOrder(type: String): Int = when (type) {
     "movie" -> 0; "tv_show" -> 10; "sport" -> 15; "tv_season" -> 20; "tv_episode" -> 30
     "book" -> 40; "author" -> 50; "series" -> 60; "person" -> 70
     else -> 80
+}
+
+private fun discoverTitle(mediaType: String): String = when (mediaType) {
+    "movie" -> "Discover · Movies"; "tv" -> "Discover · TV Shows"
+    "book" -> "Discover · Books"; else -> "Discover · $mediaType"
 }
 
 private fun discoverOrder(mediaType: String): Int = when (mediaType) {

@@ -85,9 +85,8 @@ import dev.kobbler.app.ui.player.InlineTvPlayer
 import dev.kobbler.app.ui.reader.ComicReader
 import dev.kobbler.app.ui.reader.ReaderScreen
 import dev.kobbler.app.ui.player.PlaybackSessionHeartbeat
-import dev.kobbler.app.ui.player.canRecoverSession
+import dev.kobbler.app.ui.player.failureShowsInPlayer
 import dev.kobbler.app.ui.player.back
-import dev.kobbler.app.ui.player.retryPlayback
 import dev.kobbler.app.ui.player.watchPlayback
 import dev.kobbler.app.ui.player.levelLoudness
 
@@ -183,8 +182,10 @@ val defaultNavConfig = NavConfig(
 private val kidsHiddenTabs =
     setOf(Destination.Tab.LiveTv, Destination.Tab.Iptv, Destination.Tab.Sports)
 
-fun navConfigFor(isKids: Boolean, offline: Boolean = Offline.engine != null): NavConfig {
-    val hidden = (if (isKids) kidsHiddenTabs else emptySet()) + (if (offline) emptySet() else setOf(Destination.Tab.Offline))
+fun navConfigFor(isKids: Boolean, canWant: Boolean = true, offline: Boolean = Offline.engine != null): NavConfig {
+    val hidden = (if (isKids) kidsHiddenTabs else emptySet()) +
+        (if (offline) emptySet() else setOf(Destination.Tab.Offline)) +
+        (if (canWant) emptySet() else setOf(Destination.Tab.Downloads))
     return defaultNavConfig.copy(
         bottomBarTabs = defaultNavConfig.bottomBarTabs - hidden,
         drawerTabs = defaultNavConfig.drawerTabs - hidden,
@@ -280,8 +281,8 @@ class NavigationState {
 @Composable
 fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen: (() -> Unit)? = null, isFullscreen: Boolean = false) {
     val nav = remember { NavigationState() }
-    val navConfig = remember(auth.isKids) { navConfigFor(auth.isKids) }
     val canWant = auth.canWant
+    val navConfig = remember(auth.isKids, canWant) { navConfigFor(auth.isKids, canWant) }
     val isAdmin = auth.role == "admin"
     val api = remember(auth.apiUrl, auth.token, canWant, isAdmin) {
         val url = auth.apiUrl ?: return@remember null
@@ -369,6 +370,11 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
     CompositionLocalProvider(dev.kobbler.app.ui.player.LocalGlobalPlayerState provides gps) {
         Column(Modifier.fillMaxSize()) {
             dev.kobbler.app.ui.components.UpdateBanner(update = availableUpdate)
+            val liveUpdatesPaused by api.liveUpdatesPaused.collectAsState(false)
+            dev.kobbler.app.ui.components.LiveUpdatesPill(
+                paused = liveUpdatesPaused && !gps.isFullscreen && !isNonVideoPlayerScreen,
+                onRetry = api::retryLiveUpdates,
+            )
 
             Box(Modifier.fillMaxSize().weight(1f)) {
             // Reader-type destinations (audiobook, book, comic) take the whole screen
@@ -380,6 +386,7 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
             // composed (the player must keep running) so it has to leave focus traversal
             // explicitly, or the D-pad walks into controls nobody can see.
             val scaffoldCovered = gps.isFullscreen || gps.loadingError != null || gps.streamPicker != null
+            val failureOverPage = gps.loadingError != null && !gps.failureShowsInPlayer(hasPlayer = player != null)
             if (isNonVideoPlayerScreen) {
                 FocusScopeHost(id = nav.current) {
                     CompositionLocalProvider(dev.kobbler.app.ui.player.LocalSharedAudioPlayer provides audio) {
@@ -419,7 +426,7 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
                 // Only the fullscreen player owns focus; the mini player is a passenger on
                 // whatever screen is behind it and must not steal entry focus from it.
                 FocusScopeHost(id = "video-surface", restoreEnabled = gps.isFullscreen) {
-                    Box(Modifier.focusInert(gps.loadingError != null || gps.streamPicker != null)) {
+                    Box(Modifier.focusInert(failureOverPage || gps.streamPicker != null)) {
                         PersistentVideoSurface(
                             player = player,
                             state = gps,
@@ -445,39 +452,11 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
                 Modifier.align(androidx.compose.ui.Alignment.BottomCenter).navigationBarsPadding(),
             )
 
-            // Screenshot-friendly playback error dialog. Lives at scaffold level so
-            // it shows even when no player surface is active (e.g. session creation
-            // failed before the fullscreen player opened).
-            val playbackError = gps.loadingError
-            if (playbackError != null) {
+            // A failure with no fullscreen player to hold it — the start died before one
+            // opened, or it was playing small — takes the player's place.
+            if (failureOverPage) {
                 FocusScopeHost(id = "playback-error") {
-                    val help = gps.failureHelp
-                    dev.kobbler.app.ui.player.PlayerErrorDialog(
-                        message = playbackError,
-                        title = if (help != null) "Couldn't play this" else "Stream failed",
-                        summary = help?.summary,
-                        want = help?.want,
-                        alternatives = help?.alternatives.orEmpty(),
-                        onPickAlternative = { option -> help?.onPickAlternative?.invoke(option) },
-                        onDismiss = {
-                            gps.loadingError = null
-                            if (player != null && gps.isActive) gps.stop(player, playerApi ?: api, scope)
-                        },
-                        // A debrid stream has no session to mint again — its only way forward
-                        // is a different source, so the same button opens the picker.
-                        onRetry = if (player != null && playerApi != null && gps.canRecoverSession) {
-                            { scope.launch { gps.retryPlayback(player, playerApi) } }
-                        } else gps.onSwitchStream?.let { switchStream ->
-                            {
-                                gps.loadingError = null
-                                switchStream()
-                            }
-                        },
-                        reportStatus = gps.reportStatus,
-                        onRetryReport = playerApi?.let { client ->
-                            { scope.launch { gps.submitReport(client, playbackError) } }
-                        },
-                    )
+                    dev.kobbler.app.ui.player.PlaybackFailureStage(gps, player, playerApi ?: api)
                 }
             }
         } // Box
@@ -1261,10 +1240,10 @@ private fun SingleTabContent(
                     modifier = modifier,
                     formFactor = formFactor,
                     onItemClick = { item ->
-                        when (item.mediaType) {
-                            "movie" -> nav.navigate(Destination.MovieDetail(item.id))
-                            "tv_show" -> nav.navigate(Destination.TvShowDetail(item.id))
-                            else -> nav.navigate(Destination.BookDetail(item.id))
+                        when (item.kind) {
+                            WantedKind.Movie -> nav.navigate(Destination.MovieDetail(item.id))
+                            WantedKind.TvSeason -> item.showId?.let { nav.navigate(Destination.TvShowDetail(it, seasonId = item.id)) }
+                            WantedKind.Book -> nav.navigate(Destination.BookDetail(item.id))
                         }
                     },
                     onDownloadClick = { target ->

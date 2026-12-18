@@ -195,6 +195,16 @@ tasks.named<Test>("desktopTest") {
     systemProperty("java.util.prefs.userRoot", prefsRoot.absolutePath)
     doFirst { prefsRoot.deleteRecursively() }
     systemProperty("kobbler.dlna.discovery", "off")
+    // ApiContractTest reads the kobbler router from a sibling checkout: kob-public/kobbler beside
+    // kobapp, which a worktree under kobapp/.claude/worktrees reaches a few levels further up.
+    generateSequence(rootDir) { it.parentFile }.map { it.resolve("kobbler/api/src") }
+        .firstOrNull { it.resolve("lib.rs").isFile }
+        ?.let { apiSrc ->
+            systemProperty("kobbler.api.src", apiSrc.absolutePath)
+            inputs.files(fileTree(apiSrc) { include("**/*.rs") })
+                .withPropertyName("kobblerApiSrc")
+                .withPathSensitivity(PathSensitivity.RELATIVE)
+        }
 }
 
 // Packaged launcher only: $APPDIR means nothing to `run`/`hotRun`. install-desktop.sh trains

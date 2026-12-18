@@ -80,6 +80,7 @@ import dev.kobbler.app.data.SearchHitDto
 import dev.kobbler.app.data.SearchResult
 import dev.kobbler.app.data.SearchSuggestion
 import dev.kobbler.app.data.UserSettings
+import dev.kobbler.app.data.searchFailure
 import dev.kobbler.app.platform.BackHandler
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.KeyboardCompletions
@@ -88,6 +89,7 @@ import dev.kobbler.app.ui.components.KobBackButton
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.tvAutoGlow
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -148,6 +150,7 @@ fun SearchOverlay(
         searchLayout(searchSections(libraryHits, session.discover, session.live, session.iptv), text)
     }
     val firstResultKey = layout.firstRowKey
+    val failures = remember(session.libraryFailure, session.discover) { searchFailures(session.libraryFailure, session.discover) }
 
     LaunchedEffect(searchKey) {
         if (session.completeKey == searchKey) return@LaunchedEffect
@@ -169,14 +172,20 @@ fun SearchOverlay(
             if (scope.searchesLibrary) {
                 libraryLoading = true
                 launch {
-                    try { session.library = api.search(text, limit = 50) } catch (_: Exception) {}
+                    try {
+                        session.library = api.search(text, limit = 50)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        session.libraryFailure = searchFailure(e, "Search isn't responding. Try again in a moment.")
+                    }
                     libraryLoading = false
                 }
             }
             if (scope.discoverMediaTypes.isNotEmpty()) {
                 discoverLoading = true
                 launch {
-                    try { session.discover = api.searchDiscover(text, scope.discoverMediaTypes) } catch (_: Exception) {}
+                    session.discover = api.searchDiscover(text, scope.discoverMediaTypes)
                     discoverLoading = false
                 }
             }
@@ -254,6 +263,7 @@ fun SearchOverlay(
             scopes = scopes,
             onScopeChange = onScopeChange,
             layout = layout,
+            failures = failures,
             loading = libraryLoading || discoverLoading || liveLoading || iptvLoading,
             libraryLoading = libraryLoading,
             discoverLoading = discoverLoading,
@@ -360,6 +370,7 @@ private fun SearchContent(
     scopes: List<SearchScope>,
     onScopeChange: (SearchScope) -> Unit,
     layout: SearchLayout,
+    failures: List<SearchFailure>,
     loading: Boolean,
     libraryLoading: Boolean,
     discoverLoading: Boolean,
@@ -383,7 +394,7 @@ private fun SearchContent(
     val phone = formFactor == FormFactor.Phone
     val tv = formFactor == FormFactor.TV
 
-    val nothing = !loading && layout.top.isEmpty() && layout.sections.isEmpty() && query.text.isNotBlank()
+    val nothing = !loading && layout.top.isEmpty() && layout.sections.isEmpty() && failures.isEmpty() && query.text.isNotBlank()
     val jumps = if (query.text.isBlank()) emptyList() else searchJumps(layout, expandedSections)
     val coroutineScope = rememberCoroutineScope()
     val focusScope = LocalFocusScope.current
@@ -485,6 +496,7 @@ private fun SearchContent(
                     onLiveClick = onLiveClick,
                     onIptvClick = onIptvClick,
                 )
+                searchFailureSections(failures, colors)
                 if (libraryLoading) {
                     fullWidthItem(key = "lib-loading") { SectionLoadingRow("Searching library…") }
                 }

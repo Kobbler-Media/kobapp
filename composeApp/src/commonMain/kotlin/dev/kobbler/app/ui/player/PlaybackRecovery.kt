@@ -264,7 +264,9 @@ suspend fun GlobalPlayerState.watchPlayback(player: Player, api: KobblerApi) = c
         player.error.collect { throwable ->
             if (throwable == null || loadingError != null || isRecovering) return@collect
             if (debridPlayback?.takeOver(player, throwable) == true) return@collect
-            if (!recoverPlayback(player, api, cause = throwable)) reportPlayerFailure(throwable)
+            if (recoverPlayback(player, api, cause = throwable)) return@collect
+            val serverReason = streamFailureReason(api)
+            if (loadingError == null) failWith(throwable, diagnosticContext(), serverReason = serverReason)
         }
     }
 }
@@ -276,8 +278,15 @@ private suspend fun GlobalPlayerState.handleLostStart(
 ) {
     PlaybackTrace.end()
     if (debridPlayback?.takeOver(player, cause) == true) return
-    if (!recoverPlayback(player, api, cause = cause)) failWith(cause, diagnosticContext())
+    if (!recoverPlayback(player, api, cause = cause)) failWith(cause, diagnosticContext(), serverReason = streamFailureReason(api))
 }
+
+/**
+ * libVLC fetches the stream itself, so the X-Kobbler-Error the server put on it never
+ * reaches the app; asked once, here, when the stream is being given up on.
+ */
+private suspend fun GlobalPlayerState.streamFailureReason(api: KobblerApi): String? =
+    lastStreamUrl?.takeUnless { isDebrid }?.let { api.streamFailureReason(it) }
 
 /**
  * Ask the server whether the session is still there.
@@ -369,7 +378,11 @@ suspend fun GlobalPlayerState.recoverPlayback(
     if (!canRecoverSession || type == null || id == null) return false
     if (isRecovering) return true
     if (!spendRecoveryBudget()) {
-        failWith(cause ?: IllegalStateException("Stream keeps failing — try a different source"), diagnosticContext())
+        failWith(
+            cause ?: IllegalStateException("Stream keeps failing — try a different source"),
+            diagnosticContext(),
+            serverReason = streamFailureReason(api),
+        )
         return true
     }
 
@@ -386,6 +399,9 @@ suspend fun GlobalPlayerState.recoverPlayback(
     // reports a playhead relative to where it was rebased to, and the watch state the
     // server holds lags the real position by up to one progress report.
     val resumeSec = (timeline.toAbsoluteMs(player.currentMs.value).coerceAtLeast(pendingSeekMs) / 1000).toInt()
+
+    // Asked before the dead session is closed below, which would answer for the close instead.
+    val deadReason = streamFailureReason(api)
 
     // The token is a credential the player cannot renegotiate mid-stream, so a lost
     // stream is a reason to stop trusting it — the server may have been restarted under it.
@@ -455,7 +471,7 @@ suspend fun GlobalPlayerState.recoverPlayback(
         isRecovering = false
         endReconnectNotice(notice)
     }
-    failWith(last ?: IllegalStateException("Could not reopen the stream"), diagnosticContext())
+    failWith(last ?: IllegalStateException("Could not reopen the stream"), diagnosticContext(), serverReason = deadReason)
     return true
 }
 
@@ -575,7 +591,7 @@ private suspend fun GlobalPlayerState.reopenIptv(
 }
 
 /**
- * What the error dialog's retry button does.
+ * What the error panel's Try again does.
  *
  * A deliberate press is not part of any storm, so it gets a fresh budget — the
  * alternative is a button that does nothing once the automatic attempts are spent.

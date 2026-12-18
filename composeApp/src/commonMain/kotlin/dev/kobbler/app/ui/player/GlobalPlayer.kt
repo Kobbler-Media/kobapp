@@ -78,13 +78,13 @@ val LocalGlobalPlayerState = staticCompositionLocalOf<GlobalPlayerState?> { null
  * App-wide player state. One instance at AdaptiveScaffold level.
  * Tracks what's loaded, display mode, and session lifecycle.
  */
-/** Delivery state of the automatic failure report shown on the error dialog. */
+/** Delivery state of the automatic failure report shown on the error panel. */
 enum class ReportStatus { Idle, Sending, Sent, Failed }
 
 // Channels rather than titles: they have no end, so a stop nobody asked for is a dropout.
 private val LiveMediaTypes = setOf("livetv", "iptv")
 
-class GlobalPlayerState {
+class GlobalPlayerState internal constructor(internal val saves: PendingSaves = ProgressSaves) {
     /**
      * Shared by every detail screen that closes a session on dispose: the close has to
      * outlive the composable, and one scope for all of them is what keeps a long TV
@@ -290,7 +290,7 @@ class GlobalPlayerState {
     var onPreparingCancel: (() -> Unit)? = null
 
     // Non-null when session creation or stream load failed. Rendered as an
-    // error dialog over the player so the user can screenshot it and report.
+    // error panel over the player so the user can screenshot it and report.
     private var loadingErrorState by mutableStateOf<String?>(null)
     var loadingError: String?
         get() = loadingErrorState
@@ -299,7 +299,7 @@ class GlobalPlayerState {
             if (value == null) failureHelp = null
         }
 
-    /** The friendly half of [loadingError], for failures that have somewhere to go next. */
+    /** The viewer's half of [loadingError]: what happened in plain words, and what can be done next. */
     var failureHelp by mutableStateOf<PlaybackFailureHelp?>(null)
         private set
 
@@ -779,8 +779,8 @@ class GlobalPlayerState {
     }
 
     /**
-     * Capture an exception into [loadingError] so it surfaces as a screenshot-able
-     * dialog. [contextLines] are extra header lines (e.g. media id, endpoint) that
+     * Capture an exception into [loadingError] so it surfaces in the player's error
+     * panel. [contextLines] are extra header lines (e.g. media id, endpoint) that
      * help triage. Also flips [isPreparing] off.
      */
     /**
@@ -859,10 +859,11 @@ class GlobalPlayerState {
         throwable: Throwable,
         contextLines: List<String> = emptyList(),
         help: PlaybackFailureHelp? = null,
+        serverReason: String? = null,
     ) {
         viewerPause.settle()
         // Cancellation means we stopped, not that playback failed: leaving the screen
-        // kills the in-flight resolve, and reporting that raised a dialog over nothing.
+        // kills the in-flight resolve, and reporting that raised an error over nothing.
         if (throwable is CancellationException) {
             preparingFor = null
             isPreparing = false
@@ -886,7 +887,10 @@ class GlobalPlayerState {
             appendLine()
             append(throwable.stackTraceToString())
         }
-        failureHelp = help ?: if (mediaType == "livetv") PlaybackFailureHelp(liveFailureSummary(title, throwable, liveTuneError)) else null
+        failureHelp = help ?: PlaybackFailureHelp(
+            if (mediaType == "livetv") liveFailureSummary(title, throwable, serverReason ?: liveTuneError)
+            else playbackFailureSummary(throwable, serverReason),
+        )
         // Nothing loaded means nothing to stay fullscreen for, and dismissing the dialog has
         // no session to stop: a raised flag outlived it and threw the next prewarm fullscreen.
         if (mediaId == null) isFullscreen = false

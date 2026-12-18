@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 
 /**
  * A phone is held in landscape only while there is video to watch. A failed start left the
- * player up under its error dialog, and with it the lock: the dialog came up sideways and
+ * player up under its error panel, and with it the lock: the panel came up sideways and
  * the app stayed sideways until the player was closed.
  */
 @OptIn(ExperimentalTestApi::class)

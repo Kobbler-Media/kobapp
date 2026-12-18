@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.AuthState
 import dev.kobbler.app.data.RosterUser
+import dev.kobbler.app.data.roleLabel
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
@@ -98,7 +99,7 @@ fun HouseholdProfilesDialog(
                                     style = type.body,
                                 )
                                 Text(
-                                    "${user.email} · ${user.role}",
+                                    "${user.email} · ${roleLabel(user.role, user.is_kids)}",
                                     color = colors.textLo,
                                     style = type.caption,
                                 )

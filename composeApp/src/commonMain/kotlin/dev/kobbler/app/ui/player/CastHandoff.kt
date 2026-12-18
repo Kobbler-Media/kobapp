@@ -401,8 +401,11 @@ private suspend fun handBackFromCast(
         if (player != null && gps.isActive) gps.stop(player, api, gps.teardownScope)
         val type = cast.mediaType ?: return
         val id = cast.mediaId ?: return
-        if (cast.positionMs > 0) gps.reportProgress(api, type, id, cast.positionMs)
-        onResumeHere(type, id)
+        // The stop just now restarts the effect running this, so the rest is handed to a scope that outlives it.
+        gps.teardownScope.launch {
+            if (cast.positionMs > 0) gps.reportProgress(api, type, id, cast.positionMs)
+            onResumeHere(type, id)
+        }
         return
     }
     if (onCastScreen) {

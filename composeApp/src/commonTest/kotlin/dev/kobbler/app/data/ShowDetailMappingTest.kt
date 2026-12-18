@@ -45,6 +45,27 @@ class ShowDetailMappingTest {
     }
 
     @Test
+    fun theCopyOnDiskReachesTheEpisodeNamedByItsRelease() {
+        val file = { release: String? -> EpisodeFileDto(fileSize = 2_100_000_000, quality = "1080p WEB-DL", releaseTitle = release, fileName = "Show - S01E01.mkv") }
+        val dto = ShowDetailDto(
+            id = "show", title = "Show",
+            seasons = listOf(
+                seasonOne.copy(
+                    episodes = listOf(
+                        ep("e1", 1).copy(file = file("Show.S01E01.1080p.WEB-DL-GRP")),
+                        ep("e2", 2).copy(file = file("  ")),
+                        ep("e3", 3),
+                    ),
+                ),
+            ),
+        )
+        val eps = dto.toTvShow("http://host").seasons.single().episodes
+        assertEquals(FileCopy("Show.S01E01.1080p.WEB-DL-GRP", "1080p WEB-DL", 2_100_000_000), eps[0].fileCopy)
+        assertEquals("Show - S01E01.mkv", eps[1].fileCopy?.name, "a blank release falls back to the file name")
+        assertNull(eps[2].fileCopy)
+    }
+
+    @Test
     fun airDateReachesTheEpisode() {
         val dto = ShowDetailDto(
             id = "show", title = "Show",

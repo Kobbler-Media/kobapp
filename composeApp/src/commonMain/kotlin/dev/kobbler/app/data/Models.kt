@@ -150,6 +150,7 @@ data class Episode(
     val wantStatus: String? = null,
     val airDate: LocalDate? = null,
     val copyOnDisk: Boolean = false,
+    val fileCopy: FileCopy? = null,
 ) {
     val isWanted: Boolean get() = isWantedStatus(wantStatus)
 
@@ -232,16 +233,22 @@ data class SearchResult(
 
 // -- Wanted --
 
+enum class WantedKind(val wire: String) { Book("book"), Movie("movie"), TvSeason("tv_season") }
+
 @Immutable
 data class WantedItem(
+    val kind: WantedKind,
     val id: String,
     val title: String,
     val subtitle: String,
     val coverUrl: String,
     val wantStatus: String,
-    val attemptStatus: String?,
-    val mediaType: String,
-)
+    val hasFile: Boolean,
+    val showId: String? = null,
+) {
+    val key: String get() = "${kind.wire}:$id"
+    val downloading: Boolean get() = wantStatus == "downloading" || wantStatus == "ingesting"
+}
 
 // -- Person --
 
@@ -607,6 +614,8 @@ data class DiscoverSearchResults(
     val movies: List<DiscoverItem>,
     val tvShows: List<DiscoverItem>,
     val books: List<DiscoverItem>,
+    /** Why a source has nothing to show, by media type ("movie", "tv", "book"). */
+    val failures: Map<String, String> = emptyMap(),
 ) {
     val totalCount get() = movies.size + tvShows.size + books.size
 }

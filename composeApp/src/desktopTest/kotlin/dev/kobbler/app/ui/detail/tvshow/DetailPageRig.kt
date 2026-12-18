@@ -49,13 +49,16 @@ internal fun showJson(
     resumes: Boolean = true,
     airs: (season: Int, episode: Int) -> String? = { _, _ -> null },
     seasons: Int = 4,
+    wantStatus: (season: Int, episode: Int) -> String = { _, _ -> "none" },
+    file: (season: Int, episode: Int) -> String? = { _, _ -> null },
 ): String = buildString {
     append("""{"id":"show-1","title":"Remote Show","year":2015,"kids_allowed":false,"content_rating":"TV-MA","seasons":[""")
     append(
         (1..seasons).joinToString(",") { s ->
             val eps = (1..3).joinToString(",") { e ->
                 """{"id":"e$s-$e","episode_identifier":"$e","episode_sort_order":$e,"title":"S${s}E$e title",
-                   "runtime":45,"is_in_library":${inLibrary(s, e)},"watched":${watched(s, e)}${airs(s, e)?.let { ""","air_date":"$it"""" }.orEmpty()}}"""
+                   "runtime":45,"is_in_library":${inLibrary(s, e)},"watched":${watched(s, e)},"want_status":"${wantStatus(s, e)}",
+                   "file":${file(s, e) ?: "null"}${airs(s, e)?.let { ""","air_date":"$it"""" }.orEmpty()}}"""
             }
             """{"id":"season-$s","season_identifier":"$s","season_sort_order":$s,"episodes":[$eps]}"""
         },

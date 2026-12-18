@@ -58,7 +58,7 @@ import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-/** Media a download belongs to. [mediaType] uses the same vocabulary as [dev.kobbler.app.data.WantedItem]. */
+/** Media a download belongs to. [mediaType] is "movie", "tv_show" or "book". */
 data class DownloadTarget(val mediaType: String, val id: String)
 
 // kobload matches `status` exactly against a comma-separated list, so each bucket has

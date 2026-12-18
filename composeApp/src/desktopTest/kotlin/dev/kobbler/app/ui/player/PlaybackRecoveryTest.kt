@@ -309,7 +309,7 @@ class PlaybackRecoveryTest {
     }
 
     @Test
-    fun `retrying from the error dialog plays even a stream that was paused`() = runTest {
+    fun `retrying from the error panel plays even a stream that was paused`() = runTest {
         StubServer(mintingRoutes(CopyOnWriteArrayList())).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val gps = watching()
