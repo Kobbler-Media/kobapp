@@ -23,7 +23,7 @@ fun OfflineEngine.attachStoredProfile(): Boolean {
     attach(
         dev.kobbler.app.data.KobblerApi(
             SharedHttp.apiClient(), profile.apiUrl, profile.token,
-            canWant = profile.role != "viewer", offline = this,
+            canWant = profile.canWant, offline = this,
         ),
         kids = profile.isKids,
     )

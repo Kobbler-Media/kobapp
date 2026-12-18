@@ -49,6 +49,6 @@ private val nextJson = Json { ignoreUnknownKeys = true }
 suspend fun KobblerApi.nextEpisode(episodeId: String): NextEpisode? {
     val response = httpClient.get("$apiUrl/api/v1/admin/tv/episodes/$episodeId/next")
     if (response.status == HttpStatusCode.Unauthorized) throw ApiException(401, "Unauthorized")
-    if (!response.status.isSuccess()) return null
+    if (!response.status.isSuccess() || response.status == HttpStatusCode.NoContent) return null
     return nextJson.decodeFromString(NextEpisode.serializer(), response.bodyAsText())
 }

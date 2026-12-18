@@ -218,7 +218,7 @@ class CastReceiverSessionTest {
 
     @Test
     fun `the last episode finishes the cast`() = runBlocking {
-        SeenServer(mapOf("/api/v1/admin/tv/episodes/ep-9/next" to "{}"), codes = mapOf("/api/v1/admin/tv/episodes/ep-9/next" to 404)).use { server ->
+        SeenServer(mapOf("/api/v1/admin/tv/episodes/ep-9/next" to ""), codes = mapOf("/api/v1/admin/tv/episodes/ep-9/next" to 204)).use { server ->
             val h = Harness()
             h.session.load(load(server.url, mediaType = "episode", mediaId = "ep-9"))
             h.playback.onFinished!!()

@@ -182,6 +182,7 @@ val defaultNavConfig = NavConfig(
 private val kidsHiddenTabs =
     setOf(Destination.Tab.LiveTv, Destination.Tab.Iptv, Destination.Tab.Sports)
 
+// Downloads and Wanted are contributor-only on the server, so a viewer's tab would only show an error.
 fun navConfigFor(isKids: Boolean, canWant: Boolean = true, offline: Boolean = Offline.engine != null): NavConfig {
     val hidden = (if (isKids) kidsHiddenTabs else emptySet()) +
         (if (offline) emptySet() else setOf(Destination.Tab.Offline)) +

@@ -74,7 +74,7 @@ internal class ReceiverApi(private val http: HttpClient, val baseUrl: String, @V
 
     suspend fun nextEpisode(episodeId: String): NextEpisode? = runCatching {
         val response = http.get(url("/api/v1/admin/tv/episodes/$episodeId/next"))
-        if (!response.status.isSuccess()) null
+        if (!response.status.isSuccess() || response.status == HttpStatusCode.NoContent) null
         else json.decodeFromString(NextEpisode.serializer(), response.bodyAsText())
     }.getOrNull()
 

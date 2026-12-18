@@ -149,8 +149,7 @@ class AuthState(
     val role: String get() = currentProfile?.role ?: "viewer"
     val isKids: Boolean get() = currentProfile?.isKids == true
 
-    /** True if the user can perform content management actions (want, keep). */
-    val canWant: Boolean get() = role != "viewer"
+    val canWant: Boolean get() = currentProfile?.canWant == true
 
     /** When true, always show the picker on launch (default true for TV/Desktop). */
     var showPickerOnLaunch by mutableStateOf(false)

@@ -28,6 +28,9 @@ data class Profile(
             ?: email?.substringBefore('@')?.ifEmpty { null }
             ?: "Profile"
     val avatarSeed: String get() = email ?: userId ?: id
+
+    /** May add to the library (want, keep, replace); the server refuses viewers, and kids profiles never manage. */
+    val canWant: Boolean get() = !isKids && (role == "admin" || role == "contributor")
 }
 
 /**
