@@ -100,7 +100,6 @@ data class TvShow(
     val cast: List<CastMember> = emptyList(),
     val seasons: List<Season> = emptyList(),
     val continueEpisode: ContinueEpisode? = null,
-    val isMonitored: Boolean = false,
     /** Server's `none` / `new_only` / `all` / `fill_gaps`. */
     val autoWantMode: String = "none",
     val inWatchlist: Boolean = false,

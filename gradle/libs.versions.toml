@@ -28,6 +28,8 @@ hlsjs = "1.7.4"
 libvlc-android = "4.0.0-f3db8b22-kob6"
 libvlc-linux = "4.0.0-f3db8b22-kob6"
 libvlc-ios = "4.0.0-f3db8b22-kob5"
+# Upstream mpv and FFmpeg, unpatched, built and bound by github.com/Kobbler-Media/kobmpv.
+libmpv-android = "0.42.0-kob1"
 androidx-benchmark = "1.5.0"
 androidx-uiautomator = "2.4.1"
 androidx-test-junit = "1.3.0"
@@ -81,6 +83,7 @@ dbus-java-transport-unixsocket = { module = "com.github.hypfvieh:dbus-java-trans
 libvlc-android = { module = "dev.kobbler.vlc:libvlc-all", version.ref = "libvlc-android" }
 libvlc-linux = { module = "dev.kobbler.vlc:libvlc-linux-x64", version.ref = "libvlc-linux" }
 libvlc-ios = { module = "dev.kobbler.vlc:libvlc-ios", version.ref = "libvlc-ios" }
+libmpv-android = { module = "dev.kobbler.mpv:libmpv-android", version.ref = "libmpv-android" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "androidx-profileinstaller" }
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "androidx-benchmark" }

@@ -71,7 +71,7 @@ class DiscoverWatchlistTest {
             assertEquals(listOf("tv" to "show-77"), viewed)
             val body = stub.requestBodies["/api/v1/admin/discover/watchlist"].orEmpty()
             assertTrue("\"media_type\":\"tv\"" in body && "\"provider_id\":\"77\"" in body, "sent $body")
-            assertTrue(stub.requestBodies.keys.none { "monitor" in it || it.endsWith("/want") }, "asked for ${stub.requestBodies.keys}")
+            assertTrue(stub.requestBodies.keys.none { it.endsWith("/auto-want") || it.endsWith("/want") }, "asked for ${stub.requestBodies.keys}")
         }
     }
 

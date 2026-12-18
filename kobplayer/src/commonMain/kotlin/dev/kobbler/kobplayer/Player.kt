@@ -124,6 +124,8 @@ data class PlayerConfig(
     /** Debug-level backend logging (libvlc `-vv`). Costs thousands of logcat lines/sec during playback. */
     val verboseLogging: Boolean = false,
     val readAhead: ReadAhead = ReadAhead(),
+    /** Where the platform offers more than one, see [playerEngines]. */
+    val engine: PlayerEngine = PlayerEngine.Vlc,
 )
 
 enum class AspectRatio {
@@ -162,17 +164,20 @@ sealed class NativePlayer {
 
     fun asLibVlc(): LibVlc? = this as? LibVlc
     fun asHtmlVideo(): HtmlVideo? = this as? HtmlVideo
+    fun asMpv(): Mpv? = this as? Mpv
 
     // Platform subclasses defined in platform source sets:
     // desktopMain:  class LibVlc(val player: MemorySegment, val libVLC: MemorySegment) : NativePlayer()
     // androidMain:  class LibVlc(val player: MediaPlayer, val libVLC: LibVLC) : NativePlayer()
     // iosMain:      class LibVlc(val player: CPointer<libvlc_media_player_t>, val libVLC: CPointer<libvlc_instance_t>) : NativePlayer()
     // wasmJsMain:   class HtmlVideo(val element: HTMLVideoElement) : NativePlayer()
+    // androidMain:  class Mpv(val player: dev.kobbler.mpv.Mpv) : NativePlayer()
 
     // Forward declarations so common code can reference them in `when` branches.
     // Properties are typed as Any here — use the platform-specific typed extensions below.
     class LibVlc internal constructor(val player: Any, val libVLC: Any) : NativePlayer()
     class HtmlVideo internal constructor(val element: Any) : NativePlayer()
+    class Mpv internal constructor(val player: Any) : NativePlayer()
 }
 
 /**

@@ -3,6 +3,7 @@ package dev.kobbler.app.data
 import dev.kobbler.app.platform.browserCapabilities
 import dev.kobbler.app.platform.connectRoundTripMs
 import dev.kobbler.kobplayer.Loudness
+import dev.kobbler.app.ui.player.activePlayerEngine
 import dev.kobbler.kobplayer.deviceDecodesInterlaced
 import dev.kobbler.kobplayer.deviceDiscFormats
 import dev.kobbler.kobplayer.deviceHdrFormats
@@ -309,7 +310,6 @@ data class ShowDetailDto(
     @SerialName("content_category") val contentCategory: String? = null,
     val runtime: Int? = null,
     val seasons: List<SeasonDto> = emptyList(),
-    @SerialName("is_monitored") val isMonitored: Boolean = false,
     @SerialName("auto_want_mode") val autoWantMode: String = "none",
     @SerialName("in_watchlist") val inWatchlist: Boolean = false,
     val cast: List<CastDto> = emptyList(),
@@ -331,7 +331,6 @@ data class SeasonDto(
     @SerialName("poster_url") val posterUrl: String? = null,
     @SerialName("air_date") val airDate: String? = null,
     @SerialName("episode_count") val episodeCount: Int? = null,
-    @SerialName("is_monitored") val isMonitored: Boolean = false,
     @SerialName("is_special") val isSpecial: Boolean = false,
     val episodes: List<EpisodeDto> = emptyList(),
 )
@@ -1954,7 +1953,6 @@ internal fun ShowDetailDto.toTvShow(base: String): TvShow {
                 ContinueEpisode(seasonIdx = si, episodeIdx = ei, episodeId = c.episodeId, positionSeconds = c.positionSeconds)
             }
         },
-        isMonitored = isMonitored,
         autoWantMode = autoWantMode,
         inWatchlist = inWatchlist,
         nextAiring = nextAiring,
@@ -2143,14 +2141,14 @@ class KobblerApi(
     internal val httpClient: HttpClient,
     val apiUrl: String,
     private val token: String,
-    /** True if the user can perform content management actions (want, monitor). */
+    /** True if the user can perform content management actions (want, keep). */
     val canWant: Boolean = true,
     /** Admin only: whether a title is shown to Kids profiles regardless of its rating. */
     val canManageKids: Boolean = false,
     private val originProfiles: OriginProfiles = OriginProfiles.Persistent,
-    private val decodesInterlaced: () -> Boolean = ::deviceDecodesInterlaced,
+    private val decodesInterlaced: () -> Boolean = { deviceDecodesInterlaced(activePlayerEngine) },
     private val hdrFormats: () -> List<String> = ::deviceHdrFormats,
-    private val discFormats: () -> List<String> = ::deviceDiscFormats,
+    private val discFormats: () -> List<String> = { deviceDiscFormats(activePlayerEngine) },
     internal val offline: OfflineHooks? = null,
 ) {
     /** True if kobload/debrid streaming is configured on the server. Set during initial load. */
@@ -2523,15 +2521,12 @@ class KobblerApi(
      * `none` / `new_only` / `all` / `fill_gaps`; anything but `none` is applied to every
      * existing season straight away, not just to future episodes.
      */
-    suspend fun monitorShow(showId: String, autoWantMode: String = "new_only", monitored: Boolean = true) {
-        post(
-            "/api/v1/admin/tv/shows/$showId/monitor",
-            """{"is_monitored":$monitored,"auto_want_mode":"$autoWantMode"}""",
-        )
+    suspend fun setShowAutoWant(showId: String, autoWantMode: String) {
+        post("/api/v1/admin/tv/shows/$showId/auto-want", """{"auto_want_mode":"$autoWantMode"}""")
         invalidateTvShows()
     }
 
-    /** Want every episode of a show that has no file, without changing monitoring. */
+    /** Want every episode of a show that has no file, without changing its auto-want mode. */
     suspend fun wantAllMissingEpisodes(showId: String) {
         post("/api/v1/admin/tv/shows/$showId/want-all-missing", "{}")
         invalidateTvShows()
@@ -3955,13 +3950,13 @@ class KobblerApi(
         }
         val showsDeferred = async {
             quiet(emptyList<WantedItem>()) {
-                decodeMap<PaginatedShows, List<WantedItem>>(get("/api/v1/admin/tv/shows?monitored=true")) { resp ->
+                decodeMap<PaginatedShows, List<WantedItem>>(get("/api/v1/admin/tv/shows?wanting=true")) { resp ->
                     resp.items.map {
                         WantedItem(
                             id = it.id, title = it.title,
                             subtitle = it.network ?: "",
                             coverUrl = resolveUrl(apiUrl, it.posterUrl),
-                            wantStatus = "monitored", attemptStatus = null,
+                            wantStatus = "wanted", attemptStatus = null,
                             mediaType = "tv_show",
                         )
                     }
@@ -4213,11 +4208,7 @@ class KobblerApi(
             detail.runtime?.let { put("runtime", it) }
         }
         val resp = decode<CreateEntityResponse>(post("/api/v1/admin/tv/shows", body.toString()))
-        post(
-            "/api/v1/admin/tv/shows/${resp.id}/monitor",
-            """{"is_monitored":${autoWantMode != "none"},"auto_want_mode":"$autoWantMode"}""",
-        )
-        invalidateTvShows()
+        setShowAutoWant(resp.id, autoWantMode)
         return resp.id
     }
 

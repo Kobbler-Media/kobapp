@@ -104,6 +104,13 @@ point the build at its `work/` output (absolute paths):
 For Android, also set `libvlc-android` in `gradle/libs.versions.toml` to the `VERSION` in
 kobvlc's `versions.env` if you bumped it.
 
+[kobmpv](https://github.com/Kobbler-Media/kobmpv) (libmpv, for the mpv player engine Android
+offers under Settings → Player) works the same way:
+
+```bash
+./gradlew :androidApp:installDebug -Pkobmpv.maven=<kobmpv>/work/maven   # android/build.sh output
+```
+
 ## Test
 
 ```bash

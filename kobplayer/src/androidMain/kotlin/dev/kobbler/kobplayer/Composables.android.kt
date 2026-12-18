@@ -1,5 +1,6 @@
 package dev.kobbler.kobplayer
 
+import android.content.Context
 import android.os.Build
 import android.view.SurfaceView
 import androidx.compose.foundation.layout.Box
@@ -21,13 +22,20 @@ import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.CoroutineContext
+
+private fun newPlayer(context: Context, parent: CoroutineContext, config: PlayerConfig): Player =
+    when (config.engine) {
+        PlayerEngine.Vlc -> AndroidPlayer(context, parent, config)
+        PlayerEngine.Mpv -> MpvPlayer(context, parent, config)
+    }
 
 @Composable
 actual fun rememberPlayer(config: PlayerConfig): Player {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val player = remember {
-        AndroidPlayer(context.applicationContext, scope.coroutineContext, config)
+        newPlayer(context.applicationContext, scope.coroutineContext, config)
     }
 
     DisposableEffect(player) {
@@ -41,7 +49,7 @@ actual fun rememberPlayer(config: PlayerConfig): Player {
 actual fun rememberPlayerFactory(): (PlayerConfig) -> Player {
     val appContext = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    return remember(appContext) { { config -> AndroidPlayer(appContext, scope.coroutineContext, config) } }
+    return remember(appContext) { { config -> newPlayer(appContext, scope.coroutineContext, config) } }
 }
 
 @Composable
@@ -50,7 +58,7 @@ actual fun VideoSurface(
     modifier: Modifier,
     overlay: @Composable (Player) -> Unit,
 ) {
-    val android = player as AndroidPlayer
+    val android = player as SurfacePlayer
     val aspectRatio by player.aspectRatio.collectAsState()
     val videoSize by player.videoSize.collectAsState()
     val decodedPicture by android.decodedPicture.collectAsState()
@@ -133,7 +141,7 @@ actual fun rememberPlayerAsync(config: PlayerConfig): Player? {
     LaunchedEffect(config) {
         val appContext = context.applicationContext
         player = withContext(Dispatchers.IO) {
-            AndroidPlayer(appContext, scope.coroutineContext, config)
+            newPlayer(appContext, scope.coroutineContext, config)
         }
     }
 

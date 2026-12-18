@@ -72,6 +72,7 @@ class KeepAction(val label: String, val enabled: Boolean, val run: () -> Unit)
 
 @Composable
 fun rememberKeepAction(api: KobblerApi, gps: GlobalPlayerState, mediaType: String, candidates: Set<String>): KeepAction? {
+    if (!api.canWant) return null
     var last by remember(candidates) { mutableStateOf<String?>(null) }
     LaunchedEffect(candidates) {
         if (candidates.isEmpty() || !api.canStream) return@LaunchedEffect

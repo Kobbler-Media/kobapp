@@ -24,12 +24,11 @@ import dev.kobbler.app.ui.player.StubServer
 import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /**
  * A show the library does not have yet, opened from Discover.
  *
- * The page offered one button, "Monitor show", which asks the server for new episodes
+ * The page offered one button that asked the server for new episodes
  * only — so the one thing a viewer opens a 2026 show to do, ask for it, was the one thing
  * the page could not do. And once pressed it became a disabled pill with no focus target,
  * which on a remote is a dead page.
@@ -47,7 +46,7 @@ class DiscoverWantTest {
 
     private val routes = mapOf(
         "/api/v1/admin/tv/shows" to { _: com.sun.net.httpserver.HttpExchange -> """{"id":"show-9"}""" },
-        "/api/v1/admin/tv/shows/show-9/monitor" to { _: com.sun.net.httpserver.HttpExchange -> "{}" },
+        "/api/v1/admin/tv/shows/show-9/auto-want" to { _: com.sun.net.httpserver.HttpExchange -> "{}" },
     )
 
     private fun ComposeUiTest.openWantPicker(stub: StubServer): List<Pair<String, String>> {
@@ -109,9 +108,10 @@ class DiscoverWantTest {
             val viewed = wantShow(stub, pick = "All episodes")
 
             assertEquals(listOf("tv" to "show-9"), viewed, "the want did not open the show's library page")
-            assertTrue(
-                stub.requestBodies["/api/v1/admin/tv/shows/show-9/monitor"]?.contains("\"all\"") == true,
-                "the show was monitored as ${stub.requestBodies["/api/v1/admin/tv/shows/show-9/monitor"]}",
+            assertEquals(
+                """{"auto_want_mode":"all"}""",
+                stub.requestBodies["/api/v1/admin/tv/shows/show-9/auto-want"],
+                "the show's want was not set",
             )
         }
     }

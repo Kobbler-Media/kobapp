@@ -70,8 +70,8 @@ class EpisodeWantActionTest {
     @Test
     fun autoWantModeSurvivesTheDtoMapping() {
         // The picker shows which mode is on; before this the field was dropped and every
-        // show looked unmonitored.
-        val dto = ShowDetailDto(id = "s1", title = "Show", isMonitored = true, autoWantMode = "all")
+        // show looked like it wanted nothing.
+        val dto = ShowDetailDto(id = "s1", title = "Show", autoWantMode = "all")
         assertEquals("all", dto.toTvShow("http://host").autoWantMode)
     }
 

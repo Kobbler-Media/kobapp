@@ -24,7 +24,6 @@ import dev.kobbler.kobfocus.focusKey
 @Composable
 internal fun WantShowDialog(
     currentMode: String,
-    monitored: Boolean,
     accent: Color,
     onDismiss: () -> Unit,
     onPickMode: (String) -> Unit,
@@ -51,7 +50,7 @@ internal fun WantShowDialog(
                     ChoiceRow(
                         label = label,
                         detail = detail,
-                        selected = monitored && currentMode == mode,
+                        selected = currentMode == mode,
                         accent = accent,
                         focusKeyName = "wantmode.$mode",
                         onClick = { onPickMode(mode) },
@@ -61,14 +60,14 @@ internal fun WantShowDialog(
                     HorizontalDivider(color = colors.lineSoft, modifier = Modifier.padding(vertical = 6.dp))
                     ChoiceRow(
                         label = "Just the missing ones, once",
-                        detail = "Ask for what is missing now and leave monitoring alone",
+                        detail = "Ask for what is missing now without changing what this show wants",
                         selected = false,
                         accent = accent,
                         focusKeyName = "wantmode.once",
                         onClick = onWantMissingOnce,
                     )
                 }
-                if (monitored) {
+                if (currentMode != "none") {
                     ChoiceRow(
                         label = "Stop wanting",
                         detail = "Keep what you have and ask for nothing more",

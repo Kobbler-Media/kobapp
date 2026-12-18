@@ -75,7 +75,6 @@ internal fun ShowActions(
     var showWantPicker by remember { mutableStateOf(false) }
     var confirmRewatch by remember { mutableStateOf(false) }
     var wantMode by remember(show.autoWantMode) { mutableStateOf(show.autoWantMode) }
-    var monitored by remember(show.isMonitored) { mutableStateOf(show.isMonitored) }
     val kids = rememberShowKidsAccess(show, api, toast)
     val engine = LocalOfflineEngine.current
     val canStream = api?.canStream == true && supportsVideoPlayback
@@ -184,12 +183,12 @@ internal fun ShowActions(
             ShowAction.StartOver ->
                 RowAction("rewatch", "Rewatch from the start", Icons.Outlined.RestartAlt, { confirmRewatch = true })
             ShowAction.WantShow -> RowAction(
-                key = "monitor",
+                key = "wantShow",
                 // Naming the mode is the only way to tell "wanting everything" from "wanting
                 // new ones" once it is already on.
-                label = if (monitored) "Wanting: ${wantModeLabel(wantMode)}" else "Want",
-                icon = if (monitored) Icons.Outlined.Check else Icons.Outlined.Download,
-                selected = monitored,
+                label = if (wantMode != "none") "Wanting: ${wantModeLabel(wantMode)}" else "Want",
+                icon = if (wantMode != "none") Icons.Outlined.Check else Icons.Outlined.Download,
+                selected = wantMode != "none",
                 onClick = { showWantPicker = true },
             )
             ShowAction.Watchlist -> watchlistAction(
@@ -221,20 +220,17 @@ internal fun ShowActions(
     if (showWantPicker && api != null) {
         WantShowDialog(
             currentMode = wantMode,
-            monitored = monitored,
             accent = accent,
             onDismiss = { showWantPicker = false },
             onPickMode = { mode ->
                 showWantPicker = false
                 val previous = wantMode
                 wantMode = mode
-                monitored = mode != "none"
                 actionScope.launch {
-                    runCatching { api.monitorShow(show.id, autoWantMode = mode, monitored = mode != "none") }
+                    runCatching { api.setShowAutoWant(show.id, mode) }
                         .onSuccess { toast.show("Wanting ${wantModeLabel(mode).lowercase()}") }
                         .onFailure {
                             wantMode = previous
-                            monitored = previous != "none"
                             toast.show("Could not change what this show wants")
                         }
                 }

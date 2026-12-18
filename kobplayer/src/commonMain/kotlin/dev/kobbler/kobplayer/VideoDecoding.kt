@@ -29,10 +29,10 @@ data class VideoDecoderChoice(val decoding: VideoDecoding, val label: String)
 /** What this device can be told to decode on; empty where the platform decides for itself. */
 expect fun videoDecoderChoices(): List<VideoDecoderChoice>
 
-/** Whether a server may send this device interlace-coded video; see [FieldDecodeVerdict]. */
-expect fun deviceDecodesInterlaced(): Boolean
+/** Whether a server may send this device interlace-coded video, to be played by [engine]; see [FieldDecodeVerdict]. */
+expect fun deviceDecodesInterlaced(engine: PlayerEngine): Boolean
 
 expect fun deviceHdrFormats(): List<String>
 
-/** Disc images this platform's libVLC opens itself (`bluray`), played through [MediaSource.Url.discPlaylist]. */
-expect fun deviceDiscFormats(): List<String>
+/** Disc images [engine] opens itself (`bluray`), played through [MediaSource.Url.discPlaylist]. */
+expect fun deviceDiscFormats(engine: PlayerEngine): List<String>

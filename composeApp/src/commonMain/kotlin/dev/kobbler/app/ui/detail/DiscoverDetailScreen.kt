@@ -74,8 +74,8 @@ fun DiscoverDetailScreen(
     }
 
     // A show is asked for the same way as one already in the library: how much of it to
-    // want is the question, and "monitor" — which collects nothing that has already aired
-    // — was the only answer this page could give.
+    // want is the question, and "new episodes only" — which collects nothing that has
+    // already aired — was the only answer this page could give.
     val onWant: (String) -> Unit = { autoWantMode ->
         wantLoading = true
         showWantPicker = false
@@ -206,7 +206,6 @@ fun DiscoverDetailScreen(
         if (showWantPicker) {
             WantShowDialog(
                 currentMode = "none",
-                monitored = false,
                 accent = accent,
                 onDismiss = { showWantPicker = false },
                 onPickMode = onWant,

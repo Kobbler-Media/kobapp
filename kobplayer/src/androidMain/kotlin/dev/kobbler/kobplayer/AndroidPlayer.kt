@@ -62,7 +62,7 @@ internal class AndroidPlayer(
     private val context: Context,
     parentContext: CoroutineContext,
     config: PlayerConfig,
-) : VlcPlayer<LibVlcBinding>(parentContext, config) {
+) : VlcPlayer<LibVlcBinding>(parentContext, config), SurfacePlayer {
 
     // No --android-display-chroma: forcing one makes the display allocate packed RGB
     // for every picture, which at 1920x1088 is ~8 MB each and starves the pool the
@@ -204,12 +204,12 @@ internal class AndroidPlayer(
 
     // VLC's Android display blends subpictures only onto a window of their own; without
     // one it opens "without subtitles support" and every embedded track draws nothing.
-    internal var subtitlesView: android.view.SurfaceView? = null
+    override var subtitlesView: android.view.SurfaceView? = null
 
     override val videoOutputReady: StateFlow<Boolean> = surfaces.ready
-    internal val surfaceEpoch: StateFlow<Int> = surfaces.epoch
+    override val surfaceEpoch: StateFlow<Int> = surfaces.epoch
 
-    internal fun onSurfaceCreated(holder: android.view.SurfaceHolder) {
+    override fun onSurfaceCreated(holder: android.view.SurfaceHolder) {
         // Attached immediately, preload included: a decoder is chosen when the stream
         // opens and cannot be handed a window that turns up afterwards.
         surfaces.created(holder)
@@ -264,7 +264,7 @@ internal class AndroidPlayer(
 
     // Bumped once the surface that came back has been drawn into again (or given up on).
     private val _pictureReturns = MutableStateFlow(0)
-    internal val pictureReturns: StateFlow<Int> = _pictureReturns.asStateFlow()
+    override val pictureReturns: StateFlow<Int> = _pictureReturns.asStateFlow()
     @Volatile private var awaitingPicture = false
     private var pictureTimeout: Job? = null
 
@@ -274,7 +274,7 @@ internal class AndroidPlayer(
         _pictureReturns.value++
     }
 
-    internal fun onSurfaceDestroyed(holder: android.view.SurfaceHolder) {
+    override fun onSurfaceDestroyed(holder: android.view.SurfaceHolder) {
         if (!surfaces.destroyed(holder)) return
         trail.note("surface gone")
         deferredRedraw?.cancel()
@@ -289,15 +289,15 @@ internal class AndroidPlayer(
     private var pendingSurfaceHeight = 0
 
     private val _contentFrameRate = MutableStateFlow(0f)
-    internal val contentFrameRate: StateFlow<Float> = _contentFrameRate.asStateFlow()
+    override val contentFrameRate: StateFlow<Float> = _contentFrameRate.asStateFlow()
 
     private var frameRateProbe: Job? = null
 
     private val _modeSwitchAllowed = MutableStateFlow(false)
-    internal val modeSwitchAllowed: StateFlow<Boolean> = _modeSwitchAllowed.asStateFlow()
+    override val modeSwitchAllowed: StateFlow<Boolean> = _modeSwitchAllowed.asStateFlow()
 
     private val _matchDisplayRefresh = MutableStateFlow(false)
-    internal val matchDisplayRefresh: StateFlow<Boolean> = _matchDisplayRefresh.asStateFlow()
+    override val matchDisplayRefresh: StateFlow<Boolean> = _matchDisplayRefresh.asStateFlow()
 
     override fun setMatchDisplayRefresh(enabled: Boolean) {
         _matchDisplayRefresh.value = enabled
@@ -324,7 +324,7 @@ internal class AndroidPlayer(
     }
 
     private val _decodedPicture = MutableStateFlow<DecodedPicture?>(null)
-    internal val decodedPicture: StateFlow<DecodedPicture?> = _decodedPicture.asStateFlow()
+    override val decodedPicture: StateFlow<DecodedPicture?> = _decodedPicture.asStateFlow()
 
     // With a layout listener VLC hands the whole decoded buffer to the surface and leaves
     // placement to us. Left to place the picture itself it fit it to whatever window size
@@ -335,7 +335,7 @@ internal class AndroidPlayer(
             _decodedPicture.value = DecodedPicture(width, height, visibleWidth, visibleHeight)
         }
 
-    internal fun onSurfaceSize(width: Int, height: Int) {
+    override fun onSurfaceSize(width: Int, height: Int) {
         pendingSurfaceWidth = width
         pendingSurfaceHeight = height
         if (voutAttached) vlcPlayer.vlcVout.setWindowSize(width, height)
@@ -554,7 +554,7 @@ internal class AndroidPlayer(
         deferredRedraw = null
         fieldDecodeProbe?.cancel()
         frameRateProbe?.cancel()
-        super.stop()
+        super<VlcPlayer>.stop()
         focusResume.forget()
         abandonAudioFocus()
     }

@@ -775,7 +775,7 @@ fun FullscreenVideoPlayer(
                     if (state.isDebrid && state.onSwitchStream != null) {
                         LabelledIconButton(Icons.Outlined.SwapHoriz, "Switch stream", { state.onSwitchStream?.invoke() }, Modifier.focusKey("ctrl.switchstream"))
                     }
-                    val keepSession = state.sessionId?.takeIf { state.isDebrid }
+                    val keepSession = state.sessionId?.takeIf { state.isDebrid && api.canWant }
                     if (keepSession != null) {
                         val kept = state.keeps[keepSession]
                         LabelledIconButton(

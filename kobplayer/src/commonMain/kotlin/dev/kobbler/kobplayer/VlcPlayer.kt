@@ -104,7 +104,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     override val videoSize: StateFlow<Pair<Int, Int>> = _videoSize.asStateFlow()
 
     private val _pictureCrop = MutableStateFlow<PictureCrop?>(null)
-    internal val pictureCrop: StateFlow<PictureCrop?> = _pictureCrop.asStateFlow()
+    val pictureCrop: StateFlow<PictureCrop?> = _pictureCrop.asStateFlow()
 
     /** True while the caller has asked for a silent preload: opened like any title, held as soon as it can be. */
     internal val isPreloading = MutableStateFlow(false)

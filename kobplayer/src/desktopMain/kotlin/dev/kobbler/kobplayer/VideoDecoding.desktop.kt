@@ -41,9 +41,11 @@ private fun vendorName(pciVendor: String?): String? = when (pciVendor?.lowercase
     else -> null
 }
 
-actual fun deviceDecodesInterlaced(): Boolean = true
+actual fun deviceDecodesInterlaced(engine: PlayerEngine): Boolean = true
 
 // LibVLC tone-maps HDR itself, but never applies a Dolby Vision RPU.
 actual fun deviceHdrFormats(): List<String> = listOf("hdr10", "hlg")
 
-actual fun deviceDiscFormats(): List<String> = listOf("bluray")
+actual fun deviceDiscFormats(engine: PlayerEngine): List<String> = listOf("bluray")
+
+actual fun playerEngines(): List<PlayerEngine> = listOf(PlayerEngine.Vlc)

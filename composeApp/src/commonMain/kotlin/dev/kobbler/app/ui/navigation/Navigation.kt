@@ -298,7 +298,11 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
     }
 
     // Global player — one instance for the entire app
-    val player = if (dev.kobbler.app.platform.supportsVideoPlayback) dev.kobbler.kobplayer.rememberPlayerAsync() else null
+    val player = if (dev.kobbler.app.platform.supportsVideoPlayback) {
+        dev.kobbler.kobplayer.rememberPlayerAsync(dev.kobbler.kobplayer.PlayerConfig(engine = dev.kobbler.app.ui.player.activePlayerEngine))
+    } else {
+        null
+    }
     val gps = remember { GlobalPlayerState() }
     val audio = dev.kobbler.app.ui.player.rememberSharedAudioPlayer()
     dev.kobbler.app.ui.player.ExclusiveAudio(player, audio)

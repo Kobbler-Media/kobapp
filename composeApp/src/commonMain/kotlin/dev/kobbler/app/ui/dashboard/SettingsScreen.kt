@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.SmartDisplay
 import androidx.compose.material.icons.outlined.Crop
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Cloud
@@ -88,7 +89,10 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.Settings
 import dev.kobbler.app.platform.clientKind
 import dev.kobbler.app.ui.player.KEY_AUDIO_OUTPUT
+import dev.kobbler.app.ui.player.KEY_PLAYER_ENGINE
 import dev.kobbler.app.ui.player.KEY_VIDEO_DECODING
+import dev.kobbler.app.ui.player.activePlayerEngine
+import dev.kobbler.app.ui.player.playerEngineSetting
 import dev.kobbler.app.ui.player.videoDecodingSetting
 import dev.kobbler.app.ui.player.KEY_MATCH_DISPLAY_REFRESH
 import dev.kobbler.app.ui.player.matchDisplayRefreshSetting
@@ -99,6 +103,8 @@ import dev.kobbler.app.ui.player.miniPlayerOnBackSetting
 import dev.kobbler.app.ui.player.KEY_TRIM_BLACK_BARS
 import dev.kobbler.app.ui.player.trimBlackBarsSetting
 import dev.kobbler.app.ui.player.normalizeVolume
+import dev.kobbler.kobplayer.PlayerEngine
+import dev.kobbler.kobplayer.playerEngines
 import dev.kobbler.kobplayer.videoDecoderChoices
 import dev.kobbler.app.ui.player.audioOutputModeSetting
 import dev.kobbler.kobplayer.AudioOutputMode
@@ -206,6 +212,8 @@ fun SettingsScreen(
     var subtitlesEnabled by remember { mutableStateOf(UserSettings.getString(KEY_SUBTITLES_ENABLED) != "false") }
     var audioOutput by remember { mutableStateOf(audioOutputModeSetting().name) }
     val decoderChoices = remember { videoDecoderChoices() }
+    val engines = remember { playerEngines() }
+    var playerEngine by remember { mutableStateOf(playerEngineSetting()) }
     var videoDecoding by remember { mutableStateOf(videoDecodingSetting().key) }
     var matchDisplayRefresh by remember { mutableStateOf(matchDisplayRefreshSetting()) }
     var trimBlackBars by remember { mutableStateOf(trimBlackBarsSetting()) }
@@ -436,6 +444,20 @@ fun SettingsScreen(
                         onToggle = {
                             trimBlackBars = it
                             Settings.putString(KEY_TRIM_BLACK_BARS, it.toString())
+                        },
+                    )
+                }
+                if (engines.size > 1) {
+                    SettingsDivider()
+                    SettingsDropdownRow(
+                        icon = Icons.Outlined.SmartDisplay,
+                        title = "Player",
+                        key = "player-engine",
+                        valueLabel = playerEngine.label + if (playerEngine != activePlayerEngine) " (after restart)" else "",
+                        options = engines.map { it.key to it.label },
+                        onSelect = {
+                            playerEngine = PlayerEngine.fromKey(it)
+                            Settings.putString(KEY_PLAYER_ENGINE, it)
                         },
                     )
                 }
