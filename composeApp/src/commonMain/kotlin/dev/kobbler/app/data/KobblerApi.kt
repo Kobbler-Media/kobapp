@@ -2149,6 +2149,8 @@ class KobblerApi(
     val canWant: Boolean = true,
     /** Admin only: whether a title is shown to Kids profiles regardless of its rating. */
     val canManageKids: Boolean = false,
+    /** Admin only: removing anything from the library or its files from disk. */
+    val canDelete: Boolean = false,
     private val originProfiles: OriginProfiles = OriginProfiles.Persistent,
     private val decodesInterlaced: () -> Boolean = { deviceDecodesInterlaced(activePlayerEngine) },
     private val hdrFormats: () -> List<String> = ::deviceHdrFormats,

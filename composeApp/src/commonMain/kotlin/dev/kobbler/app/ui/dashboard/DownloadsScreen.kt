@@ -220,7 +220,7 @@ internal fun DownloadsScreen(
                                 accent = accent,
                                 onSelected = { filterIdx = it },
                             )
-                            if (rows.any { it.status in FinishedStatuses }) {
+                            if (api.canDelete && rows.any { it.status in FinishedStatuses }) {
                                 KobChip(
                                     "Clear finished",
                                     modifier = Modifier.align(Alignment.CenterVertically),
@@ -258,7 +258,8 @@ internal fun DownloadsScreen(
                     modifier = Modifier.scrollsUnderTopChrome(listState).fillMaxSize(),
                 ) {
                     items(rows, key = { it.id }) { row ->
-                        DownloadListItem(row, accent, onItemClick, onRemove = { remove(row) })
+                        val removable = api.canDelete || row.status in ActiveStatuses
+                        DownloadListItem(row, accent, onItemClick, onRemove = if (removable) ({ remove(row) }) else null)
                     }
                 }
             }
@@ -283,7 +284,7 @@ private fun DownloadListItem(
     item: DownloadRow,
     accent: Color,
     onItemClick: (DownloadTarget) -> Unit,
-    onRemove: () -> Unit,
+    onRemove: (() -> Unit)?,
 ) {
     val colors = KobappTheme.colors
     val focusState = rememberTvFocusState()
@@ -352,13 +353,15 @@ private fun DownloadListItem(
             }
         }
         val active = item.status in ActiveStatuses
-        IconBtn(
-            icon = if (active) Icons.Outlined.Close else Icons.Outlined.Delete,
-            description = if (active) "Cancel ${item.title}" else "Remove ${item.title} from the list",
-            focusKey = "remove",
-            tint = colors.textLo,
-            onClick = onRemove,
-        )
+        if (onRemove != null) {
+            IconBtn(
+                icon = if (active) Icons.Outlined.Close else Icons.Outlined.Delete,
+                description = if (active) "Cancel ${item.title}" else "Remove ${item.title} from the list",
+                focusKey = "remove",
+                tint = colors.textLo,
+                onClick = onRemove,
+            )
+        }
     }
 }
 

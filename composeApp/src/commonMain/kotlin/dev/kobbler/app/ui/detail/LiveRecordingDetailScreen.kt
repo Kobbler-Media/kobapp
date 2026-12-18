@@ -146,22 +146,25 @@ fun LiveRecordingDetailScreen(
                         modifier = Modifier.focusKey("stop", entryEligible = false),
                     )
                 }
-                IconAction(
-                    icon = Icons.Outlined.Delete,
-                    label = "Delete recording",
-                    accent = accent,
-                    tint = colors.err,
-                    enabled = !busy,
-                    onClick = {
-                        scope.launch {
-                            busy = true
-                            runCatching { api.deleteLiveRecording(current.id) }
-                            busy = false
-                            onBack()
-                        }
-                    },
-                    modifier = Modifier.focusKey("delete", entryEligible = false),
-                )
+                // Cancelling an airing not yet captured withdraws a want; a capture is the library's.
+                if (api.canDelete || (api.canWant && current.status == "scheduled")) {
+                    IconAction(
+                        icon = Icons.Outlined.Delete,
+                        label = "Delete recording",
+                        accent = accent,
+                        tint = colors.err,
+                        enabled = !busy,
+                        onClick = {
+                            scope.launch {
+                                busy = true
+                                runCatching { api.deleteLiveRecording(current.id) }
+                                busy = false
+                                onBack()
+                            }
+                        },
+                        modifier = Modifier.focusKey("delete", entryEligible = false),
+                    )
+                }
             }
 
             current.error?.let {

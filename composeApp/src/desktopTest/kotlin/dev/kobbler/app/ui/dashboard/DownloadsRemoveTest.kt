@@ -19,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Downloads come off the list one at a time or all the finished ones at once. */
+/** An admin takes downloads off the list one at a time or all the finished ones at once. */
 @OptIn(ExperimentalTestApi::class)
 class DownloadsRemoveTest {
     private val downloads = ConcurrentHashMap(
@@ -50,11 +50,11 @@ class DownloadsRemoveTest {
                 )
             }
 
-    private fun page(test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = 1000, height = 2400) {
+    private fun page(canDelete: Boolean = true, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = 1000, height = 2400) {
         StubServer(routes).use { stub ->
             setContent {
                 KobappTheme(formFactor = FormFactor.Phone) {
-                    DownloadsScreen(KobblerApi(HttpClient(), stub.url, "token"), formFactor = FormFactor.Phone, sectionSwitch = {}, onItemClick = {})
+                    DownloadsScreen(KobblerApi(HttpClient(), stub.url, "token", canDelete = canDelete), formFactor = FormFactor.Phone, sectionSwitch = {}, onItemClick = {})
                 }
             }
             waitUntil(timeoutMillis = UiTimeoutMs) { has("Grab done1") }
@@ -76,6 +76,13 @@ class DownloadsRemoveTest {
         onAllNodesWithContentDescription("Cancel Grab live").onFirst().performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { !has("Grab live") }
         assertEquals(listOf("POST live/cancel"), calls.toList())
+    }
+
+    @Test
+    fun `a contributor cancels a running download but is not offered to remove or clear finished ones`() = page(canDelete = false) {
+        assertEquals(true, onAllNodesWithContentDescription("Cancel Grab live").fetchSemanticsNodes().isNotEmpty())
+        assertEquals(true, onAllNodesWithContentDescription("Remove Grab done1 from the list").fetchSemanticsNodes().isEmpty())
+        assertEquals(true, onAllNodesWithText("Clear finished").fetchSemanticsNodes().isEmpty())
     }
 
     @Test

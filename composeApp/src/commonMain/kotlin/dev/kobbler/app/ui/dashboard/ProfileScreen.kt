@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Mail
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.AlertDialog
@@ -147,6 +148,7 @@ fun ProfileScreen(
                         email = profile.email,
                         roleName = roleLabel(profile.role, profile.isKids),
                         canWant = auth.canWant,
+                        isAdmin = profile.role == "admin" && !profile.isKids,
                         avatar = { ProfileAvatar(profile, size = 96.dp) },
                     )
 
@@ -247,6 +249,7 @@ private fun ProfileHeroCardLarge(
     email: String?,
     roleName: String,
     canWant: Boolean,
+    isAdmin: Boolean,
     avatar: @Composable () -> Unit,
 ) {
     val colors = KobappTheme.colors
@@ -280,16 +283,20 @@ private fun ProfileHeroCardLarge(
                 )
             }
             Spacer(Modifier.height(10.dp))
-            RoleBadge(label = roleName, canWant = canWant)
+            RoleBadge(label = roleName, canWant = canWant, isAdmin = isAdmin)
         }
     }
 }
 
 @Composable
-private fun RoleBadge(label: String, canWant: Boolean) {
+private fun RoleBadge(label: String, canWant: Boolean, isAdmin: Boolean) {
     val colors = KobappTheme.colors
     val tint = if (canWant) colors.accSet else colors.textMd
-    val icon: ImageVector = if (canWant) Icons.Outlined.AdminPanelSettings else Icons.Outlined.Visibility
+    val icon: ImageVector = when {
+        isAdmin -> Icons.Outlined.AdminPanelSettings
+        canWant -> Icons.Outlined.ManageAccounts
+        else -> Icons.Outlined.Visibility
+    }
     Row(
         modifier = Modifier
             .clip(KobappTheme.shapes.pill)

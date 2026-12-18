@@ -100,11 +100,11 @@ internal class ReplaceFileState(
     }
 }
 
-/** Null for anyone the server would refuse: replacing is contributor work. */
+/** Null for anyone the server would refuse: replacing deletes the file, which is admin work. */
 @Composable
 internal fun rememberReplaceFile(media: LibraryMedia, id: String?, api: KobblerApi?, toast: ToastState): ReplaceFileState? {
     val scope = rememberCoroutineScope()
-    if (api == null || !api.canWant || id == null) return null
+    if (api == null || !api.canDelete || id == null) return null
     return remember(media, id, api) { ReplaceFileState(media, id, api, toast, scope) }
 }
 

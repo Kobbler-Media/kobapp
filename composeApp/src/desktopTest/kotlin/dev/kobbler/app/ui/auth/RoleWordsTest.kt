@@ -64,14 +64,14 @@ class RoleWordsTest {
         runUiTest {
             setContent { KobappTheme { HouseholdProfilesDialog(auth, onDismiss = {}, onAdded = {}) } }
             waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("mum@home", substring = true).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithText("mum@home · Contributor").assertExists()
+            onNodeWithText("mum@home · Manager").assertExists()
             onNodeWithText("kid@home · Kids profile").assertExists()
             onNodeWithText("gran@home · Member").assertExists()
         }
     }
 
     @Test
-    fun `a contributor's profile says Contributor, not admin`() = signedIn("contributor") { auth, stub ->
+    fun `a contributor's profile says Manager, not admin`() = signedIn("contributor") { auth, stub ->
         runUiTest {
             setContent {
                 CompositionLocalProvider(LocalAuthState provides auth) {
@@ -79,7 +79,7 @@ class RoleWordsTest {
                 }
             }
             waitForIdle()
-            onNodeWithText("Contributor").assertExists()
+            onNodeWithText("Manager").assertExists()
             onAllNodesWithText("admin", ignoreCase = true).assertCountEquals(0)
         }
     }

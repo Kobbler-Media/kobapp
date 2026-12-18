@@ -35,7 +35,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** A contributor swaps a broken library file for a fresh search, as the web's file list offers. */
+/** An admin swaps a broken library file for a fresh search, as the web's file list offers. */
 @OptIn(ExperimentalTestApi::class)
 class ReplaceFileTest {
 
@@ -53,7 +53,8 @@ class ReplaceFileTest {
 
     private fun moviePage(
         files: String,
-        contributor: Boolean = true,
+        canWant: Boolean = true,
+        canDelete: Boolean = true,
         formFactor: FormFactor = FormFactor.Desktop,
         replaceCode: Int = 200,
         test: DesktopComposeUiTest.(StubServer) -> Unit,
@@ -64,7 +65,7 @@ class ReplaceFileTest {
             REPLACE_MOVIE to { _ -> if (replaceCode == 200) "{}" else """{"error":"File not found"}""" },
         )
         StubServer(routes, codes = mapOf(REPLACE_MOVIE to replaceCode)).use { stub ->
-            val api = KobblerApi(HttpClient(), stub.url, "token", canWant = contributor)
+            val api = KobblerApi(HttpClient(), stub.url, "token", canWant = canWant, canDelete = canDelete)
             setContent {
                 KobappTheme(formFactor = formFactor) {
                     MovieDetailScreen(movie = movie, api = api, formFactor = formFactor, onBack = {}, onPlay = {}, onWatchedChanged = {})
@@ -135,10 +136,17 @@ class ReplaceFileTest {
         }
 
     @Test
-    fun `a viewer is not offered it`() = moviePage("[]", contributor = false) {
+    fun `a viewer is not offered it`() = moviePage("[]", canWant = false, canDelete = false) {
         openOverflowIfAny()
         assertFalse(rowHas("Replace file"))
     }
+
+    @Test
+    fun `a contributor is not offered it, as replacing deletes the file`() =
+        moviePage("[${videoFile("f1", "Heat.mkv", "1080p")}]", canDelete = false) {
+            openOverflowIfAny()
+            assertFalse(rowHas("Replace file"))
+        }
 
     @Test
     fun `on a TV, the picker and the confirm take focus and walk in order`() = moviePage(
@@ -176,7 +184,14 @@ class ReplaceFileTest {
     }
 
     @Test
-    fun `a viewer's episode menu does not offer it`() = showPage(formFactor = FormFactor.Desktop, canWant = false) {
+    fun `a viewer's episode menu does not offer it`() = showPage(formFactor = FormFactor.Desktop, canWant = false, canDelete = false) {
+        openEpisodeMenu("S3E3 title")
+        assertTrue(onAllNodesWithText("Mark earlier episodes watched").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(onAllNodesWithText("Replace file").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `a contributor's episode menu does not offer it`() = showPage(formFactor = FormFactor.Desktop, canDelete = false) {
         openEpisodeMenu("S3E3 title")
         assertTrue(onAllNodesWithText("Mark earlier episodes watched").fetchSemanticsNodes().isNotEmpty())
         assertTrue(onAllNodesWithText("Replace file").fetchSemanticsNodes().isEmpty())
@@ -208,7 +223,7 @@ class ReplaceFileTest {
             REPLACE_BOOK to { _ -> "{}" },
         )
         StubServer(routes).use { stub ->
-            val api = KobblerApi(HttpClient(), stub.url, "token")
+            val api = KobblerApi(HttpClient(), stub.url, "token", canDelete = true)
             setContent {
                 KobappTheme(formFactor = FormFactor.Desktop) {
                     BookDetailScreen(book = book, api = api, formFactor = FormFactor.Desktop, onBack = {}, onRead = {}, onListen = {})
@@ -239,7 +254,7 @@ class ReplaceFileTest {
             "/api/v1/admin/library/audiobook/${book.id}/replace" to { _ -> "{}" },
         )
         StubServer(routes).use { stub ->
-            val api = KobblerApi(HttpClient(), stub.url, "token")
+            val api = KobblerApi(HttpClient(), stub.url, "token", canDelete = true)
             setContent {
                 KobappTheme(formFactor = FormFactor.Desktop) {
                     BookDetailScreen(book = book, api = api, formFactor = FormFactor.Desktop, onBack = {}, onRead = {}, onListen = {})

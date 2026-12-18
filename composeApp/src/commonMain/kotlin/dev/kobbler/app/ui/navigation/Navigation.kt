@@ -288,7 +288,7 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
     val api = remember(auth.apiUrl, auth.token, canWant, isAdmin) {
         val url = auth.apiUrl ?: return@remember null
         val tok = auth.token ?: return@remember null
-        KobblerApi(auth.httpClient, url, tok, canWant = canWant, canManageKids = isAdmin, offline = Offline.engine)
+        KobblerApi(auth.httpClient, url, tok, canWant = canWant, canManageKids = isAdmin, canDelete = isAdmin, offline = Offline.engine)
     }
     LaunchedEffect(api) {
         val engine = Offline.engine ?: return@LaunchedEffect

@@ -9,7 +9,7 @@ class RoleLabelTest {
     fun rolesReadAsTheWebNamesThem() {
         listOf(
             Triple("admin", false, "Admin"),
-            Triple("contributor", false, "Contributor"),
+            Triple("contributor", false, "Manager"),
             Triple("viewer", false, "Member"),
             Triple("something-new", false, "Member"),
             Triple("viewer", true, "Kids profile"),
