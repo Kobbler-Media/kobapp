@@ -26,6 +26,8 @@ import kotlinx.cinterop.value
 import libmpv.*
 import platform.EAGL.EAGLContext
 import platform.EAGL.kEAGLRenderingAPIOpenGLES3
+import platform.EAGL.presentRenderbuffer
+import platform.EAGL.renderbufferStorage
 import platform.QuartzCore.CAEAGLLayer
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_queue_create
