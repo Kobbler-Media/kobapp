@@ -36,9 +36,6 @@ import kotlin.coroutines.CoroutineContext
 // Often enough to settle a good device quickly, rarely enough to cost nothing.
 private const val FieldDecodeProbePollMs = 500L
 
-// A paused title that cannot seek never redraws; the held frame must still go eventually.
-private const val PictureReturnTimeoutMs = 3_000L
-
 // Sought before libVLC 4 has reselected the video track for a returned surface, a paused
 // input wedges and never takes the resume. The reselection is the cue; this is the fallback.
 private const val PausedRedrawSettleMs = 1_000L
@@ -214,13 +211,12 @@ internal class AndroidPlayer(
         // opens and cannot be handed a window that turns up afterwards.
         surfaces.created(holder)
         attachVoutIfReady()
-        pictureTimeout?.cancel()
         val redraw = surfaceReturnRedraw(_state.value)
         trail.note("surface back, redraw ${redraw.name.lowercase()}")
+        if (redraw == SurfaceReturnRedraw.None) pictureReturn.nothingToDraw() else pictureReturn.surfaceBack()
         when (redraw) {
             SurfaceReturnRedraw.Now -> redrawPicture()
             SurfaceReturnRedraw.Deferred -> {
-                awaitingPicture = true
                 deferredRedraw?.cancel()
                 deferredRedraw = scope.launch {
                     delay(PausedRedrawSettleMs)
@@ -228,11 +224,7 @@ internal class AndroidPlayer(
                     redrawPicture()
                 }
             }
-            SurfaceReturnRedraw.NextPicture -> {
-                awaitingPicture = true
-                givePictureUpLater()
-            }
-            SurfaceReturnRedraw.None -> markPictureReturned()
+            SurfaceReturnRedraw.NextPicture, SurfaceReturnRedraw.None -> Unit
         }
     }
 
@@ -240,17 +232,7 @@ internal class AndroidPlayer(
 
     private fun redrawPicture() {
         trail.note("redraw at ${_currentMs.value / 1000}s")
-        awaitingPicture = true
         vlc { if (player.isSeekable) player.setTime(player.time) }
-        givePictureUpLater()
-    }
-
-    private fun givePictureUpLater() {
-        pictureTimeout?.cancel()
-        pictureTimeout = scope.launch {
-            delay(PictureReturnTimeoutMs)
-            markPictureReturned()
-        }
     }
 
     private fun resumePlayback() {
@@ -262,21 +244,13 @@ internal class AndroidPlayer(
         }
     }
 
-    // Bumped once the surface that came back has been drawn into again (or given up on).
-    private val _pictureReturns = MutableStateFlow(0)
-    override val pictureReturns: StateFlow<Int> = _pictureReturns.asStateFlow()
-    @Volatile private var awaitingPicture = false
-    private var pictureTimeout: Job? = null
-
-    private fun markPictureReturned() {
-        awaitingPicture = false
-        pictureTimeout?.cancel()
-        _pictureReturns.value++
-    }
+    private val pictureReturn = PictureReturn(scope, _state)
+    override val pictureReturns: StateFlow<Int> get() = pictureReturn.returns
 
     override fun onSurfaceDestroyed(holder: android.view.SurfaceHolder) {
         if (!surfaces.destroyed(holder)) return
         trail.note("surface gone")
+        pictureReturn.surfaceLost()
         deferredRedraw?.cancel()
         deferredRedraw = null
         detachVout()
@@ -432,7 +406,7 @@ internal class AndroidPlayer(
     }
 
     override fun onPosition(timeUs: Long) {
-        if (awaitingPicture) markPictureReturned()
+        pictureReturn.clockReported()
         super.onPosition(timeUs)
         if (!hasVideoTrack) onPictureShown()
     }
@@ -478,9 +452,7 @@ internal class AndroidPlayer(
         // The last title's geometry would size this one's frame until its own tracks report.
         _videoSize.value = 0 to 0
         _decodedPicture.value = null
-        // A frame standing in is the last open's; this one's first picture is what lifts it.
-        awaitingPicture = true
-        givePictureUpLater()
+        pictureReturn.opening()
         _contentFrameRate.value = 0f
         armFrameRateProbe()
         audioClock.reset()
@@ -568,7 +540,10 @@ internal class AndroidPlayer(
         }
     }
 
-    override fun onSeek(ms: Long) = audioClock.seeked(ms)
+    override fun onSeek(ms: Long) {
+        pictureReturn.sought()
+        audioClock.seeked(ms)
+    }
 
     override fun setVolume(volume: Float) {
         val clamped = volume.coerceIn(0f, maxVolume)

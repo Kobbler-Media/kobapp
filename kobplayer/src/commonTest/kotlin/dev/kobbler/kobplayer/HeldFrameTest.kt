@@ -35,6 +35,18 @@ class HeldFrameTest {
     }
 
     @Test
+    fun leavingAgainWithTheFrameStillUpKeepsIt() {
+        listOf("blank", null).forEach { second ->
+            val held = HeldFrame<String>()
+            held.copied("paused")
+            held.surfaceLost()
+            held.appReturned()
+            held.copied(second)
+            assertEquals("paused", held.surfaceLost())
+        }
+    }
+
+    @Test
     fun aFailedCopyLeavesNothingToStandIn() {
         val held = HeldFrame<String>()
         held.copied("earlier")

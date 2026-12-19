@@ -19,22 +19,16 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import dev.kobbler.mpv.Mpv
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import kotlin.coroutines.CoroutineContext
-
-// A paused title that cannot seek never redraws; the held frame must still go eventually.
-private const val PictureReturnTimeoutMs = 3_000L
 
 // The surface is destroyed as soon as surfaceDestroyed returns, so mpv is let go of it first.
 private const val SurfaceReleaseWaitMs = 2_000L
@@ -116,10 +110,8 @@ internal class MpvPlayer(
         setSubtitleSurface(subtitles?.surface, subtitles?.width ?: 0, subtitles?.height ?: 0)
     private val _videoOutputReady = MutableStateFlow(config.audioOnly)
     override val videoOutputReady: StateFlow<Boolean> = _videoOutputReady.asStateFlow()
-    private val _pictureReturns = MutableStateFlow(0)
-    override val pictureReturns: StateFlow<Int> = _pictureReturns.asStateFlow()
-    @Volatile private var awaitingPicture = false
-    private var pictureTimeout: Job? = null
+    private val pictureReturn = PictureReturn(scope, _state)
+    override val pictureReturns: StateFlow<Int> get() = pictureReturn.returns
 
     init {
         if (!config.audioOnly) DeviceFieldDecode.selfTestIfUnknown(context)
@@ -145,13 +137,13 @@ internal class MpvPlayer(
         }
     }
 
-    override fun beforeOpen(source: MediaSource.Url) {
-        awaitingPicture = true
-        givePictureUpLater()
-    }
+    override fun beforeOpen(source: MediaSource.Url) = pictureReturn.opening()
 
-    override fun onPicture() {
-        if (awaitingPicture) markPictureReturned()
+    override fun onPicture() = pictureReturn.pictureDrawn()
+
+    override fun seekTo(ms: Long) {
+        pictureReturn.sought()
+        super<MpvPlayerBase>.seekTo(ms)
     }
 
     override fun play() {
@@ -216,10 +208,7 @@ internal class MpvPlayer(
         surfaces.created(holder)
         call { if (surfaces.current === holder && attached !== holder) attach(holder) }
         _videoOutputReady.value = true
-        if (loadedSource != null && state.value in setOf(PlayerState.PLAYING, PlayerState.PAUSED, PlayerState.BUFFERING)) {
-            awaitingPicture = true
-            givePictureUpLater()
-        }
+        if (surfaceReturnRedraw(state.value) == SurfaceReturnRedraw.None) pictureReturn.nothingToDraw() else pictureReturn.surfaceBack()
     }
 
     override fun onSurfaceSize(width: Int, height: Int) = call { setString("android-surface-size", "${width}x$height") }
@@ -227,6 +216,7 @@ internal class MpvPlayer(
     override fun onSurfaceDestroyed(holder: SurfaceHolder) {
         if (!surfaces.destroyed(holder)) return
         attached = null
+        pictureReturn.surfaceLost()
         _videoOutputReady.value = config.audioOnly
         if (released) return
         runBlocking {
@@ -239,20 +229,6 @@ internal class MpvPlayer(
                 }
             }
         }
-    }
-
-    private fun givePictureUpLater() {
-        pictureTimeout?.cancel()
-        pictureTimeout = scope.launch {
-            delay(PictureReturnTimeoutMs)
-            markPictureReturned()
-        }
-    }
-
-    private fun markPictureReturned() {
-        awaitingPicture = false
-        pictureTimeout?.cancel()
-        _pictureReturns.value++
     }
 
     // --- Audio ---

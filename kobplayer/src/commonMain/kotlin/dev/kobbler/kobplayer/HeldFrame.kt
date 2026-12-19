@@ -12,8 +12,9 @@ internal class HeldFrame<T : Any> {
     var shown: T? = null
         private set
 
+    // The surface under a frame still standing in may be blank.
     fun copied(frame: T?) {
-        copy = frame
+        if (shown == null) copy = frame
     }
 
     fun surfaceLost(): T? {
