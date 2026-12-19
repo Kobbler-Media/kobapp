@@ -78,7 +78,8 @@ calls libhvf, which only iOS 18.4+ has, and ld ignores a weak library named from
 The mpv engine on iOS (`IosMpvPlayer`) links kobmpv's `libmpv.xcframework` (`libmpv-ios`) the same
 way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGLLayer`).
 `-Pkobmpv.ios=<kobmpv>/work/ios/libmpv.xcframework` builds against a local kobmpv build.
-`IosPlaybackTest` plays sound through both engines in a simulator; CI runs it (`:kobplayer:iosSimulatorArm64Test`).
+`IosPlaybackTest` plays sound through both engines in a simulator that must already be booted
+(`xcrun simctl boot <device>`, then `:kobplayer:iosSimulatorArm64Test`); CI runs it after `sim-smoke.sh` has booted one.
 
 ## Desktop mpv
 

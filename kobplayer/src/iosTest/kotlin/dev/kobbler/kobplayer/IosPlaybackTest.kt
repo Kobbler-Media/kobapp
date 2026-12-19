@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import platform.Foundation.NSDate
 import platform.Foundation.NSDefaultRunLoopMode
@@ -47,7 +48,7 @@ class IosPlaybackTest {
         try {
             step("loading")
             player.load(MediaSource.Url("file://${silentWav(seconds = 20)}"))
-            player.currentMs.first { it > 500 }
+            player.playsPast(500)
             assertTrue(player.durationMs.value in 19_900..20_100, "duration ${player.durationMs.value}")
             step("pausing")
             player.pause()
@@ -55,13 +56,17 @@ class IosPlaybackTest {
             step("seeking")
             player.seekTo(10_000)
             player.play()
-            player.currentMs.first { it > 10_500 }
+            player.playsPast(10_500)
             assertEquals(PlayerState.PLAYING, player.state.value)
             step("releasing")
         } finally {
             player.release()
             scope.cancel()
         }
+    }
+
+    private suspend fun Player.playsPast(ms: Long) {
+        combine(currentMs, error) { now, error -> error?.let { throw it } ?: now }.first { it > ms }
     }
 
     /** Runs [block] with the main run loop turning as in an app, and fails at the step it hangs in. */

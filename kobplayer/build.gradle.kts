@@ -157,6 +157,11 @@ if (hostIsMac) {
             exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
     }
+    // Runs in the booted simulator: a standalone process, the default, cannot start an AudioUnit (-10851).
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+        standalone = false
+        device = "booted"
+    }
     val published = mapOf("libvlc" to (libs.libvlc.ios to "kobvlc.ios"), "libmpv" to (libs.libmpv.ios to "kobmpv.ios"))
     val unpackIosLibraries = iosLibraries.map { lib ->
         val (module, localProperty) = published.getValue(lib)
