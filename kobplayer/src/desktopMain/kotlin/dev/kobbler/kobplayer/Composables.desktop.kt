@@ -93,20 +93,10 @@ actual fun VideoSurface(
 @Composable
 actual fun rememberPlayerAsync(config: PlayerConfig): Player? {
     val scope = rememberCoroutineScope()
-    var player by remember { mutableStateOf<Player?>(null) }
-
-    LaunchedEffect(config) {
-        player = withContext(Dispatchers.IO) {
-            if (config.engine == PlayerEngine.Vlc) DesktopPlayer.prepareLibraries()
-            createPlayer(config, scope.coroutineContext)
-        }
+    return rememberBuiltPlayer(config, Dispatchers.IO) {
+        if (it.engine == PlayerEngine.Vlc) DesktopPlayer.prepareLibraries()
+        createPlayer(it, scope.coroutineContext)
     }
-
-    DisposableEffect(Unit) {
-        onDispose { player?.release() }
-    }
-
-    return player
 }
 
 /**

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   build:
@@ -40,6 +41,13 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: konan-${{ runner.os }}-
       - run: iosApp/sim-smoke.sh
+      - run: ./gradlew --no-daemon kobplayer:iosSimulatorArm64Test
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ios-test-reports
+          path: kobplayer/build/reports/tests/
       - uses: actions/upload-artifact@v7
         if: always()
         with:

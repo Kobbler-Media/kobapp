@@ -12,12 +12,17 @@ import platform.UIKit.UIView
 import platform.UIKit.UIViewMeta
 
 /** A view whose own layer mpv's picture is drawn into. */
-internal class MpvGlView(private val renderer: MpvGlRenderer) : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
+internal class MpvGlView(private var renderer: MpvGlRenderer) : UIView(frame = CGRectMake(0.0, 0.0, 0.0, 0.0)) {
 
     init {
         backgroundColor = UIColor.blackColor
         userInteractionEnabled = false
         layer.opaque = true
+    }
+
+    fun drawWith(fresh: MpvGlRenderer) {
+        renderer = fresh
+        setNeedsLayout()
     }
 
     override fun layoutSubviews() {

@@ -3,7 +3,7 @@ package dev.kobbler.app.data
 import dev.kobbler.app.platform.browserCapabilities
 import dev.kobbler.app.platform.connectRoundTripMs
 import dev.kobbler.kobplayer.Loudness
-import dev.kobbler.app.ui.player.activePlayerEngine
+import dev.kobbler.app.ui.player.playerEngineChoice
 import dev.kobbler.kobplayer.deviceDecodesInterlaced
 import dev.kobbler.kobplayer.deviceDiscFormats
 import dev.kobbler.kobplayer.deviceHdrFormats
@@ -2152,9 +2152,9 @@ class KobblerApi(
     /** Admin only: removing anything from the library or its files from disk. */
     val canDelete: Boolean = false,
     private val originProfiles: OriginProfiles = OriginProfiles.Persistent,
-    private val decodesInterlaced: () -> Boolean = { deviceDecodesInterlaced(activePlayerEngine) },
+    private val decodesInterlaced: () -> Boolean = { deviceDecodesInterlaced(playerEngineChoice.active) },
     private val hdrFormats: () -> List<String> = ::deviceHdrFormats,
-    private val discFormats: () -> List<String> = { deviceDiscFormats(activePlayerEngine) },
+    private val discFormats: () -> List<String> = { deviceDiscFormats(playerEngineChoice.active) },
     internal val offline: OfflineHooks? = null,
 ) {
     /** True if kobload/debrid streaming is configured on the server. Set during initial load. */

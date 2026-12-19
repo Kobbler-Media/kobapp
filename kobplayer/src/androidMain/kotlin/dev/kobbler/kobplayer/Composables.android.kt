@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
 private fun newPlayer(context: Context, parent: CoroutineContext, config: PlayerConfig): Player =
@@ -134,20 +133,7 @@ actual fun VideoSurface(
 
 @Composable
 actual fun rememberPlayerAsync(config: PlayerConfig): Player? {
-    val context = LocalContext.current
+    val appContext = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
-    var player by remember { mutableStateOf<Player?>(null) }
-
-    LaunchedEffect(config) {
-        val appContext = context.applicationContext
-        player = withContext(Dispatchers.IO) {
-            newPlayer(appContext, scope.coroutineContext, config)
-        }
-    }
-
-    DisposableEffect(Unit) {
-        onDispose { player?.release() }
-    }
-
-    return player
+    return rememberBuiltPlayer(config, Dispatchers.IO) { newPlayer(appContext, scope.coroutineContext, it) }
 }

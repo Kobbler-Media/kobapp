@@ -187,7 +187,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     protected open fun publishPositionEvents(): Boolean = true
 
     internal fun vlc(block: B.() -> Unit) {
-        lane.post(block)
+        lane.post(block = block)
     }
 
     protected fun post(task: () -> Unit): Boolean = lane.post { task() }

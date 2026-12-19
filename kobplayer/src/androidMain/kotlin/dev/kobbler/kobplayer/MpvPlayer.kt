@@ -1,6 +1,10 @@
 package dev.kobbler.kobplayer
 
+import android.app.ActivityManager
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceCallback
@@ -13,6 +17,7 @@ import android.util.Log
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import dev.kobbler.mpv.Mpv
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
@@ -31,6 +37,10 @@ private const val PictureReturnTimeoutMs = 3_000L
 
 // The surface is destroyed as soon as surfaceDestroyed returns, so mpv is let go of it first.
 private const val SurfaceReleaseWaitMs = 2_000L
+private const val FreshSurfaceWaitMs = 2_000L
+
+private fun PlayerConfig.forDevice(context: Context) =
+    if (context.getSystemService(ActivityManager::class.java).isLowRamDevice) copy(readAhead = readAhead.forLowRam()) else this
 
 private fun androidOptions(context: Context): List<Pair<String, String>> {
     val fonts = mpvFonts(context)
@@ -55,31 +65,31 @@ private fun androidOptions(context: Context): List<Pair<String, String>> {
 }
 
 /** mpv through kobmpv's libmpv, drawing into the app's own surfaces. */
-internal class MpvPlayer private constructor(
+internal class MpvPlayer(
     private val context: Context,
     parentContext: CoroutineContext,
     config: PlayerConfig,
-    private val mpv: Mpv,
 ) : MpvPlayerBase(
     parentContext,
-    config,
-    AndroidMpvClient(mpv),
+    config.forDevice(context),
     androidOptions(context),
-    Executors.newSingleThreadExecutor { Thread(it, "kobplayer-mpv").apply { isDaemon = true } }.asCoroutineDispatcher(),
+    { Executors.newSingleThreadExecutor { Thread(it, "kobplayer-mpv").apply { isDaemon = true } }.asCoroutineDispatcher() },
     { name, body -> thread(name = name, isDaemon = true) { body() } },
 ), SurfacePlayer {
-
-    constructor(context: Context, parentContext: CoroutineContext, config: PlayerConfig) :
-        this(context, parentContext, config, Mpv(context))
 
     init {
         Mpv.installDiscIo(mpvCaFile(context).path)
     }
 
-    override val native: NativePlayer get() = NativePlayer.Mpv(mpv)
+    private val MpvClient.mpv get() = (this as AndroidMpvClient).mpv
+
+    override fun newClient() = AndroidMpvClient(Mpv(context))
+
+    override val native: NativePlayer get() = NativePlayer.Mpv(client.mpv)
 
     override val decodedPicture: StateFlow<DecodedPicture?> = MutableStateFlow(null)
-    override val surfaceEpoch: StateFlow<Int> = MutableStateFlow(0)
+    private val surfaces = SurfaceSlot<SurfaceHolder>()
+    override val surfaceEpoch: StateFlow<Int> = surfaces.epoch
     // mpv has no surface of its own for subtitles: text ones reach the app as subtitleText, and
     // image ones move the picture onto mpv's GPU output, which draws them (mpvAndroidVo).
     override var subtitlesView: SurfaceView? = null
@@ -140,6 +150,7 @@ internal class MpvPlayer private constructor(
 
     override fun onRelease() {
         audioManager.unregisterAudioDeviceCallback(sinkWatcher)
+        context.unregisterReceiver(wakeWatcher)
     }
 
     // --- Surface ---
@@ -162,22 +173,33 @@ internal class MpvPlayer private constructor(
     override fun appDrawsSubtitleText() = vo == "mediacodec_embed"
 
     private fun MpvClient.applyVideoOutput() {
-        if (surface == null) return
+        if (surfaces.current == null) return
         val wanted = mpvAndroidVo(hwdec, subtitleCodec)
         if (wanted == vo) return
         setString("vo", wanted)
         vo = wanted
     }
 
-    private var surface: SurfaceHolder? = null
+    @Volatile private var attached: SurfaceHolder? = null
+
+    private fun MpvClient.attach(holder: SurfaceHolder) {
+        attached = holder
+        mpv.setSurface(holder.surface)
+        setString("force-window", "yes")
+        applyVideoOutput()
+    }
+
+    // The stuck player's decoder holds the surface, and nothing but the surface's end takes it
+    // back, so the fresh one gets a new one.
+    override suspend fun adoptFreshClient(stuck: MpvClient, fresh: MpvClient) {
+        vo = "null"
+        val holder = withContext(Dispatchers.Main) { surfaces.renew(FreshSurfaceWaitMs) } ?: return
+        runCatching { fresh.attach(holder) }
+    }
 
     override fun onSurfaceCreated(holder: SurfaceHolder) {
-        surface = holder
-        call {
-            mpv.setSurface(holder.surface)
-            setString("force-window", "yes")
-            applyVideoOutput()
-        }
+        surfaces.created(holder)
+        call { if (surfaces.current === holder && attached !== holder) attach(holder) }
         _videoOutputReady.value = true
         if (loadedSource != null && state.value in setOf(PlayerState.PLAYING, PlayerState.PAUSED, PlayerState.BUFFERING)) {
             awaitingPicture = true
@@ -188,8 +210,8 @@ internal class MpvPlayer private constructor(
     override fun onSurfaceSize(width: Int, height: Int) = call { setString("android-surface-size", "${width}x$height") }
 
     override fun onSurfaceDestroyed(holder: SurfaceHolder) {
-        if (surface !== holder) return
-        surface = null
+        if (!surfaces.destroyed(holder)) return
+        attached = null
         _videoOutputReady.value = config.audioOnly
         if (released) return
         runBlocking {
@@ -272,7 +294,17 @@ internal class MpvPlayer private constructor(
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>) = call { applyAudioOutput() }
     }
 
+    // A TV box that sleeps with the TV can come back with its AudioTrack dead and no sink ever
+    // reported gone. Playing, the sound evidently survived, and a rebuild would be heard.
+    private val wakeWatcher = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (state.value != PlayerState.PLAYING) call { command("ao-reload") }
+        }
+    }
+
     init {
         audioManager.registerAudioDeviceCallback(sinkWatcher, Handler(Looper.getMainLooper()))
+        context.registerReceiver(wakeWatcher, IntentFilter(Intent.ACTION_SCREEN_ON))
+        start()
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import org.w3c.dom.HTMLVideoElement
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 
 @Composable
 actual fun rememberPlayer(config: PlayerConfig): Player {
@@ -115,13 +116,5 @@ private fun HTMLVideoElement.place(
 @Composable
 actual fun rememberPlayerAsync(config: PlayerConfig): Player? {
     val scope = rememberCoroutineScope()
-    var player by remember { mutableStateOf<Player?>(null) }
-
-    LaunchedEffect(config) { player = WebPlayer(scope.coroutineContext, config) }
-
-    DisposableEffect(Unit) {
-        onDispose { player?.release() }
-    }
-
-    return player
+    return rememberBuiltPlayer(config, Dispatchers.Main) { WebPlayer(scope.coroutineContext, it) }
 }

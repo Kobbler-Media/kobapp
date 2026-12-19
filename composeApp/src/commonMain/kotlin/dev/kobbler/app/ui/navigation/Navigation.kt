@@ -89,6 +89,7 @@ import dev.kobbler.app.ui.player.failureShowsInPlayer
 import dev.kobbler.app.ui.player.back
 import dev.kobbler.app.ui.player.watchPlayback
 import dev.kobbler.app.ui.player.levelLoudness
+import dev.kobbler.app.ui.player.playerEngineChoice
 
 // -- Navigation destinations --
 
@@ -301,11 +302,13 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
 
     // Global player — one instance for the entire app
     val player = if (dev.kobbler.app.platform.supportsVideoPlayback) {
-        dev.kobbler.kobplayer.rememberPlayerAsync(dev.kobbler.kobplayer.PlayerConfig(engine = dev.kobbler.app.ui.player.activePlayerEngine))
+        dev.kobbler.kobplayer.rememberPlayerAsync(dev.kobbler.kobplayer.PlayerConfig(engine = playerEngineChoice.active))
     } else {
         null
     }
     val gps = remember { GlobalPlayerState() }
+    val playing = gps.showsPlayerSurface
+    LaunchedEffect(playing, playerEngineChoice.chosen) { playerEngineChoice.settle(playing) }
     val audio = dev.kobbler.app.ui.player.rememberSharedAudioPlayer()
     dev.kobbler.app.ui.player.ExclusiveAudio(player, audio)
     val scope = rememberCoroutineScope()

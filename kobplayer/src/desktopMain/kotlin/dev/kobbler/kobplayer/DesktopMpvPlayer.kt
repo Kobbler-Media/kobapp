@@ -1,5 +1,8 @@
 package dev.kobbler.kobplayer
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.asCoroutineDispatcher
 import java.lang.foreign.MemorySegment
 import java.util.concurrent.Executors
@@ -12,31 +15,35 @@ private fun desktopOptions(config: PlayerConfig) = buildList {
 }
 
 /** mpv through libmpv's C API (java.lang.foreign), rendering into textures the UI draws. */
-internal class DesktopMpvPlayer private constructor(
+internal class DesktopMpvPlayer(
     parentContext: CoroutineContext,
     config: PlayerConfig,
-    private val client: DesktopMpvClient,
 ) : MpvPlayerBase(
     parentContext,
     config,
-    client,
     desktopOptions(config),
-    Executors.newSingleThreadExecutor { Thread(it, "kobplayer-mpv").apply { isDaemon = true } }.asCoroutineDispatcher(),
+    { Executors.newSingleThreadExecutor { Thread(it, "kobplayer-mpv").apply { isDaemon = true } }.asCoroutineDispatcher() },
     { name, body -> thread(name = name, isDaemon = true) { body() } },
 ), DesktopVideoPlayer {
 
-    constructor(parentContext: CoroutineContext, config: PlayerConfig) :
-        this(parentContext, config, DesktopMpvClient(LibMpv.newHandle()))
+    // State, as the UI draws whichever sink is current: each mpv has a render context of its own.
+    override var video: MpvVideoSink? by mutableStateOf(null)
+        private set
 
-    override val video: MpvVideoSink? = if (config.audioOnly) null else MpvVideoSink(client.handle) {
-        client.getLong("dwidth")?.let { w -> client.getLong("dheight")?.let { h -> w.toInt() to h.toInt() } }
+    override fun newClient() = DesktopMpvClient(LibMpv.newHandle())
+
+    // The render context comes after mpv_initialize, and before any file opens.
+    override fun onClientReady(client: MpvClient) {
+        if (config.audioOnly) return
+        client as DesktopMpvClient
+        val sink = MpvVideoSink(client.handle) {
+            client.getLong("dwidth")?.let { w -> client.getLong("dheight")?.let { h -> w.toInt() to h.toInt() } }
+        }
+        client.beforeClose = sink::shutdown
+        video = sink
     }
 
-    init {
-        video?.let { sink -> client.beforeClose = sink::shutdown }
-    }
-
-    override val native: NativePlayer get() = NativePlayer.Mpv(client.handle)
+    override val native: NativePlayer get() = NativePlayer.Mpv((client as DesktopMpvClient).handle)
 
     @Volatile
     private var decoding: VideoDecoding = if (config.hardwareAcceleration) VideoDecoding.Auto else VideoDecoding.Software
@@ -56,5 +63,9 @@ internal class DesktopMpvPlayer private constructor(
     override fun stop() {
         super<MpvPlayerBase>.stop()
         video?.clear()
+    }
+
+    init {
+        start()
     }
 }

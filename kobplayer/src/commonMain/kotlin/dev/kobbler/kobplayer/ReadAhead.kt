@@ -9,5 +9,9 @@ data class ReadAhead(val bufferKb: Int = 64 * 1024, val refillPercent: Int = 50)
     internal val vlcOptions: List<String>
         get() = listOf("--prefetch-buffer-size=$bufferKb", "--prefetch-refill-level=$refillPercent")
 
+    // mpv caches behind the playhead too, 50 MiB of it left alone: enough here for a short skip back.
+    internal val mpvOptions: List<Pair<String, String>>
+        get() = listOf("demuxer-max-bytes" to "${bufferKb}KiB", "demuxer-max-back-bytes" to "${bufferKb / 8}KiB")
+
     internal fun forLowRam() = copy(bufferKb = minOf(bufferKb, 16 * 1024))
 }

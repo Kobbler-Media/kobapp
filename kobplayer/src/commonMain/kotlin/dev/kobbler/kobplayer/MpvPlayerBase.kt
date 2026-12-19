@@ -2,17 +2,22 @@ package dev.kobbler.kobplayer
 
 import kotlinx.coroutines.CloseableCoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
@@ -22,8 +27,17 @@ import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.time.TimeSource
 
 private const val DuckedAmplitude = 0.3f
+
+// A call waits for mpv's core to come round, which closing a title's decoder can hold up for a
+// second or so on a TV box; one that has not answered after this is stuck.
+internal const val WedgedMpvCallMs = 4_000L
+
+private const val PlayTakesMs = 4_000L
+private const val GlitchPollMs = 1_000L
+private const val FrameRateProbeSettleMs = 2_000L
 
 // A replaced title's last clock, end and length events trail in after the load that replaced
 // it, up to the new one's START_FILE; they would land on the new title's resume position.
@@ -74,22 +88,36 @@ private val commonOptions = listOf(
 internal abstract class MpvPlayerBase(
     parentContext: CoroutineContext,
     protected val config: PlayerConfig,
-    private val client: MpvClient,
-    nativeOptions: List<Pair<String, String>>,
-    // libmpv is thread-safe, but a call waits on mpv's core thread: kept off the UI, in order.
-    // It is also where the player is freed, so nothing reaches a freed one.
-    private val calls: CloseableCoroutineDispatcher,
-    startThread: (name: String, body: () -> Unit) -> Unit,
+    private val nativeOptions: List<Pair<String, String>>,
+    private val newCallThread: () -> CloseableCoroutineDispatcher,
+    private val startThread: (name: String, body: () -> Unit) -> Unit,
+    private val wedgedAfterMs: Long = WedgedMpvCallMs,
 ) : Player {
 
     protected val scope = CoroutineScope(parentContext + SupervisorJob(parentContext[Job]))
-    private val callScope = CoroutineScope(calls + SupervisorJob())
-    @Volatile private var closed = false
+
+    // libmpv is thread-safe, but a call waits on mpv's core thread: kept off the UI, in order, and
+    // moved to a fresh mpv when one never returns. Not [scope]: release() cancels that, and the
+    // lane still has the release itself to run.
+    private val lane: CommandLane<MpvClient> by lazy {
+        CommandLane(
+            scope = CoroutineScope(Dispatchers.Default + SupervisorJob()),
+            wedgedAfterMs = wedgedAfterMs,
+            newEngine = ::newEngine,
+            onReplaced = { stuck, fresh ->
+                pendingStarts.store(0)
+                adoptFreshClient(stuck, fresh)
+            },
+            resumeTitle = { resumeTitle() },
+        )
+    }
+    protected val client: MpvClient get() = lane.current
+
     @Volatile protected var released = false
         private set
-    @Volatile private var closing = false
 
     private val replies = AtomicLong(0)
+    @Volatile private var loadReply = 0L
     private val pendingStarts = AtomicInt(0)
 
     // --- State ---
@@ -159,16 +187,55 @@ internal abstract class MpvPlayerBase(
     private var ducked = false
     @Volatile private var audioOutputMode = AudioOutputMode.AUTO
 
+    // The rest is the call thread's. mpv refuses a seek until the file is open, so one asked for
+    // sooner is held.
+    @Volatile private var openedSource: MediaSource.Url? = null
+    private var fileOpen = false
+    private var heldSeekMs: Long? = null
+    private var frameRateProbe: Job? = null
+
+    override val stalls: Flow<PlayerStall> get() = lane.stalls
+
+    private val origin = TimeSource.Monotonic.markNow()
+    private val trail = PlaybackTrail { origin.elapsedNow().inWholeMilliseconds }
+    private val _glitches = MutableSharedFlow<PlaybackGlitch>(extraBufferCapacity = 8)
+    override val glitches: Flow<PlaybackGlitch> = _glitches.asSharedFlow()
+    @Volatile private var transportRequests = 0
+
     init {
-        (commonOptions + ("demuxer-max-bytes" to "${config.readAhead.bufferKb}KiB") + nativeOptions)
-            .forEach { (name, value) -> client.setOption(name, value) }
+        scope.launch { watchFrozenClock(_state, _currentMs, _isBuffering, _error, held = { isPreloading.value || seeking }) }
+        scope.launch { _state.collect { trail.note("state ${it.name.lowercase()} at ${_currentMs.value / 1000}s") } }
+        if (!config.audioOnly) scope.launch { watchForGlitches() }
+    }
+
+    /** Last thing in a platform's own init: the first mpv is built from its fields. */
+    protected fun start() {
+        lane
+    }
+
+    private fun newEngine(): CommandLane.Engine<MpvClient> {
+        val client = newClient()
+        (commonOptions + config.readAhead.mpvOptions + nativeOptions).forEach { (name, value) -> client.setOption(name, value) }
         check(client.initialize() >= 0) { "mpv failed to initialize" }
         client.requestLog(nativeLogLevel() ?: if (config.verboseLogging) "v" else "warn")
         observed.forEach { (name, format) -> client.observe(name, format, 0) }
-        startThread("kobplayer-mpv-events") { pumpEvents() }
+        onClientReady(client)
+        val calls = newCallThread()
+        val events = EventPump(client, calls)
+        startThread("kobplayer-mpv-events", events::run)
+        return CommandLane.Engine(client, calls, stuckIn = { "an mpv call" }) { events.finish() }
     }
 
     // --- Platform ---
+
+    /** A new mpv, not yet initialized; called again to replace one that got stuck. */
+    protected abstract fun newClient(): MpvClient
+
+    /** [client] is initialized, with no file opened and no event read yet. */
+    protected open fun onClientReady(client: MpvClient) {}
+
+    /** [fresh] has taken over from [stuck], ahead of the command that was waiting on it. */
+    protected open suspend fun adoptFreshClient(stuck: MpvClient, fresh: MpvClient) {}
 
     /** mpv's hwdec for [source] on this platform. */
     protected abstract fun hwdecFor(source: MediaSource.Url): String
@@ -206,52 +273,68 @@ internal abstract class MpvPlayerBase(
     // --- Calls ---
 
     protected fun call(block: MpvClient.() -> Unit) {
-        if (!released) onClient(block)
+        if (!released) lane.post { guarded(block) }
     }
 
-    private fun onClient(block: MpvClient.() -> Unit) {
-        callScope.launch {
-            if (!closed) runCatching { client.block() }.onFailure { onLog(MpvLogLevel.WARN, "kobplayer", "mpv call failed: $it") }
-        }
+    private fun MpvClient.guarded(block: MpvClient.() -> Unit) {
+        runCatching { block() }.onFailure { onLog(MpvLogLevel.WARN, "kobplayer", "mpv call failed: $it") }
     }
 
     /** Runs [block] on the call thread and waits for it; null once the player is gone. */
-    protected suspend fun <T> await(block: MpvClient.() -> T): T? =
-        withContext(calls) { if (closed) null else runCatching { client.block() }.getOrNull() }
+    protected suspend fun <T> await(block: MpvClient.() -> T): T? = lane.call { runCatching { block() }.getOrNull() }
 
     // --- Events ---
 
-    private fun pumpEvents() {
-        while (!closing) {
-            val event = client.waitEvent(-1.0) ?: continue
-            if (event.id == MpvEventId.SHUTDOWN) break
-            runCatching { onEvent(event) }.onFailure { onLog(MpvLogLevel.WARN, "kobplayer", "mpv event $event: $it") }
+    private inner class EventPump(private val of: MpvClient, private val calls: CloseableCoroutineDispatcher) {
+        @Volatile private var finishing = false
+
+        /** The last call the client is given: the event thread frees it, once it has stopped waiting on it. */
+        fun finish() {
+            finishing = true
+            of.wakeup()
         }
-        onClient {
-            closed = true
-            close()
+
+        fun run() {
+            while (!finishing) {
+                val event = of.waitEvent(-1.0) ?: continue
+                // One given up on goes on about a title nobody is watching any more.
+                if (of !== client) continue
+                runCatching { onEvent(event) }.onFailure { onLog(MpvLogLevel.WARN, "kobplayer", "mpv event $event: $it") }
+            }
+            calls.close()
+            of.close()
         }
-        callScope.launch { calls.close() }
     }
 
     private fun onEvent(event: MpvEventData) {
         when (event.id) {
             MpvEventId.START_FILE -> if (pendingStarts.decrementAndFetch() < 0) pendingStarts.store(0)
             MpvEventId.PROPERTY_CHANGE ->
-                if (pendingStarts.load() == 0 || event.name !in trailingProperties) onProperty(event.name, event.value)
+                if (aboutTheLoadedTitle() || event.name !in trailingProperties) onProperty(event.name, event.value)
             MpvEventId.FILE_LOADED -> {
+                if (aboutTheLoadedTitle()) call { onFileOpen() }
                 refreshTracks()
                 refreshChapters()
             }
-            MpvEventId.PLAYBACK_RESTART -> onRestart()
+            MpvEventId.PLAYBACK_RESTART -> if (aboutTheLoadedTitle()) onRestart()
             MpvEventId.END_FILE -> if (event.reason == MpvEndReason.ERROR) fail("mpv: ${event.value}")
             MpvEventId.COMMAND_REPLY -> if (event.error < 0) {
-                pendingStarts.store(0)
-                fail("mpv command failed (${event.error})")
+                if (event.replyId == loadReply) {
+                    pendingStarts.store(0)
+                    fail("mpv command failed (${event.error})")
+                } else {
+                    trail.note("mpv refused a command (${event.error})")
+                }
             }
-            MpvEventId.LOG_MESSAGE -> onLog(event.reason, event.name, (event.value as? String)?.trimEnd().orEmpty())
+            MpvEventId.LOG_MESSAGE -> {
+                val text = (event.value as? String)?.trimEnd().orEmpty()
+                if (event.reason <= MpvLogLevel.WARN) trail.note("[${event.name}] $text")
+                onLog(event.reason, event.name, text)
+            }
         }
     }
+
+    private fun aboutTheLoadedTitle() = pendingStarts.load() == 0 && openedSource === loadedSource
 
     private fun onProperty(name: String?, value: Any?) {
         when (name) {
@@ -385,26 +468,106 @@ internal abstract class MpvPlayerBase(
         _currentChapter.value = null
         updateModeSwitchAllowed()
         beforeOpen(url)
-        val hwdec = hwdecFor(url)
-        val options = mpvOptionList(mpvFileOptions(url, config, hwdec))
         _subtitleText.value = null
+        // Whatever still holds mpv up is escaped here, with the new title going to the fresh one.
+        if (!released) lane.post(holdsUpTitle = true) { getFlag("pause") }
         val paused = isPreloading.value
-        pendingStarts.incrementAndFetch()
-        call {
-            awaitOutput()
-            prepareVideoOutput(hwdec)
-            applyAudioOutput()
-            // Not a per-file option: mpv applies those once the file starts, over any play() sent since.
-            setFlag("pause", paused)
-            commandAsync(replies.incrementAndFetch(), "loadfile", mpvTarget(url), "replace", "-1", options)
-        }
+        call { openTitle(url, paused) }
+        if (!config.audioOnly) measureFrameRate(url)
         if (!isPreloading.value) claimAudio()
+    }
+
+    private fun MpvClient.openTitle(url: MediaSource.Url, paused: Boolean, atMs: Long? = null) {
+        openedSource = url
+        fileOpen = false
+        heldSeekMs = null
+        val hwdec = hwdecFor(url)
+        val options = mpvFileOptions(url, config, hwdec).filterNot { atMs != null && it.first == "start" } +
+            listOfNotNull(atMs?.let { "start" to (it / 1000.0).toString() })
+        pendingStarts.incrementAndFetch()
+        awaitOutput()
+        prepareVideoOutput(hwdec)
+        applyAudioOutput()
+        // Not a per-file option: mpv applies those once the file starts, over any play() sent since.
+        setFlag("pause", paused)
+        loadReply = replies.incrementAndFetch()
+        commandAsync(loadReply, "loadfile", mpvTarget(url), "replace", "-1", mpvOptionList(options))
+    }
+
+    // On a fresh mpv that took over from one stuck mid-title, ahead of the command that was
+    // waiting on it. A title still waiting to be opened opens itself.
+    private fun MpvClient.resumeTitle() {
+        setDouble("volume", volumePercent())
+        setDouble("speed", _playbackSpeed.value.toDouble())
+        val source = loadedSource?.takeIf { it === openedSource } ?: return
+        started = false
+        openTitle(source, paused = _state.value == PlayerState.PAUSED || isPreloading.value, atMs = _currentMs.value.takeUnless { source.live })
+    }
+
+    private fun MpvClient.onFileOpen() {
+        fileOpen = true
+        heldSeekMs?.let { seekFile(it) }
+        heldSeekMs = null
+    }
+
+    private fun MpvClient.seekFile(ms: Long) {
+        commandAsync(replies.incrementAndFetch(), "seek", (ms / 1000.0).toString(), "absolute")
+    }
+
+    // Matroska without a default duration declares no rate; mpv's own measure of it stands in.
+    private fun measureFrameRate(source: MediaSource.Url) {
+        frameRateProbe?.cancel()
+        frameRateProbe = scope.launch {
+            repeat(FrameRateProbeAttempts) {
+                _state.first { it == PlayerState.PLAYING }
+                delay(FrameRateProbeSettleMs)
+                if (loadedSource !== source || _contentFrameRate.value > 0f) return@launch
+                val fps = await { getDouble("estimated-vf-fps") } ?: return@repeat
+                val rate = measuredFrameRate((fps * 1000).roundToLong(), 1_000_000)
+                if (rate > 0f) _contentFrameRate.value = rate
+            }
+        }
+    }
+
+    private suspend fun watchForGlitches() {
+        val watch = GlitchWatch()
+        while (true) {
+            delay(GlitchPollMs)
+            val steady = _state.value == PlayerState.PLAYING && !_isBuffering.value && _playbackSpeed.value == 1f && !isPreloading.value && !seeking
+            val at = _currentMs.value
+            val sample = if (!steady) PictureSample(0, 0, 0, 0, steady = false, showsPicture = false) else await {
+                PictureSample(
+                    wallMs = origin.elapsedNow().inWholeMilliseconds,
+                    clockMs = at,
+                    // mpv's clock is the pictures' own: one that stands still is watchFrozenClock's.
+                    displayed = at,
+                    lost = (getLong("frame-drop-count") ?: 0L) + (getLong("decoder-frame-drop-count") ?: 0L),
+                    steady = true,
+                    showsPicture = _videoSize.value != 0 to 0,
+                )
+            } ?: continue
+            watch.sample(sample)?.let(::report)
+        }
+    }
+
+    private fun report(glitch: PlaybackGlitch) {
+        val traced = glitch.copy(trail = trail.lines())
+        onLog(MpvLogLevel.WARN, "kobplayer", "Playback glitch: ${glitch.summary()}\n" + traced.trail.joinToString("\n"))
+        _glitches.tryEmit(traced)
     }
 
     override fun play() {
         if (loadedSource == null) return
+        trail.note("play")
         claimAudio()
         resume()
+        val asked = ++transportRequests
+        scope.launch {
+            delay(PlayTakesMs)
+            if (playIgnored(asked, transportRequests, _state.value, isPreloading.value)) {
+                report(PlaybackGlitch(PlaybackGlitch.Kind.PlayIgnored, _currentMs.value, "still paused ${PlayTakesMs}ms on", emptyList()))
+            }
+        }
     }
 
     protected fun resume() {
@@ -416,6 +579,8 @@ internal abstract class MpvPlayerBase(
     }
 
     override fun pause() {
+        trail.note("pause")
+        transportRequests++
         call { setFlag("pause", true) }
     }
 
@@ -444,8 +609,9 @@ internal abstract class MpvPlayerBase(
     override fun seekTo(ms: Long) {
         val clamped = clampSeekTarget(ms, _durationMs.value)
         if (clamped == _currentMs.value && _positionReported.value) return
+        trail.note("seek ${_currentMs.value / 1000}s -> ${clamped / 1000}s")
         _currentMs.value = clamped
-        call { commandAsync(replies.incrementAndFetch(), "seek", (clamped / 1000.0).toString(), "absolute") }
+        call { if (fileOpen) seekFile(clamped) else heldSeekMs = clamped }
     }
 
     override fun skip(deltaMs: Long) = seekTo(clampSeekTarget(_currentMs.value + deltaMs, _durationMs.value))
@@ -476,10 +642,12 @@ internal abstract class MpvPlayerBase(
 
     // mpv's softvol is cubic, as libVLC's is.
     private fun applyVolume() {
-        val percent = if (isPreloading.value || _isMuted.value) 0 else
-            vlcVolume(_volume.value, normalization * (if (ducked) DuckedAmplitude else 1f), maxVolume, VolumeCurve.Cubic)
-        call { setDouble("volume", percent.toDouble()) }
+        val percent = volumePercent()
+        call { setDouble("volume", percent) }
     }
+
+    private fun volumePercent(): Double = if (isPreloading.value || _isMuted.value) 0.0 else
+        vlcVolume(_volume.value, normalization * (if (ducked) DuckedAmplitude else 1f), maxVolume, VolumeCurve.Cubic).toDouble()
 
     override fun setPlaybackSpeed(speed: Float) {
         _playbackSpeed.value = speed
@@ -546,7 +714,6 @@ internal abstract class MpvPlayerBase(
         scope.cancel()
         onRelease()
         releaseAudio()
-        closing = true
-        onClient { wakeup() }
+        lane.close()
     }
 }

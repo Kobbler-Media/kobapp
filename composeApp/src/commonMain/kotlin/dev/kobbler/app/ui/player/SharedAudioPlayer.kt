@@ -31,13 +31,14 @@ class SharedAudioPlayer(private val engine: PlayerEngine, private val build: (Pl
 }
 
 val LocalSharedAudioPlayer = staticCompositionLocalOf {
-    SharedAudioPlayer(activePlayerEngine) { error("No SharedAudioPlayer is provided here") }
+    SharedAudioPlayer(playerEngineChoice.active) { error("No SharedAudioPlayer is provided here") }
 }
 
 @Composable
 fun rememberSharedAudioPlayer(): SharedAudioPlayer {
     val factory = rememberPlayerFactory()
-    val shared = remember { SharedAudioPlayer(activePlayerEngine, factory) }
+    val engine = playerEngineChoice.active
+    val shared = remember(engine) { SharedAudioPlayer(engine, factory) }
     DisposableEffect(shared) { onDispose { shared.release() } }
     return shared
 }

@@ -205,17 +205,50 @@ class DesktopPlaybackTest {
         server.createContext("/") { exchange ->
             Thread.sleep(150)
             val bytes = file.readBytes()
-            val range = exchange.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.substringBefore('-')?.toIntOrNull()
-            val from = range ?: 0
+            val range = exchange.requestHeaders.getFirst("Range")?.removePrefix("bytes=")?.split('-')
+            val from = range?.first()?.toInt() ?: 0
+            val end = range?.getOrNull(1)?.toIntOrNull()?.plus(1) ?: bytes.size
             exchange.responseHeaders.add("Accept-Ranges", "bytes")
-            exchange.responseHeaders.add("Content-Type", "video/x-matroska")
-            if (range != null) exchange.responseHeaders.add("Content-Range", "bytes $from-${bytes.size - 1}/${bytes.size}")
-            exchange.sendResponseHeaders(if (range != null) 206 else 200, (bytes.size - from).toLong())
-            exchange.responseBody.use { it.write(bytes, from, bytes.size - from) }
+            exchange.responseHeaders.add("Content-Type", if (file.extension == "ts") "video/mp2t" else "video/x-matroska")
+            if (range != null) exchange.responseHeaders.add("Content-Range", "bytes $from-${end - 1}/${bytes.size}")
+            exchange.sendResponseHeaders(if (range != null) 206 else 200, (end - from).toLong())
+            exchange.responseBody.use { it.write(bytes, from, end - from) }
         }
         server.start()
         servers += server
         return "http://127.0.0.1:${server.address.port}/$resource"
+    }
+
+    /** An HLS playlist of [resource], a transport stream: one segment, or two byte ranges of it. */
+    private fun servedHls(resource: String, byteRanges: Boolean): String {
+        val segment = served(resource)
+        val length = File(javaClass.getResource("/$resource")!!.toURI()).length()
+        val half = length / 188 / 2 * 188
+        val segments = if (byteRanges) {
+            "#EXTINF:10,\n#EXT-X-BYTERANGE:$half@0\n$segment\n#EXTINF:10,\n#EXT-X-BYTERANGE:${length - half}@$half\n$segment"
+        } else {
+            "#EXTINF:20,\n$segment"
+        }
+        val playlist = "#EXTM3U\n#EXT-X-VERSION:4\n#EXT-X-TARGETDURATION:20\n#EXT-X-PLAYLIST-TYPE:VOD\n$segments\n#EXT-X-ENDLIST\n"
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.responseHeaders.add("Content-Type", "application/vnd.apple.mpegurl")
+            exchange.sendResponseHeaders(200, playlist.length.toLong())
+            exchange.responseBody.use { it.write(playlist.toByteArray()) }
+        }
+        server.start()
+        servers += server
+        return "http://127.0.0.1:${server.address.port}/index.m3u8"
+    }
+
+    // What the server sends whatever it has to transcode.
+    @Test
+    fun `plays an HLS playlist`() = listOf(false, true).forEach { byteRanges ->
+        withPlayer { player ->
+            player.load(MediaSource.Url(servedHls("noise_176x100_20s.ts", byteRanges)))
+            player.currentMs.await("under way, byte ranges $byteRanges") { it > 1_000 }
+            assertEquals(PlayerState.PLAYING, player.state.value)
+        }
     }
 
     @Test

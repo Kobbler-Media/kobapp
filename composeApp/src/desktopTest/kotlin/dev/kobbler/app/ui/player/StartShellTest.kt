@@ -134,7 +134,12 @@ class StartShellTest {
             },
         )
         val still = titleBounds(starting())
-        for ((name, state) in cases) assertEquals(still, titleBounds(state), "the title moved for $name")
+        // Centring rounds to a pixel either way, depending on the machine's fonts.
+        for ((name, state) in cases) {
+            val bounds = titleBounds(state)
+            assertEquals(still.left.value, bounds.left.value, 1f, "the title moved sideways for $name")
+            assertEquals(still.top.value, bounds.top.value, 1f, "the title moved up or down for $name")
+        }
     }
 
     private fun playingWithoutPicture() = FakePlayer().apply {

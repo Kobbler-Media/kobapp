@@ -82,7 +82,9 @@ internal class CommandLane<T>(
         }
     }
 
-    fun post(block: T.() -> Unit): Boolean = send(generation.load(), block, dropped = {})
+    /** With [holdsUpTitle], a [block] that gets stuck is escaped even while nothing waits behind it. */
+    fun post(holdsUpTitle: Boolean = false, block: T.() -> Unit): Boolean =
+        send(generation.load(), block, dropped = {}, holdsUpTitle = holdsUpTitle)
 
     fun supersede(block: T.() -> Unit): Boolean = send(generation.incrementAndFetch(), block, dropped = {})
 

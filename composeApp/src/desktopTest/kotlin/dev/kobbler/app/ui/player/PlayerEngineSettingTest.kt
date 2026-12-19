@@ -31,4 +31,17 @@ class PlayerEngineSettingTest {
     fun anUnknownChoiceFallsBackToTheDefault() = withStored("gstreamer") {
         assertEquals(PlayerEngine.Vlc, playerEngineSetting())
     }
+
+    @Test
+    fun aChoiceWaitsForTheTitleToEnd() = withStored("vlc") {
+        val engine = PlayerEngineChoice()
+        engine.choose(PlayerEngine.Mpv)
+        engine.settle(playing = true)
+        assertEquals(PlayerEngine.Vlc, engine.active, "the engine changed under a playing title")
+        assertEquals(PlayerEngine.Mpv, engine.chosen)
+        assertEquals(PlayerEngine.Mpv, playerEngineSetting(), "the choice was not stored")
+
+        engine.settle(playing = false)
+        assertEquals(PlayerEngine.Mpv, engine.active)
+    }
 }

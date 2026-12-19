@@ -78,10 +78,12 @@ calls libhvf, which only iOS 18.4+ has, and ld ignores a weak library named from
 The mpv engine on iOS (`IosMpvPlayer`) links kobmpv's `libmpv.xcframework` (`libmpv-ios`) the same
 way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGLLayer`).
 `-Pkobmpv.ios=<kobmpv>/work/ios/libmpv.xcframework` builds against a local kobmpv build.
+`IosPlaybackTest` plays sound through both engines in a simulator; CI runs it (`:kobplayer:iosSimulatorArm64Test`).
 
 ## Desktop mpv
 
-- Settings → Player picks VLC 4 (default) or mpv, from the next launch. Desktop mpv
+- Settings → Player picks VLC 4 (default) or mpv, as soon as nothing is playing
+  (`PlayerEngineChoice`): the app's players are rebuilt on it. Desktop mpv
   (`DesktopMpvPlayer`, `LibMpv`, `DesktopMpvClient`) loads kobmpv's `libmpv-linux-x64`
   through `java.lang.foreign` (`-Pkobmpv.linux=<kobmpv>/work/linux/pkg` for a local build) and
   renders through mpv's render API into the same `GlFrames` textures as VLC (`MpvVideoSink`).
@@ -89,6 +91,12 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
 - The state machine is common (`MpvPlayerBase`) across Android, desktop and iOS. Pause for a
   preload is set before `loadfile`, never as a per-file option: mpv applies those when the file
   starts, over any `play()` sent in between.
+- A native call that never returns would freeze the app: `CommandLane` (shared with VLC) reports it and
+  moves playback to a fresh mpv client, and so does a clock that stops while mpv says it is playing.
+  Seeks sent before the file is loaded are held until it is: mpv drops them, or ends the title.
+- Low-RAM Android devices get a smaller demuxer cache (`mpvOptions`), back buffer included.
+- A frame's display time goes to SurfaceFlinger ahead of it (kobmpv's `vo_mediacodec_embed`). Judge it by
+  `dumpsys SurfaceFlinger --latency`, polled on the device: it holds 128 frames, and a loop over adb misses some.
 - Android: `adb shell setprop log.tag.kobplayer DEBUG` makes the next player log mpv verbosely
   (`VERBOSE`: mpv's debug level).
 - Blu-ray images play raw, as on VLC: mpv loads `bd://mpls/<playlist>/<image URL>#playlist=<playlist>`
