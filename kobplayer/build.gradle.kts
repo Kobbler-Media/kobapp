@@ -150,6 +150,13 @@ tasks.register<JavaExec>("playbackProbe") {
 }
 
 if (hostIsMac) {
+    // A hung native test is killed with its report unwritten: the log says which one it was.
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest>().configureEach {
+        testLogging {
+            events("started", "passed", "failed", "standardOut", "standardError")
+            exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+        }
+    }
     val published = mapOf("libvlc" to (libs.libvlc.ios to "kobvlc.ios"), "libmpv" to (libs.libmpv.ios to "kobmpv.ios"))
     val unpackIosLibraries = iosLibraries.map { lib ->
         val (module, localProperty) = published.getValue(lib)

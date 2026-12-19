@@ -8,49 +8,73 @@ import kotlinx.cinterop.convert
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import platform.Foundation.NSDate
+import platform.Foundation.NSDefaultRunLoopMode
+import platform.Foundation.NSRunLoop
 import platform.Foundation.NSTemporaryDirectory
+import platform.Foundation.dateWithTimeIntervalSinceNow
+import platform.Foundation.runMode
 import platform.posix.fclose
 import platform.posix.fopen
 import platform.posix.fwrite
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.fail
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
-/** Sound only: a test binary has no window to draw in, and holds the main thread UIKit needs. */
+/** Sound only: a test binary has no window to draw in. */
 class IosPlaybackTest {
 
     @Test
-    fun mpvPlaysPausesAndSeeks() = playsPausesAndSeeks { IosMpvPlayer(it, PlayerConfig(audioOnly = true, engine = PlayerEngine.Mpv)) }
+    fun mpvPlaysPausesAndSeeks() = playsPausesAndSeeks { IosMpvPlayer(it, PlayerConfig(audioOnly = true, verboseLogging = true, engine = PlayerEngine.Mpv)) }
 
     @Test
     fun vlcPlaysPausesAndSeeks() = playsPausesAndSeeks { IosPlayer(it, PlayerConfig(audioOnly = true)) }
 
-    private fun playsPausesAndSeeks(build: (kotlin.coroutines.CoroutineContext) -> Player) {
+    private fun playsPausesAndSeeks(build: (CoroutineContext) -> Player) = offMain { step ->
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+        step("building")
         val player = build(scope.coroutineContext)
         try {
-            runBlocking {
-                withTimeout(30_000) {
-                    player.load(MediaSource.Url("file://${silentWav(seconds = 20)}"))
-                    player.currentMs.first { it > 500 }
-                    assertTrue(player.durationMs.value in 19_900..20_100, "duration ${player.durationMs.value}")
-                    player.pause()
-                    player.state.first { it == PlayerState.PAUSED }
-                    player.seekTo(10_000)
-                    player.play()
-                    player.currentMs.first { it > 10_500 }
-                    assertEquals(PlayerState.PLAYING, player.state.value)
-                }
-            }
+            step("loading")
+            player.load(MediaSource.Url("file://${silentWav(seconds = 20)}"))
+            player.currentMs.first { it > 500 }
+            assertTrue(player.durationMs.value in 19_900..20_100, "duration ${player.durationMs.value}")
+            step("pausing")
+            player.pause()
+            player.state.first { it == PlayerState.PAUSED }
+            step("seeking")
+            player.seekTo(10_000)
+            player.play()
+            player.currentMs.first { it > 10_500 }
+            assertEquals(PlayerState.PLAYING, player.state.value)
+            step("releasing")
         } finally {
             player.release()
             scope.cancel()
         }
+    }
+
+    /** Runs [block] with the main run loop turning as in an app, and fails at the step it hangs in. */
+    private fun offMain(block: suspend ((String) -> Unit) -> Unit) {
+        val step = MutableStateFlow("starting")
+        val result = CoroutineScope(Dispatchers.Default).async { runCatching { block { step.value = it } } }
+        val started = TimeSource.Monotonic.markNow()
+        while (!result.isCompleted) {
+            if (started.elapsedNow() > 40.seconds) fail("stuck ${step.value}")
+            NSRunLoop.mainRunLoop.runMode(NSDefaultRunLoopMode, beforeDate = NSDate.dateWithTimeIntervalSinceNow(0.05))
+        }
+        @OptIn(ExperimentalCoroutinesApi::class)
+        result.getCompleted().getOrThrow()
     }
 
     private fun silentWav(seconds: Int): String {
