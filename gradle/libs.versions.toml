@@ -27,7 +27,7 @@ hlsjs = "1.7.4"
 # reworked libvlc API (MR !246) on Android, the C API itself on desktop (java.lang.foreign) and iOS.
 libvlc-android = "4.0.0-f3db8b22-kob7"
 libvlc-linux = "4.0.0-f3db8b22-kob7"
-libvlc-ios = "4.0.0-f3db8b22-kob5"
+libvlc-ios = "4.0.0-f3db8b22-kob7"
 # Upstream mpv and FFmpeg, unpatched, built and bound by github.com/Kobbler-Media/kobmpv.
 libmpv-android = "0.42.0-kob3"
 libmpv-linux = "0.42.0-kob2"

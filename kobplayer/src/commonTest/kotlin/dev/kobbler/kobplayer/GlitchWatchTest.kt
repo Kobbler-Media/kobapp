@@ -44,7 +44,7 @@ class GlitchWatchTest {
     }
 
     @Test
-    fun `no picture is expected while paused, buffering or with nothing to show`() {
+    fun `no picture is expected while paused buffering or with nothing to show`() {
         val run = Run()
         run.seconds(10) { second(clockStep = 0, pictures = 0) }
         run.seconds(10) { second(pictures = 0, steady = false) }
@@ -70,7 +70,7 @@ class GlitchWatchTest {
     }
 
     @Test
-    fun `a seek is a jump, not a race`() {
+    fun `a seek is a jump not a race`() {
         val run = Run()
         run.seconds(5) { second() }
         run.second(clockStep = -10_000)
@@ -80,7 +80,7 @@ class GlitchWatchTest {
     }
 
     @Test
-    fun `pictures dropped for lateness are reported, a stray one is not`() {
+    fun `pictures dropped for lateness are reported a stray one is not`() {
         val run = Run()
         run.seconds(10) { second(dropped = 1) }
         assertEquals(emptyList(), run.found)
@@ -98,7 +98,7 @@ class GlitchWatchTest {
     }
 
     @Test
-    fun `the trail keeps the latest notes, oldest first, timed from now`() {
+    fun `the trail keeps the latest notes oldest first timed from now`() {
         var now = 0L
         val trail = PlaybackTrail(capacity = 3) { now }
         listOf("play", "pause", "seek 10s", "play").forEach { now += 1_500; trail.note(it) }
