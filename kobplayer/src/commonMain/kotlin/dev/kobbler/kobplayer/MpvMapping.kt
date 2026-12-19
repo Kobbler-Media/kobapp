@@ -30,15 +30,11 @@ internal fun mpvFileOptions(
     }
 }
 
-// The suffix is kobmpv's (common/kobmpv_bd.h): libbluray reads that playlist alone.
-// Image subtitles mpv can only draw into the picture; text ones the app draws over it.
-private val imageSubtitleCodecs = setOf("hdmv_pgs_subtitle", "dvb_subtitle", "dvd_subtitle", "xsub", "dvb_teletext")
-
 // As VLC: MediaCodec's pictures go straight to the screen, where the device can switch the
-// display's rate and HDR mode for them; mpv's GPU output stands in when it has to draw on them.
-internal fun mpvAndroidVo(hwdec: String, subtitleCodec: String?): String =
-    if (hwdec == "mediacodec" && subtitleCodec !in imageSubtitleCodecs) "mediacodec_embed" else "gpu-next"
+// display's rate and HDR mode for them; mpv's GPU output shows what the CPU decodes.
+internal fun mpvAndroidVo(hwdec: String): String = if (hwdec == "mediacodec") "mediacodec_embed" else "gpu-next"
 
+// The suffix is kobmpv's (common/kobmpv_bd.h): libbluray reads that playlist alone.
 internal fun mpvTarget(source: MediaSource.Url): String =
     source.discPlaylist?.let { "bd://mpls/$it/${source.url}#playlist=$it" } ?: source.url
 

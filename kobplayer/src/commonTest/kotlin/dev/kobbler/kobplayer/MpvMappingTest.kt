@@ -37,17 +37,10 @@ class MpvMappingTest {
     }
 
     @Test
-    fun androidPicturesGoStraightToTheScreenUnlessMpvMustDrawOnThem() {
-        data class Case(val hwdec: String, val subtitleCodec: String?, val expected: String)
-        listOf(
-            Case("mediacodec", null, "mediacodec_embed"),
-            Case("mediacodec", "subrip", "mediacodec_embed"),
-            Case("mediacodec", "ass", "mediacodec_embed"),
-            Case("mediacodec", "hdmv_pgs_subtitle", "gpu-next"),
-            Case("mediacodec", "dvb_subtitle", "gpu-next"),
-            Case("mediacodec", "dvd_subtitle", "gpu-next"),
-            Case("no", null, "gpu-next"),
-        ).forEach { assertEquals(it.expected, mpvAndroidVo(it.hwdec, it.subtitleCodec), it.toString()) }
+    fun androidPicturesGoStraightToTheScreenFromMediaCodec() {
+        listOf("mediacodec" to "mediacodec_embed", "no" to "gpu-next").forEach { (hwdec, expected) ->
+            assertEquals(expected, mpvAndroidVo(hwdec), hwdec)
+        }
     }
 
     @Test

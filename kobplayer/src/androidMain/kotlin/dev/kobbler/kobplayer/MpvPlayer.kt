@@ -14,6 +14,7 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import dev.kobbler.mpv.Mpv
@@ -43,7 +44,6 @@ private fun PlayerConfig.forDevice(context: Context) =
     if (context.getSystemService(ActivityManager::class.java).isLowRamDevice) copy(readAhead = readAhead.forLowRam()) else this
 
 private fun androidOptions(context: Context): List<Pair<String, String>> {
-    val fonts = mpvFonts(context)
     return listOf(
         // Until a surface arrives; an Android vo opened without one takes the video track down with it.
         "vo" to "null",
@@ -51,9 +51,7 @@ private fun androidOptions(context: Context): List<Pair<String, String>> {
         "opengl-es" to "yes",
         "hwdec-codecs" to "all",
         "ao" to "audiotrack",
-        "sub-font-provider" to "none",
-        "sub-fonts-dir" to fonts.dir.path,
-        "sub-font" to fonts.family,
+        "sub-font" to "Roboto",
         "tls-verify" to "yes",
         "tls-ca-file" to mpvCaFile(context).path,
     ) + listOfNotNull(
@@ -63,6 +61,8 @@ private fun androidOptions(context: Context): List<Pair<String, String>> {
         ("profile" to "fast").takeIf { context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) },
     )
 }
+
+private class SubtitleSurface(val surface: Surface, val width: Int, val height: Int)
 
 /** mpv through kobmpv's libmpv, drawing into the app's own surfaces. */
 internal class MpvPlayer(
@@ -90,9 +90,30 @@ internal class MpvPlayer(
     override val decodedPicture: StateFlow<DecodedPicture?> = MutableStateFlow(null)
     private val surfaces = SurfaceSlot<SurfaceHolder>()
     override val surfaceEpoch: StateFlow<Int> = surfaces.epoch
-    // mpv has no surface of its own for subtitles: text ones reach the app as subtitleText, and
-    // image ones move the picture onto mpv's GPU output, which draws them (mpvAndroidVo).
     override var subtitlesView: SurfaceView? = null
+        set(value) {
+            field?.holder?.removeCallback(subtitleSurface)
+            field = value
+            value?.holder?.addCallback(subtitleSurface)
+        }
+
+    // Not through the call lane: a surface must be let go of before surfaceDestroyed returns, and
+    // mpv takes this from any thread without waiting on its own.
+    private val subtitleSurface = object : SurfaceHolder.Callback {
+        override fun surfaceCreated(holder: SurfaceHolder) = Unit
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            subtitles = SubtitleSurface(holder.surface, width, height)
+            runCatching { client.mpv.show(subtitles) }
+        }
+        override fun surfaceDestroyed(holder: SurfaceHolder) {
+            subtitles = null
+            runCatching { client.mpv.show(null) }
+        }
+    }
+    @Volatile private var subtitles: SubtitleSurface? = null
+
+    private fun Mpv.show(subtitles: SubtitleSurface?) =
+        setSubtitleSurface(subtitles?.surface, subtitles?.width ?: 0, subtitles?.height ?: 0)
     private val _videoOutputReady = MutableStateFlow(config.audioOnly)
     override val videoOutputReady: StateFlow<Boolean> = _videoOutputReady.asStateFlow()
     private val _pictureReturns = MutableStateFlow(0)
@@ -149,6 +170,8 @@ internal class MpvPlayer(
     }
 
     override fun onRelease() {
+        subtitlesView = null
+        runCatching { client.mpv.show(null) }
         audioManager.unregisterAudioDeviceCallback(sinkWatcher)
         context.unregisterReceiver(wakeWatcher)
     }
@@ -156,25 +179,16 @@ internal class MpvPlayer(
     // --- Surface ---
 
     @Volatile private var hwdec = if (config.hardwareAcceleration) "mediacodec" else "no"
-    @Volatile private var subtitleCodec: String? = null
     @Volatile private var vo = "null"
 
     override fun MpvClient.prepareVideoOutput(hwdec: String) {
         this@MpvPlayer.hwdec = hwdec
-        subtitleCodec = null
         applyVideoOutput()
     }
 
-    override fun onSubtitleCodec(codec: String?) {
-        subtitleCodec = codec
-        call { applyVideoOutput() }
-    }
-
-    override fun appDrawsSubtitleText() = vo == "mediacodec_embed"
-
     private fun MpvClient.applyVideoOutput() {
         if (surfaces.current == null) return
-        val wanted = mpvAndroidVo(hwdec, subtitleCodec)
+        val wanted = mpvAndroidVo(hwdec)
         if (wanted == vo) return
         setString("vo", wanted)
         vo = wanted
@@ -185,6 +199,7 @@ internal class MpvPlayer(
     private fun MpvClient.attach(holder: SurfaceHolder) {
         attached = holder
         mpv.setSurface(holder.surface)
+        mpv.show(subtitles)
         setString("force-window", "yes")
         applyVideoOutput()
     }

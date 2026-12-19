@@ -59,8 +59,6 @@ private val observed = listOf(
     "video-params/dw" to MpvFormat.INT64,
     "video-params/dh" to MpvFormat.INT64,
     "container-fps" to MpvFormat.DOUBLE,
-    "sub-text" to MpvFormat.STRING,
-    "current-tracks/sub/codec" to MpvFormat.STRING,
 )
 
 private val commonOptions = listOf(
@@ -76,6 +74,9 @@ private val commonOptions = listOf(
     // The UI shapes the picture's frame, crop and aspect mode included; mpv fills it.
     "keepaspect" to "no",
     "volume-max" to "200",
+    // Plain-text subtitles at VLC's size, letters 1/16 of the picture: this is out of 720, and
+    // libass counts a face's whole line.
+    "sub-font-size" to "58",
     "cache" to "yes",
 )
 
@@ -155,8 +156,6 @@ internal abstract class MpvPlayerBase(
     private val _subtitleTracks = MutableStateFlow<List<TrackInfo>>(emptyList())
     override val subtitleTracks: StateFlow<List<TrackInfo>> = _subtitleTracks.asStateFlow()
     private val _selectedSubtitleTrack = MutableStateFlow<TrackInfo?>(null)
-    private val _subtitleText = MutableStateFlow<String?>(null)
-    override val subtitleText: StateFlow<String?> = _subtitleText.asStateFlow()
     override val selectedSubtitleTrack: StateFlow<TrackInfo?> = _selectedSubtitleTrack.asStateFlow()
     private val _chapters = MutableStateFlow<List<Chapter>>(emptyList())
     override val chapters: StateFlow<List<Chapter>> = _chapters.asStateFlow()
@@ -258,11 +257,6 @@ internal abstract class MpvPlayerBase(
     /** On mpv's thread, before each load: the output for pictures decoded with [hwdec]. */
     protected open fun MpvClient.prepareVideoOutput(hwdec: String) {}
 
-    protected open fun onSubtitleCodec(codec: String?) {}
-
-    /** Whether [subtitleText] carries a text track's subtitles, mpv drawing none itself. */
-    protected open fun appDrawsSubtitleText(): Boolean = false
-
     /** A picture of the current title is on screen, after a load or a seek. */
     protected open fun onPicture() {}
 
@@ -362,8 +356,6 @@ internal abstract class MpvPlayerBase(
             "chapter" -> _currentChapter.value = (value as? Long)?.let { _chapters.value.getOrNull(it.toInt()) }
             "video-params/dw", "video-params/dh" -> updateVideoSize()
             "container-fps" -> (value as? Double)?.let { _contentFrameRate.value = contentFrameRate((it * 1000).roundToInt(), 1000) }
-            "sub-text" -> _subtitleText.value = (value as? String)?.takeIf { it.isNotBlank() && appDrawsSubtitleText() }
-            "current-tracks/sub/codec" -> onSubtitleCodec(value as? String)
         }
     }
 
@@ -468,7 +460,6 @@ internal abstract class MpvPlayerBase(
         _currentChapter.value = null
         updateModeSwitchAllowed()
         beforeOpen(url)
-        _subtitleText.value = null
         // Whatever still holds mpv up is escaped here, with the new title going to the fresh one.
         if (!released) lane.post(holdsUpTitle = true) { getFlag("pause") }
         val paused = isPreloading.value

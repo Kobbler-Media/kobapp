@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -152,28 +151,11 @@ fun SubtitleOverlay(
     val cursor = remember(cues) { intArrayOf(0) }
     val active by playerMs.collectAsPlayheadState(cues, timeline) { findCueAt(cues, timeline.toAbsoluteMs(it), cursor) }
 
-    SubtitleFrame(active?.text, formFactor, modifier, compact)
-}
-
-/** Subtitles the player hands over as text, for the app to draw over its pictures. */
-@Composable
-fun PlayerSubtitleOverlay(
-    text: StateFlow<String?>,
-    formFactor: FormFactor,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false,
-) {
-    val current by text.collectAsState()
-    SubtitleFrame(current, formFactor, modifier, compact)
-}
-
-// Holds the last line through its fade-out, so it doesn't blank before it is gone.
-@Composable
-private fun SubtitleFrame(text: String?, formFactor: FormFactor, modifier: Modifier, compact: Boolean) {
     var displayed by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(text) {
-        text?.let { displayed = it }
+    LaunchedEffect(active?.text) {
+        active?.let { displayed = it.text }
     }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -184,11 +166,13 @@ private fun SubtitleFrame(text: String?, formFactor: FormFactor, modifier: Modif
         contentAlignment = Alignment.BottomCenter,
     ) {
         AnimatedVisibility(
-            visible = text != null,
+            visible = active != null,
             enter = fadeIn(animationSpec = tween(140)),
             exit = fadeOut(animationSpec = tween(180)),
         ) {
-            displayed?.let { SubtitleBox(text = it, formFactor = formFactor, compact = compact) }
+            displayed?.let { text ->
+                SubtitleBox(text = text, formFactor = formFactor, compact = compact)
+            }
         }
     }
 }

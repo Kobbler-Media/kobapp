@@ -105,11 +105,10 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
   `Mpv.installDiscIo` on Android, `libkobmpv-bd.so` from `LibMpv` on desktop. iOS reports no
   disc formats.
 - Android output matches VLC's: MediaCodec pictures go straight to the screen (`vo=mediacodec_embed`),
-  so the device switches display rate and HDR for them and the GPU does no work. mpv has no
-  subtitle surface like libVLC's, so a text track's lines reach the app as `Player.subtitleText`
-  (`PlayerSubtitleOverlay`), and only an image track (PGS, DVB) or software decoding moves the
-  picture onto `gpu-next` (`mpvAndroidVo`), `profile=fast` on TVs, whose GPUs can't run the
-  default path at 1080p60.
+  so the device switches display rate and HDR for them and the GPU does no work. Subtitles the
+  player draws go onto `VideoFrameLayout`'s subtitle surface above, as libVLC's do
+  (`Mpv.setSubtitleSurface`, kobmpv's side of it). Only software decoding moves the picture onto
+  `gpu-next` (`mpvAndroidVo`), `profile=fast` on TVs, whose GPUs can't run the default path at 1080p60.
 - A channel (`live`) starts only once its cache holds `cache-pause-wait`, as VLC plays its
   network-caching behind the input; at the live edge every tuner hiccup starved the audio.
   mpv's growing live `duration` is published in 1 s steps (`publishedLength`), and the media

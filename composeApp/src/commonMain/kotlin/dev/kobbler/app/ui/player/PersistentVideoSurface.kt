@@ -375,7 +375,6 @@ fun PersistentVideoSurface(
                     formFactor = formFactor,
                     compact = isMini,
                 )
-                PlayerSubtitleOverlay(text = player.subtitleText, formFactor = formFactor, compact = isMini)
             }
 
             if (isMini) {
