@@ -1047,6 +1047,12 @@ private fun navigateContinueItem(
     destination?.let(nav::navigate)
 }
 
+/** The loading screen covers the page, its error included, until the page starts the title. */
+@Composable
+private fun LowerShellOnFailure(gps: GlobalPlayerState, page: Async<*>, raised: Boolean) {
+    LaunchedEffect(page) { if (raised && page is Async.Error) gps.cancelPreparing() }
+}
+
 private fun navigateToSearchResult(nav: NavigationState, result: dev.kobbler.app.data.SearchResult) {
     when (result.type) {
         "movie" -> nav.navigateFromSearch(Destination.MovieDetail(result.id))
@@ -1319,6 +1325,7 @@ private fun DetailContent(
             val (state, retry) = rememberCached("movie-${dest.movieId}", dest.movieId) {
                 api.getMovie(dest.movieId)
             }
+            LowerShellOnFailure(gps, state, raised = dest.autoPlay)
             RefreshOnEvents(
                 api = api,
                 key = dest.movieId,
@@ -1344,6 +1351,7 @@ private fun DetailContent(
                 if (dest.isEpisodeId) api.getShow(api.getShowIdForEpisode(dest.showId))
                 else api.getShow(dest.showId)
             }
+            LowerShellOnFailure(gps, state, raised = dest.autoPlay)
             RefreshOnEvents(
                 api = api,
                 key = cacheKey,

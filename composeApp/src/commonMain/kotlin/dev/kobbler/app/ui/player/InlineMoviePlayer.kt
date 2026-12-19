@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -52,6 +53,8 @@ fun InlineMoviePlayer(
     // player again over a title nobody asked to watch twice. Spent once, by whichever
     // path acts on it.
     var autoPlayPending by remember(movie.id) { mutableStateOf(autoPlay) }
+    // A cold start can have the page up before the player is built.
+    val builtPlayer by rememberUpdatedState(player)
 
     // The prewarm dies with the playback it fed — gps.stop() closes its session. Mint the
     // next one as soon as the player lets go, so coming back to this page and pressing
@@ -110,10 +113,11 @@ fun InlineMoviePlayer(
                     // that follows raises the player before it opens anything.
                     // mediaId, not isActive: a player shell raised for this navigation is
                     // waiting on exactly this load.
-                    if (player != null && gps.mediaId == null && autoPlayPending) {
+                    val awaited = if (autoPlayPending) snapshotFlow { builtPlayer }.filterNotNull().first() else null
+                    if (awaited != null && gps.mediaId == null && autoPlayPending) {
                         gps.isFullscreen = true
                         gps.load(
-                            player = player, api = api,
+                            player = awaited, api = api,
                             type = "movie", id = movie.id,
                             streamUrl = session.url, newSessionId = session.sessionId,
                             newTitle = movie.title,
@@ -206,7 +210,8 @@ fun InlineMoviePlayer(
     // was closed, which is what made back out of a paused player bounce straight back in.
     // The intent is acted on once per screen; the waiting happens inside the effect.
     LaunchedEffect(movie.id) {
-        if (!autoPlay || player == null) return@LaunchedEffect
+        if (!autoPlay || !supportsVideoPlayback) return@LaunchedEffect
+        val awaited = snapshotFlow { builtPlayer }.filterNotNull().first()
         val alreadyLoaded = snapshotFlow {
             val debrid = debridFallback || (movie.filePath == null && api.canStream)
             when {
@@ -218,11 +223,11 @@ fun InlineMoviePlayer(
 
         autoPlayPending = false
         if (alreadyLoaded) {
-            gps.playUnmuted(player)
+            gps.playUnmuted(awaited)
             gps.isFullscreen = true
         } else {
             tryPlayWithFallback(
-                api = api, player = player, gps = gps, movie = movie,
+                api = api, player = awaited, gps = gps, movie = movie,
                 search = { movieStreams() }, picked = null,
                 resumeSec = movieProgress(api, movie),
                 onCaching = startCaching,

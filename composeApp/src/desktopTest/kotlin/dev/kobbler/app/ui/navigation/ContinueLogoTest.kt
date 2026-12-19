@@ -19,6 +19,7 @@ import dev.kobbler.app.ui.player.StubServer
 import dev.kobbler.kobfocus.FocusScopeStore
 import dev.kobbler.kobfocus.LocalFocusScopeStore
 import io.ktor.client.HttpClient
+import java.util.concurrent.CountDownLatch
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -26,12 +27,15 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalTestApi::class)
 class ContinueLogoTest {
 
+    private val pageHeld = CountDownLatch(1)
+
     private val routes = mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
         "/api/v1/admin/discover" to { _ ->
             """{"watch_next":[{"media_type":"movie","media_id":"m1","title":"Queued 1","link":"/movies/m1","progress_percent":40,""" +
                 """"logo_url":"/api/v1/admin/movies/m1/logo"}],"recently_added":[],"sections":[]}"""
         },
         "/api/v1/admin/dashboard" to { _ -> "{}" },
+        "/api/v1/admin/movies/m1" to { _ -> pageHeld.await(); "{}" },
     )
 
     @Test
@@ -60,6 +64,7 @@ class ContinueLogoTest {
                 assertEquals(true, gps.isPreparing)
                 assertEquals("${stub.url}/api/v1/admin/movies/m1/logo", gps.logoUrl)
             }
+            pageHeld.countDown()
         }
     }
 }

@@ -10,7 +10,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
@@ -28,6 +30,7 @@ import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -135,11 +138,14 @@ fun InlineTvPlayer(
         }
     }
 
+    // A cold start can have the page up before the player is built.
+    val builtPlayer by rememberUpdatedState(player)
     LaunchedEffect(show.id) {
-        if (player == null || !supportsVideoPlayback) {
+        if (!supportsVideoPlayback) {
             gps.cancelPreparing()
             return@LaunchedEffect
         }
+        val player = snapshotFlow { builtPlayer }.filterNotNull().first()
         // mediaId, not isActive: a player shell raised for this navigation is waiting on
         // exactly the load below, and must not be mistaken for one already playing.
         if (gps.mediaId != null) return@LaunchedEffect
