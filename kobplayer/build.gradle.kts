@@ -64,6 +64,7 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.material.icons.extended)
             implementation(libs.coil.compose)
+            implementation(libs.lifecycle.runtime.compose)
             implementation(project(":kobfocus"))
             api(libs.kotlinx.coroutines.core)
         }

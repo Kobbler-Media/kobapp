@@ -60,6 +60,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import coil3.compose.AsyncImage
 import coil3.compose.AsyncImagePainter
 import dev.kobbler.kobplayer.AspectRatio
@@ -381,6 +383,12 @@ fun VideoPlayerOverlay(
     // A headset, the notification or the lock screen pauses through the media session,
     // and the picture stopped with nothing on it to resume from.
     LaunchedEffect(paused) {
+        if (paused) onInteraction()
+    }
+
+    // The picture may not survive the app being away: with the controls tapped off as well,
+    // coming back to a paused title was a black screen.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (paused) onInteraction()
     }
 
