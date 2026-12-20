@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
@@ -24,7 +25,7 @@ import kotlin.test.assertTrue
 
 /** An mpv that does what it is told: commands are written down, events are the test's to send. */
 private class FakeMpvClient : MpvClient {
-    val sent: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    val sent = CopyOnWriteArrayList<String>()
     val options = mutableMapOf<String, String>()
     val properties: MutableMap<String, Any> = Collections.synchronizedMap(mutableMapOf())
     val stuck = CountDownLatch(1)
@@ -93,7 +94,7 @@ private class FakeMpvPlayer(scope: CoroutineScope, config: PlayerConfig, val cli
 class MpvPlayerBaseTest {
 
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    private val clients = Collections.synchronizedList(mutableListOf<FakeMpvClient>())
+    private val clients = CopyOnWriteArrayList<FakeMpvClient>()
     private val mpv get() = clients.last()
     private val film = MediaSource.Url("http://h/film.mkv")
 

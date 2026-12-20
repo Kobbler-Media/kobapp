@@ -21,6 +21,7 @@ internal interface PlayerListener {
     fun position(timeUs: Long, position: Double)
     fun length(lengthUs: Long)
     fun tracksChanged()
+    fun outputsChanged()
 }
 
 internal const val StoppingReasonEos = 1
@@ -62,6 +63,8 @@ internal object PlayerCallbacks {
     private fun trackSelectionChanged(opaque: MemorySegment, type: Int, unselected: MemorySegment, selected: MemorySegment) =
         on(opaque) { tracksChanged() }
 
+    private fun voutChanged(opaque: MemorySegment, count: Int) = on(opaque) { outputsChanged() }
+
     // struct libvlc_media_player_cbs: a uint32_t version, then one function pointer per
     // callback in the header's order (on_media_changed is 0); the ones left NULL are not called.
     val struct: MemorySegment = Arena.global().allocate(8L + Slots * ADDRESS.byteSize(), ADDRESS.byteAlignment()).apply {
@@ -78,6 +81,7 @@ internal object PlayerCallbacks {
         slot(7, "lengthChanged", JAVA_LONG)
         slot(8, "trackListChanged", JAVA_INT, JAVA_INT, ADDRESS)
         slot(9, "trackSelectionChanged", JAVA_INT, ADDRESS, ADDRESS)
+        slot(23, "voutChanged", JAVA_INT)
     }
 
     private const val Slots = 28

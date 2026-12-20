@@ -106,6 +106,11 @@ internal class DesktopPlayer(
         override fun tracksChanged() {
             if (current) onTracksChanged()
         }
+
+        // An output still opening when the shape was set took the old one, and no later call reached it.
+        override fun outputsChanged() {
+            if (current) vlc { coverReportedShape() }
+        }
     }
 
     override fun newEngine(): CommandLane.Engine<DesktopVlcBinding> {
@@ -158,11 +163,15 @@ internal class DesktopPlayer(
         gain.set(0)
     }
 
+    private fun DesktopVlcBinding.coverReportedShape() {
+        video?.pictureAspect?.let { (width, height) -> coverOutput(width, height) }
+    }
+
     override fun DesktopVlcBinding.startTitle(source: MediaSource.Url) {
         val device = decoderDevice(decoding, video?.let { VideoGl.renderNode() })
         this@DesktopPlayer.device = device
         start(vlcMrl(source.url), vlcMediaOptions(source, config), device)
-        video?.pictureAspect?.let { (width, height) -> coverOutput(width, height) }
+        coverReportedShape()
         // New media may reset audio state; a muted preload must not leak.
         if (_isMuted.value) setMute(true)
     }

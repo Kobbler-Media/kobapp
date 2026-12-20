@@ -404,7 +404,10 @@ internal class AndroidPlayer(
         }
 
         override fun onVoutChanged(count: Int) {
-            if (current) onTracksChanged()
+            if (!current) return
+            onTracksChanged()
+            // An output still opening when the shape was set took the old one, and no later call reached it.
+            vlc { coverWindow(pictureAspect) }
         }
     }
 

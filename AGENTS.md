@@ -131,9 +131,10 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
   (`VlcVideoSink`, `GlFrames`). The context lives on the EGL display Nucleus renders on
   (`VideoGl`, offered by `OfferVideoDisplay()` at the window root), so each texture is an EGLImage Skia samples in
   place: a VA-API picture goes decoder → VLC's dmabuf interop → screen without touching the
-  CPU. VLC renders at the size `VideoSurface` reports and fills it exactly (aspect forced to
-  it). GPU decoding goes through VLC's VA-API decoder device, chosen per load with kobvlc's
-  `libvlc_video_set_decoder_device`; the "Video decoding" setting (`Player.setVideoDecoding`)
+  CPU. VLC renders at the size `VideoSurface` reports, the on-screen part of the picture's
+  frame, and covers it (aspect forced to the frame's), so subtitles stay on screen when the
+  picture overhangs. GPU decoding goes through VLC's VA-API decoder device, chosen per load with
+  kobvlc's `libvlc_video_set_decoder_device`; the "Video decoding" setting (`Player.setVideoDecoding`)
   picks the GPU (`decoderDevice`). VA-API decodes only on the GPU the UI renders on: a picture
   from another GPU fails VLC's GL import, and libavcodec's fall back to the CPU then aborts the
   process. NVIDIA always goes through NVDEC, which falls back cleanly. libavcodec is held to
