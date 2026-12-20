@@ -80,19 +80,23 @@ class VideoFrameTest {
         assertEquals(1280 to 528, displaySize(1280, 528, sarNum = 0, sarDen = 0))
     }
 
+    // Players centre the picture in what they render into, and cover it keeping the picture's shape.
     @Test
-    fun oversizesSurfaceSoDecoderPaddingFallsOutsideTheFrame() {
+    fun theWindowAPlayerRendersIntoStaysOnScreenWhereTheFrameOverhangs() {
         listOf(
-            null to (1920 to 1080),
-            DecodedPicture(1920, 1080, 1920, 1080) to (1920 to 1080),
-            // Software decode of 1080p: 8 padding rows below the picture.
-            DecodedPicture(1920, 1088, 1920, 1080) to (1920 to 1088),
-            DecodedPicture(1280, 736, 1280, 720) to (1920 to 1104),
-            DecodedPicture(0, 0, 0, 0) to (1920 to 1080),
-            // A closing vout reports its picture gone; a surface shrunk to it never regrows.
-            DecodedPicture(0, 0, 2160, 1080) to (1920 to 1080),
-        ).forEach { (picture, expected) ->
-            assertEquals(expected, decodedSurfaceSize(1920, 1080, picture), picture.toString())
-        }
+            FrameRect(240, 0, 1920, 1080) to FrameRect(240, 0, 1920, 1080),
+            FrameRect(0, -135, 2400, 1350) to FrameRect(0, 0, 2400, 1080),
+            FrameRect(-349, 0, 3098, 1080) to FrameRect(0, 0, 2400, 1080),
+            // Bars of 100 and 140 rows: still centred on the frame, so 40 rows hang over.
+            FrameRect(0, -100, 2400, 1320) to FrameRect(0, 0, 2400, 1120),
+            // Overhanging both ways, only as wide as the frame can it be covered in shape.
+            FrameRect(-320, -180, 3040, 1440) to FrameRect(-320, 0, 3040, 1080),
+        ).forEach { (frame, expected) -> assertEquals(expected, frame.windowIn(2400, 1080), frame.toString()) }
+    }
+
+    @Test
+    fun aWindowShowsItsPartOfTheFrame() {
+        assertEquals(WholePicture, FrameRect(240, 0, 1920, 1080).part(FrameRect(240, 0, 1920, 1080)))
+        assertEquals(PictureCrop(0.0, 0.1, 1.0, 0.8), FrameRect(0, -135, 2400, 1350).part(FrameRect(0, 0, 2400, 1080)))
     }
 }

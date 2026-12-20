@@ -202,12 +202,12 @@ tasks.named<Test>("desktopTest") {
     systemProperty("kobbler.dlna.discovery", "off")
     // ApiContractTest reads the kobbler router from a sibling checkout: kob-public/kobbler beside
     // kobapp, which a worktree under kobapp/.claude/worktrees reaches a few levels further up.
-    generateSequence(rootDir) { it.parentFile }.map { it.resolve("kobbler/api/src") }
-        .firstOrNull { it.resolve("lib.rs").isFile }
-        ?.let { apiSrc ->
-            systemProperty("kobbler.api.src", apiSrc.absolutePath)
-            inputs.files(fileTree(apiSrc) { include("**/*.rs") })
-                .withPropertyName("kobblerApiSrc")
+    generateSequence(rootDir) { it.parentFile }.map { it.resolve("kobbler") }
+        .firstOrNull { it.resolve("api/src/lib.rs").isFile }
+        ?.let { kobbler ->
+            systemProperty("kobbler.src", kobbler.absolutePath)
+            inputs.files(fileTree(kobbler) { include("api/src/**/*.rs", "crates/*/src/**/*.rs") })
+                .withPropertyName("kobblerSrc")
                 .withPathSensitivity(PathSensitivity.RELATIVE)
         }
 }

@@ -17,7 +17,11 @@ import kotlin.concurrent.thread
  * and subtitled, into textures of an EGL context on the UI's display, which the UI samples in
  * place, as with VLC. A VA-API picture goes decoder → dmabuf → screen without a copy.
  */
-internal class MpvVideoSink(private val mpv: MemorySegment, private val pictureSize: () -> Pair<Int, Int>?) : DesktopVideo {
+internal class MpvVideoSink(
+    private val mpv: MemorySegment,
+    private val onPart: (PictureCrop) -> Unit,
+    private val pictureSize: () -> Pair<Int, Int>?,
+) : DesktopVideo {
     private val imports = FrameImports()
     override val frameVersion get() = imports.frameVersion
     val framesDrawn get() = imports.framesDrawn
@@ -34,7 +38,8 @@ internal class MpvVideoSink(private val mpv: MemorySegment, private val pictureS
     private val id = MpvRenderCallbacks.register(this)
     private val renderer = thread(name = "kobplayer-mpv-render", isDaemon = true) { render() }
 
-    override fun reportSize(width: Int, height: Int) {
+    override fun reportSize(width: Int, height: Int, part: PictureCrop) {
+        onPart(part)
         val size = width.coerceIn(1, MaxVideoTextureSize) to height.coerceIn(1, MaxVideoTextureSize)
         if (size == wantedSize) return
         wantedSize = size

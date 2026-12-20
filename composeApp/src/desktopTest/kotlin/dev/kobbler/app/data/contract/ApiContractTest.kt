@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 class ApiContractTest {
 
-    private val apiSrc = System.getProperty("kobbler.api.src")?.let(::File)?.takeIf { it.resolve("lib.rs").isFile }
+    private val kobbler = System.getProperty("kobbler.src")?.let(::File)
 
     private val appSources = File("src").listFiles { dir -> dir.name.endsWith("Main") }.orEmpty()
         .flatMap { root -> root.walkTopDown().filter { it.extension == "kt" }.toList() }
@@ -19,11 +19,12 @@ class ApiContractTest {
     @Test
     fun `every request kobapp makes is a route kobbler registers`() {
         assumeTrue(
-            "kobbler checkout not found beside kobapp (kobbler.api.src, set in composeApp/build.gradle.kts): skipping",
-            apiSrc != null,
+            "kobbler checkout not found beside kobapp (kobbler.src, set in composeApp/build.gradle.kts): skipping",
+            kobbler != null,
         )
-        val routes = backendRoutes(apiSrc!!.walkTopDown().filter { it.extension == "rs" }.map { it.readText() }.toList())
-        assertTrue(routes.size > 400, "only ${routes.size} routes parsed from $apiSrc")
+        val sources = listOf(kobbler!!.resolve("api/src")) + kobbler.resolve("crates").listFiles().orEmpty().map { it.resolve("src") }
+        val routes = backendRoutes(sources.flatMap { it.walkTopDown() }.filter { it.extension == "rs" }.map { it.readText() })
+        assertTrue(routes.size > 400, "only ${routes.size} routes parsed from $kobbler")
         assertTrue(requests.size > 150, "only ${requests.size} requests found in ${File("src").absolutePath}")
 
         val unmatched = requests.filter { req ->

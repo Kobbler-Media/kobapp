@@ -30,4 +30,14 @@ class MovieWantActionTest {
     fun anAlreadyWantedMovieIsNotOfferedAgain() {
         assertFalse(movie(wantStatus = "wanted").canBeWanted(canWant = true))
     }
+
+    @Test
+    fun onlyAStatusStillBeingChasedIsAWant() {
+        for (status in listOf("wanted", "searching", "downloading", "watching", "ingesting", "search_failed")) {
+            assertTrue(isWantedStatus(status), status)
+        }
+        for (status in listOf(null, "", "none", "pending", "skipped", "imported")) {
+            assertFalse(isWantedStatus(status), "$status")
+        }
+    }
 }

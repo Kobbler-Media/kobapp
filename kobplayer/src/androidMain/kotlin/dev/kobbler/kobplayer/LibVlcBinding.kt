@@ -23,6 +23,12 @@ internal class LibVlcBinding(val player: MediaPlayer) : VlcBinding {
         media = null
     }
 
+    /** A picture of this shape covers the window, cut off where it overhangs; null fits VLC's own inside. */
+    fun coverWindow(pictureAspect: Pair<Int, Int>?) {
+        player.aspectRatio = pictureAspect?.let { (width, height) -> "$width:$height" }
+        player.displayFit = if (pictureAspect == null) MediaPlayer.FitMode.Smaller else MediaPlayer.FitMode.Larger
+    }
+
     override val inputState: VlcInputState
         get() = when (player.playerState) {
             MediaPlayer.State.Opening -> VlcInputState.Opening

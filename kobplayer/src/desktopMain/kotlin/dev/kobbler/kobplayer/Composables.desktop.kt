@@ -70,8 +70,9 @@ actual fun VideoSurface(
 
     val (vw, vh) = videoSize
     val frame = videoFrameRect(ratio, vw, vh, container.width, container.height, crop)
-    if (video != null && frame.width > 0 && frame.height > 0) {
-        SideEffect { video.reportSize(frame.width, frame.height) }
+    val window = frame.windowIn(container.width, container.height)
+    if (video != null && window.width > 0 && window.height > 0) {
+        SideEffect { video.reportSize(window.width, window.height, frame.part(window)) }
     }
 
     Box(modifier.onSizeChanged { container = it }) {
@@ -80,7 +81,7 @@ actual fun VideoSurface(
             video.frameVersion.intValue
             clipRect {
                 drawIntoCanvas {
-                    val rect = Rect.makeXYWH(frame.left.toFloat(), frame.top.toFloat(), frame.width.toFloat(), frame.height.toFloat())
+                    val rect = Rect.makeXYWH(window.left.toFloat(), window.top.toFloat(), window.width.toFloat(), window.height.toFloat())
                     video.draw(it.skiaCanvas, rect, host)
                 }
             }

@@ -21,9 +21,14 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
 
 // Fills the container and places the frame inside it, clipped to what the container shows: a
-// trimmed or cropped frame overhangs it. The surface is grown by the decoder's padding so the
-// padding lands past the frame's right and bottom edges, as vlc-android's VideoHelper lays it out.
-internal class VideoFrameLayout(context: Context, val surface: SurfaceView) : FrameLayout(context) {
+// trimmed or cropped frame overhangs it. The player renders into the window of it that is on
+// screen, so its subtitles stay there; only a surface that holds the whole picture, whatever the
+// player does, is laid out as the frame.
+internal class VideoFrameLayout(
+    context: Context,
+    val surface: SurfaceView,
+    private val onWindow: (width: Int, height: Int, part: PictureCrop?) -> Unit,
+) : FrameLayout(context) {
 
     val subtitles = SurfaceView(context).apply {
         setZOrderMediaOverlay(true)
@@ -31,7 +36,7 @@ internal class VideoFrameLayout(context: Context, val surface: SurfaceView) : Fr
         if (Build.VERSION.SDK_INT >= 34) setSurfaceLifecycle(SurfaceView.SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT)
     }
 
-    var picture: DecodedPicture? = null
+    var holdsWholePicture: Boolean = false
         set(value) {
             if (field == value) return
             field = value
@@ -59,7 +64,8 @@ internal class VideoFrameLayout(context: Context, val surface: SurfaceView) : Fr
             requestLayout()
         }
 
-    private var frame = FrameRect(0, 0, 0, 0)
+    private var surfaceRect = FrameRect(0, 0, 0, 0)
+    private var window = FrameRect(0, 0, 0, 0)
 
     // Left to guess, SurfaceFlinger reads 24fps through VLC's uneven queueing as 60Hz content
     // in busy scenes and the panel drops to 60, where frames alternate two and three vsyncs.
@@ -193,24 +199,33 @@ internal class VideoFrameLayout(context: Context, val surface: SurfaceView) : Fr
         val width = MeasureSpec.getSize(widthMeasureSpec)
         val height = MeasureSpec.getSize(heightMeasureSpec)
         setMeasuredDimension(width, height)
-        frame = videoFrameRect(aspectRatio, videoSize.first, videoSize.second, width, height, crop)
-        val (surfaceWidth, surfaceHeight) = decodedSurfaceSize(frame.width, frame.height, picture)
-        val exactWidth = MeasureSpec.makeMeasureSpec(surfaceWidth, MeasureSpec.EXACTLY)
-        val exactHeight = MeasureSpec.makeMeasureSpec(surfaceHeight, MeasureSpec.EXACTLY)
-        surface.measure(exactWidth, exactHeight)
-        heldFrame.measure(exactWidth, exactHeight)
-        subtitles.measure(exactWidth, exactHeight)
-        // A SurfaceView ignores its parent's bounds; its own clip holds from API 33.
-        val shown = frame.visibleIn(width, height)
-        val clip = Rect(shown.left, shown.top, shown.left + shown.width, shown.top + shown.height)
-        surface.clipBounds = clip
-        subtitles.clipBounds = clip
+        val frame = videoFrameRect(aspectRatio, videoSize.first, videoSize.second, width, height, crop)
+        window = frame.windowIn(width, height)
+        surfaceRect = if (holdsWholePicture) frame else window
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            val rect = rectOf(child)
+            child.measure(
+                MeasureSpec.makeMeasureSpec(rect.width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(rect.height, MeasureSpec.EXACTLY),
+            )
+            // A SurfaceView ignores its parent's bounds; its own clip holds from API 33.
+            if (child is SurfaceView) {
+                val shown = rect.visibleIn(width, height)
+                child.clipBounds = Rect(shown.left, shown.top, shown.left + shown.width, shown.top + shown.height)
+            }
+        }
+        val sized = videoSize.first > 0 && videoSize.second > 0
+        onWindow(window.width, window.height, if (sized) frame.part(window) else null)
     }
+
+    private fun rectOf(child: View) = if (child === subtitles) window else surfaceRect
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            child.layout(frame.left, frame.top, frame.left + child.measuredWidth, frame.top + child.measuredHeight)
+            val rect = rectOf(child)
+            child.layout(rect.left, rect.top, rect.left + rect.width, rect.top + rect.height)
         }
     }
 }

@@ -46,6 +46,7 @@ import dev.kobbler.app.data.FilmographyCredit
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.Person
+import dev.kobbler.app.data.isWantedStatus
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ExpandableText
@@ -155,7 +156,7 @@ private data class PersonStats(val films: Int, val inLibrary: Int, val wanted: I
 private fun computeStats(filmography: List<FilmographyCredit>) = PersonStats(
     films = filmography.size,
     inLibrary = filmography.count { it.inLibrary },
-    wanted = filmography.count { !it.inLibrary && !it.wantStatus.isNullOrBlank() },
+    wanted = filmography.count { !it.inLibrary && isWantedStatus(it.wantStatus) },
 )
 
 private fun List<FilmographyCredit>.sortedFor(sort: FilmographySort): List<FilmographyCredit> = when (sort) {
@@ -413,7 +414,7 @@ private fun CreditGridItem(
     }
     val status: LibraryStatus? = when {
         credit.inLibrary -> LibraryStatus.InLibrary
-        !credit.wantStatus.isNullOrBlank() -> LibraryStatus.Wanted
+        isWantedStatus(credit.wantStatus) -> LibraryStatus.Wanted
         else -> null
     }
     val subtitle = buildList {

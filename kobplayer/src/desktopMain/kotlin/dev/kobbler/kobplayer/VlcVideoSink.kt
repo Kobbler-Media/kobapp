@@ -23,16 +23,19 @@ import java.util.concurrent.atomic.AtomicLong
  * VLC's own GL renderer draws each picture (scaled, converted, subtitled) into a texture the
  * UI then samples in place. A GPU-decoded picture never leaves the GPU on the way.
  */
-internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) : DesktopVideo {
+internal class VlcVideoSink(private val onAspect: (Int, Int) -> Unit) : DesktopVideo {
     private val imports = FrameImports()
     override val frameVersion get() = imports.frameVersion
 
     @Volatile
     var renderingEnabled = false
 
-    /** The size the UI shows the picture at, which VLC renders at. */
     @Volatile
-    var reportedSize: Pair<Int, Int>? = null
+    private var reportedSize: Pair<Int, Int>? = null
+
+    /** The shape the UI shows the whole picture in, of which VLC renders what its window covers. */
+    @Volatile
+    var pictureAspect: Pair<Int, Int>? = null
         private set
 
     private val extraFrames = AtomicInteger(0)
@@ -64,12 +67,17 @@ internal class VlcVideoSink(private val onSize: (Int, Int) -> Unit) : DesktopVid
         bindings.remove(player.address())?.let(VideoOutputCallbacks::detach)
     }
 
-    override fun reportSize(width: Int, height: Int) {
+    override fun reportSize(width: Int, height: Int, part: PictureCrop) {
         val size = width.coerceIn(1, MaxTextureSize) to height.coerceIn(1, MaxTextureSize)
-        if (size == reportedSize) return
-        reportedSize = size
-        current?.reportSize(size)
-        onSize(size.first, size.second)
+        val aspect = pictureAspect(size.first, size.second, part)
+        if (size != reportedSize) {
+            reportedSize = size
+            current?.reportSize(size)
+        }
+        if (aspect != pictureAspect) {
+            pictureAspect = aspect
+            onAspect(aspect.first, aspect.second)
+        }
     }
 
     inner class Binding {

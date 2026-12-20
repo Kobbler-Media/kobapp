@@ -27,7 +27,7 @@ internal class DesktopPlayer(
     private val logFile = vlcLogFile?.let { VlcLogFile(instance, it) }
 
     override val video: VlcVideoSink? = if (!config.audioOnly) {
-        VlcVideoSink(onSize = { width, height -> vlc { fillOutput(width, height) } })
+        VlcVideoSink(onAspect = { width, height -> vlc { coverOutput(width, height) } })
     } else null
 
     override fun updateVideoSize() {
@@ -162,7 +162,7 @@ internal class DesktopPlayer(
         val device = decoderDevice(decoding, video?.let { VideoGl.renderNode() })
         this@DesktopPlayer.device = device
         start(vlcMrl(source.url), vlcMediaOptions(source, config), device)
-        video?.reportedSize?.let { (width, height) -> fillOutput(width, height) }
+        video?.pictureAspect?.let { (width, height) -> coverOutput(width, height) }
         // New media may reset audio state; a muted preload must not leak.
         if (_isMuted.value) setMute(true)
     }

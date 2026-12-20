@@ -46,9 +46,11 @@ internal class DesktopVlcBinding(val player: MemorySegment) : VlcBinding {
         }
     }
 
-    // The UI already fitted the picture to its ratio and crop: VLC fills exactly what it is given.
-    fun fillOutput(width: Int, height: Int) = Arena.ofConfined().use {
-        LibVlc.videoSetAspectRatio.invoke(player, it.allocateFrom("$width:$height"))
+    // The UI already shaped the picture. Where it overhangs the output, VLC cuts it off there and
+    // keeps its subtitles inside.
+    fun coverOutput(pictureWidth: Int, pictureHeight: Int) = Arena.ofConfined().use {
+        LibVlc.videoSetAspectRatio.invoke(player, it.allocateFrom("$pictureWidth:$pictureHeight"))
+        LibVlc.videoSetDisplayFit.invoke(player, LibVlc.FIT_LARGER)
     }
 
     override val inputState: VlcInputState

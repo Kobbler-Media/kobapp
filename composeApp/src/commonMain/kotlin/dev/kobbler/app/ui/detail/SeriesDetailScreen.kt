@@ -46,6 +46,7 @@ import coil3.compose.AsyncImage
 import dev.kobbler.app.data.Book
 import dev.kobbler.app.data.BookAuthor
 import dev.kobbler.app.data.Series
+import dev.kobbler.app.data.isWantedStatus
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ExpandableText
@@ -455,8 +456,8 @@ private fun BookRowTitleLine(book: Book, modifier: Modifier = Modifier) {
 private enum class BookReadStatus { Wanted, InLibrary, NotInLibrary }
 
 private fun bookStatus(book: Book): BookReadStatus = when {
-    book.wantStatus == "wanted" -> BookReadStatus.Wanted
     book.isInLibrary -> BookReadStatus.InLibrary
+    isWantedStatus(book.wantStatus) -> BookReadStatus.Wanted
     else -> BookReadStatus.NotInLibrary
 }
 

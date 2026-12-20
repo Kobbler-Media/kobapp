@@ -81,7 +81,8 @@ internal class MpvPlayer(
 
     override val native: NativePlayer get() = NativePlayer.Mpv(client.mpv)
 
-    override val decodedPicture: StateFlow<DecodedPicture?> = MutableStateFlow(null)
+    private val _surfaceHoldsWholePicture = MutableStateFlow(false)
+    override val surfaceHoldsWholePicture: StateFlow<Boolean> = _surfaceHoldsWholePicture.asStateFlow()
     private val surfaces = SurfaceSlot<SurfaceHolder>()
     override val surfaceEpoch: StateFlow<Int> = surfaces.epoch
     override var subtitlesView: SurfaceView? = null
@@ -184,7 +185,18 @@ internal class MpvPlayer(
         if (wanted == vo) return
         setString("vo", wanted)
         vo = wanted
+        _surfaceHoldsWholePicture.value = wanted == MpvEmbedVo
+        showWindowPart()
     }
+
+    @Volatile private var windowPart = WholePicture
+
+    override fun onWindow(width: Int, height: Int, part: PictureCrop?) {
+        windowPart = part ?: WholePicture
+        showWindowPart()
+    }
+
+    private fun showWindowPart() = showPart(if (_surfaceHoldsWholePicture.value) WholePicture else windowPart)
 
     @Volatile private var attached: SurfaceHolder? = null
 

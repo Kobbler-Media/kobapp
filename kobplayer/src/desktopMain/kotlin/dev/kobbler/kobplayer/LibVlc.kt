@@ -133,6 +133,8 @@ internal object LibVlc {
         ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS,
     )
     val videoSetAspectRatio = function("libvlc_video_set_aspect_ratio", null, ADDRESS, ADDRESS)
+    const val FIT_LARGER = 2
+    val videoSetDisplayFit = function("libvlc_video_set_display_fit", null, ADDRESS, JAVA_INT)
     val videoTakeSnapshot = function("libvlc_video_take_snapshot", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT)
 
     // kobvlc's libvlc adds this to pick the GPU, down to its render node, a player decodes on

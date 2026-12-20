@@ -10,8 +10,8 @@ internal interface DesktopVideo {
     /** Bumped for every new picture, so the surface redraws. */
     val frameVersion: MutableIntState
 
-    /** The size the UI shows the picture at, which the player renders at. */
-    fun reportSize(width: Int, height: Int)
+    /** The size of the window the UI shows [part] of the picture in, which the player renders at. */
+    fun reportSize(width: Int, height: Int, part: PictureCrop = WholePicture)
 
     /** The size of the newest rendered picture's textures. */
     val renderSize: Pair<Int, Int>?

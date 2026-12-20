@@ -374,7 +374,8 @@ class OfflineEngineTest {
     @Test
     fun aLostConnectionKeepsTheBackgroundRunGoingUntilItComesBack() = runBlocking {
         goOffline()
-        queued()
+        exportPolls.set(Int.MIN_VALUE)
+        engine.enqueue(OfflineItem(OfflineKind.Movie, "m1", "Film", files = listOf(OfflineFile(MediaFilePath)), exportQuality = "720p"))
         val plan = engine.backgroundRun(graceMs = 60_000)
         assertEquals(null, kotlinx.coroutines.withTimeoutOrNull(500) { plan.first { it != BackgroundRun.Run } })
         serverUp = true

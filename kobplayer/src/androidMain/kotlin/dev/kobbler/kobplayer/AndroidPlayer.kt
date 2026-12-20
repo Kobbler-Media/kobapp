@@ -256,11 +256,10 @@ internal class AndroidPlayer(
         detachVout()
     }
 
-    // surfaceChanged can land before the vout is attached, and the only callback carrying
-    // the real dimensions is then already gone. Bank them so the attach can apply them;
-    // VLC sizes subtitles to the window it was last told about.
-    private var pendingSurfaceWidth = 0
-    private var pendingSurfaceHeight = 0
+    // The layout can come before the vout is attached: banked so the attach can apply it. VLC
+    // sizes subtitles to the window it was last told about.
+    private var window = 0 to 0
+    @Volatile private var pictureAspect: Pair<Int, Int>? = null
 
     private val _contentFrameRate = MutableStateFlow(0f)
     override val contentFrameRate: StateFlow<Float> = _contentFrameRate.asStateFlow()
@@ -297,22 +296,27 @@ internal class AndroidPlayer(
         return onVlc { media?.stats?.displayedPictures?.let { it to SystemClock.elapsedRealtime() } }
     }
 
-    private val _decodedPicture = MutableStateFlow<DecodedPicture?>(null)
-    override val decodedPicture: StateFlow<DecodedPicture?> = _decodedPicture.asStateFlow()
+    private val _surfaceHoldsWholePicture = MutableStateFlow(false)
+    override val surfaceHoldsWholePicture: StateFlow<Boolean> = _surfaceHoldsWholePicture.asStateFlow()
 
-    // With a layout listener VLC hands the whole decoded buffer to the surface and leaves
-    // placement to us. Left to place the picture itself it fit it to whatever window size
-    // reached its display last — a stale one during a rotation left the picture small
-    // and boxed on all sides — and it trusted decoder geometry some chipsets pad.
+    // VLC only asks for a layout where MediaCodec renders straight into the surface (before
+    // Android 10): it cannot place the picture there itself. A closing display reports no size.
     private val videoLayoutListener =
-        IVLCVout.OnNewVideoLayoutListener { _, width, height, visibleWidth, visibleHeight, _, _ ->
-            _decodedPicture.value = DecodedPicture(width, height, visibleWidth, visibleHeight)
+        IVLCVout.OnNewVideoLayoutListener { _, width, height, _, _, _, _ ->
+            if (width > 0 && height > 0) _surfaceHoldsWholePicture.value = true
         }
 
-    override fun onSurfaceSize(width: Int, height: Int) {
-        pendingSurfaceWidth = width
-        pendingSurfaceHeight = height
-        if (voutAttached) vlcPlayer.vlcVout.setWindowSize(width, height)
+    override fun onSurfaceSize(width: Int, height: Int) = Unit
+
+    override fun onWindow(width: Int, height: Int, part: PictureCrop?) {
+        if (window != width to height) {
+            window = width to height
+            if (voutAttached) vlcPlayer.vlcVout.setWindowSize(width, height)
+        }
+        val aspect = part?.let { pictureAspect(width, height, it) }
+        if (aspect == pictureAspect) return
+        pictureAspect = aspect
+        vlc { coverWindow(aspect) }
     }
 
     private fun attachVoutIfReady() {
@@ -324,9 +328,8 @@ internal class AndroidPlayer(
         subtitlesView?.let(vout::setSubtitlesView)
         vout.attachViews(videoLayoutListener)
         voutAttached = true
-        if (pendingSurfaceWidth > 0 && pendingSurfaceHeight > 0) {
-            vout.setWindowSize(pendingSurfaceWidth, pendingSurfaceHeight)
-        }
+        val (width, height) = window
+        if (width > 0 && height > 0) vout.setWindowSize(width, height)
     }
 
     private fun detachVout() {
@@ -451,7 +454,7 @@ internal class AndroidPlayer(
         hasVideoTrack = false
         // The last title's geometry would size this one's frame until its own tracks report.
         _videoSize.value = 0 to 0
-        _decodedPicture.value = null
+        _surfaceHoldsWholePicture.value = false
         pictureReturn.opening()
         _contentFrameRate.value = 0f
         armFrameRateProbe()
@@ -467,7 +470,10 @@ internal class AndroidPlayer(
         if (!isPreloading.value) requestAudioFocus()
     }
 
-    override fun LibVlcBinding.startTitle(source: MediaSource.Url) = start(media(source))
+    override fun LibVlcBinding.startTitle(source: MediaSource.Url) {
+        start(media(source))
+        coverWindow(pictureAspect)
+    }
 
     private fun media(source: MediaSource.Url): Media {
         return Media(Uri.parse(source.url)).apply {

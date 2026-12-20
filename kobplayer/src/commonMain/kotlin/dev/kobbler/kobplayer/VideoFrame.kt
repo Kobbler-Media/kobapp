@@ -31,13 +31,41 @@ fun videoFrameSize(
 
 data class PictureCrop(val x: Double, val y: Double, val width: Double, val height: Double)
 
+val WholePicture = PictureCrop(0.0, 0.0, 1.0, 1.0)
+
 data class FrameRect(val left: Int, val top: Int, val width: Int, val height: Int) {
     fun visibleIn(containerWidth: Int, containerHeight: Int): FrameRect {
         val l = maxOf(0, -left)
         val t = maxOf(0, -top)
         return FrameRect(l, t, minOf(width, containerWidth - left) - l, minOf(height, containerHeight - top) - t)
     }
+
+    /**
+     * The part of this frame a player renders into, in the container's coordinates: subtitles laid
+     * out in it stay on screen where the frame overhangs. Centred on the frame and, where it
+     * overhangs both ways, as wide as it, so that covering the window in the picture's own shape
+     * (libVLC's "larger" fit) reproduces the frame exactly.
+     */
+    fun windowIn(containerWidth: Int, containerHeight: Int): FrameRect {
+        val cutY = minOf(-top, top + height - containerHeight).coerceAtLeast(0)
+        val cutX = if (cutY > 0) 0 else minOf(-left, left + width - containerWidth).coerceAtLeast(0)
+        return FrameRect(left + cutX, top + cutY, width - 2 * cutX, height - 2 * cutY)
+    }
+
+    fun part(window: FrameRect): PictureCrop {
+        if (width <= 0 || height <= 0) return WholePicture
+        return PictureCrop(
+            (window.left - left).toDouble() / width,
+            (window.top - top).toDouble() / height,
+            window.width.toDouble() / width,
+            window.height.toDouble() / height,
+        )
+    }
 }
+
+/** The shape of the whole picture, for a window of this size showing [part] of it. */
+internal fun pictureAspect(windowWidth: Int, windowHeight: Int, part: PictureCrop): Pair<Int, Int> =
+    (windowWidth / part.width).roundToInt() to (windowHeight / part.height).roundToInt()
 
 fun videoFrameRect(
     ratio: AspectRatio,
@@ -72,23 +100,6 @@ fun videoFrameRect(
 fun displaySize(width: Int, height: Int, sarNum: Int, sarDen: Int): Pair<Int, Int> {
     if (sarNum <= 0 || sarDen <= 0) return width to height
     return (width.toLong() * sarNum / sarDen).toInt() to height
-}
-
-data class DecodedPicture(
-    val width: Int,
-    val height: Int,
-    val visibleWidth: Int,
-    val visibleHeight: Int,
-)
-
-fun decodedSurfaceSize(frameWidth: Int, frameHeight: Int, picture: DecodedPicture?): Pair<Int, Int> {
-    if (picture == null || picture.width <= 0 || picture.height <= 0 ||
-        picture.visibleWidth <= 0 || picture.visibleHeight <= 0
-    ) {
-        return frameWidth to frameHeight
-    }
-    return (frameWidth.toLong() * picture.width / picture.visibleWidth).toInt() to
-        (frameHeight.toLong() * picture.height / picture.visibleHeight).toInt()
 }
 
 // 0 is "no vote" to Surface.setFrameRate. Above any panel's rate it is a timebase, not a rate.

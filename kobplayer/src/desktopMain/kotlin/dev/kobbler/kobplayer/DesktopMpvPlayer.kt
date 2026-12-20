@@ -36,7 +36,7 @@ internal class DesktopMpvPlayer(
     override fun onClientReady(client: MpvClient) {
         if (config.audioOnly) return
         client as DesktopMpvClient
-        val sink = MpvVideoSink(client.handle) {
+        val sink = MpvVideoSink(client.handle, ::showPart) {
             client.getLong("dwidth")?.let { w -> client.getLong("dheight")?.let { h -> w.toInt() to h.toInt() } }
         }
         client.beforeClose = sink::shutdown

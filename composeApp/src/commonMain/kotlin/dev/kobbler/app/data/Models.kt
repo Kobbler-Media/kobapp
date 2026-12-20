@@ -66,8 +66,11 @@ data class ReleaseDates(
     val cinema: LocalDate? get() = theatrical ?: theatricalLimited ?: premiere
 }
 
-fun isWantedStatus(wantStatus: String?): Boolean =
-    !wantStatus.isNullOrEmpty() && wantStatus != "none"
+// The server's ACTIVE_WANT_STATUSES. "pending" is a book merely discovered through its author.
+private val ActiveWantStatuses =
+    setOf("wanted", "searching", "downloading", "watching", "ingesting", "search_failed")
+
+fun isWantedStatus(wantStatus: String?): Boolean = wantStatus in ActiveWantStatuses
 
 /** Streaming a debrid copy and asking for a download are separate things, so the thing
  *  that can only stream is exactly the one worth offering to want. */

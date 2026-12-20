@@ -60,7 +60,7 @@ actual fun VideoSurface(
     val android = player as SurfacePlayer
     val aspectRatio by player.aspectRatio.collectAsState()
     val videoSize by player.videoSize.collectAsState()
-    val decodedPicture by android.decodedPicture.collectAsState()
+    val holdsWholePicture by android.surfaceHoldsWholePicture.collectAsState()
     val contentFrameRate by android.contentFrameRate.collectAsState()
     val modeSwitchAllowed by android.modeSwitchAllowed.collectAsState()
     val matchDisplayRefresh by android.matchDisplayRefresh.collectAsState()
@@ -88,7 +88,7 @@ actual fun VideoSurface(
                             setSurfaceLifecycle(SurfaceView.SURFACE_LIFECYCLE_FOLLOWS_ATTACHMENT)
                         }
                     }
-                    VideoFrameLayout(ctx, surface).also { frame ->
+                    VideoFrameLayout(ctx, surface, android::onWindow).also { frame ->
                         frameView = frame
                         android.subtitlesView = frame.subtitles
                         surface.holder.addCallback(object : android.view.SurfaceHolder.Callback {
@@ -112,7 +112,7 @@ actual fun VideoSurface(
                     }
                 },
                 update = {
-                    it.picture = decodedPicture
+                    it.holdsWholePicture = holdsWholePicture
                     it.aspectRatio = aspectRatio
                     it.videoSize = videoSize
                     it.crop = pictureCrop

@@ -431,6 +431,22 @@ internal abstract class MpvPlayerBase(
         val width = client.getLong("video-params/dw")?.toInt() ?: 0
         val height = client.getLong("video-params/dh")?.toInt() ?: 0
         if (width > 0 && height > 0) _videoSize.value = width to height
+        call { cropToShownPart() }
+    }
+
+    @Volatile private var shownPart = WholePicture
+
+    /** Renders only [part] of the picture, so mpv lays its subtitles out inside it. */
+    protected fun showPart(part: PictureCrop) {
+        if (part == shownPart) return
+        shownPart = part
+        call { cropToShownPart() }
+    }
+
+    private fun MpvClient.cropToShownPart() {
+        val width = getLong("video-params/w")?.toInt() ?: 0
+        val height = getLong("video-params/h")?.toInt() ?: 0
+        setString("video-crop", mpvVideoCrop(shownPart, width, height))
     }
 
     private fun updateModeSwitchAllowed() {

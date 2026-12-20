@@ -1,5 +1,6 @@
 package dev.kobbler.kobplayer
 
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 /** Per-file options for mpv's loadfile, in the order they are applied. */
@@ -30,9 +31,18 @@ internal fun mpvFileOptions(
     }
 }
 
+/** [part] of a [width]×[height] picture as mpv's video-crop; empty for all of it. */
+internal fun mpvVideoCrop(part: PictureCrop, width: Int, height: Int): String {
+    if (part == WholePicture || width <= 0 || height <= 0) return ""
+    fun at(fraction: Double, size: Int) = (fraction * size).roundToInt()
+    return "${at(part.width, width)}x${at(part.height, height)}+${at(part.x, width)}+${at(part.y, height)}"
+}
+
 // As VLC: MediaCodec's pictures go straight to the screen, where the device can switch the
 // display's rate and HDR mode for them; mpv's GPU output shows what the CPU decodes.
-internal fun mpvAndroidVo(hwdec: String): String = if (hwdec == "mediacodec") "mediacodec_embed" else "gpu-next"
+internal fun mpvAndroidVo(hwdec: String): String = if (hwdec == "mediacodec") MpvEmbedVo else "gpu-next"
+
+internal const val MpvEmbedVo = "mediacodec_embed"
 
 // The suffix is kobmpv's (common/kobmpv_bd.h): libbluray reads that playlist alone.
 internal fun mpvTarget(source: MediaSource.Url): String =
