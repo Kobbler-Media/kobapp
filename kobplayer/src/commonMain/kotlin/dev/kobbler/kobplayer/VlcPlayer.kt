@@ -24,6 +24,9 @@ private const val TrackRefreshSettleMs = 50L
 // Past a resume that has to buffer first; well short of a viewer giving up on the button.
 private const val PlayTakesMs = 4_000L
 
+// A title whose picture freezes again and again is not one a reopen can fix.
+internal const val MaxFrozenReopens = 2
+
 private val trailOrigin = TimeSource.Monotonic.markNow()
 
 /**
@@ -115,7 +118,12 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         private set
     @Volatile private var hasStartedPlaying = false
     @Volatile private var spuDisabled = false
+    @Volatile private var frozenReopens = 0
+    @Volatile private var keptTracks: KeptTracks? = null
     @Volatile protected var released = false
+
+    /** What the viewer had on when their title was reopened under them. */
+    private class KeptTracks(val audio: String?, val subtitle: String?)
 
     // libVLC 4 stops an input asked to pause before it can, and every stream is unpausable
     // while it opens: a pause there threw the open away, resume seek and all. One asked for
@@ -162,10 +170,25 @@ internal abstract class VlcPlayer<B : VlcBinding>(
 
     protected open fun onGlitch(glitch: PlaybackGlitch) {}
 
-    protected fun report(glitch: PlaybackGlitch) {
+    internal fun report(glitch: PlaybackGlitch) {
         val traced = glitch.copy(trail = trail.lines())
         onGlitch(traced)
         _glitches.tryEmit(traced)
+        if (glitch.kind == PlaybackGlitch.Kind.PictureFrozen) reopenFrozen()
+    }
+
+    // The sound plays on, so nothing else would: a decoder that hung takes no seek or flush
+    // either. [open] also escapes a player whose stop hangs on that decoder.
+    private fun reopenFrozen() {
+        val source = loadedSource ?: return
+        val reopens = frozenReopens + 1
+        if (reopens > MaxFrozenReopens) return
+        val kept = KeptTracks(_selectedAudioTrack.value?.id, _selectedSubtitleTrack.value?.id)
+        val atSec = if (source.live) source.startTimeSec else (_currentMs.value / 1000).toInt()
+        trail.note("reopen for a frozen picture")
+        open(source.copy(startTimeSec = atSec, subtitlesOff = spuDisabled))
+        frozenReopens = reopens
+        keptTracks = kept
     }
 
     protected abstract fun newEngine(): CommandLane.Engine<B>
@@ -320,6 +343,8 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         // `sub-language=none` stops VLC choosing by language, not the demuxer switching on
         // a track the file flags default.
         spuDisabled = source.subtitlesOff
+        frozenReopens = 0
+        keptTracks = null
         _state.value = PlayerState.LOADING
         _isBuffering.value = true
         _bufferPercent.value = 0f
@@ -453,6 +478,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
 
     override fun selectAudioTrack(track: TrackInfo?) {
         _selectedAudioTrack.value = track
+        keptTracks = null
         vlc {
             if (track == null) deselect(VlcTrackType.Audio) else selectTrack(VlcTrackType.Audio, track.id)
             _selectedAudioTrack.value = track
@@ -462,6 +488,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
 
     override fun selectSubtitleTrack(track: TrackInfo?) {
         spuDisabled = track == null
+        keptTracks = null
         _selectedSubtitleTrack.value = track
         vlc {
             if (track == null) deselect(VlcTrackType.Text) else selectTrack(VlcTrackType.Text, track.id)
@@ -484,8 +511,18 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         _pictureCrop.value = crop
     }
 
+    private fun restoreKeptTracks(player: B) {
+        val kept = keptTracks ?: return
+        val wanted = listOf(VlcTrackType.Audio to kept.audio, VlcTrackType.Text to kept.subtitle)
+            .mapNotNull { (type, id) -> id?.let { type to it } }
+        if (wanted.any { (type, id) -> player.tracks(type).none { it.id == id } }) return
+        keptTracks = null
+        wanted.forEach { (type, id) -> if (player.selectedTrackId(type) != id) player.selectTrack(type, id) }
+    }
+
     private fun reloadTracks() {
         val player = binding
+        restoreKeptTracks(player)
         val audio = player.tracks(VlcTrackType.Audio)
         _audioTracks.value = audio
         val currentAudio = player.selectedTrackId(VlcTrackType.Audio)
