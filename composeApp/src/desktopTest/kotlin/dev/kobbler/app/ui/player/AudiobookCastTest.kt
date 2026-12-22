@@ -7,6 +7,7 @@ import dev.kobbler.app.data.ClientCapabilities
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.CastEvent
 import dev.kobbler.app.platform.CastFeature
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.ui.player.audiobook.AudiobookCastHandoff
 import dev.kobbler.app.ui.player.audiobook.AudiobookPlayerState
@@ -134,9 +135,7 @@ class AudiobookCastTest {
 
             setContent { AudiobookCastHandoff(cast, state) }
             cast.connect("Living Room DLNA")
-            waitForIdle()
-            Thread.sleep(500)
-            waitForIdle()
+            runFor(500)
 
             assertTrue("INIT_AUDIOBOOK" !in cast.sent, "${cast.sent}")
             assertTrue("pause" !in player.calls, "${player.calls}")

@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.test.DesktopComposeUiTest
@@ -61,10 +62,8 @@ class KeepActionTest {
     fun `a viewer is not offered to keep a stream`() = runUiTest(width = 1280, height = 800) {
         StubServer(routes).use { stub ->
             moviePage(KobblerApi(HttpClient(), stub.url, "token", canWant = false))
-            waitForIdle()
             // Absence can't be waited for: give the lookup the first test sees time to happen.
-            Thread.sleep(500)
-            waitForIdle()
+            runFor(500)
             openOverflowIfAny()
             assertFalse(rowHas("Keep in library"), "a viewer was offered Keep")
             assertFalse("/api/v1/admin/stream/recent" in stub.requestBodies, "a viewer's page looked for a stream to keep")

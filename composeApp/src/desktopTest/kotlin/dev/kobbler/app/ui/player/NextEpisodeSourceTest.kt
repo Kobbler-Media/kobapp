@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.runtime.getValue
@@ -101,7 +102,7 @@ class NextEpisodeSourceTest {
             if (refreshedNextFile == null) {
                 waitUntil(timeoutMillis = UiTimeoutMs) { "/api/v1/admin/stream/prewarm" in stub.requestBodies }
             } else {
-                Thread.sleep(1_000)
+                runFor(1_000)
             }
             waitForIdle()
 
@@ -117,9 +118,9 @@ class NextEpisodeSourceTest {
     }
 
     private fun ComposeUiTest.assertPlayedLocally(rig: Rig, case: String) {
-        waitUntil(timeoutMillis = UiTimeoutMs) { rig.gps.mediaId == "ep-2" }
-        assertFalse(rig.gps.isDebrid, "$case: the next episode came from debrid")
-        assertTrue(rig.player.loadedUrl?.contains("/lib2/") == true, "$case: played ${rig.player.loadedUrl}")
+        waitUntil("$case: the next episode plays from the library", UiTimeoutMs) {
+            rig.gps.mediaId == "ep-2" && !rig.gps.isDebrid && rig.player.loadedUrl?.contains("/lib2/") == true
+        }
         assertNoDebridFor(rig, case)
     }
 

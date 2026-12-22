@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import kotlin.time.Duration.Companion.minutes
@@ -96,8 +97,7 @@ class WatchHistorySyncTest {
                 player.state.value = PlayerState.FINISHED
                 player.isPlaying.value = false
             }
-            Thread.sleep(1_500)
-            waitForIdle()
+            runFor(1_500)
             assertFalse(POSITION in stub.requestBodies, "a finish was overwritten with a part-way save")
         }
     }

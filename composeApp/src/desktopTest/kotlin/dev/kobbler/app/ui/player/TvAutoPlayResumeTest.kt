@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -58,9 +59,7 @@ class TvAutoPlayResumeTest {
             assertEquals(1_200_000L, gps.pendingSeekMs)
 
             runOnIdle { gps.stop(player, api, scope) }
-            waitForIdle()
-            Thread.sleep(2_000)
-            waitForIdle()
+            runFor(2_000)
 
             assertNull(gps.mediaId, "the detail screen relaunched the player after it was closed")
         }
@@ -109,7 +108,8 @@ class TvAutoPlayResumeTest {
                 assertEquals(2_500_000L, gps.timeline.toAbsoluteMs(gps.pendingSeekMs), "$name resumed from the cached show")
                 assertEquals(2_500, player.loadedSource?.startTimeSec, "$name did not open at the resume point")
 
-                player.awaitSettled()
+                waitUntil(timeoutMillis = UiTimeoutMs) { player.positionReported.value }
+                runFor(RESUME_CONFIRM_MS + 300)
                 val repairs = if (name == "debrid") listOf("seek:2500000") else emptyList()
                 assertEquals(repairs, player.seeks(), "$name: ${player.calls}")
                 assertEquals(2_500_000L, player.currentMs.value, "$name is not at the resume point")

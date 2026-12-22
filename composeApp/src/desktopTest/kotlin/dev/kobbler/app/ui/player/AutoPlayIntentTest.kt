@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -62,9 +63,7 @@ class AutoPlayIntentTest {
 
             // Back out of a paused player: the scaffold's BackHandler stops the session.
             runOnIdle { gps.stop(player, api, scope) }
-            waitForIdle()
-            Thread.sleep(2_000)
-            waitForIdle()
+            runFor(2_000)
 
             assertNull(gps.mediaId, "the detail screen relaunched the player after it was closed")
         }
@@ -101,9 +100,7 @@ class AutoPlayIntentTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == "m1" && gps.isFullscreen }
 
             runOnIdle { gps.stop(player, api, scope) }
-            waitForIdle()
-            Thread.sleep(2_000)
-            waitForIdle()
+            runFor(2_000)
 
             assertNull(gps.mediaId, "the prewarm relaunched the player after it was closed")
             assertFalse(gps.isStarting, "the player was left waiting on a stream nothing would play")

@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -65,9 +66,7 @@ class LibraryEventsConnectionTest {
                         }
                     }
                 }
-                waitForIdle()
-                Thread.sleep(1_500)
-                waitForIdle()
+                runFor(1_500)
             }
         }
         assertEquals(1, connections.get(), "the player opened more than one library stream")

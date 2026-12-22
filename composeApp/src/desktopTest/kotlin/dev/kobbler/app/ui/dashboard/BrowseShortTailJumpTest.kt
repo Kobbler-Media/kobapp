@@ -10,6 +10,7 @@ import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.DataCache
@@ -104,8 +105,7 @@ class BrowseShortTailJumpTest {
                 onNodeWithText("W").performClick()
                 waitUntil(timeoutMillis = UiTimeoutMs) { jumped }
                 // Long enough for the page before to have been fetched and put in.
-                repeat(3) { waitForIdle(); Thread.sleep(500) }
-                waitForIdle()
+                runFor(1_500)
                 if (!shown("Walrus1")) lost += case.name
             }
         }

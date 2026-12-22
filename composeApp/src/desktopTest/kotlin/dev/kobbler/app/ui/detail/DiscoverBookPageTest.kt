@@ -49,7 +49,7 @@ class DiscoverBookPageTest {
     @Test
     fun `on a TV and a desktop window it is the library book page, with the release strip under Want`() =
         listOf(FormFactor.TV, FormFactor.Desktop).forEach { formFactor ->
-            discoverBook(formFactor) {
+            discoverBook(formFactor, height = if (formFactor == FormFactor.TV) 540 else 900) {
                 noDetailsPanel("$formFactor")
                 onNodeWithText("Ursula K. Le Guin").assertExists()
                 onNodeWithText("★ 4.2").assertExists()

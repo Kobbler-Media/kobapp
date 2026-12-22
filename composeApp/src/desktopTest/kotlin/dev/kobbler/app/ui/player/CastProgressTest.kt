@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
@@ -29,7 +30,7 @@ class CastProgressTest {
         saved to { _: HttpExchange -> "{}" },
     )
 
-    private fun casting(features: Set<CastFeature>, test: suspend (StubServer, FakeSender, GlobalPlayerState) -> Unit) = runUiTest {
+    private fun casting(features: Set<CastFeature>, test: DesktopComposeUiTest.(StubServer, FakeSender, GlobalPlayerState) -> Unit) = runUiTest {
         StubServer(routes).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val player = FakePlayer().also { it.durationMs.value = 7_200_000 }
@@ -49,22 +50,21 @@ class CastProgressTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession != null }
             runBlocking { cast.say(CastEvent.Position(600.0, 7_200.0, isPlaying = true)) }
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession?.positionMs == 600_000L }
-            runBlocking { test(stub, cast, gps) }
+            test(stub, cast, gps)
         }
     }
 
     @Test
     fun `a receiver that saves for itself is left to it`() = casting(CastFeature.entries.toSet()) { stub, cast, gps ->
-        cast.say(CastEvent.Position(700.0, 7_200.0, isPlaying = true))
-        while (gps.castSession?.positionMs != 700_000L) kotlinx.coroutines.delay(20)
+        runBlocking { cast.say(CastEvent.Position(700.0, 7_200.0, isPlaying = true)) }
+        waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession?.positionMs == 700_000L }
         assertEquals(null, stub.requestBodies[saved])
     }
 
     @Test
     fun `a receiver that cannot save has this device save for it`() =
         casting(CastFeature.entries.toSet() - CastFeature.ReceiverReportsProgress) { stub, _, _ ->
-            val deadline = System.currentTimeMillis() + UiTimeoutMs
-            while (stub.requestBodies[saved] == null && System.currentTimeMillis() < deadline) kotlinx.coroutines.delay(20)
+            waitUntil(timeoutMillis = UiTimeoutMs) { stub.requestBodies[saved] != null }
             assertEquals(600, Regex("\"position_seconds\":(\\d+)").find(stub.requestBodies[saved].orEmpty())?.groupValues?.get(1)?.toInt())
         }
 }

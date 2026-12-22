@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -72,9 +73,7 @@ class SkipToEndTest {
             waitForIdle()
             player.calls.clear()
             onNodeWithText(label).performClick()
-            waitForIdle()
-            Thread.sleep(300)
-            waitForIdle()
+            runFor(300)
         }
         return Outcome(
             nexts, backs,

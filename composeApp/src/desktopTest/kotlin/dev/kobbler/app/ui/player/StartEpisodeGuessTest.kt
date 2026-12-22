@@ -6,6 +6,7 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import io.ktor.client.HttpClient
 import java.util.concurrent.CopyOnWriteArrayList
@@ -54,9 +55,7 @@ class StartEpisodeGuessTest {
                         player = FakePlayer(), gps = gps, autoPlay = autoPlay, onBack = {},
                     )
                 }
-                waitForIdle()
-                Thread.sleep(1_500)
-                waitForIdle()
+                runFor(1_500)
                 if (requests.isEmpty()) assertNull(gps.mediaId)
             }
         }

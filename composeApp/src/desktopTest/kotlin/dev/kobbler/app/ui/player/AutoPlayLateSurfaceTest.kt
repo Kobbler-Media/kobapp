@@ -10,6 +10,7 @@ import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import io.ktor.client.HttpClient
 import kotlin.concurrent.thread
@@ -66,15 +67,12 @@ class AutoPlayLateSurfaceTest {
                 val built = mutableStateOf<FakePlayer?>(null)
                 val gps = GlobalPlayerState()
                 setContent { case.page(api, built.value, gps) }
-                waitForIdle()
-                Thread.sleep(1_000)
+                runFor(1_000)
                 runOnIdle { built.value = player }
                 waitUntil("${case.name} plays", UiTimeoutMs) { player.calls.lastOrNull { it == "play" || it == "pause" } == "play" && !gps.isStarting }
 
                 runOnIdle { gps.stop(player, api, gps.teardownScope) }
-                waitForIdle()
-                Thread.sleep(1_500)
-                waitForIdle()
+                runFor(1_500)
                 assertNull(gps.mediaId, "${case.name}: the player came back after it was closed")
                 assertFalse(gps.isStarting, "${case.name}: left loading with nothing to start it")
             }
@@ -96,9 +94,7 @@ class AutoPlayLateSurfaceTest {
                 waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == case.mediaId }
                 thread { Thread.sleep(500); player.videoOutputReady.value = true }
                 waitUntil(timeoutMillis = UiTimeoutMs) { "load" in player.calls }
-                waitForIdle()
-                Thread.sleep(300)
-                waitForIdle()
+                runFor(300)
                 val transport = player.calls.filter { it == "load" || it == "play" || it == "pause" }
                 if (transport.firstOrNull() != "load" || transport.last() != "play") wrong += "${case.name}: $transport"
             }

@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import io.ktor.client.HttpClient
 import kotlin.test.Test
@@ -28,9 +29,7 @@ class PlayingMovieNoSearchTest {
             setContent {
                 InlineMoviePlayer(movie = movie, api = api, formFactor = FormFactor.Phone, player = FakePlayer(), gps = gps, onBack = {})
             }
-            waitForIdle()
-            Thread.sleep(500)
-            waitForIdle()
+            runFor(500)
             assertFalse("/api/v1/admin/stream/search" in stub.requestBodies, "searched: ${stub.requestBodies.keys}")
         }
     }

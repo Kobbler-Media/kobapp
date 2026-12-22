@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -62,9 +63,7 @@ class PlaybackFinishTest {
         }
         waitForIdle()
         player.state.value = PlayerState.FINISHED
-        waitForIdle()
-        Thread.sleep(500)
-        waitForIdle()
+        runFor(500)
     }
 
     @Test
