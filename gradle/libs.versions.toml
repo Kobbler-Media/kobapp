@@ -1,26 +1,26 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 compose-multiplatform = "1.13.0"
 compose-hot-reload = "1.3.0"
 # Upstream stopped publishing icons after 1.7.3; Material Symbols is the replacement.
 compose-material-icons = "1.7.3"
-agp = "9.5.1"
-coil = "3.6.3"
-ktor = "3.6.1"
+agp = "9.5.3"
+coil = "3.7.0"
+ktor = "3.6.3"
 coroutines = "1.11.0"
 serialization = "1.13.0"
-# 0.8.0-0.6.x-compat sorts ABOVE 0.8.0 in Gradle ordering — pin, never "upgrade".
-datetime = "0.8.0"
-androidx-activityCompose = "1.13.0"
-androidx-core = "1.19.1"
-media3 = "1.11.1"
-mediarouter = "1.9.0"
+# 0.9.0-0.6.x-compat sorts ABOVE 0.9.0 in Gradle ordering — pin, never "upgrade".
+datetime = "0.9.0"
+androidx-activityCompose = "1.13.1"
+androidx-core = "1.20.0"
+media3 = "1.11.2"
+mediarouter = "1.9.1"
 play-cast = "23.0.0"
 play-cast-tv = "21.1.1"
 androidx-media = "1.8.0"
 dbus-java = "5.2.2"
-nucleus = "3.0.1"
-hlsjs = "1.7.4"
+nucleus = "3.0.9"
+hlsjs = "1.7.5"
 # VLC 4 has no stable release yet. 3.x drops and stretches audio for seconds whenever a
 # Bluetooth sink wakes from idle (first play, every unpause); 4 resyncs without a glitch.
 # Built by github.com/Kobbler-Media/kobvlc from one VLC for all three: libvlcjni's port to the
