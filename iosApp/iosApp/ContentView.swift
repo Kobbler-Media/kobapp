@@ -11,8 +11,12 @@ struct ComposeView: UIViewControllerRepresentable {
 }
 
 struct ContentView: View {
+    @ObservedObject private var fullscreen = Fullscreen.shared
+
     var body: some View {
         ComposeView()
             .ignoresSafeArea(.all)
+            .statusBarHidden(fullscreen.isActive)
+            .persistentSystemOverlays(fullscreen.isActive ? .hidden : .automatic)
     }
 }

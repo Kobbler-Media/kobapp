@@ -31,7 +31,9 @@ actual object PlaybackLifecycle {
     actual fun setKeepScreenOn(on: Boolean) {
         // iOS: UIApplication.shared.isIdleTimerDisabled = on
     }
-    actual fun setFullscreenMode(enabled: Boolean) {}
+    actual fun setFullscreenMode(enabled: Boolean) {
+        FullscreenHost.onChange?.invoke(enabled)
+    }
     actual fun setBrightnessLock(level: Float) {
         // iOS: UIScreen.mainScreen.brightness = level (would require @OptIn for native API)
         // Skipped — iOS doesn't suffer from adaptive brightness during playback the

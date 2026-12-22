@@ -60,7 +60,7 @@ expect object PlaybackLifecycle {
     /** Keep screen on during video playback (prevents display timeout). */
     fun setKeepScreenOn(on: Boolean)
 
-    /** Lock to landscape orientation and hide system bars (Android). No-op on other platforms. */
+    /** Hold a phone in landscape and hide the system bars (Android, iOS). No-op on other platforms. */
     fun setFullscreenMode(enabled: Boolean)
 
     /**
