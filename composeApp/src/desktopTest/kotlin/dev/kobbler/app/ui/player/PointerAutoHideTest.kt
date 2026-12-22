@@ -44,6 +44,7 @@ class PointerAutoHideTest {
 
         mainClock.advanceTimeBy(3_000)
         onRoot().performMouseInput { moveTo(center + Offset(300f, 0f)) }
+        waitForIdle()
         mainClock.advanceTimeBy(3_000)
         check(titleShown()) { "a move 3s in should restart the 4s clock" }
 
