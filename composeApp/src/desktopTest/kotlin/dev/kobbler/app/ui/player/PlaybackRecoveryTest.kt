@@ -10,8 +10,6 @@ import dev.kobbler.kobplayer.PlayerState
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -421,8 +419,7 @@ class PlaybackRecoveryTest {
             gps.isStarting = true
 
             runBlocking {
-                val watcher = launch(Dispatchers.Default) { gps.watchPlayback(player, api) }
-                gps.startRequests.subscriptionCount.first { it > 0 }
+                val watcher = launchWatching(gps, player, api, Dispatchers.Default)
                 gps.playUnmuted(player)
                 withTimeout(10_000) { while (minted.isEmpty()) delay(20) }
                 watcher.cancel()
@@ -441,7 +438,7 @@ class PlaybackRecoveryTest {
             val player = stalledPlayer(atMs = 0)
 
             runBlocking {
-                val watcher = launch(Dispatchers.Default) { gps.watchPlayback(player, api) }
+                val watcher = launchWatching(gps, player, api, Dispatchers.Default)
                 player.error.value = RuntimeException("VLC playback error")
                 
                 withTimeout(10_000) { while (minted.isEmpty()) delay(20) }

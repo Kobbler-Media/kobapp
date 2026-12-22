@@ -77,7 +77,7 @@ class DebridDropReconnectTest {
                 val api = KobblerApi(HttpClient(), stub.url, "token")
                 val player = FakePlayer().apply { durationMs.value = 3_600_000 }
                 val gps = GlobalPlayerState()
-                val watcher = launch { gps.watchPlayback(player, api) }
+                val watcher = launchWatching(gps, player, api)
                 try {
                     withTimeout(20_000) {
                         val option = debridOption("h1")

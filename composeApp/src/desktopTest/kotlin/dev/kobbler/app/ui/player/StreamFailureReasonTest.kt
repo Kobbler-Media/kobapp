@@ -5,7 +5,6 @@ import dev.kobbler.app.data.KobblerApi
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
@@ -72,8 +71,7 @@ class StreamFailureReasonTest {
             val gps = watching(stub, type = "recording")
             val player = FakePlayer()
             runBlocking {
-                val watcher = launch(Dispatchers.Default) { gps.watchPlayback(player, KobblerApi(HttpClient(), stub.url, "token")) }
-                delay(100)
+                val watcher = launchWatching(gps, player, KobblerApi(HttpClient(), stub.url, "token"), Dispatchers.Default)
                 player.error.value = RuntimeException("VLC playback error")
                 withTimeout(10_000) { while (gps.failureHelp == null) delay(20) }
                 watcher.cancel()

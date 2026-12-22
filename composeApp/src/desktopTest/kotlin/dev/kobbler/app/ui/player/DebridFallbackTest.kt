@@ -16,7 +16,6 @@ import io.ktor.client.plugins.HttpTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -80,7 +79,7 @@ class DebridFallbackTest {
         runBlocking(Dispatchers.Main) {
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val gps = GlobalPlayerState()
-            val watcher = launch { gps.watchPlayback(player, api) }
+            val watcher = launchWatching(gps, player, api)
             try {
                 withTimeout(20_000) { block(api, gps) }
             } finally {

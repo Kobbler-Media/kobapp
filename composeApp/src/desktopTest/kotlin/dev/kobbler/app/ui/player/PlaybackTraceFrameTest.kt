@@ -5,7 +5,6 @@ import dev.kobbler.kobplayer.PlayerState
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -21,9 +20,8 @@ class PlaybackTraceFrameTest {
             mediaId = "m1"
         }
         val player = FakePlayer()
-        val watch = launch(Dispatchers.Default) { gps.watchPlayback(player, KobblerApi(HttpClient(), "http://127.0.0.1:1", "token")) }
+        val watch = launchWatching(gps, player, KobblerApi(HttpClient(), "http://127.0.0.1:1", "token"), Dispatchers.Default)
         try {
-            while (gps.startRequests.subscriptionCount.value < 2) delay(10)
             PlaybackTrace.begin("frame probe")
             gps.startRequests.emit(Unit)
             player.state.value = PlayerState.PLAYING

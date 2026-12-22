@@ -9,7 +9,6 @@ import dev.kobbler.app.data.StreamQuality
 import dev.kobbler.app.data.TvShow
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
@@ -55,7 +54,7 @@ class DebridGiveUpTest {
         StubServer(routes).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val gps = GlobalPlayerState()
-            val watcher = launch { gps.watchPlayback(player, api) }
+            val watcher = launchWatching(gps, player, api)
             try {
                 withTimeout(20_000) {
                     tryPlayTvWithFallback(
@@ -107,7 +106,7 @@ class DebridGiveUpTest {
         StubServer(walkRoutes).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val gps = GlobalPlayerState()
-            val watcher = launch { gps.watchPlayback(player, api) }
+            val watcher = launchWatching(gps, player, api)
             try {
                 withTimeout(20_000) {
                     tryPlayTvWithFallback(
