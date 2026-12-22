@@ -200,6 +200,8 @@ tasks.named<Test>("desktopTest") {
     systemProperty("java.util.prefs.userRoot", prefsRoot.absolutePath)
     doFirst { prefsRoot.deleteRecursively() }
     systemProperty("kobbler.dlna.discovery", "off")
+    // iOS and web run the block of Ktor's execute {} on the engine's dispatcher, and Ktor 4 will everywhere.
+    systemProperty("io.ktor.client.statement.useEngineDispatcher", "true")
     // ApiContractTest reads the kobbler router from a sibling checkout: kob-public/kobbler beside
     // kobapp, which a worktree under kobapp/.claude/worktrees reaches a few levels further up.
     generateSequence(rootDir) { it.parentFile }.map { it.resolve("kobbler") }

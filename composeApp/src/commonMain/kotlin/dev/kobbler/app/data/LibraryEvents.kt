@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
@@ -30,7 +31,6 @@ import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.transformLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -150,6 +150,9 @@ fun LibraryEventFrame.idField(name: String): String? =
  *
  * Collect inside a scope that ends, such as a `LaunchedEffect` keyed on whatever made
  * the events relevant.
+ *
+ * A channelFlow because Ktor runs the `execute` block on the engine's dispatcher (iOS and web
+ * today, everywhere in Ktor 4), where a plain flow may not emit.
  */
 private fun sseFrames(
     httpClient: HttpClient,
@@ -159,7 +162,7 @@ private fun sseFrames(
     maxReconnects: Int?,
     policy: ReconnectPolicy = ReconnectPolicy(),
     wake: ReceiveChannel<Unit>? = null,
-): Flow<LibraryEventFrame> = flow {
+): Flow<LibraryEventFrame> = channelFlow {
     var reconnects = 0
     var delayMs = 0L
     while (true) {
@@ -177,7 +180,7 @@ private fun sseFrames(
                     return@execute
                 }
                 outcome = StreamOutcome.Connected
-                emit(LibraryEventFrame(STREAM_CONNECTED, JsonObject(emptyMap())))
+                send(LibraryEventFrame(STREAM_CONNECTED, JsonObject(emptyMap())))
                 val channel = response.bodyAsChannel()
                 var eventName: String? = null
                 val payload = StringBuilder()
@@ -189,7 +192,7 @@ private fun sseFrames(
                             // A nameless frame is still a frame: the debrid stream sends
                             // only `data:` and discriminates on a `type` field inside it.
                             if (payload.isNotEmpty()) {
-                                parseFrame(json, eventName, payload.toString())?.let { emit(it) }
+                                parseFrame(json, eventName, payload.toString())?.let { send(it) }
                             }
                             eventName = null
                             payload.clear()
@@ -212,8 +215,8 @@ private fun sseFrames(
         } catch (_: Exception) {
             // Fall through to the delay and try again.
         }
-        emit(LibraryEventFrame(STREAM_DROPPED, JsonObject(emptyMap())))
-        if (maxReconnects != null && ++reconnects > maxReconnects) return@flow
+        send(LibraryEventFrame(STREAM_DROPPED, JsonObject(emptyMap())))
+        if (maxReconnects != null && ++reconnects > maxReconnects) return@channelFlow
         delayMs = policy.next(delayMs, outcome)
         if (wake == null) delay(delayMs) else withTimeoutOrNull(delayMs) { wake.receive() }
     }
