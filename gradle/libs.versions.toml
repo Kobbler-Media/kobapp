@@ -9,8 +9,8 @@ coil = "3.7.0"
 ktor = "3.6.3"
 coroutines = "1.11.0"
 serialization = "1.13.0"
-# 0.9.0-0.6.x-compat sorts ABOVE 0.9.0 in Gradle ordering — pin, never "upgrade".
-datetime = "0.9.0"
+# 0.9.1-0.6.x-compat sorts ABOVE 0.9.1 in Gradle ordering — pin, never "upgrade".
+datetime = "0.9.1"
 androidx-activityCompose = "1.13.1"
 androidx-core = "1.20.0"
 media3 = "1.11.2"
