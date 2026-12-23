@@ -11,7 +11,7 @@ internal const val CACHING_QUEUED_AFTER_MS = 20_000L
 private const val CACHING_POLL_MS = 3_000L
 
 internal fun cachingNote(progress: Float, elapsedMs: Long, provider: String?): String {
-    val who = provider?.takeIf { it.isNotBlank() } ?: "your debrid service"
+    val who = if (provider == "torrent") "Transmission" else provider?.takeIf { it.isNotBlank() } ?: "your debrid service"
     return when {
         progress > 0f -> "Downloading on $who"
         elapsedMs >= CACHING_QUEUED_AFTER_MS -> "Queued on $who — it hasn't started downloading yet"
@@ -48,7 +48,7 @@ internal suspend fun GlobalPlayerState.awaitDebridCache(
                 val progress = status.progress?.toFloat() ?: 0f
                 setCachingProgress(progress)
                 if (cachingProgress != null) {
-                    cachingNote = cachingNote(progress, started.elapsedNow().inWholeMilliseconds, provider)
+                    cachingNote = status.message ?: cachingNote(progress, started.elapsedNow().inWholeMilliseconds, provider)
                 }
             }
         }

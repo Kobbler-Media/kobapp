@@ -42,6 +42,24 @@ class DebridCachingTest {
     }
 
     @Test
+    fun `a wait on Transmission is told in the server's own words`() = runTest {
+        val gps = GlobalPlayerState().apply { beginCachingPreparation("Show", onCancel = {}) }
+        val notes = java.util.concurrent.CopyOnWriteArrayList<String?>()
+        val route = { _: HttpExchange ->
+            notes += gps.cachingNote
+            if (notes.size == 1) """{"status":"downloading","progress":0.2,"message":"Transmission is looking for peers"}"""
+            else """{"status":"ready"}"""
+        }
+        StubServer(mapOf(path to route)).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "token")
+
+            assertNull(gps.awaitDebridCache(api, "p1", "t1", "torrent", timeSource = testTimeSource))
+
+            assertEquals(listOf<String?>("Asking Transmission to fetch it…", "Transmission is looking for peers"), notes)
+        }
+    }
+
+    @Test
     fun `an error from the debrid service ends the wait with its message`() = runTest {
         StubServer(mapOf(path to { _: HttpExchange -> """{"status":"error","message":"Torrent is dead"}""" })).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
