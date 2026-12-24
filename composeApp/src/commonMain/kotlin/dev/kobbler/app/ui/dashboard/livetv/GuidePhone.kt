@@ -4,6 +4,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -59,6 +61,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.collectLatest
 
+private val OneLineHeader = 600.dp
 private val LaneHeight = 78.dp
 private val LabelWidth = 68.dp
 private val RulerPerHour = 110.dp
@@ -110,8 +113,20 @@ internal fun GuidePhone(
         header = {
             Column {
                 header()
-                RulerTitle({ at }, clock, gutter, onNow = { goTo(null) }, onPickTime = { pickingTime = true })
-                TimeRuler(ruler, clock)
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val title = @Composable { RulerTitle({ at }, clock, gutter, onNow = { goTo(null) }, onPickTime = { pickingTime = true }) }
+                    if (maxWidth >= OneLineHeader) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) { title() }
+                            Box(Modifier.weight(1f)) { TimeRuler(ruler, clock) }
+                        }
+                    } else {
+                        Column {
+                            title()
+                            TimeRuler(ruler, clock)
+                        }
+                    }
+                }
             }
         },
         modifier = modifier.fillMaxSize(),
@@ -224,6 +239,7 @@ private fun TimeRuler(ruler: GuideScroll, clock: GuideClock) {
         Modifier
             .fillMaxWidth()
             .height(54.dp)
+            .clipToBounds()
             .semantics { contentDescription = "Time ruler" }
             .scrollable(ruler.scrollable, Orientation.Horizontal, reverseDirection = true)
             .shiftWheelScrolls(ruler.scrollable)
