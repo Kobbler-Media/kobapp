@@ -113,7 +113,7 @@ private fun BoxScope.IptvStreamPanel(
                             Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.Center) {
                                 Text(stream.name ?: "Stream ${index + 1}", style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = KobappTheme.colors.textHi, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text(
-                                    listOfNotNull("Playing now".takeIf { playing }, stream.quality, stream.healthScore?.let { "Health $it of 100" }, stream.providerName).joinToString(" · "),
+                                    streamFacts(stream, playing),
                                     style = KobappTheme.type.caption, color = KobappTheme.colors.textMd, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                 )
                             }

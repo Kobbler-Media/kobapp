@@ -72,7 +72,7 @@ internal fun moreItems(state: GlobalPlayerState, api: KobblerApi, onEditSkips: (
 /** What is actually playing, for whoever wonders why it looks the way it does. */
 internal fun playingLine(state: GlobalPlayerState): String? {
     val stream = state.live.stream
-    if (stream != null) return listOfNotNull(stream.quality, stream.providerName).joinToString(", ").ifEmpty { null }
+    if (stream != null) return listOfNotNull(stream.qualityLabel, stream.providerName).joinToString(", ").ifEmpty { null }
     val method = when (state.sessionMethod) {
         null -> null
         "transcode" -> "converted by the server"
