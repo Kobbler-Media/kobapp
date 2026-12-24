@@ -163,6 +163,7 @@ internal abstract class MpvPlayerBase(
     override val currentChapter: StateFlow<Chapter?> = _currentChapter.asStateFlow()
     private val _playbackSpeed = MutableStateFlow(1f)
     override val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+    private var subtitleDelayMs = 0L
     private val _aspectRatio = MutableStateFlow(AspectRatio.FIT)
     override val aspectRatio: StateFlow<AspectRatio> = _aspectRatio.asStateFlow()
     private val _videoSize = MutableStateFlow(0 to 0)
@@ -506,6 +507,7 @@ internal abstract class MpvPlayerBase(
     private fun MpvClient.resumeTitle() {
         setDouble("volume", volumePercent())
         setDouble("speed", _playbackSpeed.value.toDouble())
+        setDouble("sub-delay", subtitleDelayMs / 1000.0)
         val source = loadedSource?.takeIf { it === openedSource } ?: return
         started = false
         openTitle(source, paused = _state.value == PlayerState.PAUSED || isPreloading.value, atMs = _currentMs.value.takeUnless { source.live })
@@ -669,6 +671,11 @@ internal abstract class MpvPlayerBase(
     override fun selectSubtitleTrack(track: TrackInfo?) {
         _selectedSubtitleTrack.value = track
         call { setString("sid", track?.id ?: "no") }
+    }
+
+    override fun setSubtitleDelay(ms: Long) {
+        subtitleDelayMs = ms
+        call { setDouble("sub-delay", ms / 1000.0) }
     }
 
     override fun setChapter(chapter: Chapter) {

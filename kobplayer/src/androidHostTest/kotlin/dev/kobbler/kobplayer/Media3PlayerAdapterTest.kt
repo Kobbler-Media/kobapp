@@ -44,6 +44,17 @@ class Media3PlayerAdapterTest {
         assertEquals(emptyList(), failures)
     }
 
+    @Test
+    fun `next and previous go to another episode where there is one`() {
+        val went = mutableListOf<String>()
+        val adapter = Media3PlayerAdapter(StubPlayer().player, seekPlayerTo = { went += "seek" }, next = { { went += "next" } })
+        adapter.seekToNext()
+        adapter.seekToPrevious()
+        assertEquals(listOf("next"), went)
+        assertEquals(false, adapter.isCommandAvailable(Media3Player.COMMAND_SEEK_TO_PREVIOUS))
+        adapter.cleanup()
+    }
+
     // A channel's length grows with every packet; republishing each step floods the system's
     // session and Bluetooth with updates. The periodic sync carries the growth instead.
     @Test

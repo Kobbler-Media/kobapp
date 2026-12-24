@@ -59,6 +59,10 @@ internal class LibVlcBinding(val player: MediaPlayer) : VlcBinding {
         player.rate = rate
     }
 
+    override fun setSubtitleDelay(us: Long) {
+        player.setSpuDelay(us)
+    }
+
     override fun tracks(type: VlcTrackType): List<TrackInfo> =
         player.getTracks(type.libVlc).orEmpty().mapIndexed { index, track ->
             TrackInfo(track.id, track.name ?: "Track ${index + 1}")

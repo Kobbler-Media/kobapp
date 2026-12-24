@@ -41,6 +41,8 @@ class Media3PlayerAdapter(
     private val togglePlayPause: () -> Unit = player::togglePlayPause,
     private val seekBackIncrementMs: () -> Long = { C.DEFAULT_SEEK_BACK_INCREMENT_MS },
     private val seekForwardIncrementMs: () -> Long = { C.DEFAULT_SEEK_FORWARD_INCREMENT_MS },
+    private val next: () -> (() -> Unit)? = { null },
+    private val previous: () -> (() -> Unit)? = { null },
     looper: Looper = Looper.getMainLooper(),
 ) : SimpleBasePlayer(looper) {
 
@@ -127,6 +129,8 @@ class Media3PlayerAdapter(
                         Player.COMMAND_GET_METADATA,
                         Player.COMMAND_GET_CURRENT_MEDIA_ITEM,
                     )
+                    .addIf(Player.COMMAND_SEEK_TO_NEXT, next() != null)
+                    .addIf(Player.COMMAND_SEEK_TO_PREVIOUS, previous() != null)
                     .build()
             )
             .setPlaybackParameters(PlaybackParameters(player.playbackSpeed.value))
@@ -151,7 +155,11 @@ class Media3PlayerAdapter(
         positionMs: Long,
         seekCommand: @Player.Command Int,
     ): ListenableFuture<*> {
-        seekPlayerTo(positionMs)
+        when (seekCommand) {
+            Player.COMMAND_SEEK_TO_NEXT -> next()?.invoke()
+            Player.COMMAND_SEEK_TO_PREVIOUS -> previous()?.invoke()
+            else -> seekPlayerTo(positionMs)
+        }
         return Futures.immediateVoidFuture()
     }
 

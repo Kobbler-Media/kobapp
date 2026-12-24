@@ -118,6 +118,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         private set
     @Volatile private var hasStartedPlaying = false
     @Volatile private var spuDisabled = false
+    @Volatile private var subtitleDelayMs = 0L
     @Volatile private var frozenReopens = 0
     @Volatile private var keptTracks: KeptTracks? = null
     @Volatile protected var released = false
@@ -264,6 +265,8 @@ internal abstract class VlcPlayer<B : VlcBinding>(
             _state.value = PlayerState.PLAYING
             onAudible()
         }
+        // libVLC forgets the delay with every input it opens.
+        if (subtitleDelayMs != 0L) applySubtitleDelay()
         trackRefresh.offer(Unit)
     }
 
@@ -495,6 +498,13 @@ internal abstract class VlcPlayer<B : VlcBinding>(
             _selectedSubtitleTrack.value = track
         }
     }
+
+    override fun setSubtitleDelay(ms: Long) {
+        subtitleDelayMs = ms
+        applySubtitleDelay()
+    }
+
+    private fun applySubtitleDelay() = vlc { setSubtitleDelay(subtitleDelayMs * 1_000) }
 
     override fun setChapter(chapter: Chapter) {
         val index = _chapters.value.indexOf(chapter)

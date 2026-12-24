@@ -13,6 +13,9 @@ class PlaybackTimeline(
     val seekTo: (Long) -> Unit,
     val skipBackMs: Long,
     val skipForwardMs: Long,
+    /** Asked at each press: what is next changes with the episode, and is null at either end of a show. */
+    val next: () -> (() -> Unit)? = { null },
+    val previous: () -> (() -> Unit)? = { null },
 )
 
 /**

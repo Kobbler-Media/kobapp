@@ -102,6 +102,8 @@ class PlaybackService : Service() {
                         togglePlayPause = { PlaybackBridge.onPlayPause?.invoke() ?: player.togglePlayPause() },
                         seekBackIncrementMs = { PlaybackBridge.timeline?.skipBackMs ?: DEFAULT_SKIP_MS },
                         seekForwardIncrementMs = { PlaybackBridge.timeline?.skipForwardMs ?: DEFAULT_SKIP_MS },
+                        next = { PlaybackBridge.timeline?.next?.invoke() },
+                        previous = { PlaybackBridge.timeline?.previous?.invoke() },
                     ).also { a ->
                         a.onStopRequested = {
                             PlaybackBridge.onStop?.invoke()

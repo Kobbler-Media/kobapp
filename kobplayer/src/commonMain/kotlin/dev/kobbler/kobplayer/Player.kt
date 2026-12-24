@@ -260,6 +260,8 @@ interface Player {
     fun setPlaybackSpeed(speed: Float)
     fun selectAudioTrack(track: TrackInfo?)
     fun selectSubtitleTrack(track: TrackInfo?)
+    /** Shows subtitles [ms] later than they are written, or earlier when negative. */
+    fun setSubtitleDelay(ms: Long) {}
     fun setAspectRatio(ratio: AspectRatio)
     fun setAudioOutputMode(mode: AudioOutputMode) {}
     /** Applies from the next [load]; see [videoDecoderChoices]. */

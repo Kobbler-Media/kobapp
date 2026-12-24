@@ -85,6 +85,10 @@ internal class IosVlcBinding(val player: CPointer<libvlc_media_player_t>) : VlcB
         libvlc_media_player_set_rate(player, rate)
     }
 
+    override fun setSubtitleDelay(us: Long) {
+        libvlc_video_set_spu_delay(player, us)
+    }
+
     override fun tracks(type: VlcTrackType): List<TrackInfo> {
         val list = libvlc_media_player_get_tracklist(player, type.libVlc, false) ?: return emptyList()
         val count = libvlc_media_tracklist_count(list).toInt()

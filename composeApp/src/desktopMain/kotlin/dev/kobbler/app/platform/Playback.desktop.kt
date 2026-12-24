@@ -24,7 +24,12 @@ actual object PlaybackLifecycle {
         timeline: PlaybackTimeline?,
     ) {
         val mpris = SessionBus.mpris ?: return
-        mpris.setControls(onPlayPause, onSkipForward, onSkipBack, onStop, timeline?.seekTo)
+        mpris.setControls(
+            onPlayPause,
+            onSkipForward?.let { step -> { (timeline?.next?.invoke() ?: step)() } },
+            onSkipBack?.let { step -> { (timeline?.previous?.invoke() ?: step)() } },
+            onStop, timeline?.seekTo,
+        )
         // Every player clears its controls on the way out; that is the end of now-playing.
         if (onPlayPause == null && onStop == null) mpris.clear()
     }

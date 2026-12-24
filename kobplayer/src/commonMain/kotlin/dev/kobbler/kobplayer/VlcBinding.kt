@@ -16,6 +16,7 @@ internal interface VlcBinding {
     fun stop()
     fun setTime(us: Long, fast: Boolean = false)
     fun setRate(rate: Float)
+    fun setSubtitleDelay(us: Long)
     fun tracks(type: VlcTrackType): List<TrackInfo>
     fun selectedTrackId(type: VlcTrackType): String?
     fun selectTrack(type: VlcTrackType, id: String)

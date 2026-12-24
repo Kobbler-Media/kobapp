@@ -59,7 +59,7 @@ private class FakeMpvClient : MpvClient {
     override fun getFlag(name: String) = answer(properties[name] as? Boolean)
     override fun setString(name: String, value: String) = answer(0)
     override fun setLong(name: String, value: Long) = answer(0)
-    override fun setDouble(name: String, value: Double) = answer(0)
+    override fun setDouble(name: String, value: Double) = answer(0).also { properties[name] = value }
     override fun setFlag(name: String, value: Boolean) = answer(0).also { sent += "$name=$value" }
     override fun observe(name: String, format: Int, id: Long) = 0
     override fun requestLog(level: String) = 0
@@ -219,6 +219,18 @@ class MpvPlayerBaseTest {
         until("a fresh player") { clients.size == 2 }
         until("the title picked up") { mpv.sent.any { "loadfile ${film.url}" in it && "start=%4%42.0" in it } }
         until("the pause") { mpv.sent.last() == "pause=true" }
+    }
+
+    @Test
+    fun aSubtitleDelayIsSentAndSurvivesAFreshPlayer() = runBlocking {
+        val player = player()
+        player.playing()
+        player.setSubtitleDelay(-250)
+        until("the delay") { mpv.properties["sub-delay"] == -0.25 }
+        mpv.wedged = true
+        player.setPlaybackSpeed(1.5f)
+        until("a fresh player") { clients.size == 2 }
+        until("the delay again") { mpv.properties["sub-delay"] == -0.25 }
     }
 
     @Test

@@ -132,6 +132,7 @@ internal object LibVlc {
         "libvlc_video_set_output_callbacks", JAVA_BOOLEAN,
         ADDRESS, JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS,
     )
+    val videoSetSpuDelay = function("libvlc_video_set_spu_delay", JAVA_INT, ADDRESS, JAVA_LONG)
     val videoSetAspectRatio = function("libvlc_video_set_aspect_ratio", null, ADDRESS, ADDRESS)
     const val FIT_LARGER = 2
     val videoSetDisplayFit = function("libvlc_video_set_display_fit", null, ADDRESS, JAVA_INT)

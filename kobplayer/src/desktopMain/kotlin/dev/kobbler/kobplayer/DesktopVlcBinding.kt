@@ -78,6 +78,10 @@ internal class DesktopVlcBinding(val player: MemorySegment) : VlcBinding {
         LibVlc.playerSetRate.invoke(player, rate)
     }
 
+    override fun setSubtitleDelay(us: Long) {
+        LibVlc.videoSetSpuDelay.invoke(player, us)
+    }
+
     override fun tracks(type: VlcTrackType): List<TrackInfo> = withTracklist(type) { list, count ->
         List(count.toInt()) { index ->
             val track = LibVlc.tracklistAt.invoke(list, index.toLong()) as MemorySegment
