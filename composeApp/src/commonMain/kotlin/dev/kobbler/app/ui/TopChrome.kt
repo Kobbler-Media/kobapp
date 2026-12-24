@@ -98,6 +98,7 @@ private val LocalPinnedShade = staticCompositionLocalOf<PinnedShade?> { null }
 fun PinnedHeader(
     header: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    solid: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val overlap = LocalTopChromeOverlap.current
@@ -110,8 +111,9 @@ fun PinnedHeader(
     }
     val bg = KobappTheme.colors.bg
     // Heavier than the bar's: a header carries chips and fields, not three icons.
-    val shade = remember(bg) {
-        Brush.verticalGradient(0f to bg.copy(alpha = 0.92f), 0.8f to bg.copy(alpha = 0.82f), 1f to Color.Transparent)
+    val shade = remember(bg, solid) {
+        if (solid) Brush.verticalGradient(0f to bg, 0.95f to bg, 1f to Color.Transparent)
+        else Brush.verticalGradient(0f to bg.copy(alpha = 0.92f), 0.8f to bg.copy(alpha = 0.82f), 1f to Color.Transparent)
     }
     val ownShade = remember { PinnedShade() }
     val shadeAlpha by animateFloatAsState(if (ownShade.scroller?.canScrollBackward == true) 1f else 0f)

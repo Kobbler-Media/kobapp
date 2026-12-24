@@ -115,6 +115,7 @@ internal fun GuidePhone(
             }
         },
         modifier = modifier.fillMaxSize(),
+        solid = true,
     ) {
         val rows = model.rows
         if (rows.isEmpty()) {
