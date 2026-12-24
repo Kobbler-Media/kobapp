@@ -107,6 +107,8 @@ class DiscPlaybackTest {
         for ((lengthMs, film) in listOf(30_000L to false, 5_400_900L to true, 0L to false)) {
             player.durationMs.value = lengthMs
             testScheduler.runCurrent()
+            assertFalse(gps.discPlaysFilm, "$lengthMs: the clock may still be the menu's")
+            testScheduler.advanceTimeBy(20_000)
             assertEquals(film, gps.discPlaysFilm, "$lengthMs")
         }
         watch.cancel()

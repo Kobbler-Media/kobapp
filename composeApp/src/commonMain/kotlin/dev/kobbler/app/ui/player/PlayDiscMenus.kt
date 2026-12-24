@@ -5,7 +5,10 @@ import dev.kobbler.app.data.Movie
 import dev.kobbler.app.ui.navigation.Destination
 import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Player
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /** Plays the movie's disc as a disc player would, from its first screen. */
@@ -45,10 +48,17 @@ internal fun KobblerApi.StreamSession.asWholeDisc() = copy(
 
 private const val SameLengthMs = 2_000L
 
+// libVLC names the film's length while it still shows, and times, the last of the menu.
+private const val FilmSettlesMs = 15_000L
+
 /** libVLC does not say which playlist a disc plays, but the film's length gives it away. */
-internal suspend fun GlobalPlayerState.watchDiscForFilm(player: Player) =
-    combine(player.discMenu, player.durationMs) { menu, lengthMs -> menu to lengthMs }.collect { (menu, lengthMs) ->
+internal suspend fun GlobalPlayerState.watchDiscForFilm(player: Player): Unit = coroutineScope {
+    launch { player.discMenu.collect { discMenu = it } }
+    player.durationMs.collectLatest { lengthMs ->
+        discPlaysFilm = false
         val filmMs = ((streamSession?.durationSeconds ?: 0.0) * 1000).toLong()
-        discPlaysFilm = discStart == DiscStart.Menus && filmMs > 0 && abs(lengthMs - filmMs) <= SameLengthMs
-        discMenu = menu
+        if (discStart != DiscStart.Menus || filmMs <= 0 || abs(lengthMs - filmMs) > SameLengthMs) return@collectLatest
+        delay(FilmSettlesMs)
+        discPlaysFilm = true
     }
+}
