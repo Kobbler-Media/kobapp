@@ -40,7 +40,6 @@ class DetailBackdropTest {
                                 }
                             }
                         }
-                        waitUntil(timeoutMillis = UiTimeoutMs) { "/img/$kind-poster" in stub.requestBodies.keys }
                         repeat(50) {
                             if ("/img/$kind-backdrop" in stub.requestBodies.keys) return@use
                             mainClock.advanceTimeBy(500)

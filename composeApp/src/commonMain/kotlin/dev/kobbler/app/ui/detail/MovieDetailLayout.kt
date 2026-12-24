@@ -69,17 +69,18 @@ internal fun MovieDetailLayout(
         val stacked = detailStacked(formFactor, maxWidth)
         val asideInline = maxWidth < detailThirdColumnMinWidth
         val pageScroll = rememberScrollState()
-        DetailBackdrop(movie.spotlight(), accent, pageScroll.asPageScroll())
+        val hero = movie.spotlight().hasBackdrop
+        DetailBackdrop(movie.spotlight(), accent, pageScroll.asPageScroll(), hero = hero)
         val pageTopHold = rememberPageTopHold(pageScroll.asPageScroll())
         CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec) {
         Column(Modifier.fillMaxSize().scrollWhenFocusIsStuck(pageScroll.asPageScroll()).verticalScroll(pageScroll)) {
             if (stacked) {
-                Spacer(Modifier.height(detailStackedTop))
+                Spacer(Modifier.height(detailStackedTop + if (hero) heroTop(FormFactor.Phone) else 0.dp))
                 Column(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-                        DetailPoster(movie.posterUrl, accent, Modifier.width(120.dp))
+                        if (!hero) DetailPoster(movie.posterUrl, accent, Modifier.width(120.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            DetailTitle(movie.title, movie.year)
+                            DetailTitle(movie.title, movie.year, movie.logoUrl)
                             if (movie.tagline != null) {
                                 Spacer(Modifier.height(6.dp))
                                 Tagline(movie.tagline)
@@ -102,13 +103,13 @@ internal fun MovieDetailLayout(
                     CreditLines(movie, formFactor)
                 }
             } else {
-                Spacer(Modifier.height(kobTopInset + detailWideTop(formFactor)))
+                Spacer(Modifier.height(kobTopInset + detailWideTop(formFactor) + if (hero && !isPhone) heroTop(formFactor) else 0.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
                     horizontalArrangement = Arrangement.spacedBy(36.dp),
                     verticalAlignment = Alignment.Top,
                 ) {
-                    DetailPoster(
+                    if (!hero) DetailPoster(
                         movie.posterUrl,
                         accent,
                         Modifier.width(
@@ -120,7 +121,7 @@ internal fun MovieDetailLayout(
                         ),
                     )
                     Column(modifier = Modifier.weight(1f)) {
-                        DetailTitle(movie.title, movie.year)
+                        DetailTitle(movie.title, movie.year, movie.logoUrl)
                         if (movie.tagline != null) {
                             Spacer(Modifier.height(10.dp))
                             Tagline(movie.tagline)
@@ -135,7 +136,7 @@ internal fun MovieDetailLayout(
                                 movie.synopsis,
                                 style = KobappTheme.type.body,
                                 color = colors.textMd,
-                                modifier = Modifier.widthIn(max = 900.dp),
+                                modifier = Modifier.widthIn(max = if (hero) heroTextWidth(formFactor) else 900.dp),
                             )
                         }
                         Spacer(Modifier.height(30.dp))
@@ -200,12 +201,14 @@ private fun Tagline(text: String) {
 
 @Composable
 private fun MovieMeta(movie: Movie) {
+    val facts = KobappTheme.colors.textHi.takeIf { movie.spotlight().hasBackdrop }
     DetailMeta(
         metaOffline(rememberOfflineItem(OfflineKind.Movie, movie.id)),
-        metaText(movie.duration),
-        metaText(movie.contentRating),
+        logoYear(movie.year, movie.logoUrl, facts),
+        metaText(movie.duration, facts),
+        metaText(movie.contentRating, facts),
         metaRating(movie.rating),
-        metaText(movie.genres.take(3).joinToString(", ").ifEmpty { null }),
+        metaText(movie.genres.take(3).joinToString(", ").ifEmpty { null }, facts),
     )
 }
 

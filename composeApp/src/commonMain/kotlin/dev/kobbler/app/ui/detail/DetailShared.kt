@@ -59,6 +59,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -79,6 +80,8 @@ import dev.kobbler.app.ui.safeTopPadding
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.launch
 
+const val DetailPosterTag = "detail-poster"
+
 /**
  * The poster block a wide detail page leads with: fixed width, 2:3, striped fallback
  * behind whatever art there is.
@@ -88,6 +91,7 @@ fun DetailPoster(posterUrl: String?, accent: Color, modifier: Modifier = Modifie
     val colors = KobappTheme.colors
     Box(
         modifier = modifier
+            .testTag(DetailPosterTag)
             .aspectRatio(2f / 3f)
             .clip(KobappTheme.shapes.poster)
             .border(1.dp, colors.lineSoft, KobappTheme.shapes.poster),

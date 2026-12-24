@@ -102,7 +102,7 @@ internal fun ShowDetailLayout(
     var headPlaced by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val stacked = detailStacked(formFactor, maxWidth)
-        DetailBackdrop(show.spotlight(), accent, pageScroll)
+        DetailBackdrop(show.spotlight(), accent, pageScroll, hero = show.spotlight().hasBackdrop)
 
         CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec) {
             LazyColumn(
@@ -191,16 +191,18 @@ private fun WideHead(body: ShowBody, formFactor: FormFactor, actionsAnchor: Modi
         FormFactor.Desktop -> 280.dp
     }
 
+    val hero = show.spotlight().hasBackdrop
     Column(Modifier.fillMaxWidth()) {
+        if (hero && formFactor != FormFactor.Phone) Spacer(Modifier.height(heroTop(formFactor)))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(36.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            DetailPoster(show.posterUrl, body.accent, Modifier.width(posterWidth))
+            if (!hero) DetailPoster(show.posterUrl, body.accent, Modifier.width(posterWidth))
 
             Column(modifier = Modifier.weight(1f)) {
-                DetailTitle(show.title, show.year)
+                DetailTitle(show.title, show.year, show.logoUrl)
                 Spacer(Modifier.height(14.dp))
                 MetaRow(show, body.episodeTotal)
                 if (show.synopsis != null) {
@@ -211,7 +213,7 @@ private fun WideHead(body: ShowBody, formFactor: FormFactor, actionsAnchor: Modi
                         show.synopsis,
                         style = KobappTheme.type.body,
                         color = colors.textMd,
-                        modifier = Modifier.widthIn(max = 900.dp),
+                        modifier = Modifier.widthIn(max = if (hero) heroTextWidth(formFactor) else 900.dp),
                     )
                 }
                 Spacer(Modifier.height(24.dp))
@@ -238,11 +240,13 @@ private fun WideHead(body: ShowBody, formFactor: FormFactor, actionsAnchor: Modi
 @Composable
 private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
     val show = body.show
+    val hero = show.spotlight().hasBackdrop
     Column(Modifier.fillMaxWidth()) {
+        if (hero) Spacer(Modifier.height(heroTop(FormFactor.Phone)))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
-            DetailPoster(show.posterUrl, body.accent, Modifier.width(120.dp))
+            if (!hero) DetailPoster(show.posterUrl, body.accent, Modifier.width(120.dp))
             Column(modifier = Modifier.weight(1f)) {
-                DetailTitle(show.title, show.year)
+                DetailTitle(show.title, show.year, show.logoUrl)
                 Spacer(Modifier.height(8.dp))
                 MetaRow(show, body.episodeTotal)
             }
@@ -266,14 +270,16 @@ private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
 
 @Composable
 private fun MetaRow(show: TvShow, episodeTotal: Int) {
+    val facts = KobappTheme.colors.textHi.takeIf { show.spotlight().hasBackdrop }
     DetailMeta(
         metaShowOffline(show),
-        metaText(show.network),
+        logoYear(show.year, show.logoUrl, facts),
+        metaText(show.network, facts),
         metaRating(show.rating),
-        metaText(show.contentRating),
-        metaText(show.genres.take(3).joinToString(", ").ifEmpty { null }),
-        metaText(show.seasons.size.takeIf { it > 0 }?.let { n -> "$n season${if (n != 1) "s" else ""} · $episodeTotal ep" }),
-        metaText(show.nextAiring?.let { "Next: $it" }),
+        metaText(show.contentRating, facts),
+        metaText(show.genres.take(3).joinToString(", ").ifEmpty { null }, facts),
+        metaText(show.seasons.size.takeIf { it > 0 }?.let { n -> "$n season${if (n != 1) "s" else ""} · $episodeTotal ep" }, facts),
+        metaText(show.nextAiring?.let { "Next: $it" }, facts),
     )
 }
 
