@@ -23,6 +23,8 @@ class MpvMappingTest {
             Case("audio language", MediaSource.Url(url, audioLanguage = "jpn"), PlayerConfig(), mapOf("alang" to "jpn")),
             Case("subtitles off", MediaSource.Url(url, subtitlesOff = true, subtitleOrdinal = 2), PlayerConfig(), mapOf("sid" to "no")),
             Case("subtitle ordinal is 0-based, mpv ids 1-based", MediaSource.Url(url, subtitleOrdinal = 0), PlayerConfig(), mapOf("sid" to "1")),
+            Case("a channel is not held up by a stream that never says what it is", MediaSource.Url(url, live = true), PlayerConfig(), mapOf("demuxer-lavf-analyzeduration" to "2")),
+            Case("a file is analysed for as long as it takes", MediaSource.Url(url), PlayerConfig(), mapOf("demuxer-lavf-analyzeduration" to null)),
             Case("audio only", MediaSource.Url(url), PlayerConfig(audioOnly = true), mapOf("vid" to "no")),
         ).forEach { case ->
             val got = options(case.source, case.config)

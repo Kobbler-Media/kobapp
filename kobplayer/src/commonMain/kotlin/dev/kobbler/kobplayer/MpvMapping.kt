@@ -19,6 +19,8 @@ internal fun mpvFileOptions(
         // would play at the live edge, where every hiccup of the tuner starves the audio.
         add("cache-pause-wait" to ((source.networkCacheMs ?: config.networkCacheMs) / 1000.0).toString())
         add("cache-pause-initial" to "yes")
+        // FFmpeg otherwise gives a broadcast 7 s for every stream in it to say what it is, and data streams never do.
+        if (source.live) add("demuxer-lavf-analyzeduration" to "2")
         source.startTimeSec?.let { add("start" to it.toString()) }
         if (config.audioOnly) add("vid" to "no")
         // MediaCodec's zero-copy pictures never reach mpv's filters; the decoder deinterlaces those.
