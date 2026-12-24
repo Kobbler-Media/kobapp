@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -70,7 +71,7 @@ fun RailPager(
 
 // Compose's AWT input turns Shift+wheel into a horizontal scroll; Nucleus's Tao windows pass the
 // vertical delta on with Shift held, which the rail ignores and the page under it takes.
-private fun Modifier.shiftWheelScrolls(state: LazyListState) = pointerInput(state) {
+internal fun Modifier.shiftWheelScrolls(state: ScrollableState) = pointerInput(state) {
     val notchPx = 64.dp.toPx()
     awaitPointerEventScope {
         while (true) {

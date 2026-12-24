@@ -1,218 +1,129 @@
 package dev.kobbler.app.ui.dashboard.livetv
 
-import dev.kobbler.app.runUiTest
-import dev.kobbler.app.UiTimeoutMs
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import dev.kobbler.app.data.AuthState
-import dev.kobbler.app.data.KobblerApi
-import dev.kobbler.app.data.LocalAuthState
-import dev.kobbler.app.data.UserSettings
+import androidx.compose.ui.test.performTouchInput
+import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.platform.FormFactor
-import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.DataCache
-import dev.kobbler.app.ui.dashboard.LiveTvScreen
-import dev.kobbler.app.ui.dashboard.LiveTvTabKey
 import dev.kobbler.app.ui.player.StubServer
-import dev.kobbler.kobfocus.FocusScopeHost
-import io.ktor.client.HttpClient
-import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Clock
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Instant
 
 /**
- * The Live TV page is for scanning the channels and picking one: one row per channel saying
- * what is on and what is next, the same on every screen. Later times are a picker away, and
- * what is usually watched around now is offered first.
+ * The Live TV page is for scanning the channels and picking something. Every screen says what is
+ * on and what is next; a later time is a picker away, and followed shows come first.
  */
 @OptIn(ExperimentalTestApi::class)
 class LiveTvPageTest {
 
-    private val now = Clock.System.now()
-
-    private fun channel(id: String, name: String, lcn: Int) = """{"id":"$id","lcn":$lcn,"name":"$name"}"""
-    private val seven = channel("c1", "Seven", 7)
-    private val nine = channel("c2", "Nine", 9)
-
-    private fun entry(id: String, channel: String, title: String, start: Instant, end: Instant) =
-        """{"id":"$id","channel_id":"$channel","start_time":"$start","end_time":"$end","title":"$title"}"""
-
-    private fun guideAt(from: Instant): String = if (from - now < 1.hours) {
-        """{"channels":[
-            {"channel":$seven,"entries":[${entry("g1", "c1", "Morning News", now - 10.minutes, now + 20.minutes)},${entry("g2", "c1", "Midday Movie", now + 20.minutes, now + 2.hours)}]},
-            {"channel":$nine,"entries":[${entry("g3", "c2", "Kids Show", now - 5.minutes, now + 25.minutes)},${entry("g4", "c2", "Quiz Hour", now + 25.minutes, now + 85.minutes)}]}
-        ]}"""
-    } else {
-        """{"channels":[
-            {"channel":$seven,"entries":[${entry("g5", "c1", "Late Film", from - 10.minutes, from + 100.minutes)},${entry("g6", "c1", "Night News", from + 100.minutes, from + 130.minutes)}]},
-            {"channel":$nine,"entries":[${entry("g7", "c2", "Doco", from, from + 60.minutes)}]}
-        ]}"""
-    }
-
-    private val routes = mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
-        "/api/v1/admin/livetv/tuners" to { _ -> """{"items":[]}""" },
-        "/api/v1/admin/livetv/channels" to { _ -> """{"items":[$seven,$nine],"total":2}""" },
-        "/api/v1/admin/livetv/guide" to { ex ->
-            val from = Regex("from=([^&]+)").find(ex.requestURI.rawQuery.orEmpty())?.groupValues?.get(1)
-                ?.let { Instant.parse(java.net.URLDecoder.decode(it, "UTF-8")) } ?: now
-            guideAt(from)
-        },
-        "/api/v1/admin/livetv/on-now" to { _ ->
-            """{"generated_at":"$now","groups":[
-                {"key":"usual","title":"Your usual","subtitle":"","items":[{"channel":$nine,"guide":${entry("q1", "c2", "The Block", now + 8.minutes, now + 68.minutes)},"starts_in_minutes":8,"reason":"you usually watch this around now"}]},
-                {"key":"series","title":"Because you watch it","subtitle":"","items":[{"channel":$seven,"guide":${entry("g1", "c1", "Morning News", now - 10.minutes, now + 20.minutes)},"minutes_left":20,"reason":"r"}]}
-            ]}"""
-        },
-        "/api/v1/admin/livetv/recordings" to { _ -> """{"id":"rec1","title":"Late Film","status":"scheduled","items":[],"total":0}""" },
-    )
-
-    private class Outcome {
-        val watched = mutableListOf<String>()
-        val opened = mutableListOf<String>()
-    }
-
-    private val sizes = mapOf(FormFactor.Phone to (400 to 820), FormFactor.Desktop to (1280 to 800), FormFactor.TV to (1280 to 720))
-
-    private fun page(formFactor: FormFactor, tab: String? = "Guide", body: DesktopComposeUiTest.(Outcome, StubServer) -> Unit) {
-        val (w, h) = sizes.getValue(formFactor)
-        val outcome = Outcome()
-        runUiTest(width = w, height = h) {
-            DataCache.clear()
-            UserSettings.remove(LiveTvTabKey)
-            StubServer(routes).use { stub ->
-                val api = KobblerApi(HttpClient(), stub.url, "token")
-                setContent {
-                    val auth = AuthState(rememberCoroutineScope(), formFactor)
-                    CompositionLocalProvider(LocalAuthState provides auth) {
-                        KobappTheme(formFactor = formFactor) {
-                            FocusScopeHost(id = "livetv") {
-                                LiveTvScreen(
-                                    api = api,
-                                    formFactor = formFactor,
-                                    onWatch = { outcome.watched += it.id },
-                                    onChannelClick = { outcome.opened += it },
-                                )
-                            }
-                        }
-                    }
-                }
-                waitUntil(timeoutMillis = UiTimeoutMs) { has("Morning News") }
-                waitForIdle()
-                if (tab != null) {
-                    onNodeWithText(tab).performClick()
-                    waitUntil(timeoutMillis = UiTimeoutMs) { has("Midday Movie") || tab != "Guide" }
-                    waitForIdle()
-                }
-                body(outcome, stub)
-            }
-        }
-    }
-
-    private fun DesktopComposeUiTest.has(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
-
-    private fun everywhere(check: DesktopComposeUiTest.(FormFactor, Outcome, StubServer) -> Unit) {
+    private fun everywhere(routes: Routes = LiveTvStub.routes, check: DesktopComposeUiTest.(FormFactor, LiveTvOutcome, StubServer) -> Unit) {
         val failures = FormFactor.entries.mapNotNull { ff ->
-            runCatching { page(ff) { outcome, stub -> check(ff, outcome, stub) } }
+            runCatching { liveTvPage(ff, routes) { outcome, stub -> check(ff, outcome, stub) } }
                 .exceptionOrNull()?.let { "$ff: ${it.message?.lineSequence()?.first()}" }
         }
         assertEquals(emptyList(), failures)
     }
 
+    private fun DesktopComposeUiTest.press(text: String) {
+        onAllNodesWithText(text).onLast().performClick()
+        waitForIdle()
+    }
+
+    private fun DesktopComposeUiTest.open(title: String) {
+        card(title).performTouchInput { longClick() }
+        waitForIdle()
+    }
+
+    private fun DesktopComposeUiTest.waitForBody(stub: StubServer, path: String, vararg parts: String) =
+        waitUntil("$path was sent ${parts.toList()}", UiTimeoutMs) { stub.requestBodies["/api/v1/admin/livetv/$path"]?.let { body -> parts.all { it in body } } == true }
+
     @Test
-    fun `the header is the four tabs and no search field`() = everywhere { _, _, _ ->
-        listOf("On now", "Guide", "Channels", "Recordings").forEach { assertTrue(has(it), "no '$it' tab") }
-        assertTrue(onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty(), "Live TV still has a text field")
+    fun `the header is the three tabs and no search field`() = everywhere { _, _, _ ->
+        listOf("Guide", "Channels", "Recordings").forEach { assertTrue(has(it), "no '$it' tab") }
+        assertTrue(onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty(), "Live TV has a text field")
     }
 
     @Test
-    fun `each channel says what is on and what is next`() = everywhere { _, _, _ ->
-        listOf("Seven", "Morning News", "Midday Movie", "Nine", "Kids Show", "Quiz Hour").forEach {
+    fun `each channel says what is on and what is next, listed or not`() = everywhere { _, _, _ ->
+        listOf("Morning News", "Midday Movie", "Kids Show", "Quiz Hour", "Bluey, Peppa and 1 more", NoListings).forEach {
             assertTrue(has(it), "'$it' is not in the guide")
         }
     }
 
     @Test
-    fun `picking what is on starts watching it`() = everywhere { _, outcome, _ ->
-        onAllNodesWithText("Kids Show").onFirst().performClick()
+    fun `picking what is on starts watching it`() = everywhere { ff, outcome, _ ->
+        card("Kids Show").performClick()
         waitForIdle()
+        if (ff == FormFactor.Phone) press("Watch")
         assertEquals(listOf("c2"), outcome.watched)
     }
 
     @Test
-    fun `what is usually watched around now is offered first, ready to play`() = everywhere { _, outcome, _ ->
-        waitUntil(timeoutMillis = UiTimeoutMs) { has("The Block") }
-        assertTrue(has("in 8 min"), "the usual show does not say when it starts")
-        onNodeWithText("The Block").performClick()
+    fun `a channel with no listings can still be watched`() = everywhere { _, outcome, _ ->
+        card(NoListings).performClick()
         waitForIdle()
-        assertEquals(listOf("c2"), outcome.watched)
+        assertEquals(listOf("c4"), outcome.watched)
     }
 
     @Test
-    fun `a later time is picked, and what is on then can be recorded or opened`() = everywhere { _, outcome, stub ->
+    fun `what is usually watched around now fills out the favourites`() = everywhere { _, _, _ ->
+        waitFor("The Block")
+    }
+
+    @Test
+    fun `followed shows come before the learned ones`() {
+        val airing = """{"follow_id":"f1","source":"tuner","title":"Quiz Hour","subtitle":null,"start_time":"${LiveTvStub.now}","end_time":"${LiveTvStub.now}","live":false,
+            "channel":{"id":"c2","name":"Nine","logo_url":null},"entry_id":"g4"}""".replaceFirst("\"end_time\":\"${LiveTvStub.now}\"", "\"end_time\":null")
+        everywhere(LiveTvStub.routes + ("/api/v1/admin/livetv/follows/airings" to { _ -> """{"items":[$airing]}""" })) { _, _, _ ->
+            waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Quiz Hour").fetchSemanticsNodes().size == 2 && has("The Block") }
+            val followed = onAllNodesWithText("Quiz Hour").fetchSemanticsNodes().minBy { it.boundsInRoot.top }
+            val learned = onAllNodesWithText("The Block").fetchSemanticsNodes().single()
+            assertTrue(followed.boundsInRoot.left < learned.boundsInRoot.left, "a guess is shown ahead of a followed show")
+        }
+    }
+
+    @Test
+    fun `a later time is picked, and what is on then can be recorded or its channel opened`() = everywhere { _, outcome, stub ->
         onNodeWithContentDescription("Pick a time").performClick()
         waitForIdle()
         onNodeWithText("Tomorrow").performClick()
         onNodeWithText("20:00").performClick()
-        waitUntil(timeoutMillis = UiTimeoutMs) { has("Late Film") }
-        assertTrue(has("Night News"), "what follows the picked time is missing")
+        waitFor("Late Film")
+        waitForIdle()
 
-        onNodeWithContentDescription("Record Late Film").performClick()
-        waitUntil(timeoutMillis = UiTimeoutMs) { stub.requestBodies["/api/v1/admin/livetv/recordings"]?.contains("g5") == true }
-
-        onNodeWithText("Late Film").performClick()
+        card("Late Film").performClick()
         waitForIdle()
         assertEquals(emptyList(), outcome.watched, "a programme that has not started was played")
+        press("Record")
+        waitForBody(stub, "recordings", "g5")
+        waitFor("Cancel recording")
+        press("Channel")
         assertEquals(listOf("c1"), outcome.opened)
     }
 
     @Test
-    fun `it opens on on now when there is something to suggest`() {
-        val failures = FormFactor.entries.mapNotNull { ff ->
-            runCatching {
-                page(ff, tab = null) { _, _ ->
-                    assertTrue(has("Because you watch it"), "the page did not open on On now")
-                    assertTrue(!has("Midday Movie"), "the page opened on the guide")
-                }
-            }.exceptionOrNull()?.let { "$ff: ${it.message?.lineSequence()?.first()}" }
-        }
-        assertEquals(emptyList(), failures)
+    fun `recording and following act on one show inside a run`() = everywhere { _, _, stub ->
+        open("Bluey, Peppa and 1 more")
+        onNodeWithContentDescription("Record Peppa").performClick()
+        waitForBody(stub, "recordings", "s2")
+        onNodeWithContentDescription("Follow Peppa").performClick()
+        waitForBody(stub, "follows", "Peppa", "title")
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Bluey").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(!has("Record"), "the run as a whole can be recorded")
     }
 
     @Test
-    fun `on now is a tab of the page`() = everywhere { _, _, _ ->
-        onNodeWithText("On now").performClick()
-        waitUntil(timeoutMillis = UiTimeoutMs) { has("Because you watch it") }
-    }
-
-    /** A number lane left a hole beside a one-digit number; it is a chip on the logo instead. */
-    @Test
-    fun `the channel number sits on the logo, once`() = everywhere { _, _, _ ->
-        for (tab in listOf("Guide", "Channels")) {
-            onNodeWithText(tab).performClick()
-            waitUntil(timeoutMillis = UiTimeoutMs) { has("Seven") }
-            waitForIdle()
-            val numbers = onAllNodesWithText("7", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
-            val maxGap = with(density) { 24.dp.toPx() }
-            val reach = with(density) { 50.dp.toPx() }
-            onAllNodesWithText("Seven", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.forEach { name ->
-                val mine = numbers.filter { kotlin.math.abs(it.center.y - name.center.y) < reach && it.right <= name.left + 1 }
-                assertEquals(1, mine.size, "$tab: numbers beside $name are $mine")
-                val gap = name.left - mine.single().right
-                assertTrue(gap <= maxGap, "$tab: the number ends ${gap}px before the name")
-            }
-        }
+    fun `the channels tab still lists and finds channels`() = everywhere { _, _, _ ->
+        press("Channels")
+        waitFor("Seven")
+        waitFor("Nine")
     }
 }

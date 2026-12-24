@@ -5,21 +5,24 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
@@ -40,7 +42,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.kobbler.app.data.LiveChannel
 import dev.kobbler.app.data.LiveFacet
-import dev.kobbler.app.data.LiveGuideChannel
 import dev.kobbler.app.data.LiveGuideEntry
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.CenterFocusedItem
@@ -50,11 +51,11 @@ import dev.kobbler.app.ui.components.bleedHorizontally
 import dev.kobbler.app.ui.components.rowEdgeBleed
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
+import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import kotlin.time.Clock
-import kotlin.time.Instant
 
 /**
  * The focused guide row, held off the screen's composition — every reader takes the
@@ -71,11 +72,22 @@ internal fun CenterFocusedRow(state: LazyListState, focus: GuideFocus, topRow: I
     CenterFocusedItem(state, focus.lazyIndex, topRow)
 }
 
+/** A rail that arrives late goes in above the one on screen; a page still at its top shows it. */
+@Composable
+internal fun StayAtTop(state: LazyListState, first: Any?) {
+    val shown = remember(state) { arrayOf(first) }
+    if (shown[0] == first) return
+    SideEffect {
+        shown[0] = first
+        if (state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0) state.requestScrollToItem(0)
+    }
+}
+
 /**
  * The guide's clock, ticking for as long as it is on screen.
  *
  * Held rather than passed down so a tick recomposes the cells that read it and not the
- * screen around them — the same reason [GuideFocus] and [LiveGuideSelectionHolder] exist.
+ * screen around them — the same reason [GuideFocus] exists.
  */
 @Stable
 class GuideClock(now: Instant = nowInstant()) {
@@ -114,24 +126,15 @@ internal fun LiveGuideEntry.isAiringAt(now: Instant): Boolean {
 /** Per-profile, so two people on one box do not inherit each other's last channel. */
 internal const val LastLiveChannelKey = "livetv.last_channel"
 
+internal fun guideRowKey(channelId: String) = "lrow.$channelId"
+
 /**
- * What the guide opens on: the channel last watched, and whatever it is airing.
- *
- * A TV comes back up on the channel it was left on. Opening on whichever channel the
- * lineup sorted first meant the preview pane described one nobody had asked for.
+ * The row the guide opens on: the channel last watched, as a TV comes back up on the channel
+ * it was left on, else the first with something listed.
  */
-internal fun initialGuideSelection(
-    guide: List<LiveGuideChannel>,
-    lastChannelId: String?,
-    now: Instant = nowInstant(),
-): LiveGuideSelection? {
-    // Only a row with something in it: a channel the feed has no listings for this window
-    // is not somewhere to open — the pane would describe nothing and the page would have
-    // no Watch button to hand the remote.
-    val listed = guide.filter { it.entries.isNotEmpty() }
-    val row = listed.firstOrNull { it.channel.id == lastChannelId } ?: listed.firstOrNull() ?: return null
-    val entry = row.entries.firstOrNull { it.isAiringAt(now) } ?: row.entries.first()
-    return LiveGuideSelection(row.channel, entry)
+internal fun entryRow(rows: List<GuideRow>, lastChannelId: String?): GuideRow? {
+    val listed = rows.filter { it.cells.isNotEmpty() }
+    return listed.firstOrNull { it.channel.id == lastChannelId } ?: listed.firstOrNull() ?: rows.firstOrNull()
 }
 
 internal fun parseLiveInstant(iso: String?): Instant? =
@@ -141,6 +144,8 @@ internal fun Instant.localHhMm(): String {
     val dt = toLocalDateTime(TimeZone.currentSystemDefault())
     return "${dt.hour.pad2()}:${dt.minute.pad2()}"
 }
+
+internal fun Instant.isLocalHour(): Boolean = toLocalDateTime(TimeZone.currentSystemDefault()).minute == 0
 
 internal fun Instant.localDayLabel(): String {
     val dt = toLocalDateTime(TimeZone.currentSystemDefault())
@@ -173,6 +178,9 @@ internal fun minutesLabel(seconds: Long): String {
     return if (m == 0) "$h h" else "$h h $m"
 }
 
+/** Rounded up, so the last seconds of a programme still count as a minute. */
+internal fun timeUntil(end: Instant, now: Instant): String = minutesLabel(maxOf(60, (end - now).inWholeSeconds + 59))
+
 internal fun sizeLabel(bytes: Long): String {
     if (bytes <= 0) return ""
     val gb = bytes / 1_000_000_000.0
@@ -198,12 +206,6 @@ internal fun LiveChannel.tierLabel(): String? =
  * stops advancing, which is its own ~48 h horizon. Picking a time past it is an empty guide.
  */
 internal const val GuideFutureHours = 48
-
-/** The feed answers a window with programmes overlapping it, including ones already over. */
-internal fun List<LiveGuideEntry>.stillRunning(now: Instant): List<LiveGuideEntry> = filter {
-    val end = parseLiveInstant(it.endTime) ?: return@filter true
-    end > now
-}
 
 internal val DayNames = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 internal val MonthNames = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -342,41 +344,6 @@ internal fun LiveThumb(url: String?, width: Dp, height: Dp, modifier: Modifier =
 }
 
 /**
- * The guide feed ships a still for nearly every programme, so a card's backdrop is
- * artwork with a scrim over it and the flat tint is only the fallback.
- */
-@Composable
-internal fun GuideArtwork(
-    entry: LiveGuideEntry?,
-    tint: Color,
-    modifier: Modifier = Modifier,
-    scrim: Float = 0.78f,
-) {
-    val colors = KobappTheme.colors
-    Box(modifier.background(tint)) {
-        val art = entry?.imageUrl ?: entry?.posterUrl
-        if (art != null) {
-            AsyncImage(
-                model = art,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.matchParentSize(),
-            )
-            Box(
-                Modifier.matchParentSize().background(
-                    Brush.verticalGradient(
-                        listOf(
-                            colors.bg.copy(alpha = scrim * 0.72f),
-                            colors.bg.copy(alpha = scrim),
-                        ),
-                    ),
-                ),
-            )
-        }
-    }
-}
-
-/**
  * Page chrome, never an entry target — [entryEligible] is false on every chip so a
  * screen hands focus to its content instead of its filter strip.
  */
@@ -387,17 +354,15 @@ internal fun LiveFacetChips(
     selected: String?,
     accent: Color,
     leading: List<Pair<String, String?>> = emptyList(),
-    prefix: (@Composable () -> Unit)? = null,
     onSelect: (String?) -> Unit,
 ) {
-    if (facets.isEmpty() && leading.isEmpty() && prefix == null) return
+    if (facets.isEmpty() && leading.isEmpty()) return
     val bleed = rowEdgeBleed()
     LazyRow(
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = bleed),
+        contentPadding = PaddingValues(horizontal = bleed),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = Modifier.bleedHorizontally(bleed).focusKeyGroup(groupKey),
     ) {
-        if (prefix != null) item(key = "prefix") { prefix() }
         items(leading.size) { i ->
             val (label, value) = leading[i]
             KobChip(
@@ -469,8 +434,8 @@ internal fun RecordingDot(colors: Color, size: Dp = 8.dp) {
     Box(Modifier.size(size).clip(RoundedCornerShape(999.dp)).background(colors))
 }
 
-@androidx.compose.runtime.Immutable
+@Immutable
 data class LiveGuideSelection(
-    val channel: dev.kobbler.app.data.LiveChannel,
-    val entry: dev.kobbler.app.data.LiveGuideEntry,
+    val channel: LiveChannel,
+    val entry: LiveGuideEntry,
 )

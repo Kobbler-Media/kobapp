@@ -51,7 +51,7 @@ fun Modifier.scrollsUnderTopChrome(state: ScrollableState): Modifier {
 }
 
 @Composable
-private fun Modifier.growsUnderTopChrome(): Modifier {
+internal fun Modifier.growsUnderTopChrome(): Modifier {
     val overlap = LocalTopChromeOverlap.current
     if (overlap == 0.dp) return this
     return layout { measurable, constraints ->

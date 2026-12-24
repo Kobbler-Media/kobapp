@@ -653,6 +653,7 @@ internal fun DesktopScaffold(
     var railOrigin by remember { mutableStateOf(nav.currentTab) }
     LaunchedEffect(zone) { if (zone == Zone.Sidebar) railOrigin = nav.currentTab }
     val rootFocus = remember { FocusRequester() }
+    val arrows = LocalArrowInterceptors.current
     val focusManager = LocalFocusManager.current
     var showSearch by nav::searchOpen
     val tabStates = rememberSaveableStateHolder()
@@ -885,6 +886,7 @@ internal fun DesktopScaffold(
                                         keyScope.launch { pageFocus.returnFocus() }
                                         true
                                     }
+                                    dir != null && arrows.consume(event.key) -> true
                                     dir != null -> {
                                         val moved = focusManager.moveFocus(dir)
                                         when {
@@ -1221,6 +1223,7 @@ private fun SingleTabContent(
                     api = api,
                     modifier = modifier,
                     formFactor = formFactor,
+                    isActive = isActive,
                     onChannelClick = { channel -> nav.navigate(Destination.IptvChannelDetail(channel.id)) },
                     onWatch = { channel -> dev.kobbler.app.ui.player.startIptvWatch(channel, player, gps, api, playerScope) },
                     onSearchClick = sectionSearch,
@@ -1239,6 +1242,7 @@ private fun SingleTabContent(
                     onWatch = { ch -> dev.kobbler.app.ui.player.startLiveWatch(ch, player, gps, api, playerScope) },
                     onRecordingClick = { recordingId -> nav.navigate(Destination.LiveRecordingDetail(recordingId)) },
                     onSeriesRulesClick = { nav.navigate(Destination.LiveSeriesRuleDetail(null)) },
+                    onSeriesRule = if (api.canWant) { guideId -> nav.navigate(Destination.LiveSeriesRuleDetail(null, guideId)) } else null,
                     onSearchClick = sectionSearch,
                 )
             }
@@ -1484,12 +1488,8 @@ private fun DetailContent(
                 coroutineScope {
                     val channel = async { api.getIptvChannel(dest.channelId) }
                     val epg = async { api.getIptvChannelEpg(dest.channelId) }
-                    val fav = async {
-                        try { api.getIptvFavourites() } catch (_: Exception) { emptyList() }
-                            .firstOrNull { it.channelId == dest.channelId }
-                    }
-                    val favourite = fav.await()
-                    channel.await().copy(isFavourite = favourite != null, favouriteId = favourite?.id) to epg.await()
+                    val favourites = async { runCatching { api.getIptvFavourites() }.getOrDefault(emptySet()) }
+                    channel.await().copy(isFavourite = dest.channelId in favourites.await()) to epg.await()
                 }
             }
             AsyncContent(state, skeleton = { ChannelSkeleton() }, onRetry = retry, onBack = { nav.goBack() }, modifier = modifier) { (channel, epg) ->

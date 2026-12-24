@@ -10,7 +10,7 @@ import androidx.compose.ui.input.key.type
 
 private val ConfirmKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar)
 
-private fun KeyEvent.isConfirm() = key in ConfirmKeys
+internal fun KeyEvent.isConfirm() = key in ConfirmKeys
 
 /**
  * Whether OK is physically down. Process-wide because the press that opens a long-press

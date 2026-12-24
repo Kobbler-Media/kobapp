@@ -1,26 +1,40 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import dev.kobbler.app.data.IptvChannel
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LiveChannel
@@ -37,9 +51,9 @@ import dev.kobbler.app.ui.dashboard.livetv.localHhMm
 import dev.kobbler.app.ui.dashboard.livetv.nowInstant
 import dev.kobbler.app.ui.dashboard.livetv.parseLiveInstant
 import dev.kobbler.kobfocus.focusKey
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlin.time.Duration.Companion.hours
 
 data class LiveSearchResults(val channels: List<LiveChannel>, val airings: List<LiveGuideSelection>)
 
@@ -145,5 +159,29 @@ private fun ResultRow(key: String, logo: @Composable () -> Unit, title: String, 
             }
         }
         if (onAir) LiveBadge("NOW", colors.accLive)
+    }
+}
+
+@Composable
+private fun ChannelIcon(iconUrl: String?, name: String, accent: Color, size: Dp) {
+    val colors = KobappTheme.colors
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(RoundedCornerShape(6.dp))
+            .background(Brush.linearGradient(listOf(lerp(colors.elev2, accent, 0.18f), colors.elev3)))
+            .border(1.dp, colors.lineSoft, RoundedCornerShape(6.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (iconUrl != null) {
+            AsyncImage(
+                model = iconUrl,
+                contentDescription = name,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding(4.dp),
+            )
+        } else {
+            Icon(Icons.Outlined.LiveTv, contentDescription = null, tint = accent, modifier = Modifier.size(size * 0.5f))
+        }
     }
 }

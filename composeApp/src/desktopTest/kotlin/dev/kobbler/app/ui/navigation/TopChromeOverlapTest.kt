@@ -89,7 +89,7 @@ class TopChromeOverlapTest {
         Case("activity", "Activity", "Watched 1") { api -> ActivityPage(api = api, formFactor = FormFactor.Phone) },
         Case("notifications", "Notifications", "Note 1") { api -> NotificationsScreen(api = api, formFactor = FormFactor.Phone) },
         Case("calendar", "Calendar", "Release 1") { api -> CalendarScreen(api = api, formFactor = FormFactor.Phone) },
-        Case("iptv", "Guide", "Iptv 1") { api -> IptvScreen(api = api, formFactor = FormFactor.Phone) },
+        Case("iptv", "Search a team, show or channel", "Iptv 1") { api -> IptvScreen(api = api, formFactor = FormFactor.Phone) },
         Case("livetv", "Guide", "Programme 1", lowestPinned = "Pick a time") { api -> LiveTvScreen(api = api, formFactor = FormFactor.Phone) },
         Case("series-rules", "Series rules", "Rule 1", Chrome.StatusBar) { api -> LiveSeriesRuleScreen(api = api, formFactor = FormFactor.Phone) },
         Case("live-channel", "Channel 1", "Programme 1", Chrome.StatusBar) { api ->
