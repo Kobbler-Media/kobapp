@@ -102,14 +102,13 @@ private fun PlaybackSubtitleTrackDto.label(position: Int): TrackLabel {
     val lang = language?.takeIf { it.isNotBlank() }
     val langName = spokenName(languageName, lang)
     val given = givenName(title)
-    val named = given?.takeIf { !(GenericTitle.matches(it) && lang != null) }
+    val named = given?.takeIf { !(GenericTitle.matches(it) && lang != null) && !(isForced && it.trim().equals("forced", ignoreCase = true)) }
     // "European" and "Latin American" are two Spanish tracks, not two languages.
     val namesLanguage = named != null && named.split(Regex("[^\\p{L}]+")).any { sameLanguage(it, lang) }
-    val name = if (named != null && langName != null && !namesLanguage) "$langName · $named" else named ?: langName ?: given ?: "Track ${position + 1}"
+    val name = if (named != null && langName != null && !namesLanguage) "$langName · $named" else named ?: langName ?: given?.takeUnless { isForced } ?: "Track ${position + 1}"
     return TrackLabel(name, buildString {
-        if (isForced) append(" · forced")
+        if (isForced && named?.contains("forced", ignoreCase = true) != true) append(" · Forced")
         if (isHearingImpaired && named?.contains("SDH", ignoreCase = true) != true) append(" · SDH")
-        if (isDefault) append(" · default")
     })
 }
 

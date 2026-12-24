@@ -31,7 +31,7 @@ class TrackLabelsTest {
     @Test
     fun `tracks that would read the same are numbered`() {
         fun english(id: String, forced: Boolean = false) = PlaybackSubtitleTrackDto(trackId = id, language = "eng", languageName = "English", title = release, isForced = forced)
-        assertEquals(listOf("English", "English · forced", "English 2", "English 3"), listOf(english("a"), english("b", forced = true), english("c"), english("d")).subtitleTrackInfos().map { it.label })
+        assertEquals(listOf("English", "English · Forced", "English 2", "English 3"), listOf(english("a"), english("b", forced = true), english("c"), english("d")).subtitleTrackInfos().map { it.label })
         val audio = listOf(1, 2).map { AudioTrackDto(streamIndex = it, codec = "ac3", channels = 6, language = "eng", languageName = "English") }
         assertEquals(listOf("English (ac3) 5.1", "English 2 (ac3) 5.1"), audio.audioTrackInfos().map { it.label })
     }
@@ -62,7 +62,7 @@ class TrackLabelsTest {
     @Test
     fun `untagged subtitle tracks are told apart`() {
         val subs = listOf(PlaybackSubtitleTrackDto(trackId = "a"), PlaybackSubtitleTrackDto(trackId = "b", isDefault = true), PlaybackSubtitleTrackDto(trackId = "c", language = "eng", languageName = "English"))
-        assertEquals(listOf("Track 1", "Track 2 · default", "English"), subs.subtitleTrackInfos().map { it.label })
+        assertEquals(listOf("Track 1", "Track 2", "English"), subs.subtitleTrackInfos().map { it.label })
     }
 
     @Test
@@ -71,7 +71,17 @@ class TrackLabelsTest {
             PlaybackSubtitleTrackDto(trackId = "a", language = "eng", languageName = "English", isForced = true),
             PlaybackSubtitleTrackDto(trackId = "b", language = "eng", languageName = "English", isHearingImpaired = true),
         )
-        assertEquals(listOf("English · forced", "English · SDH"), subs.subtitleTrackInfos().map { it.label })
+        assertEquals(listOf("English · Forced", "English · SDH"), subs.subtitleTrackInfos().map { it.label })
+    }
+
+    @Test
+    fun `a track says forced once, however its file spells it`() {
+        for (title in listOf("Forced", "FORCED", "forced", null)) {
+            val track = PlaybackSubtitleTrackDto(trackId = "a", title = title, language = "eng", languageName = "English", isForced = true, isDefault = true)
+            assertEquals("English · Forced", listOf(track).subtitleTrackInfos().single().label, title)
+        }
+        val named = PlaybackSubtitleTrackDto(trackId = "a", title = "English (Forced)", language = "eng", languageName = "English", isForced = true, isDefault = true)
+        assertEquals("English (Forced)", listOf(named).subtitleTrackInfos().single().label)
     }
 
     @Test
@@ -82,7 +92,7 @@ class TrackLabelsTest {
             PlaybackSubtitleTrackDto(streamIndex = 3, language = "eng", languageName = "English"),
         )
         val named = vlc.labelledBy(server)
-        assertEquals(listOf("English", "French · forced"), named.map { it.label })
+        assertEquals(listOf("English", "French · Forced"), named.map { it.label })
         assertEquals(listOf("t1", "t2"), named.map { it.id }, "selection still goes by the player's own ids")
         assertEquals(vlc, vlc.labelledBy(server.take(1)), "a list that does not line up is not guessed at")
     }

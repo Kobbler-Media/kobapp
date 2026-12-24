@@ -175,7 +175,7 @@ internal fun minutesLabel(seconds: Long): String {
     if (mins < 60) return "$mins min"
     val h = mins / 60
     val m = mins % 60
-    return if (m == 0) "$h h" else "$h h $m"
+    return if (m == 0) "$h h" else "$h h $m min"
 }
 
 /** Rounded up, so the last seconds of a programme still count as a minute. */
