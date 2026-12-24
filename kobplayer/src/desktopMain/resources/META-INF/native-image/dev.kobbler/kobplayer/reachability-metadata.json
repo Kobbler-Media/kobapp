@@ -159,6 +159,30 @@
       },
       {
         "returnType": "void",
+        "parameterTypes": [
+          "jbyte",
+          "jbyte",
+          "jbyte",
+          "jbyte"
+        ]
+      },
+      {
+        "returnType": "void",
+        "parameterTypes": [
+          "jfloat",
+          "jfloat",
+          "jfloat",
+          "jfloat"
+        ]
+      },
+      {
+        "returnType": "void",
+        "parameterTypes": [
+          "jint"
+        ]
+      },
+      {
+        "returnType": "void",
         "parameterTypes": []
       },
       {

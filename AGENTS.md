@@ -115,6 +115,19 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
   session (`Media3PlayerAdapter`) republishes only when a length becomes known or unknown: each
   republish reaches the system and Bluetooth, so a channel's growth rides the periodic sync.
 
+## Blu-ray menus
+
+- "Disc menu" on a film whose file is an `.iso` plays the disc as a disc player would
+  (`DiscStart.Menus`: `bluray-menu`, no playlist); every other play opens the title the server
+  named (`DiscStart.Title`). Only VLC runs menus, and only a libvlc with a menu engine in it.
+- Who gets which key, click and tap is written in one place, `DiscControls` (`ui/DiscInput.kt`),
+  for every platform. libVLC has no event for a menu on screen: kobvlc's patch flags the
+  current title as a menu exactly while one shows, and `Player.discMenu` reads that.
+- A menu has no clock worth trusting: `VlcPlayer` ignores times outside a known length, and the
+  app saves a place only once the film itself, told by its length, has run a while (`watchDiscForFilm`).
+- `-Pkobplayer.menuDiscs=<dir>` points `DesktopDiscMenuTest` at bodyjar's test discs
+  (`hdmv-pages.iso` …), with `-Pkobvlc.linux` naming a libvlc that has the engine; it skips without them.
+
 ## Desktop libVLC
 
 - Desktop calls VLC 4's C API directly through `java.lang.foreign` (`LibVlc`,
