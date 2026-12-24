@@ -29,16 +29,13 @@ data class NextInSeriesDto(
     @SerialName("cover_url") val coverUrl: String? = null,
 )
 
+/** Sent only to someone without films and TV, whose Home would otherwise be empty. */
 internal fun DiscoverResponseDto.shelves(base: String): List<HomeShelf> = listOf(
     HomeShelf("sports", "Latest from your leagues", HomeBlock.Sports, recentSports.map { it.toShelfItem(base) }),
     HomeShelf("series", "Next in your series", HomeBlock.Reading, nextInSeries.map { it.toShelfItem(base) }),
-    HomeShelf("audiobooks", "New audiobooks", HomeBlock.Reading, recentAudiobooks.orEmpty().map { it.toShelfItem("audiobook", base) }),
-    HomeShelf("books", "New books", HomeBlock.Reading, recentEbooks.orEmpty().map { it.toShelfItem("book", base) }),
+    HomeShelf("audiobooks", "New audiobooks", HomeBlock.Reading, recentAudiobooks.map { it.toShelfItem("audiobook", base) }),
+    HomeShelf("books", "New books", HomeBlock.Reading, recentEbooks.map { it.toShelfItem("book", base) }),
 ).filter { it.items.isNotEmpty() }
-
-/** Books and sport have rows of their own, unless the server is too old to send them. */
-internal fun DiscoverResponseDto.recentlyWatchable(): List<RecentItem> =
-    if (recentEbooks == null) recentlyAdded else recentlyAdded.filter { it.itemType == "movie" || it.itemType == "episode" }
 
 private fun bookLink(id: String) = "/library/books/$id"
 

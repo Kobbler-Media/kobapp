@@ -1807,8 +1807,8 @@ data class DiscoverResponseDto(
     val sections: List<DiscoverSectionDto> = emptyList(),
     @SerialName("read_next") val readNext: List<InProgressItem> = emptyList(),
     @SerialName("next_in_series") val nextInSeries: List<NextInSeriesDto> = emptyList(),
-    @SerialName("recent_ebooks") val recentEbooks: List<RecentBook>? = null,
-    @SerialName("recent_audiobooks") val recentAudiobooks: List<RecentBook>? = null,
+    @SerialName("recent_ebooks") val recentEbooks: List<RecentBook> = emptyList(),
+    @SerialName("recent_audiobooks") val recentAudiobooks: List<RecentBook> = emptyList(),
     @SerialName("recent_sports") val recentSports: List<RecentTvEntry> = emptyList(),
 )
 
@@ -4229,11 +4229,12 @@ class KobblerApi(
         val body = get("/api/v1/admin/discover")
         probe.await()
         decodeMap<DiscoverResponseDto, HomeData>(body) { resp ->
+            val shelves = resp.shelves(apiUrl)
             HomeData(
                 watchNext = resp.watchNext.map { it.toContinueItem(apiUrl) },
                 readNext = resp.readNext.map { it.toContinueItem(apiUrl) },
-                shelves = resp.shelves(apiUrl),
-                recentlyAdded = resp.recentlyWatchable().map { it.toRecentlyAddedItem(apiUrl) },
+                shelves = shelves,
+                recentlyAdded = if (shelves.isEmpty()) resp.recentlyAdded.map { it.toRecentlyAddedItem(apiUrl) } else emptyList(),
                 stremioContinue = resp.stremioContinue.map { it.toStremioContinueItem(apiUrl) },
                 forYou = resp.forYou.map { it.toForYouItem(apiUrl) },
                 sections = resp.sections

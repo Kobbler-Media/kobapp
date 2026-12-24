@@ -45,11 +45,15 @@ data class LiveCard(
 
 private val RefreshEvery = 5.minutes
 
-/** Null until the channels have answered. Asks for nothing when neither kind of live TV is shown. */
+/**
+ * Null until the channels have answered. Asks for nothing when neither kind of live TV is shown,
+ * or when films or shows are, which fill Home by themselves.
+ */
 @Composable
 internal fun rememberHomeLive(api: KobblerApi, menu: List<MenuEntry>, active: Boolean): List<HomeRow.Live>? {
-    val antenna = api.canWant && menu.shows("livetv")
-    val iptv = menu.shows("iptv")
+    val filled = menu.shows("movies", "tv")
+    val antenna = !filled && api.canWant && menu.shows("livetv")
+    val iptv = !filled && menu.shows("iptv")
     if (!antenna && !iptv) return emptyList()
     val (state, refresh) = rememberCached("home-live-$antenna-$iptv") { loadHomeLive(api, antenna, iptv) }
     LaunchedEffect(active) {

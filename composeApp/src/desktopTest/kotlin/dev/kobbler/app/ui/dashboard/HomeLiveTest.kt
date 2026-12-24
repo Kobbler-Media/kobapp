@@ -30,6 +30,8 @@ class HomeLiveTest {
         """{"watch_next":[{"media_type":"movie","media_id":"m1","title":"Queued 1","link":"/movies/m1","progress_percent":40}],""" +
             """"recently_added":[{"item_type":"movie","id":"r1","title":"Recent 1","subtitle":"2024","link":"/movies/r1"}],"sections":[]}"""
 
+    private val liveAsks = AtomicInteger()
+
     private fun home(
         formFactor: FormFactor,
         events: String? = null,
@@ -37,6 +39,7 @@ class HomeLiveTest {
     ) = runUiTest(width = 1280, height = 900) {
         val hits = AtomicInteger()
         val routes = buildMap<String, (com.sun.net.httpserver.HttpExchange) -> String> {
+            put("/api/v1/admin/livetv/follows/airings") { _ -> liveAsks.incrementAndGet(); "{}" }
             put("/api/v1/admin/discover") { _ -> hits.incrementAndGet(); discover }
             if (events != null) put("/api/v1/admin/events") { _ -> events }
         }
@@ -93,6 +96,12 @@ class HomeLiveTest {
         for (formFactor in listOf(FormFactor.Desktop, FormFactor.TV)) home(formFactor) {
             assertEquals(0, pixelsChangedByWheelingUp(), "$formFactor: wheeling up drew something at the top of the page")
         }
+    }
+
+    @Test
+    fun `home with films and shows asks nothing about live television`() {
+        home(FormFactor.TV) { waitForIdle() }
+        assertEquals(0, liveAsks.get())
     }
 
     @Test

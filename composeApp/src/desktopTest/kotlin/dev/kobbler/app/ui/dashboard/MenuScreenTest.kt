@@ -24,6 +24,7 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LocalAuthState
 import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.Profile
+import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.data.shows
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
@@ -55,16 +56,19 @@ class MenuScreenTest {
 
     private val start = listOf("movies", "watchlist", "tv", "books").map { MenuEntry(it) }
 
-    private fun menu(formFactor: FormFactor, accept: Boolean = true, test: DesktopComposeUiTest.(AuthState) -> Unit) =
+    private var sent: List<String>? = null
+
+    private fun menu(formFactor: FormFactor, accept: Boolean = true, start: List<MenuEntry> = this.start, test: DesktopComposeUiTest.(AuthState) -> Unit) =
         runUiTest(width = 1280, height = 900) {
             DataCache.clear()
             lateinit var stub: StubServer
             val routes = mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
                 "/api/v1/admin/me" to { _ -> """{"user_id":"u1","email":"a@home","role":"admin","menu":${Json.encodeToString(start)}}""" },
                 "/api/v1/admin/me/menu" to { _ ->
-                    val sent = Json.parseToJsonElement(stub.requestBodies.getValue("/api/v1/admin/me/menu")).jsonObject
-                    val hidden = sent.getValue("hidden").jsonArray.map { it.jsonPrimitive.content }
-                    val order = sent.getValue("order").jsonArray.map { it.jsonPrimitive.content }.ifEmpty { start.map { it.id } }
+                    val body = Json.parseToJsonElement(stub.requestBodies.getValue("/api/v1/admin/me/menu")).jsonObject
+                    val hidden = body.getValue("hidden").jsonArray.map { it.jsonPrimitive.content }
+                    sent = body.getValue("order").jsonArray.map { it.jsonPrimitive.content }
+                    val order = sent!!.ifEmpty { start.map { it.id } }
                     """{"menu":${Json.encodeToString(order.map { MenuEntry(it, it in hidden) })}}"""
                 },
             )
@@ -145,6 +149,13 @@ class MenuScreenTest {
         assertTrue(Destination.Tab.Books !in navConfigFor(auth.menu).menuTabs)
         onNodeWithText("Back to default").performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { auth.menu == start }
+    }
+
+    @Test
+    fun `hiding a section is not ordering the menu`() = menu(FormFactor.TV, start = defaultMenu(isKids = false)) { auth ->
+        onNode(hasContentDescription("Show Books")).performClick()
+        waitUntil(timeoutMillis = UiTimeoutMs) { !auth.menu.shows("books") && sent != null }
+        assertEquals(emptyList(), sent)
     }
 
     @Test

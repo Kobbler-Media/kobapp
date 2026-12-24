@@ -587,9 +587,12 @@ class AuthState(
         if (savingMenus == 0) updateProfile(id) { it.copy(menu = menu) }
     }
 
-    /** Shown at once and saved one at a time, so quick changes land in the order they were made. */
+    /**
+     * Shown at once and saved one at a time, so quick changes land in the order they were made.
+     * The usual order goes as no order at all, since the web's is a different one.
+     */
     suspend fun saveMenu(menu: List<MenuEntry>): Boolean =
-        putMenu(menu, order = menu.map { it.id }, hidden = menu.filter { it.hidden }.map { it.id })
+        putMenu(menu, order = if (menu.inDefaultOrder) emptyList() else menu.map { it.id }, hidden = menu.filter { it.hidden }.map { it.id })
 
     suspend fun resetMenu(): Boolean = putMenu(null, order = emptyList(), hidden = emptyList())
 

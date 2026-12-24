@@ -34,39 +34,38 @@ class HomeRowTest {
 
     private fun rows(data: HomeData, menu: List<MenuEntry>) = homeRows(data, lead(data, menu), live, menu).map { it.key }
 
-    private val everything = home("""{"watch_next":[$film],"read_next":[$book],"recently_added":$arrivals,"sections":[],$shelves}""")
+    private val withoutFilms = home("""{"watch_next":[$film],"read_next":[$book],"recently_added":$arrivals,"sections":[],$shelves}""")
 
     @Test
     fun `each section brings its rows where the menu puts it`() {
-        val watching = listOf("recent")
         val reading = listOf("series", "audiobooks", "books")
         val cases = listOf(
-            defaultMenu(isKids = false) to watching + "sports" + "live-tv" + "continue" + reading,
-            listOf("books", "sports", "movies", "livetv").map { MenuEntry(it) } to reading + "sports" + "continue" + watching + "live-tv",
+            defaultMenu(isKids = false) to listOf("sports", "live-tv", "continue") + reading,
+            listOf("books", "sports", "movies", "livetv").map { MenuEntry(it) } to reading + "sports" + "continue" + "live-tv",
         )
-        for ((menu, expected) in cases) assertEquals(expected, rows(everything, menu))
+        for ((menu, expected) in cases) assertEquals(expected, rows(withoutFilms, menu))
     }
 
     @Test
     fun `the hero is about whichever comes first in the menu, or the only one there is`() {
         val booksFirst = listOf("books", "movies").map { MenuEntry(it) }
         val booksOnly = home("""{"watch_next":[],"read_next":[$book],"recently_added":[],"sections":[],$shelves}""")
-        assertEquals("Up Next", continueTitle(lead(everything, defaultMenu(isKids = false)).lead.items))
-        assertEquals("Keep reading", continueTitle(lead(everything, booksFirst).lead.items))
+        assertEquals("Up Next", continueTitle(lead(withoutFilms, defaultMenu(isKids = false)).lead.items))
+        assertEquals("Keep reading", continueTitle(lead(withoutFilms, booksFirst).lead.items))
         assertEquals("Keep reading", continueTitle(lead(booksOnly, defaultMenu(isKids = false)).lead.items))
     }
 
     @Test
-    fun `books and sport are not repeated among the arrivals, except from a server without their rows`() {
-        assertEquals(listOf("New film"), everything.recentlyAdded.map { it.title })
-        val old = home("""{"watch_next":[$film],"recently_added":$arrivals,"sections":[]}""")
-        assertEquals(listOf("New film", "New book", "Final"), old.recentlyAdded.map { it.title })
-        assertEquals(emptyList(), old.shelves)
+    fun `arrivals stay one mixed row, unless each kind has a row of its own`() {
+        val films = home("""{"watch_next":[$film],"recently_added":$arrivals,"sections":[]}""")
+        assertEquals(listOf("New film", "New book", "Final"), films.recentlyAdded.map { it.title })
+        assertEquals(listOf("recent", "live-tv"), rows(films, defaultMenu(isKids = false)))
+        assertEquals(emptyList(), withoutFilms.recentlyAdded)
     }
 
     @Test
     fun `a series card says which book it is`() {
-        assertEquals("Saga, book 3", everything.shelves.first { it.key == "series" }.items.single().subtitle)
+        assertEquals("Saga, book 3", withoutFilms.shelves.first { it.key == "series" }.items.single().subtitle)
     }
 
     @Test
