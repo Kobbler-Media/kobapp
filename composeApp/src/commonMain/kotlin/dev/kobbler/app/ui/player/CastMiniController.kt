@@ -121,12 +121,12 @@ private fun WideBar(session: CastSessionDto, art: String?, controls: CastControl
     val colors = KobappTheme.colors
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Thumbnail(art, 96.dp)
-        CastTitle(session, Modifier.weight(0.45f))
+        CastTitle(session, Modifier.weight(1f))
         CastJumpButton(session, forward = false, controls.onSeekTo)
         CastPlayDisc(session.isPlaying, 46.dp, controls.onPlayPause)
         CastJumpButton(session, forward = true, controls.onSeekTo)
         CastSeekRow(session.positionMs, session.durationMs, controls.onSeekTo, Modifier.weight(1f))
-        controls.volume?.let { CastVolume(it, controls.onVolume, Modifier.width(140.dp)) }
+        if (worded) controls.volume?.let { CastVolume(it, controls.onVolume, Modifier.width(140.dp)) }
         HereAndStop(controls, worded)
         CastTransportButton("expand", Icons.Rounded.KeyboardArrowUp, "Open cast controls", colors.textHi, 26.dp, onExpand, size = 48.dp)
     }

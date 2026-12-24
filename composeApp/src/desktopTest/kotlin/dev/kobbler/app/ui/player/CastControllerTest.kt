@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.CastAudioTrack
 import dev.kobbler.app.data.CastSkip
@@ -21,10 +23,11 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.FocusScopeStore
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 
 /** The cast transport sits over a live screen, so a tap on it is the viewer's word to the cast. */
 @OptIn(ExperimentalTestApi::class)
@@ -47,9 +50,9 @@ class CastControllerTest {
         )
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.show(state: GlobalPlayerState, onBehind: () -> Unit) {
+    private fun androidx.compose.ui.test.ComposeUiTest.show(state: GlobalPlayerState, size: DpSize = DpSize(400.dp, 800.dp), onBehind: () -> Unit) {
         setContent {
-            Box(Modifier.size(400.dp, 800.dp)) {
+            Box(Modifier.size(size)) {
                 FocusScopeHost(id = "test", store = FocusScopeStore()) {
                     KobappTheme(formFactor = FormFactor.Phone) {
                         Box(Modifier.fillMaxSize().clickable(onClick = onBehind))
@@ -118,6 +121,24 @@ class CastControllerTest {
     }
 
     @Test
+    fun `a phone on its side has room for the names and for every button`() = runUiTest {
+        val state = casting().apply { castVolume = 0.2f }
+        show(state, DpSize(891.dp, 387.dp)) {}
+
+        onNodeWithContentDescription("Volume").assertDoesNotExist()
+        val seek = onNodeWithContentDescription("Seek").getUnclippedBoundsInRoot()
+        val title = onNodeWithText("South Park").getUnclippedBoundsInRoot()
+        assertTrue(seek.left - title.left > 300.dp, "the title is squeezed: $title beside $seek")
+
+        state.isCastExpanded = true
+        waitForIdle()
+        val here = onNodeWithText("Play on this phone").getUnclippedBoundsInRoot()
+        val stop = onNodeWithText("Stop casting").getUnclippedBoundsInRoot()
+        assertEquals(here.top, stop.top)
+        assertTrue(stop.bottom < 387.dp, "Stop casting runs off the screen: $stop")
+    }
+
+    @Test
     fun `a session still opening says so`() = runUiTest {
         show(casting(connecting = true)) {}
 
@@ -127,8 +148,8 @@ class CastControllerTest {
     @Test
     fun `a cast joined with nothing open here still gets its controls`() {
         val joined = GlobalPlayerState().apply { castSession = casting().castSession }
-        kotlin.test.assertTrue(joined.showsPlayerSurface)
-        kotlin.test.assertTrue(!GlobalPlayerState().showsPlayerSurface)
+        assertTrue(joined.showsPlayerSurface)
+        assertTrue(!GlobalPlayerState().showsPlayerSurface)
     }
 
     @Test
