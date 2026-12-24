@@ -265,8 +265,11 @@ object DataCache {
             val slot = CompletableDeferred<Any?>()
             if (!inFlight.compareAndSet(current, current + (key to slot))) continue
             try {
+                val version = versionState(key).intValue
                 val value = loader()
                 put(key, value)
+                // Invalidated while it loaded: the answer may predate the change.
+                if (versionState(key).intValue != version) expire(key)
                 slot.complete(value)
                 return value
             } catch (t: Throwable) {

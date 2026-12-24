@@ -209,6 +209,14 @@ class DataCacheTest {
     }
 
     @Test
+    fun anAnswerInvalidatedWhileItLoadedIsNotFresh() {
+        scope.launch { DataCache.load("home") { DataCache.invalidate("home") } }
+        assertFalse(DataCache.isFresh("home"))
+        scope.launch { DataCache.load("home") { } }
+        assertTrue(DataCache.isFresh("home"))
+    }
+
+    @Test
     fun aFailedLoadIsNotCachedAndDoesNotPoisonTheKey() {
         var attempts = 0
         var failure: Throwable? = null
