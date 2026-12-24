@@ -144,6 +144,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
     // in mediacodec_ndk.c on both 3.0.x and master. Interlaced MPEG-2 decodes fine, so
     // this is scoped to the codec that breaks rather than to live TV as a whole.
     var liveFieldCoded by mutableStateOf(false)
+    /** The antenna watching not yet reported. */
+    internal var watched: WatchedTime? = null
     var liveBuffer by mutableStateOf<dev.kobbler.app.data.LiveBuffer?>(null)
     // Why the server says the tune is failing. The player itself only ever learns that the
     // stream stopped, so this is what the failure dialog names.
@@ -506,6 +508,11 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         if (oldSid != null && !sameTitle) {
             teardownScope.launch { api.closeSession(oldSid) }
         }
+        val tune = liveSessionId
+        if (tune != null && type != "livetv") {
+            liveSessionId = null
+            teardownScope.launch { api.closeLiveSession(tune) }
+        }
 
         if (!sameTitle) {
             recoveryMarks.clear()
@@ -712,14 +719,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         player.stop()
         player.setMuted(false)
         mutedForPreload = false
-        val sid = sessionId
-        if (sid != null) {
-            scope.launch { api.closeSession(sid) }
-        }
-        val liveSid = liveSessionId
-        if (liveSid != null) {
-            scope.launch { api.closeLiveSession(liveSid) }
-        }
+        releaseSessions(api, scope)
         preparingFor = null
         isStarting = false
         mediaType = null
@@ -730,10 +730,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         logoUrl = null
         backdropUrl = null
         detailDestination = null
-        sessionId = null
         sessionMethod = null
         timeline = PlayerTimeline.Direct
-        liveSessionId = null
         liveTunersInUse = 0
         liveTunerCount = 0
         liveNowGuideId = null

@@ -69,7 +69,7 @@ internal fun sidePanelFade(formFactor: FormFactor): Dp = if (formFactor == FormF
 internal fun sidePanelWidth(formFactor: FormFactor, screen: Dp): Dp = when (formFactor) {
     FormFactor.TV -> 435.dp
     FormFactor.Desktop -> 500.dp
-    FormFactor.Phone -> (screen * 0.32f).coerceIn(250.dp, 340.dp) + sidePanelFade(formFactor)
+    FormFactor.Phone -> (screen * 0.34f).coerceIn(280.dp, 340.dp) + sidePanelFade(formFactor)
 }
 
 /**

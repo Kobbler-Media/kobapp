@@ -2,23 +2,35 @@ package dev.kobbler.app.ui.player
 
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** What a player does when the app under it is going. */
+internal interface Departure {
+    suspend fun leave()
+
+    /** For a web page, which can still send as it closes but gets no time to wait: [delete] is handed each session's URL. */
+    fun abandon(delete: (url: String, authorization: String) -> Unit)
+}
+
 /**
- * The last save before the process goes. Quitting the desktop app tears the composition
+ * The last word before the process goes. Quitting the desktop app tears the composition
  * down with the JVM right behind it, so nothing launched from a disposal gets to finish.
  */
 object PlaybackExit {
-    private var save: (suspend () -> Unit)? = null
+    private var departure: Departure? = null
 
-    fun register(save: suspend () -> Unit) {
-        this.save = save
+    internal fun register(departure: Departure) {
+        this.departure = departure
     }
 
-    fun unregister(save: suspend () -> Unit) {
-        if (this.save === save) this.save = null
+    internal fun unregister(departure: Departure) {
+        if (this.departure === departure) this.departure = null
     }
 
     suspend fun flush() {
-        withTimeoutOrNull(FLUSH_TIMEOUT_MS) { runCatching { save?.invoke() } }
+        withTimeoutOrNull(FLUSH_TIMEOUT_MS) { runCatching { departure?.leave() } }
+    }
+
+    fun abandon(delete: (url: String, authorization: String) -> Unit) {
+        departure?.abandon(delete)
     }
 
     private const val FLUSH_TIMEOUT_MS = 2_000L

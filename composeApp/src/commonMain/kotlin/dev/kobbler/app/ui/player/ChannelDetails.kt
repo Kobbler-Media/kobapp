@@ -65,7 +65,7 @@ internal fun ChannelDetails(
     val cell = stood.cell
     val show = cell?.let { it.showAt(now) ?: it.shows.first() }
     val current = stood.channel.id == currentId && cell?.isOn(now) != false
-    val next = cell?.let { on -> stood.channel.cells.firstOrNull { it.start >= on.end } }
+    val next = cell?.let(stood.channel::nextAfter)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(if (phone) 2.dp else 4.dp)) {
         if (!phone && !current) cell?.imageUrl?.let {
             AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.padding(bottom = 8.dp).width(190.dp).aspectRatio(16f / 9).clip(RoundedCornerShape(10.dp)))

@@ -607,6 +607,19 @@ data class LiveBuffer(
     val tuneError: String? = null,
     /** A recording took the tuner: what is saved still plays, but nothing new arrives. */
     val preempted: Boolean = false,
+    /** The recording being made of this channel, whoever began it. */
+    val recordingId: String? = null,
+)
+
+/** One stretch of watching an antenna channel, which is what "For you" is learned from. */
+@Immutable
+data class LiveWatch(
+    val channelId: String,
+    val guideId: String?,
+    val startedAt: kotlin.time.Instant,
+    val endedAt: kotlin.time.Instant,
+    val watched: kotlin.time.Duration,
+    val fromBuffer: Boolean,
 )
 
 @Immutable

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,10 +41,15 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import dev.kobbler.app.data.IptvChannel
 import dev.kobbler.app.data.KobblerApi
@@ -53,6 +57,7 @@ import dev.kobbler.app.data.LiveFollowAiring
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.CenterFocusedItem
+import dev.kobbler.app.ui.dashboard.iptv.iptvName
 import dev.kobbler.app.ui.dashboard.livetv.ChannelLabel
 import dev.kobbler.app.ui.dashboard.livetv.Follows
 import dev.kobbler.app.ui.dashboard.livetv.GuideCell
@@ -222,6 +227,7 @@ internal fun ChannelRow(
     onHold: (() -> Unit)? = null,
     height: Dp = railRowHeight(formFactor),
     chosen: Boolean = false,
+    next: GuideCell? = null,
 ) {
     PanelRow(
         focusKey, preferredEntry, current, cell?.tint, height, onFocused, onClick, onHold, empty = cell == null, chosen = chosen,
@@ -229,18 +235,16 @@ internal fun ChannelRow(
     ) {
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             cell?.imageUrl?.let {
-                AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxHeight().aspectRatio(if (formFactor == FormFactor.Phone) 4f / 3 else 16f / 9))
+                AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxHeight().aspectRatio(if (formFactor == FormFactor.Phone) 1f else 16f / 9))
             }
-            Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = if (formFactor == FormFactor.Phone) 8.dp else 11.dp)) {
                 Text(
                     cell?.let { it.showAt(clock.now)?.title ?: it.title } ?: NoListings,
-                    style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = if (cell == null) KobappTheme.colors.textLo else KobappTheme.colors.textHi,
-                    maxLines = if (height > 64.dp) 2 else 1, overflow = TextOverflow.Ellipsis,
+                    style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold, lineHeight = 18.sp), color = if (cell == null) KobappTheme.colors.textLo else KobappTheme.colors.textHi,
+                    maxLines = if (formFactor == FormFactor.Phone || height > 64.dp) 2 else 1, overflow = TextOverflow.Ellipsis,
                 )
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (current) WatchingTag(KobappTheme.colors.accLive)
-                    cell?.let { RowTiming(it, clock) }
-                }
+                RowTiming(cell, clock, current)
+                next?.let { RowNote("Next ${it.start.localHhMm()} ${it.title}") }
             }
         }
         cell?.takeIf { it.isOn(clock.now) }?.let { ElapsedStrip(it, clock, Modifier.align(Alignment.BottomStart)) }
@@ -258,11 +262,27 @@ internal fun ChannelMark(channel: PlayerChannel, formFactor: FormFactor) {
 }
 
 @Composable
-private fun RowTiming(cell: GuideCell, clock: GuideClock) {
+private fun RowTiming(cell: GuideCell?, clock: GuideClock, current: Boolean) {
     val now = clock.now
-    val text = if (cell.isOn(now)) "${timeUntil(cell.end, now)} left" else "${cell.start.localHhMm()}, in ${timeUntil(cell.start, now)}"
-    Text(text, style = KobappTheme.type.caption, color = KobappTheme.colors.textMd, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val timing = when {
+        cell == null -> "Watch live".takeUnless { current }
+        cell.isOn(now) -> "${timeUntil(cell.end, now)} left"
+        else -> "${cell.start.localHhMm()}, in ${timeUntil(cell.start, now)}"
+    }
+    val live = KobappTheme.colors.accLive
+    RowNote(buildAnnotatedString {
+        if (current) withStyle(SpanStyle(color = live, fontWeight = FontWeight.SemiBold)) { append("Watching") }
+        if (current && timing != null) append(", ")
+        timing?.let(::append)
+    })
 }
+
+@Composable
+private fun RowNote(text: String) = RowNote(AnnotatedString(text))
+
+@Composable
+private fun RowNote(text: AnnotatedString) =
+    Text(text, style = KobappTheme.type.caption, color = KobappTheme.colors.textMd, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
 @Composable
 private fun ElapsedStrip(cell: GuideCell, clock: GuideClock, modifier: Modifier) {
@@ -270,14 +290,6 @@ private fun ElapsedStrip(cell: GuideCell, clock: GuideClock, modifier: Modifier)
     Box(modifier.fillMaxWidth().height(3.dp).background(KobappTheme.colors.textHi.copy(alpha = 0.18f))) {
         Box(Modifier.fillMaxWidth(gone).fillMaxHeight().background(KobappTheme.colors.accLive))
     }
-}
-
-@Composable
-internal fun WatchingTag(accent: Color) {
-    Text(
-        "WATCHING", style = KobappTheme.type.labelSm, color = KobappTheme.colors.bg, maxLines = 1,
-        modifier = Modifier.background(accent, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-    )
 }
 
 /** The way back, then followed shows: what is on now, then what is soonest. */
@@ -332,7 +344,7 @@ private fun ColumnScope.FavsList(
 }
 
 private fun GuideFav.asChannel(iptv: Boolean) = PlayerChannel(
-    channelId, channelName, null, channelLogo, listOf(singleCell(show)),
+    channelId, if (iptv) iptvName(channelName) else channelName, null, channelLogo, listOf(singleCell(show)),
     iptv = if (iptv) IptvChannel(channelId, channelName, channelLogo, null, null, null) else null,
 )
 

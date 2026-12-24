@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,10 +53,12 @@ private const val ArrivedMs = 4_000L
 @Composable
 internal fun BoxScope.LiveNotes(state: GlobalPlayerState, title: String, formFactor: FormFactor, controlsUp: Boolean) {
     val live = state.live
-    val to = live.changingTo
+    val to = state.channelComing
     var arrived by remember { mutableStateOf(false) }
-    LaunchedEffect(live.arrivals) {
-        if (live.arrivals == 0 || formFactor != FormFactor.TV) return@LaunchedEffect
+    var announced by remember { mutableIntStateOf(if (to == null) live.arrivals else live.arrivals - 1) }
+    LaunchedEffect(live.arrivals, to == null) {
+        if (to != null || live.arrivals == announced || formFactor != FormFactor.TV) return@LaunchedEffect
+        announced = live.arrivals
         arrived = true
         delay(ArrivedMs)
         arrived = false

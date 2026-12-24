@@ -115,6 +115,16 @@ class WatchHistorySyncTest {
         }
     }
 
+    @Test
+    fun closingTheAppGivesBackWhatWasPlaying() = runUiTest {
+        val held = listOf("/api/v1/admin/playback/sessions/sess-1", "/api/v1/admin/livetv/sessions/live-1")
+        StubServer((held + POSITION).associateWith { { _ -> "{}" } }).use { stub ->
+            surface(stub, playing(), GlobalPlayerState().apply { liveSessionId = "live-1" })
+            runBlocking { PlaybackExit.flush() }
+            assertEquals(emptyList(), held.filter { it !in stub.requestBodies }, "still open on the server")
+        }
+    }
+
     /**
      * An offer from another device holds every save until the viewer answers it, and
      * playing on past it is the answer "stay". That countdown lived in the expanded player

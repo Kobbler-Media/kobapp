@@ -16,6 +16,7 @@ import dev.kobbler.app.data.IptvStreamDto
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LiveChannel
 import dev.kobbler.app.data.LiveLeases
+import dev.kobbler.app.ui.dashboard.iptv.iptvName
 import dev.kobbler.app.ui.dashboard.livetv.GuideCell
 import dev.kobbler.app.ui.dashboard.livetv.guideCells
 import dev.kobbler.app.ui.dashboard.livetv.toRow
@@ -40,6 +41,7 @@ class PlayerChannel internal constructor(
     internal val iptv: IptvChannel? = null,
 ) {
     internal fun cellAt(now: Instant): GuideCell? = cells.firstOrNull { it.isOn(now) }
+    internal fun nextAfter(cell: GuideCell): GuideCell? = cells.firstOrNull { it.start >= cell.end }
     internal fun titleAt(now: Instant): String? = cellAt(now)?.let { it.showAt(now)?.title ?: it.title }
 }
 
@@ -47,7 +49,7 @@ internal fun LiveChannel.forPlayer(cells: List<GuideCell> = guideCells(listOfNot
     PlayerChannel(id, name, lcn, logoUrl, cells, tuner = this)
 
 internal fun IptvChannel.forPlayer(programmes: List<IptvEpgEntry> = listOfNotNull(nowPlaying)) =
-    PlayerChannel(id, name, null, iconUrl, guideCells(programmes.mapNotNull { it.toShow() }), iptv = this)
+    PlayerChannel(id, iptvName(name), null, iconUrl, guideCells(programmes.mapNotNull { it.toShow() }), iptv = this)
 
 /** What a live channel adds to a player: where it came from, what is on it, and the one being changed to. */
 @Stable
@@ -60,6 +62,8 @@ class LiveState internal constructor() {
     /** Asked for and not up yet; the picture is still the one before. */
     var changingTo by mutableStateOf<PlayerChannel?>(null)
         internal set
+    /** Tuned from another channel, and its picture is not up yet. */
+    internal var arriving by mutableStateOf(false)
     /** Goes up by one each time a channel change lands, so the title can be shown for a moment. */
     var arrivals by mutableIntStateOf(0)
         internal set
@@ -70,13 +74,18 @@ class LiveState internal constructor() {
         internal set
     var streamCount by mutableIntStateOf(0)
         internal set
+    /** The provider keeps this channel's programmes, so the one on now can be started over. */
+    var archived by mutableStateOf(false)
+        internal set
     /** Every tuner is taken, and by what. */
     var busy by mutableStateOf<LiveLeases?>(null)
         internal set
-    /** Recordings started here, by channel: a channel change leaves them running. */
+    /** Recordings running, by channel, whoever began them: a channel change leaves them running. */
     internal val recordings = mutableStateMapOf<String, String>()
-    /** Stopped here, though a listing fetched before that still says they are recording. */
+    /** Over, though a listing fetched before that still says they are recording. */
     internal val stopped = mutableStateListOf<String>()
+    /** Seen running by the server: one asked for here may take a moment to begin. */
+    private val begun = mutableSetOf<String>()
     internal var schedule by mutableStateOf<List<GuideCell>>(emptyList())
         private set
     private var scheduleOf: String? = null
@@ -86,6 +95,7 @@ class LiveState internal constructor() {
         if (from != null && from.id != to.id) {
             previous = from
             arrivals++
+            arriving = true
         }
         channel = to
         changingTo = null
@@ -94,6 +104,17 @@ class LiveState internal constructor() {
         if (scheduleOf != to.id) {
             scheduleOf = to.id
             schedule = to.cells
+        }
+    }
+
+    /** What the server says is recording [channelId]. [shown] is what was up when it was asked: an answer older than a press is no answer. */
+    internal fun recordingHeard(channelId: String, shown: String?, running: String?) {
+        if (recordings[channelId] != shown || running in stopped) return
+        if (running != null) {
+            begun += running
+            recordings[channelId] = running
+        } else if (shown in begun) {
+            recordings.remove(channelId)?.let { stopped += it }
         }
     }
 
@@ -111,6 +132,8 @@ class LiveState internal constructor() {
         channel = null
         stream = null
         streamCount = 0
+        archived = false
+        arriving = false
         changingTo = null
         busy = null
         tunedAt = null
@@ -118,6 +141,10 @@ class LiveState internal constructor() {
         scheduleOf = null
     }
 }
+
+/** The channel being changed to, until its picture is up. */
+internal val GlobalPlayerState.channelComing: PlayerChannel?
+    get() = live.changingTo ?: live.channel?.takeIf { live.arriving && isStarting }
 
 private val ScheduleBehind = 2.hours
 private val ScheduleAhead = 8.hours

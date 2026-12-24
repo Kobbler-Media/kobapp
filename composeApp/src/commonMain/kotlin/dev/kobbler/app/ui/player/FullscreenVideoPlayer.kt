@@ -113,7 +113,11 @@ fun FullscreenVideoPlayer(
         state.reportProgress(api, mediaType, mediaId, timeline.absoluteDurationMs(player.durationMs.value), finished = true)
         // Only a show has somewhere to go next. A film had nowhere, and so went nowhere:
         // the player stayed up over a stream that had stopped, on a frozen last frame.
-        if (onFinished != null) onFinished() else onBack()
+        when {
+            mediaType == CatchupType -> backToLive(player, state, api)
+            onFinished != null -> onFinished()
+            else -> onBack()
+        }
     }
     // Credits usually run to EOF, and a seek onto the very end of a stream is one VLC
     // drops — the playhead blinks and stays put. Ending the title is what was asked for.
@@ -151,6 +155,8 @@ fun FullscreenVideoPlayer(
         if (tuner) {
             LiveBufferPoll(state, api, player)
             LiveNowPoll(state, api)
+        } else {
+            IptvRecordingPoll(state, api)
         }
     }
 
@@ -165,6 +171,9 @@ fun FullscreenVideoPlayer(
     }
     val prompt = rememberPromptState(offer, controls, isPlaying) { scope.launch { finishTitle() } }
     AutoSkipAds(state, part.takeUnless { editing }, prompt) { skipTo(it.endMs.takeIf { end -> durationMs <= 0 || end < durationMs - 5_000 }) }
+
+    // A dropout later on starts again too, and that is not a change of channel.
+    LaunchedEffect(state.isStarting) { if (!state.isStarting) state.live.arriving = false }
 
     val changeTo: (PlayerChannel) -> Unit = { channel ->
         pane = null
@@ -299,7 +308,7 @@ fun FullscreenVideoPlayer(
                     actions = playerActions(
                         state = state, live = live, record = record, previous = previous, canPickEpisode = canPickEpisode,
                         onLast = { previous?.let(changeTo) }, onChannels = openChannels,
-                        onEpisodes = { pane = PlayerPane.Episodes }, onStreams = { pane = PlayerPane.Streams },
+                        onEpisodes = { pane = PlayerPane.Episodes }, onLive = { backToLive(player, state, api) }, onStreams = { pane = PlayerPane.Streams },
                     ),
                     more = if (isLive) emptyList() else moreItems(state, api, onEditSkips = { controls.closeMenu(); editing = true }),
                     playingLine = playingLine(state),
@@ -307,8 +316,8 @@ fun FullscreenVideoPlayer(
                     colors = playerColors(accent, scrim),
                     controls = controls,
                     loading = state.isStarting && !state.isPreparing,
-                    // The preparing shell carries its own logo.
-                    pictureShown = pictureUp && !state.isStarting || state.isPreparing,
+                    // The preparing shell carries its own logo, and a channel change its own title.
+                    pictureShown = pictureUp && !state.isStarting || state.isPreparing || state.channelComing != null,
                     startStatus = state.startStatus(buffered),
                     thumbnailPreview = if (cues.isEmpty()) null else { fraction -> ThumbnailPreview(cues = cues, durationMs = live?.durationMs ?: durationMs, seekFraction = fraction) },
                     chapterThumbnail = if (cues.isEmpty()) null else { startMs -> ThumbnailFrame(cues = cues, atMs = startMs, width = 200.dp) },
@@ -324,7 +333,7 @@ fun FullscreenVideoPlayer(
                         if (formFactor != FormFactor.TV) MiniPlayerButton { state.isMiniPlayer = true; state.isFullscreen = false }
                         // A TV is a cast target, not a sender, and live has no receiver-side
                         // story — the channel is this device's tuner.
-                        if (formFactor != FormFactor.TV && !isLive) PlayOnButton(Modifier.focusKey("ctrl.cast"), colors.textHi, onOpenChange = { playOnOpen = it })
+                        if (formFactor != FormFactor.TV && !isLive && mediaType != CatchupType) PlayOnButton(Modifier.focusKey("ctrl.cast"), colors.textHi, onOpenChange = { playOnOpen = it })
                     },
                 )
                 if (!overlaid) LiveNotes(state, live?.title.orEmpty(), formFactor, controls.visible)

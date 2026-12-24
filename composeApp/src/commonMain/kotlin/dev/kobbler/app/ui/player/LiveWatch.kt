@@ -49,9 +49,7 @@ fun startLiveWatch(
     rememberLastLiveChannel(channel)
     PlaybackTrace.begin("tune ${channel.name}")
 
-    gps.liveSessionId?.let { sid -> scope.launch { api.closeLiveSession(sid) } }
-    gps.sessionId = null
-    gps.liveSessionId = null
+    gps.releaseSessions(api)
     gps.mediaType = "livetv"
     gps.mediaId = channel.id
     gps.live.tuned(channel.forPlayer())
@@ -78,7 +76,10 @@ fun startLiveWatch(
     scope.launch {
         try {
             val session = api.openLiveSession(channel.id)
-            if (gps.mediaId != channel.id || !gps.isPreparing) return@launch
+            if (gps.mediaId != channel.id || !gps.isPreparing) {
+                gps.dropTune(api, session.sessionId)
+                return@launch
+            }
             gps.applyLiveSession(session, player, api, channel.id, channel.name, channel.logoUrl, channel.now?.title)
             gps.playUnmuted(player)
         } catch (e: Exception) {
@@ -132,7 +133,10 @@ suspend fun switchLiveChannel(
     try {
         val session = if (sid != null) api.switchLiveSessionChannel(sid, channel.id)
         else api.openLiveSession(channel.id)
-        if (gps.mediaId != channel.id) return
+        if (gps.mediaId != channel.id) {
+            gps.dropTune(api, session.sessionId)
+            return
+        }
         rememberLastLiveChannel(channel)
         gps.live.tuned(channel.forPlayer())
         gps.applyLiveSession(session, player, api, channel.id, channel.name, channel.logoUrl, channel.now?.title)
@@ -191,9 +195,9 @@ internal suspend fun GlobalPlayerState.applyLiveSession(
     channelLogoUrl: String?,
     fallbackNowTitle: String? = null,
 ) {
+    liveSessionId = session.sessionId
     val url = session.streamUrl
         ?: throw IllegalStateException("Server returned no stream URL (session_id=${session.sessionId})")
-    liveSessionId = session.sessionId
     liveTunersInUse = session.tunersInUse
     liveTunerCount = session.tunerCount
     liveNowGuideId = session.now?.id
@@ -253,8 +257,7 @@ fun startRecordingPlayback(
     }
     val id = recording.episodeId ?: recording.movieId ?: recording.id
 
-    gps.liveSessionId?.let { sid -> scope.launch { api.closeLiveSession(sid) } }
-    gps.liveSessionId = null
+    gps.releaseSessions(api)
     gps.mediaType = type
     gps.mediaId = id
     gps.title = recording.title
@@ -506,11 +509,17 @@ fun LiveBufferPoll(gps: GlobalPlayerState, api: KobblerApi, player: Player?) {
         }
         val stall = BufferStallWatch(BufferStallMs)
         while (true) {
+            val channelId = gps.live.channel?.id
+            val shown = channelId?.let { gps.live.recordings[it] }
             val polled = runCatching { api.getLiveSessionBuffer(sid) }
             (polled.exceptionOrNull() as? ApiException)?.serverMessage?.let { gps.liveTuneError = it }
             polled.getOrNull()?.let { buffer ->
                 gps.liveBuffer = buffer
                 gps.liveTuneError = buffer.tuneError
+                // Mid-change the tuner may already be on the next channel.
+                if (channelId != null && channelId == gps.live.channel?.id && gps.live.changingTo == null) {
+                    gps.live.recordingHeard(channelId, shown, buffer.recordingId)
+                }
                 // A buffer that has stopped growing is one whose recorder died: playing on
                 // from it leaves the viewer on frozen, grey frames that never catch up.
                 val dead = stall.observe(buffer.liveEdgeSeconds, monotonicNowMs())

@@ -124,7 +124,7 @@ internal fun BoxScope.ChannelDialCard(dial: ChannelDial, currentId: String?, for
         Box(Modifier.focusInert(true)) {
             ChannelRow(
                 at, at.cellAt(clock.now), clock, "dial", current = at.id == currentId, formFactor = formFactor, preferredEntry = true,
-                onFocused = {}, onClick = dial::take, height = if (phone) 72.dp else 82.dp, chosen = true,
+                onFocused = {}, onClick = dial::take, height = 84.dp, chosen = true, next = at.cellAt(clock.now)?.let(at::nextAfter),
             )
         }
         Column(Modifier.padding(start = channelMarkWidth(formFactor)), verticalArrangement = Arrangement.spacedBy(5.dp)) {

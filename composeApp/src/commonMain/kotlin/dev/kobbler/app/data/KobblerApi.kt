@@ -1273,9 +1273,13 @@ data class IptvLiveSessionDto(
     @SerialName("direct_url") val directUrl: String? = null,
     val source: IptvStreamDto? = null,
     @SerialName("source_count") val sourceCount: Int = 0,
+    @SerialName("has_catchup") val hasCatchup: Boolean = false,
     val now: IptvEpgEntryDto? = null,
     val next: IptvEpgEntryDto? = null,
 )
+
+@Serializable
+data class IptvRecordingDto(val id: String, @SerialName("channel_id") val channelId: String, val status: String = "")
 
 /** One provider's stream of a channel. */
 @Serializable
@@ -1681,6 +1685,7 @@ data class LiveBufferDto(
     @SerialName("cap_seconds") val capSeconds: Double = 0.0,
     @SerialName("tune_error") val tuneError: String? = null,
     val preempted: Boolean = false,
+    @SerialName("recording_id") val recordingId: String? = null,
 )
 
 @Serializable
@@ -3486,6 +3491,23 @@ class KobblerApi(
         return decode<IptvLiveSessionDto>(post("/api/v1/admin/iptv/sessions", body.toString()))
     }
 
+    suspend fun catchupIptv(channelId: String, programmeId: String): IptvLiveSessionDto {
+        val body = buildJsonObject {
+            put("channel_id", channelId)
+            put("epg_id", programmeId)
+        }
+        return decode<IptvLiveSessionDto>(post("/api/v1/admin/iptv/catchup", body.toString()))
+    }
+
+    suspend fun getRunningIptvRecordings(): List<IptvRecordingDto> =
+        decode<List<IptvRecordingDto>>(get("/api/v1/admin/iptv/recordings?status=recording"))
+
+    suspend fun recordIptvProgramme(programmeId: String): IptvRecordingDto =
+        decode<IptvRecordingDto>(post("/api/v1/admin/iptv/recordings/from-epg", buildJsonObject { put("epg_id", programmeId) }.toString()))
+
+    suspend fun stopIptvRecording(id: String): IptvRecordingDto =
+        decode<IptvRecordingDto>(post("/api/v1/admin/iptv/recordings/$id/stop", "{}"))
+
     suspend fun getIptvFavourites(): Set<String> =
         decodeMap<List<IptvFavouriteDto>, Set<String>>(get("/api/v1/admin/iptv/favourites")) { rows -> rows.mapTo(mutableSetOf()) { it.channelId } }
 
@@ -3886,8 +3908,21 @@ class KobblerApi(
                 capSeconds = it.capSeconds,
                 tuneError = it.tuneError,
                 preempted = it.preempted,
+                recordingId = it.recordingId,
             )
         }
+
+    suspend fun reportLiveWatch(watch: LiveWatch) {
+        val body = buildJsonObject {
+            put("channel_id", watch.channelId)
+            watch.guideId?.let { put("guide_id", it) }
+            put("started_at", watch.startedAt.toString())
+            put("ended_at", watch.endedAt.toString())
+            put("watched_secs", watch.watched.inWholeSeconds)
+            put("source", if (watch.fromBuffer) "buffer" else "live")
+        }
+        quiet(Unit) { post("/api/v1/admin/livetv/watch-events", body.toString()) }
+    }
 
     suspend fun liveSessionHeartbeat(sessionId: String) {
         post("/api/v1/admin/livetv/sessions/$sessionId/heartbeat", """{"source":"kobapp"}""")
@@ -4962,6 +4997,12 @@ class KobblerApi(
                 header(HttpHeaders.Authorization, "Bearer $token")
             }
         }
+    }
+
+    /** [closeSession] and [closeLiveSession] for a page on its way out: [delete] is handed the URLs and has to send them itself. */
+    fun abandonSessions(sessionId: String?, liveSessionId: String?, delete: (url: String, authorization: String) -> Unit) {
+        sessionId?.let { delete("$apiUrl/api/v1/admin/playback/sessions/$it", "Bearer $token") }
+        liveSessionId?.let { delete("$apiUrl/api/v1/admin/livetv/sessions/$it", "Bearer $token") }
     }
 
     suspend fun getMovieStreamUrl(movieId: String): String? = getMovieStreamSession(movieId)?.url

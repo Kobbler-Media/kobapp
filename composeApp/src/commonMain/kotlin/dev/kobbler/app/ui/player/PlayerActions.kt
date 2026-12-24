@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.StopCircle
@@ -32,6 +33,7 @@ internal fun playerActions(
     onChannels: () -> Unit,
     onEpisodes: () -> Unit,
     onStreams: () -> Unit,
+    onLive: () -> Unit,
 ): List<PlayerAction> = buildList {
     if (live != null) {
         record?.let {
@@ -48,6 +50,7 @@ internal fun playerActions(
         if (state.mediaType == "iptv" && state.live.streamCount > 1) add(PlayerAction("streams", "Switch stream", Icons.Outlined.SwapHoriz, onStreams, trailing = true))
         return@buildList
     }
+    if (state.mediaType == CatchupType) add(PlayerAction("live", "Back to live", Icons.Outlined.LiveTv, onLive, wordOnPhone = true))
     state.onSkipNext?.let { add(PlayerAction("next", "Next episode", Icons.Outlined.SkipNext, it, wordOnPhone = true)) }
     if (canPickEpisode) add(PlayerAction("episodes", "Episodes", Icons.AutoMirrored.Outlined.List, onEpisodes, wordOnPhone = true))
 }

@@ -244,7 +244,11 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
     val audio = dev.kobbler.app.ui.player.rememberSharedAudioPlayer()
     dev.kobbler.app.ui.player.ExclusiveAudio(player, audio)
     val scope = rememberCoroutineScope()
-    if (api != null) dev.kobbler.app.ui.player.LiveSessionHeartbeat(gps, api, player)
+    if (api != null) {
+        dev.kobbler.app.ui.player.LiveSessionHeartbeat(gps, api, player)
+        dev.kobbler.app.ui.player.ReleaseSessionsOnLeave(gps, api)
+        if (player != null) dev.kobbler.app.ui.player.ReportLiveWatching(gps, api, player)
+    }
     // A cast to this TV plays on its own player, as the sender: whatever the player does to
     // the server while a cast title is up has to go out with the sender's credential.
     val castReceiver = if (player != null && api != null) dev.kobbler.app.castreceiver.rememberCastReceiver(gps, player, api) else null

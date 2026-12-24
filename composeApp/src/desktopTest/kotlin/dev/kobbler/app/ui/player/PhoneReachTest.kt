@@ -136,7 +136,7 @@ class PhoneReachTest {
         settle()
         val rows = presses().filterKeys { (if (scene.live) "Programme" else "part") in it && it !in before }
         within(OptionLimit, "$where, nearest row", pressed, rows.values.minBy { reach(pressed, it) })
-        within(InUseLimit, "$where, the one playing", pressed, onNode(hasClickAction() and hasText("WATCHING")).fetchSemanticsNode().boundsInRoot)
+        within(InUseLimit, "$where, the one playing", pressed, onNode(hasClickAction() and hasText("Watching", substring = true, ignoreCase = true)).fetchSemanticsNode().boundsInRoot)
         within(screen.close, "$where, close", pressed, bounds(opens.second))
         onNodeWithContentDescription(opens.second).performClick()
         settle()

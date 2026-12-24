@@ -16,6 +16,8 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsDisplayed
@@ -189,7 +191,7 @@ class LiveControlFocusTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { scope.save()?.contains("channelrail.ch.") == true }
 
             val screen = onNodeWithContentDescription("player").getBoundsInRoot()
-            val panel = onNodeWithText("WATCHING").getBoundsInRoot()
+            val panel = onNode(hasClickAction() and hasText("Watching", substring = true)).getBoundsInRoot()
             assertTrue(
                 panel.left > (screen.right - screen.left) / 2,
                 "the panel's rows start at ${panel.left} on a ${screen.right} wide screen",

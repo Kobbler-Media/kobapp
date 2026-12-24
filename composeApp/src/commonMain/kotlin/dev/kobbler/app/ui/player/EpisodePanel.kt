@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -177,4 +178,12 @@ private fun EpisodeDetails(show: TvShow, season: Season?, episode: Episode, curr
             if (nextSeason != null) KeyHint("Right", if (nextSeason.number == 0) "Specials" else "Season ${nextSeason.number}", player)
         }
     }
+}
+
+@Composable
+private fun WatchingTag(accent: Color) {
+    Text(
+        "WATCHING", style = KobappTheme.type.labelSm, color = KobappTheme.colors.bg, maxLines = 1,
+        modifier = Modifier.background(accent, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+    )
 }

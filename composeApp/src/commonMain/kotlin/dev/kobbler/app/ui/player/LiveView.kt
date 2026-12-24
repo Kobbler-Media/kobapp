@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.ui.dashboard.livetv.GuideCell
+import dev.kobbler.app.ui.dashboard.livetv.NoListings
 import dev.kobbler.app.ui.dashboard.livetv.localHhMm
 import dev.kobbler.app.ui.dashboard.livetv.rememberGuideClock
 import dev.kobbler.app.ui.dashboard.livetv.timeUntil
@@ -36,7 +37,7 @@ internal class LiveView(
     /** The bar's far end is the live edge, so there is nothing further along it to go to. */
     val endsLive: Boolean,
     val cell: GuideCell?,
-    /** Goes to the start of the programme on now; null when that was before the tune. */
+    /** Goes to the start of the programme on now; null when that was before the tune and nobody kept it. */
     val startOver: (() -> Unit)?,
 )
 
@@ -77,16 +78,21 @@ internal fun rememberLiveView(
     val range = remember(schedule, clock, watching, tunedAt, rewindable) { liveBar(schedule, clock, watching, tunedAt, rewindable) }
     val ended = cell?.let { it.end <= clock.at } == true
     val next = schedule.firstOrNull { it.start >= (cell?.end ?: clock.at) }
-    val recording = live.channel?.id?.let { live.recordings[it] } != null || cell?.shows?.any { it.recording } == true
+    val recording = live.channel?.id?.let { live.recordings[it] } != null || cell?.shows?.any { it.recording && it.recordingId !in live.stopped } == true
+    val archived = show?.takeIf { state.mediaType == "iptv" && live.archived && api.canWant }
+
+    val name = live.channel?.name ?: state.title
+    val listed = show?.title ?: cell?.title ?: state.subtitle?.takeIf { it.isNotBlank() }
 
     return LiveView(
-        title = show?.title ?: cell?.title ?: state.subtitle?.takeIf { it.isNotBlank() } ?: state.title,
+        title = listed ?: name,
         subtitle = show?.episode,
         heading = PlayerHeading(
-            logoUrl = live.channel?.logoUrl ?: state.posterUrl,
-            name = live.channel?.name ?: state.title,
+            logoUrl = if (listed != null) live.channel?.logoUrl ?: state.posterUrl else null,
+            name = name.takeIf { listed != null },
             note = when {
                 behind != null -> "Watching from $watchedFrom"
+                listed == null -> NoListings
                 else -> cell?.let { "${timeUntil(it.end, clock.at)} left" }
             },
             recording = if (!recording) null else cell?.let { "Recording until ${it.end.localHhMm()}" } ?: "Recording",
@@ -106,7 +112,7 @@ internal fun rememberLiveView(
         },
         endsLive = !ended,
         cell = cell,
-        startOver = show?.start?.takeIf { rewindable && it > tunedAt && clock.msAt(it) >= clock.savedFromMs }?.let { start ->
+        startOver = if (archived != null) ({ startOverIptv(archived, player, state, api) }) else show?.start?.takeIf { rewindable && it > tunedAt && clock.msAt(it) >= clock.savedFromMs }?.let { start ->
             {
                 val at = (clock.msAt(start) / 1000).toInt()
                 if (pinned) scope.launch { enterLiveTimeshift(state, player, api, seekToSec = at) } else seekTo(at * 1000L)

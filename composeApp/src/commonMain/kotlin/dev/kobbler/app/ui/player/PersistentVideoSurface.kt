@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.player
 
 import androidx.compose.animation.core.Animatable
+import dev.kobbler.app.theme.Section
 import dev.kobbler.kobplayer.ui.HoverLabel
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
@@ -74,6 +75,12 @@ fun GlobalPlayerState.leaveFullscreen(
         }
         FullscreenExit.Stop -> stop(player, api, scope)
     }
+}
+
+/** Whose colour the player takes: anything off the air is live TV's, whoever sends it. */
+internal fun playerSection(mediaType: String?): Section = when (mediaType) {
+    "livetv", "recording", "iptv", CatchupType -> Section.LiveTv
+    else -> Section.Movies
 }
 
 @Composable
@@ -150,7 +157,15 @@ fun PersistentVideoSurface(
             }
         }
         val save: suspend () -> Unit = { save(mirror = true) }
-        PlaybackExit.register(save)
+        val departure = object : Departure {
+            override suspend fun leave() = coroutineScope {
+                launch { save() }
+                state.leave(api)
+            }
+
+            override fun abandon(delete: (String, String) -> Unit) = api.abandonSessions(state.sessionId, state.liveSessionId, delete)
+        }
+        PlaybackExit.register(departure)
         try {
             coroutineScope {
                 // Gated on the playhead having moved (reportProgress skips a repeat), not on
@@ -166,7 +181,7 @@ fun PersistentVideoSurface(
                 player.isPlaying.collect { playing -> if (!playing) save() }
             }
         } finally {
-            PlaybackExit.unregister(save)
+            PlaybackExit.unregister(departure)
         }
     }
 
@@ -441,11 +456,7 @@ fun PersistentVideoSurface(
                 onToggleFullscreen = onToggleFullscreen,
                 isFullscreen = isFullscreen,
                 videoSurface = { /* surface managed here, not by FullscreenVideoPlayer */ },
-                section = when (state.mediaType) {
-                    "livetv", "recording" -> dev.kobbler.app.theme.Section.LiveTv
-                    "iptv" -> dev.kobbler.app.theme.Section.Iptv
-                    else -> dev.kobbler.app.theme.Section.Movies
-                },
+                section = playerSection(state.mediaType),
                 onOpenGuide = onOpenGuide,
             )
         }

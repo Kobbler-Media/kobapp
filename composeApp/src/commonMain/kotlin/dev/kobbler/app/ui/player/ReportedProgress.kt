@@ -15,7 +15,7 @@ import kotlin.math.abs
  * matched yet has no library row to save one against — a matched one plays as its
  * episode or movie and resumes like anything else.
  */
-private val NonResumableMediaTypes = setOf("livetv", "iptv", "recording")
+private val NonResumableMediaTypes = setOf("livetv", "iptv", "recording", CatchupType)
 
 /**
  * A playhead this session put somewhere, and whether that somewhere was the end.

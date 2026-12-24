@@ -1,7 +1,9 @@
 package dev.kobbler.app.ui.player
 
 import dev.kobbler.app.data.IptvChannel
+import dev.kobbler.app.data.IptvLiveSessionDto
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.ui.dashboard.iptv.iptvName
 import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -43,13 +45,14 @@ internal suspend fun tryNextStream(gps: GlobalPlayerState, player: Player, api: 
     switchIptvChannel(channel, player, gps, api, streams[(at + 1) % streams.size].id)
 }
 
-private suspend fun openIptvChannel(channel: IptvChannel, player: Player, gps: GlobalPlayerState, api: KobblerApi, sourceId: String?) {
-    val previousSessionId = gps.sessionId
-    gps.sessionId = null
-    gps.liveSessionId = null
+internal suspend fun openIptvChannel(channel: IptvChannel, player: Player, gps: GlobalPlayerState, api: KobblerApi, sourceId: String?) {
+    // The archive plays straight from the provider, on the one connection this is about to need.
+    if (gps.mediaType == CatchupType) player.stop()
+    val released = gps.releaseSessions(api)
     gps.mediaType = "iptv"
     gps.mediaId = channel.id
-    gps.title = channel.name
+    val name = iptvName(channel.name)
+    gps.title = name
     gps.subtitle = channel.nowPlaying?.title
     gps.posterUrl = channel.iconUrl
     gps.logoUrl = null
@@ -68,21 +71,26 @@ private suspend fun openIptvChannel(channel: IptvChannel, player: Player, gps: G
     try {
         // Awaited: the server answers a channel it is already playing with that same
         // session, which a close landing after the open would then end.
-        previousSessionId?.let { api.closeSession(it) }
+        released.join()
         val session = api.playIptvChannel(channel.id, sourceId)
-        if (gps.mediaId != channel.id) return
+        if (gps.mediaId != channel.id) {
+            gps.dropSession(api, session.sessionId)
+            return
+        }
+        gps.sessionId = session.sessionId
 
-        val relUrl = session.playlistUrl ?: session.directUrl
+        val url = session.streamUrl(api)
             ?: throw IllegalStateException("Server returned no stream URL (session_id=${session.sessionId})")
         gps.live.tuned(channel.forPlayer())
         gps.live.stream = session.source
+        gps.live.archived = session.hasCatchup
         gps.live.streamCount = maxOf(session.sourceCount, channel.sourceCount.toInt())
         gps.load(
             player = player, api = api,
             type = "iptv", id = channel.id,
-            streamUrl = if (relUrl.startsWith("http")) relUrl else "${api.apiUrl}$relUrl",
+            streamUrl = url,
             newSessionId = session.sessionId,
-            newTitle = channel.name, newSubtitle = session.now?.title ?: channel.nowPlaying?.title,
+            newTitle = name, newSubtitle = session.now?.title ?: channel.nowPlaying?.title,
             newPosterUrl = channel.iconUrl, newLogoUrl = null,
             destination = null,
         )
@@ -103,3 +111,6 @@ private suspend fun openIptvChannel(channel: IptvChannel, player: Player, gps: G
         }
     }
 }
+
+internal fun IptvLiveSessionDto.streamUrl(api: KobblerApi): String? =
+    (playlistUrl ?: directUrl)?.let { if (it.startsWith("http://") || it.startsWith("https://")) it else "${api.apiUrl}$it" }

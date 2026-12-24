@@ -214,7 +214,7 @@ val GlobalPlayerState.canRecoverSession: Boolean
     get() = when {
         isDebrid -> false
         mediaId == null -> false
-        mediaType == "livetv" || mediaType == "iptv" -> true
+        mediaType == "livetv" || mediaType == "iptv" || mediaType == CatchupType -> true
         else -> !isLive && mediaType in RecoverableMediaTypes
     }
 
@@ -451,6 +451,7 @@ suspend fun GlobalPlayerState.recoverPlayback(
                 when (type) {
                     "livetv" -> reopenLive(player, api, id)
                     "iptv" -> reopenIptv(player, api, id)
+                    CatchupType -> openCatchup(player, api, id, title, whileOn = id, atSec = resumeSec)
                     else -> reopenVod(player, api, type, id, resumeSec)
                 }
             } catch (e: CancellationException) {
@@ -552,7 +553,7 @@ private suspend fun GlobalPlayerState.reopenLive(
 ): Boolean {
     val session = api.openLiveSession(id)
     if (mediaId != id) {
-        teardownScope.launch { api.closeLiveSession(session.sessionId) }
+        dropTune(api, session.sessionId)
         return true
     }
     applyLiveSession(session, player, api, id, title, posterUrl, subtitle)
@@ -572,13 +573,13 @@ private suspend fun GlobalPlayerState.reopenIptv(
     id: String,
 ): Boolean {
     val session = api.playIptvChannel(id)
-    val relUrl = session.playlistUrl ?: session.directUrl ?: return false
     if (mediaId != id) {
-        teardownScope.launch { api.closeSession(session.sessionId) }
+        dropSession(api, session.sessionId)
         return true
     }
-    val url = if (relUrl.startsWith("http://") || relUrl.startsWith("https://")) relUrl
-    else "${api.apiUrl}$relUrl"
+    sessionId = session.sessionId
+    val url = session.streamUrl(api) ?: return false
+    live.archived = session.hasCatchup
     load(
         player = player, api = api, type = "iptv", id = id,
         streamUrl = url, newSessionId = session.sessionId,
