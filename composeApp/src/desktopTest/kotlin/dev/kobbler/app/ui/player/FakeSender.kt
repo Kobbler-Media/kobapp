@@ -47,6 +47,9 @@ internal class FakeSender(
     }
     override suspend fun seekTo(positionSeconds: Int) { seeks += positionSeconds }
     override suspend fun togglePlayPause() { toggleCount.incrementAndGet() }
+    override val volume = MutableStateFlow<Float?>(null)
+    val volumes = CopyOnWriteArrayList<Float>()
+    override suspend fun setVolume(level: Float) { volumes += level }
     override suspend fun stop() { stopped = true; _device.value = null }
 
     fun connecting(name: String) { _device.value = CastDevice(name, connecting = true) }

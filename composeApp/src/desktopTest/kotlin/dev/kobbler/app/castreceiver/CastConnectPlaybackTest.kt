@@ -245,6 +245,9 @@ internal class LoopbackSender(private val tv: TvReceiver) : CastSender {
 
     override suspend fun seekTo(positionSeconds: Int) = withContext(Dispatchers.Main) { tv.session.seek(positionSeconds * 1000L) }
 
+    override val volume = MutableStateFlow<Float?>(null)
+    override suspend fun setVolume(level: Float) = Unit
+
     override suspend fun togglePlayPause() = withContext(Dispatchers.Main) {
         if (tv.playback.now().playing) tv.session.pause() else tv.session.play()
     }

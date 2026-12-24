@@ -69,6 +69,14 @@ class DlnaBackend internal constructor(
 
     @Volatile private var playback: DlnaPlayback? = null
 
+    private val _volume = MutableStateFlow<Float?>(null)
+    override val volume: StateFlow<Float?> = _volume.asStateFlow()
+    private var rendering: RenderingControl? = null
+
+    override suspend fun setVolume(level: Float) {
+        runCatching { rendering?.setVolume(level) }.onSuccess { if (rendering != null) _volume.value = level }
+    }
+
     override fun start() {}
 
     override suspend fun scanActively() {
@@ -94,6 +102,8 @@ class DlnaBackend internal constructor(
             onStoppedThere = ::stoppedOnRenderer,
             pollEvery = pollEvery,
         )
+        rendering = renderer.renderingControl?.let { RenderingControl(http, it) }
+        _volume.value = runCatching { rendering?.volume() }.getOrNull()
         _device.value = CastDevice(renderer.friendlyName)
         keepAlive(renderer.friendlyName)
     }
@@ -128,6 +138,8 @@ class DlnaBackend internal constructor(
 
     private fun release() {
         playback = null
+        rendering = null
+        _volume.value = null
         _device.value = null
         keepAlive(null)
     }

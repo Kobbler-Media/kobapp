@@ -16,6 +16,7 @@ internal class FakeRenderer(val name: String = "Fake TV") : AutoCloseable {
     val seeks = CopyOnWriteArrayList<String>()
     @Volatile var state = "NO_MEDIA_PRESENT"
     @Volatile var positionSec = 0
+    @Volatile var volume = 30
 
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/desc.xml") { exchange ->
@@ -40,6 +41,8 @@ internal class FakeRenderer(val name: String = "Fake TV") : AutoCloseable {
                 "Seek" -> { seeks += arg(body, "Target"); positionSec = parseUpnpTime(arg(body, "Target"))!!.toInt(); "" }
                 "GetTransportInfo" -> "<CurrentTransportState>$state</CurrentTransportState><CurrentTransportStatus>OK</CurrentTransportStatus>"
                 "GetPositionInfo" -> "<Track>1</Track><TrackDuration>0:00:00</TrackDuration><RelTime>${upnpTime(positionSec)}</RelTime>"
+                "GetVolume" -> "<CurrentVolume>$volume</CurrentVolume>"
+                "SetVolume" -> { volume = arg(body, "DesiredVolume").toInt(); "" }
                 "GetProtocolInfo" -> "<Source></Source><Sink>http-get:*:video/mp4:*,http-get:*:video/x-matroska:*,http-get:*:audio/vnd.dolby.dd-raw:*</Sink>"
                 else -> null
             }
@@ -79,6 +82,7 @@ internal class FakeRenderer(val name: String = "Fake TV") : AutoCloseable {
           <serviceList>
             <service><serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType><controlURL>/ctl/av</controlURL></service>
             <service><serviceType>urn:schemas-upnp-org:service:ConnectionManager:1</serviceType><controlURL>/ctl/cm</controlURL></service>
+            <service><serviceType>urn:schemas-upnp-org:service:RenderingControl:1</serviceType><controlURL>/ctl/rc</controlURL></service>
           </serviceList>
         </device></root>"""
 

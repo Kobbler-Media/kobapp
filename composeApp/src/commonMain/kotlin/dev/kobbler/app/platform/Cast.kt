@@ -203,6 +203,11 @@ interface CastSender {
 
     suspend fun togglePlayPause()
 
+    /** The receiver's own level, 0 to 1; null when it has not said, or will not let it be set. */
+    val volume: StateFlow<Float?>
+
+    suspend fun setVolume(level: Float)
+
     /** End the session, which hands playback back to this device. */
     suspend fun stop()
 }

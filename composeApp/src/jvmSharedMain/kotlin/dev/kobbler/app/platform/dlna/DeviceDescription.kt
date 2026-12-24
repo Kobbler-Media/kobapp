@@ -3,6 +3,7 @@ package dev.kobbler.app.platform.dlna
 import java.net.URI
 
 internal const val AvTransportType = "urn:schemas-upnp-org:service:AVTransport:1"
+internal const val RenderingControlType = "urn:schemas-upnp-org:service:RenderingControl:1"
 internal const val ConnectionManagerType = "urn:schemas-upnp-org:service:ConnectionManager:1"
 
 internal data class ServiceEndpoint(val type: String, val controlUrl: String)
@@ -14,6 +15,7 @@ internal data class DlnaRenderer(
     val location: String,
     val avTransport: ServiceEndpoint,
     val connectionManager: ServiceEndpoint?,
+    val renderingControl: ServiceEndpoint?,
 )
 
 /** Null when the description names no MediaRenderer with an AVTransport to drive. */
@@ -37,6 +39,7 @@ internal fun parseDeviceDescription(xml: String, location: String): DlnaRenderer
         location = location,
         avTransport = avTransport,
         connectionManager = endpoint(ConnectionManagerType),
+        renderingControl = endpoint(RenderingControlType),
     )
 }
 

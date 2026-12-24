@@ -53,5 +53,12 @@ class CastRouter(private val backends: List<CastBackend>) : CastSender {
     override suspend fun send(type: String, payloadJson: String) { active?.send(type, payloadJson) }
     override suspend fun seekTo(positionSeconds: Int) { active?.seekTo(positionSeconds) }
     override suspend fun togglePlayPause() { active?.togglePlayPause() }
+
+    override val volume: StateFlow<Float?> =
+        if (backends.isEmpty()) MutableStateFlow(null)
+        else combine(backends.map { it.volume }) { levels -> levels.firstNotNullOfOrNull { it } }
+            .stateIn(scope, SharingStarted.Eagerly, active?.volume?.value)
+
+    override suspend fun setVolume(level: Float) { active?.setVolume(level) }
     override suspend fun stop() { active?.stop() }
 }

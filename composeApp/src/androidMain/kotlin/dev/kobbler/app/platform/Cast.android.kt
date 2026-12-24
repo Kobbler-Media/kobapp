@@ -7,6 +7,7 @@ import dev.kobbler.app.data.SharedHttp
 import dev.kobbler.app.platform.dlna.DlnaBackend
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
+import com.google.android.gms.cast.Cast
 import com.google.android.gms.cast.MediaInfo
 import com.google.android.gms.cast.MediaLoadRequestData
 import com.google.android.gms.cast.MediaMetadata
@@ -162,12 +163,31 @@ class CastManager private constructor() : CastBackend {
         }
     }
 
+    private val _volume = MutableStateFlow<Float?>(null)
+    override val volume: StateFlow<Float?> = _volume.asStateFlow()
+
+    private val volumeChanges = object : Cast.Listener() {
+        override fun onVolumeChanged() = readVolume()
+    }
+
+    // Throws once the session behind it has gone.
+    private fun readVolume() {
+        _volume.value = runCatching { session?.takeIf { it.isConnected }?.volume?.toFloat() }.getOrNull()
+    }
+
+    override suspend fun setVolume(level: Float) {
+        val s = session ?: return
+        withContext(Dispatchers.Main) { runCatching { s.volume = level.toDouble().coerceIn(0.0, 1.0) } }
+    }
+
     private fun adopt(s: CastSession) {
-        session?.remoteMediaClient?.unregisterCallback(mediaFailures)
+        session?.let(::letGo)
         session = s
         sessionFeatures.reset()
         _device.value = s.device(connecting = false)
         s.remoteMediaClient?.registerCallback(mediaFailures)
+        s.addCastListener(volumeChanges)
+        readVolume()
         try {
             s.setMessageReceivedCallbacks(CAST_NAMESPACE) { _, _, message ->
                 parseCastEvent(message)?.let {
@@ -179,9 +199,15 @@ class CastManager private constructor() : CastBackend {
         }
     }
 
+    private fun letGo(s: CastSession) {
+        s.remoteMediaClient?.unregisterCallback(mediaFailures)
+        s.removeCastListener(volumeChanges)
+    }
+
     private fun release() {
-        session?.remoteMediaClient?.unregisterCallback(mediaFailures)
+        session?.let(::letGo)
         session = null
+        _volume.value = null
         _device.value = null
     }
 
