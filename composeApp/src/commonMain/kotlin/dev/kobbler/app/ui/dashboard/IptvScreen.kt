@@ -85,6 +85,7 @@ import dev.kobbler.app.ui.dashboard.iptv.IptvSearchField
 import dev.kobbler.app.ui.dashboard.iptv.Paged
 import dev.kobbler.app.ui.dashboard.iptv.iptvFollowing
 import dev.kobbler.app.ui.dashboard.iptv.matches
+import dev.kobbler.app.ui.dashboard.iptv.iptvName
 import dev.kobbler.app.ui.dashboard.iptv.rememberIptvEvents
 import dev.kobbler.app.ui.dashboard.iptv.rememberIptvHome
 import dev.kobbler.app.ui.dashboard.iptv.toChannel
@@ -286,8 +287,8 @@ private fun IptvList(
                         val channel = remember(source) { source.toChannel() }
                         ArtCard(
                             title = cell.title,
-                            detail = "${if (cell.isOn(clock.now)) "on now" else guideTimeLabel(cell.start)}, ${source.name}",
-                            imageUrl = cell.imageUrl, tint = cell.tint, width = metrics.artWidth, height = metrics.cardHeight, named = true,
+                            detail = "${if (cell.isOn(clock.now)) "on now" else guideTimeLabel(cell.start)}, ${iptvName(source.name)}",
+                            imageUrl = cell.imageUrl, tint = cell.tint, width = metrics.artWidth, height = metrics.cardHeight,
                             focusKey = "match.${source.id}.${cell.id}",
                             followed = follows.isFollowed(cell),
                             onPick = { actions.play(channel, cell, clock.now) },
@@ -398,8 +399,8 @@ private fun FollowingRail(following: IptvFollowing, clock: GuideClock, metrics: 
             val live = airing.live || (starts != null && starts <= clock.now)
             ArtCard(
                 title = airing.title,
-                detail = if (pick is IptvPick.Marathon) "always on" else "${if (live) "on now" else guideTimeLabel(starts)}, ${airing.channelName}",
-                imageUrl = airing.imageUrl, tint = airing.tint, width = metrics.artWidth, height = metrics.cardHeight, named = true,
+                detail = if (pick is IptvPick.Marathon) "always on" else "${if (live) "on now" else guideTimeLabel(starts)}, ${iptvName(airing.channelName)}",
+                imageUrl = airing.imageUrl, tint = airing.tint, width = metrics.artWidth, height = metrics.cardHeight,
                 focusKey = "airing.${airing.key}",
                 preferredEntry = index == 0 && following.events.isEmpty(),
                 onPick = { if (live) actions.onWatch(channel.toChannel()) else actions.onMore(pick) },
@@ -429,7 +430,7 @@ private fun AlwaysOnWall(shows: Paged<IptvAlwaysOn>, metrics: IptvMetrics, gutte
             items(shows.items, key = { it.title }) { show ->
                 ArtCard(
                     title = show.title, detail = null, imageUrl = show.imageUrl, tint = show.tint,
-                    width = metrics.tileWidth, height = tileHeight, named = false,
+                    width = metrics.tileWidth, height = tileHeight,
                     focusKey = "show.${show.title}",
                     followed = follows.isFollowed(remember(show.title) { ProgrammeTitle(show.title) }),
                     onPick = { actions.play(show) },

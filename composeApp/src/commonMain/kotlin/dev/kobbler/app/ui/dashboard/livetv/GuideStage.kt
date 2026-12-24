@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.TextAutoSize
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -116,7 +118,8 @@ private fun StageText(pick: GuidePick, model: GuideModel, metrics: GuideMetrics,
     val live by remember(cell, clock) { derivedStateOf { cell == null || cell.isOn(clock.now) } }
     val status by remember(cell, clock) { derivedStateOf { cell?.let { stageStatus(it, clock.now) }.orEmpty() } }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        ChannelLabel(pick.channel.name, pick.channel.logoUrl, Modifier.height(if (metrics.tv) 30.dp else 56.dp).widthIn(max = 84.dp), Alignment.CenterStart)
+        val logo = if (metrics.tv) DpSize(48.dp, 40.dp) else DpSize(66.dp, 56.dp)
+        ChannelLabel(pick.channel.name, pick.channel.logoUrl, Modifier.height(logo.height).widthIn(max = 120.dp), Alignment.CenterStart, Modifier.size(logo))
         Text(
             listOfNotNull(pick.channel.lcn, status.ifEmpty { null }).joinToString(" · "),
             style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.Medium),

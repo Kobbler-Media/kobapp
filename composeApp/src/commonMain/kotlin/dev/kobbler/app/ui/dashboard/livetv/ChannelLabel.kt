@@ -20,7 +20,13 @@ import dev.kobbler.app.theme.KobappTheme
 
 /** A channel's logo, or its name where it has none or the picture is dead. */
 @Composable
-internal fun ChannelLabel(name: String, logoUrl: String?, modifier: Modifier = Modifier, alignment: Alignment = Alignment.Center) {
+internal fun ChannelLabel(
+    name: String,
+    logoUrl: String?,
+    modifier: Modifier = Modifier,
+    alignment: Alignment = Alignment.Center,
+    logo: Modifier = Modifier.fillMaxWidth().fillMaxHeight(LogoShare),
+) {
     var broken by remember(logoUrl) { mutableStateOf(false) }
     Box(modifier, contentAlignment = alignment) {
         if (logoUrl != null && !broken) {
@@ -30,7 +36,7 @@ internal fun ChannelLabel(name: String, logoUrl: String?, modifier: Modifier = M
                 contentScale = ContentScale.Fit,
                 alignment = alignment,
                 onError = { broken = true },
-                modifier = Modifier.fillMaxWidth().fillMaxHeight(LogoShare),
+                modifier = logo,
             )
         } else {
             Text(

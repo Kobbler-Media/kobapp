@@ -69,7 +69,7 @@ internal fun IptvLane(
                     contentAlignment = Alignment.CenterStart,
                 ) {
                     Text(
-                        channel.name,
+                        iptvName(channel.name),
                         style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold, lineHeight = 17.sp),
                         color = colors.textHi,
                         maxLines = 3,

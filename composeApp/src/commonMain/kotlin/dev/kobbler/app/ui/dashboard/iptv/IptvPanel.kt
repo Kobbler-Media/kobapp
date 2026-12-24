@@ -122,10 +122,10 @@ private fun ProgrammePanel(
     val live = cell == null || cell.isOn(now)
     PanelArt(cell?.imageUrl)
     PanelBody {
-        PanelTitle(cell?.title ?: channel.name)
+        PanelTitle(cell?.title ?: iptvName(channel.name))
         PanelText(
             listOfNotNull(
-                channel.name.takeIf { cell != null },
+                iptvName(channel.name).takeIf { cell != null },
                 cell?.let { "${guideTimeLabel(it.start)} to ${it.end.localHhMm()}" },
                 channel.category.takeIf { cell == null },
             ).joinToString(" · "),

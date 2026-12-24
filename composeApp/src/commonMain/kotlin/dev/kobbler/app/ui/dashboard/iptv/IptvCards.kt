@@ -29,8 +29,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -153,7 +151,6 @@ internal fun ArtCard(
     width: Dp,
     height: Dp,
     focusKey: String,
-    named: Boolean,
     onPick: () -> Unit,
     onMore: () -> Unit,
     followed: Boolean = false,
@@ -162,7 +159,6 @@ internal fun ArtCard(
     val colors = KobappTheme.colors
     val focus = rememberTvFocusState()
     val shade = remember { Brush.verticalGradient(0.5f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.8f)) }
-    val caption = named || imageUrl == null
     Box(
         contentAlignment = Alignment.BottomStart,
         modifier = Modifier
@@ -171,30 +167,25 @@ internal fun ArtCard(
             .tvFocusGlow(focus, cornerRadiusDp = 10f, scale = TvFocusScale.None)
             .clip(RoundedCornerShape(10.dp))
             .background(tint.surface(GuideLight.Card))
-            .tvClickable(focus, onMore, onPick)
-            .semantics { if (!caption) contentDescription = title },
+            .tvClickable(focus, onMore, onPick),
     ) {
         if (imageUrl != null) {
             AsyncImage(model = imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-            if (caption) Box(Modifier.matchParentSize().background(shade))
+            Box(Modifier.matchParentSize().background(shade))
         }
-        if (caption) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            ) {
-                if (followed) FollowedStar()
-                Text(
-                    listOfNotNull(title, detail).joinToString(", "),
-                    style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.textHi,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        } else if (followed) {
-            Box(Modifier.align(Alignment.TopEnd).padding(8.dp)) { FollowedStar(18.dp) }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+        ) {
+            if (followed) FollowedStar()
+            Text(
+                listOfNotNull(title, detail).joinToString(", "),
+                style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.textHi,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }
