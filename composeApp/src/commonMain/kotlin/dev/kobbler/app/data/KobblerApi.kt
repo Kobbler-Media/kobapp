@@ -1195,7 +1195,55 @@ data class IptvEpgEntryDto(
     @SerialName("start_time") val startTime: String,
     @SerialName("stop_time") val stopTime: String,
     val categories: List<String> = emptyList(),
+    @SerialName("image_url") val imageUrl: String? = null,
+    val tint: ArtTintDto? = null,
 )
+
+@Serializable
+data class ArtTintDto(val h: Int, val s: Int)
+
+@Serializable
+data class IptvEpgMatchDto(
+    val id: String,
+    @SerialName("channel_id") val channelId: String,
+    @SerialName("channel_name") val channelName: String = "",
+    val title: String? = null,
+    val description: String? = null,
+    @SerialName("start_time") val startTime: String,
+    @SerialName("stop_time") val stopTime: String,
+    val categories: List<String> = emptyList(),
+    @SerialName("image_url") val imageUrl: String? = null,
+    val tint: ArtTintDto? = null,
+)
+
+@Serializable
+data class IptvSourceDto(val id: String, val name: String = "")
+
+@Serializable
+data class IptvEventDto(
+    val key: String,
+    val title: String,
+    val sides: List<String> = emptyList(),
+    val competition: String? = null,
+    @SerialName("starts_at") val startsAt: String,
+    val live: Boolean = false,
+    val channels: List<IptvSourceDto> = emptyList(),
+)
+
+@Serializable
+data class IptvEventsResponse(val events: List<IptvEventDto> = emptyList())
+
+@Serializable
+data class IptvAlwaysOnDto(
+    val title: String,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("poster_url") val posterUrl: String? = null,
+    val tint: ArtTintDto? = null,
+    val channels: List<IptvSourceDto> = emptyList(),
+)
+
+@Serializable
+data class IptvAlwaysOnResponse(val items: List<IptvAlwaysOnDto> = emptyList(), val total: Int = 0)
 
 @Serializable
 data class IptvGroupDto(
@@ -1209,13 +1257,6 @@ data class IptvGroupDto(
 )
 
 @Serializable
-data class IptvNowNextDto(
-    @SerialName("channel_id") val channelId: String,
-    val now: IptvEpgEntryDto? = null,
-    val next: IptvEpgEntryDto? = null,
-)
-
-@Serializable
 data class IptvLiveSessionDto(
     @SerialName("session_id") val sessionId: String,
     val method: String? = null,
@@ -1224,11 +1265,7 @@ data class IptvLiveSessionDto(
 )
 
 @Serializable
-data class IptvFavouriteDto(
-    val id: String,
-    @SerialName("channel_id") val channelId: String,
-    @SerialName("display_order") val displayOrder: Int = 0,
-)
+data class IptvFavouriteDto(@SerialName("channel_id") val channelId: String)
 
 @Serializable
 data class IptvChannelListResponse(
@@ -1237,18 +1274,18 @@ data class IptvChannelListResponse(
 )
 
 @Serializable
-data class IptvEpgFavouritesResponse(
-    val grid: List<IptvEpgFavouriteChannel> = emptyList(),
+data class IptvEpgGridResponse(
+    val grid: List<IptvEpgGridRow> = emptyList(),
 )
 
 @Serializable
-data class IptvEpgFavouriteChannel(
-    val channel: IptvEpgFavChannelInfo,
+data class IptvEpgGridRow(
+    val channel: IptvEpgGridChannel,
     val programs: List<IptvEpgEntryDto> = emptyList(),
 )
 
 @Serializable
-data class IptvEpgFavChannelInfo(
+data class IptvEpgGridChannel(
     val id: String,
     val name: String,
     @SerialName("icon_url") val iconUrl: String? = null,
@@ -1256,16 +1293,38 @@ data class IptvEpgFavChannelInfo(
 )
 
 @Serializable
-data class IptvWatchMatchDto(
-    @SerialName("watch_id") val watchId: String,
-    @SerialName("channel_id") val channelId: String,
-    @SerialName("channel_name") val channelName: String,
-    @SerialName("channel_icon_url") val channelIconUrl: String? = null,
-    @SerialName("epg_title") val epgTitle: String,
-    @SerialName("start_time") val startTime: String,
-    @SerialName("stop_time") val stopTime: String,
-    @SerialName("is_live") val isLive: Boolean = false,
+data class LiveFollowDto(val id: String, val term: String, val match: String)
+
+@Serializable
+data class LiveFollowListResponse(val items: List<LiveFollowDto> = emptyList())
+
+@Serializable
+data class LiveFollowAiringDto(
+    @SerialName("follow_id") val followId: String,
+    val source: String,
+    val title: String,
+    val subtitle: String? = null,
+    val description: String? = null,
+    val sides: List<String> = emptyList(),
+    @SerialName("start_time") val startTime: String? = null,
+    @SerialName("end_time") val endTime: String? = null,
+    val live: Boolean = false,
+    @SerialName("image_url") val imageUrl: String? = null,
+    val tint: ArtTintDto? = null,
+    val channel: LiveFollowChannelDto,
+    val channels: List<IptvSourceDto> = emptyList(),
+    @SerialName("entry_id") val entryId: String? = null,
 )
+
+@Serializable
+data class LiveFollowChannelDto(
+    val id: String,
+    val name: String = "",
+    @SerialName("logo_url") val logoUrl: String? = null,
+)
+
+@Serializable
+data class LiveFollowAiringListResponse(val items: List<LiveFollowAiringDto> = emptyList())
 
 const val LiveAdPostureShade = "shade"
 const val LiveAdPostureButton = "button"
@@ -1382,6 +1441,7 @@ data class LiveGuideEntryDto(
     @SerialName("progress_pct") val progressPct: Float? = null,
     val recording: LiveRecordingRefDto? = null,
     @SerialName("repeat_count") val repeatCount: Int = 0,
+    val tint: ArtTintDto? = null,
 )
 
 @Serializable
@@ -1408,17 +1468,11 @@ data class LiveGuideNowResponse(val items: List<LiveGuideNowDto> = emptyList())
 data class LiveOnNowItemDto(
     val channel: LiveChannelDto,
     val guide: LiveGuideEntryDto,
-    @SerialName("minutes_left") val minutesLeft: Int? = null,
-    @SerialName("starts_in_minutes") val startsInMinutes: Int? = null,
-    val reason: String = "",
-    val confidence: Float? = null,
 )
 
 @Serializable
 data class LiveOnNowGroupDto(
     val key: String = "",
-    val title: String = "",
-    val subtitle: String = "",
     val items: List<LiveOnNowItemDto> = emptyList(),
 )
 
@@ -1431,7 +1485,6 @@ data class LiveClashNoticeDto(
 
 @Serializable
 data class LiveOnNowResponse(
-    @SerialName("generated_at") val generatedAt: String = "",
     @SerialName("tuner_notice") val tunerNotice: LiveClashNoticeDto? = null,
     val groups: List<LiveOnNowGroupDto> = emptyList(),
 )
@@ -3330,6 +3383,7 @@ class KobblerApi(
     suspend fun getIptvChannels(
         search: String? = null,
         category: String? = null,
+        kind: String? = null,
         limit: Int = 50,
         offset: Int = 0,
     ): IptvChannelPage {
@@ -3337,6 +3391,7 @@ class KobblerApi(
             append("/api/v1/admin/iptv/channels?enabled=true&limit=$limit&offset=$offset")
             if (search != null) append("&search=${search.encodeURLParameter()}")
             if (category != null) append("&category=${category.encodeURLParameter()}")
+            if (kind != null) append("&kind=$kind")
         }
         return decodeMap<IptvChannelListResponse, IptvChannelPage>(get(path)) { resp ->
             IptvChannelPage(resp.items.map { it.toModel(apiUrl) }, resp.total)
@@ -3355,12 +3410,36 @@ class KobblerApi(
             }
         }
 
-    suspend fun getIptvEpgNow(): List<IptvNowNextDto> =
-        decode<List<IptvNowNextDto>>(get("/api/v1/admin/iptv/epg/now"))
+    suspend fun getIptvEvents(hours: Int = 30): List<IptvEvent> =
+        decodeMap<IptvEventsResponse, List<IptvEvent>>(get("/api/v1/admin/iptv/events?hours=$hours")) { resp ->
+            resp.events.map { e ->
+                IptvEvent(
+                    key = e.key, title = e.title, sides = e.sides, competition = e.competition, startsAt = e.startsAt,
+                    live = e.live, channels = e.channels.map { IptvSource(it.id, it.name) },
+                )
+            }
+        }
+
+    data class IptvAlwaysOnPage(val items: List<IptvAlwaysOn>, val total: Int)
+
+    suspend fun getIptvAlwaysOn(search: String? = null, limit: Int = 60, offset: Int = 0): IptvAlwaysOnPage {
+        val query = if (search != null) "&search=${search.encodeURLParameter()}" else ""
+        return decodeMap<IptvAlwaysOnResponse, IptvAlwaysOnPage>(get("/api/v1/admin/iptv/always-on?limit=$limit&offset=$offset$query")) { resp ->
+            IptvAlwaysOnPage(
+                resp.items.map { i ->
+                    IptvAlwaysOn(
+                        title = i.title, imageUrl = resolveUrlOrNull(apiUrl, i.imageUrl ?: i.posterUrl), tint = i.tint.toModel(),
+                        channels = i.channels.map { IptvSource(it.id, it.name) },
+                    )
+                },
+                resp.total,
+            )
+        }
+    }
 
     suspend fun getIptvChannelEpg(channelId: String): List<IptvEpgEntry> =
         decodeMap<List<IptvEpgEntryDto>, List<IptvEpgEntry>>(get("/api/v1/admin/iptv/channels/$channelId/epg")) { epg ->
-            epg.map { IptvEpgEntry(id = it.id, title = it.title, description = it.description, startTime = it.startTime, stopTime = it.stopTime, categories = it.categories) }
+            epg.map { it.toModel(apiUrl) }
         }
 
     suspend fun playIptvChannel(channelId: String): IptvLiveSessionDto {
@@ -3371,26 +3450,76 @@ class KobblerApi(
         return decode<IptvLiveSessionDto>(post("/api/v1/admin/iptv/sessions", body.toString()))
     }
 
-    suspend fun getIptvFavourites(): List<IptvFavouriteDto> =
-        decode<List<IptvFavouriteDto>>(get("/api/v1/admin/iptv/favourites"))
+    suspend fun getIptvFavourites(): Set<String> =
+        decodeMap<List<IptvFavouriteDto>, Set<String>>(get("/api/v1/admin/iptv/favourites")) { rows -> rows.mapTo(mutableSetOf()) { it.channelId } }
 
     suspend fun addIptvFavourite(channelId: String) {
         post("/api/v1/admin/iptv/favourites", """{"channel_id":"$channelId"}""")
         DataCache.invalidate("iptv-header")
     }
 
-    suspend fun removeIptvFavourite(favouriteId: String) {
-        delete("/api/v1/admin/iptv/favourites/$favouriteId")
+    suspend fun removeIptvFavourite(channelId: String) {
+        delete("/api/v1/admin/iptv/favourites/$channelId")
         DataCache.invalidate("iptv-header")
     }
 
-    /** Get favourite channels with their EPG programs. Fast — only fetches favourites, not all channels. */
-    suspend fun getIptvEpgFavourites(): IptvEpgFavouritesResponse =
-        decode<IptvEpgFavouritesResponse>(get("/api/v1/admin/iptv/epg/favourites"))
+    /** The favourites in the viewer's own order, each with what it has on until [to]. */
+    suspend fun getIptvFavouriteSchedules(to: Instant): List<IptvSchedule> =
+        decodeMap<IptvEpgGridResponse, List<IptvSchedule>>(get("/api/v1/admin/iptv/epg/favourites?to=${to.toString().encodeURLParameter()}")) { it.toModel(apiUrl) }
 
-    /** Get watch pattern matches — upcoming programs matching user-defined watch rules. */
-    suspend fun getIptvWatchMatches(): List<IptvWatchMatchDto> =
-        decode<List<IptvWatchMatchDto>>(get("/api/v1/admin/iptv/watches/matches"))
+    suspend fun getIptvSchedules(channelIds: List<String>, to: Instant): List<IptvSchedule> {
+        if (channelIds.isEmpty()) return emptyList()
+        val query = "channel_ids=${channelIds.joinToString(",").encodeURLParameter()}&to=${to.toString().encodeURLParameter()}"
+        return decodeMap<IptvEpgGridResponse, List<IptvSchedule>>(get("/api/v1/admin/iptv/epg?$query")) { it.toModel(apiUrl) }
+    }
+
+    suspend fun searchIptvProgrammes(query: String, from: Instant, to: Instant, limit: Int = 30): List<IptvMatch> {
+        val range = "from=${from.toString().encodeURLParameter()}&to=${to.toString().encodeURLParameter()}"
+        return decodeMap<List<IptvEpgMatchDto>, List<IptvMatch>>(
+            get("/api/v1/admin/iptv/epg/search?query=${query.encodeURLParameter()}&$range&limit=$limit"),
+        ) { found ->
+            found.map {
+                IptvMatch(
+                    IptvSource(it.channelId, it.channelName),
+                    IptvEpgEntry(
+                        id = it.id, title = it.title, description = it.description, startTime = it.startTime, stopTime = it.stopTime,
+                        categories = it.categories, imageUrl = resolveUrlOrNull(apiUrl, it.imageUrl), tint = it.tint.toModel(),
+                    ),
+                )
+            }
+        }
+    }
+
+    // -- Follows: shows and teams, on antenna and IPTV alike --
+
+    suspend fun getLiveFollows(): List<LiveFollow> =
+        decodeMap<LiveFollowListResponse, List<LiveFollow>>(get("/api/v1/admin/livetv/follows")) { resp -> resp.items.map { it.toModel() } }
+
+    suspend fun addLiveFollow(term: String, match: String): LiveFollow {
+        val body = buildJsonObject {
+            put("term", term)
+            put("match", match)
+        }
+        return decode<LiveFollowDto>(post("/api/v1/admin/livetv/follows", body.toString())).toModel()
+    }
+
+    suspend fun removeLiveFollow(id: String) {
+        delete("/api/v1/admin/livetv/follows/$id")
+    }
+
+    suspend fun getLiveFollowAirings(hours: Int = 48): List<LiveFollowAiring> =
+        decodeMap<LiveFollowAiringListResponse, List<LiveFollowAiring>>(get("/api/v1/admin/livetv/follows/airings?hours=$hours")) { resp ->
+            resp.items.map {
+                LiveFollowAiring(
+                    followId = it.followId, source = it.source, title = it.title, subtitle = it.subtitle,
+                    synopsis = it.description, sides = it.sides,
+                    startTime = it.startTime, endTime = it.endTime, live = it.live,
+                    imageUrl = resolveUrlOrNull(apiUrl, it.imageUrl), tint = it.tint.toModel(),
+                    channelId = it.channel.id, channelName = it.channel.name, channelLogo = resolveUrlOrNull(apiUrl, it.channel.logoUrl),
+                    channels = it.channels.map { c -> IptvSource(c.id, c.name) }, entryId = it.entryId,
+                )
+            }
+        }
 
     // -- Live TV (tuner) --
 
@@ -3508,7 +3637,6 @@ class KobblerApi(
     suspend fun getLiveOnNow(): LiveOnNow =
         decodeMap<LiveOnNowResponse, LiveOnNow>(get("/api/v1/admin/livetv/on-now?stacked=true")) { resp ->
             LiveOnNow(
-                generatedAt = resp.generatedAt,
                 tunerNotice = resp.tunerNotice?.let {
                     LiveClashNotice(
                         guide = it.guide.toModel(apiUrl),
@@ -3519,17 +3647,8 @@ class KobblerApi(
                 groups = resp.groups.map { group ->
                     LiveOnNowGroup(
                         key = group.key,
-                        title = group.title,
-                        subtitle = group.subtitle,
                         items = group.items.map { item ->
-                            LiveOnNowItem(
-                                channel = item.channel.toModel(apiUrl),
-                                guide = item.guide.toModel(apiUrl),
-                                minutesLeft = item.minutesLeft,
-                                startsInMinutes = item.startsInMinutes,
-                                reason = item.reason,
-                                confidence = item.confidence,
-                            )
+                            LiveOnNowItem(channel = item.channel.toModel(apiUrl), guide = item.guide.toModel(apiUrl))
                         },
                     )
                 },
@@ -3836,6 +3955,26 @@ class KobblerApi(
         recordingId = recording?.id,
         recordingStatus = recording?.status,
         repeatCount = repeatCount,
+        tint = tint.toModel(),
+    )
+
+    private fun ArtTintDto?.toModel() = this?.let { ArtTint(it.h, it.s) }
+
+    private fun LiveFollowDto.toModel() = LiveFollow(id, term, match)
+
+    private fun IptvEpgGridResponse.toModel(base: String) = grid.map { row ->
+        IptvSchedule(
+            IptvChannel(
+                id = row.channel.id, name = row.channel.name, iconUrl = resolveUrlOrNull(base, row.channel.iconUrl),
+                category = row.channel.category, language = null, country = null,
+            ),
+            row.programs.map { it.toModel(base) },
+        )
+    }
+
+    private fun IptvEpgEntryDto.toModel(base: String) = IptvEpgEntry(
+        id = id, title = title, description = description, startTime = startTime, stopTime = stopTime,
+        categories = categories, imageUrl = resolveUrlOrNull(base, imageUrl), tint = tint.toModel(),
     )
 
     private fun LiveRecordingDto.toModel() = LiveRecording(

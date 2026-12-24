@@ -296,9 +296,7 @@ data class IptvChannel(
     val country: String?,
     val sourceCount: Long = 0,
     val isFavourite: Boolean = false,
-    val favouriteId: String? = null,
     val nowPlaying: IptvEpgEntry? = null,
-    val nextUp: IptvEpgEntry? = null,
 )
 
 @Immutable
@@ -309,6 +307,40 @@ data class IptvEpgEntry(
     val startTime: String,
     val stopTime: String,
     val categories: List<String> = emptyList(),
+    val imageUrl: String? = null,
+    val tint: ArtTint? = null,
+)
+
+/** A match read out of the provider's channel names. [channels] is best source first. */
+@Immutable
+data class IptvEvent(
+    val key: String,
+    val title: String,
+    val sides: List<String>,
+    val competition: String?,
+    val startsAt: String,
+    val live: Boolean,
+    val channels: List<IptvSource>,
+)
+
+/** A channel with what it has on, soonest first. */
+@Immutable
+data class IptvSchedule(val channel: IptvChannel, val programmes: List<IptvEpgEntry>)
+
+/** A programme found by its title, and where it is on. */
+@Immutable
+data class IptvMatch(val channel: IptvSource, val programme: IptvEpgEntry)
+
+@Immutable
+data class IptvSource(val id: String, val name: String)
+
+/** A show with channels that play it around the clock. */
+@Immutable
+data class IptvAlwaysOn(
+    val title: String,
+    val imageUrl: String?,
+    val tint: ArtTint?,
+    val channels: List<IptvSource>,
 )
 
 @Immutable
@@ -320,19 +352,49 @@ data class IptvGroup(
     val channelCount: Long,
 )
 
+// -- Live TV (tuner) --
+
+/** The artwork's own hue (0-359) and saturation (0-100). */
 @Immutable
-data class IptvWatchMatch(
-    val watchId: String,
+data class ArtTint(val hue: Int, val saturation: Int)
+
+@Immutable
+data class LiveFollow(val id: String, val term: String, val match: String) {
+    companion object {
+        const val Title = "title"
+        const val Contains = "contains"
+    }
+}
+
+/** What a follow is on now, or next. Times are null where the source has none. */
+@Immutable
+data class LiveFollowAiring(
+    val followId: String,
+    val source: String,
+    val title: String,
+    val subtitle: String?,
+    val synopsis: String?,
+    val sides: List<String>,
+    val startTime: String?,
+    val endTime: String?,
+    val live: Boolean,
+    val imageUrl: String?,
+    val tint: ArtTint?,
     val channelId: String,
     val channelName: String,
-    val channelIconUrl: String?,
-    val epgTitle: String,
-    val startTime: String,
-    val stopTime: String,
-    val isLive: Boolean,
-)
+    val channelLogo: String?,
+    /** Every IPTV channel carrying it, best source first; empty on the antenna. */
+    val channels: List<IptvSource>,
+    val entryId: String?,
+) {
+    val key get() = "$source.$channelId.${entryId ?: title}"
 
-// -- Live TV (tuner) --
+    companion object {
+        const val Tuner = "tuner"
+        const val Event = "event"
+        const val AlwaysOn = "always_on"
+    }
+}
 
 @Immutable
 data class LiveTuner(
@@ -405,6 +467,7 @@ data class LiveGuideEntry(
     val recordingId: String?,
     val recordingStatus: String?,
     val repeatCount: Int,
+    val tint: ArtTint? = null,
 )
 
 @Immutable
@@ -414,18 +477,11 @@ data class LiveGuideChannel(val channel: LiveChannel, val entries: List<LiveGuid
 data class LiveOnNowItem(
     val channel: LiveChannel,
     val guide: LiveGuideEntry,
-    val minutesLeft: Int?,
-    val startsInMinutes: Int? = null,
-    val reason: String,
-    /** Null when the server has too little history — the UI hides the dots rather than inventing a level. */
-    val confidence: Float?,
 )
 
 @Immutable
 data class LiveOnNowGroup(
     val key: String,
-    val title: String,
-    val subtitle: String,
     val items: List<LiveOnNowItem>,
 )
 
@@ -438,7 +494,6 @@ data class LiveClashNotice(
 
 @Immutable
 data class LiveOnNow(
-    val generatedAt: String,
     val tunerNotice: LiveClashNotice?,
     val groups: List<LiveOnNowGroup>,
 )

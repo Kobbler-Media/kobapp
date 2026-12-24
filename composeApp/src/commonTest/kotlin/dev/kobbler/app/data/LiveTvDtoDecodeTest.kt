@@ -123,4 +123,34 @@ class LiveTvDtoDecodeTest {
         val resp = json.decodeFromString<LiveOnNowResponse>(body)
         assertEquals(7, resp.groups[0].items[0].channel.lcn)
     }
+
+
+    @Test
+    fun followAiringsDecodeWithAndWithoutTimes() {
+        val body = """
+            {"items":[{"follow_id":"f1","source":"tuner","title":"Bluey","subtitle":"S01E02","description":"The Heelers go out.","sides":[],"start_time":"2026-12-24T09:00:00Z",
+            "end_time":"2026-12-24T09:07:00Z","live":true,"image_url":null,"tint":{"h":210,"s":40},
+            "channel":{"id":"c1","name":"ABC Kids","logo_url":null},"entry_id":"g1"},
+            {"follow_id":"f2","source":"always_on","title":"NCIS","subtitle":null,"start_time":null,"end_time":null,"live":true,
+            "image_url":null,"tint":null,"channel":{"id":"i1","name":"US: NCIS 24/7","logo_url":null},"entry_id":null}]}
+        """.trimIndent()
+        val items = json.decodeFromString<LiveFollowAiringListResponse>(body).items
+        assertEquals(listOf("g1", null), items.map { it.entryId })
+        assertNull(items[1].startTime)
+    }
+
+    @Test
+    fun iptvEventsAndAlwaysOnDecode() {
+        val events = json.decodeFromString<IptvEventsResponse>(
+            """{"events":[{"key":"k","title":"Magic at Hornets","sides":["Orlando Magic","Charlotte Hornets"],"competition":"NBA",
+            "starts_at":"2026-12-24T00:00:00Z","live":true,"followed":false,"channels":[{"id":"i1","name":"NBA 01"}]},
+            {"key":"l","title":"City of Palms Classic","sides":[],"competition":null,"starts_at":"2026-12-24T01:00:00Z","live":false,
+            "followed":true,"channels":[]}]}""",
+        ).events
+        assertEquals(listOf(2, 0), events.map { it.sides.size })
+        val shows = json.decodeFromString<IptvAlwaysOnResponse>(
+            """{"items":[{"title":"Seinfeld","image_url":"/a.jpg","poster_url":null,"tint":null,"followed":false,"channels":[{"id":"i2","name":"24/7 Seinfeld"}]}],"total":31}""",
+        )
+        assertEquals(31 to "i2", shows.total to shows.items.single().channels.single().id)
+    }
 }
