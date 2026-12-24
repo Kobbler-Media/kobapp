@@ -9,7 +9,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.data.HomeData
@@ -20,6 +19,8 @@ import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.toUpNextItem
 import dev.kobbler.app.ui.components.CardAction
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 internal class UpNextQueue(val items: List<UpNextItem>, val hide: (String) -> Unit)
@@ -42,15 +43,17 @@ internal fun rememberHomeLead(homeData: HomeData, menu: List<MenuEntry>): HomeLe
 
 @Composable
 internal fun rememberUpNextActions(item: UpNextItem, api: KobblerApi, onHide: (String) -> Unit): List<CardAction> {
-    val scope = rememberCoroutineScope()
-    return remember(item, api, onHide) { upNextActions(item, api, scope, onHide) }
+    return remember(item, api, onHide) { upNextActions(item, api, onHide) }
 }
 
-private fun upNextActions(item: UpNextItem, api: KobblerApi, scope: CoroutineScope, onHide: (String) -> Unit): List<CardAction> {
+/** Outlives the card: hiding one takes it off the page while its request is still on the way. */
+internal val HideScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+private fun upNextActions(item: UpNextItem, api: KobblerApi, onHide: (String) -> Unit): List<CardAction> {
     fun action(label: String, icon: ImageVector, hides: Boolean = false, call: suspend () -> Unit) =
         CardAction(label, {
             if (hides) onHide(item.mediaId)
-            scope.launch { runCatching { call() } }
+            HideScope.launch { runCatching { call() } }
         }, icon)
     val notInterested = action("Not interested", Icons.Outlined.VisibilityOff, hides = true) { api.dismissUpNext(item.mediaType, item.mediaId) }
     return when (item.mediaType) {
