@@ -115,6 +115,28 @@ class DiscPlaybackTest {
     }
 
     @Test
+    fun `a menu as long as the film is not the film`() = runTest {
+        val gps = GlobalPlayerState().apply {
+            discStart = DiscStart.Menus
+            streamSession = KobblerApi.StreamSession(url = "u", sessionId = "s", durationSeconds = 5_400.0)
+        }
+        val player = FakePlayer()
+        val watch = launch { gps.watchDiscForFilm(player) }
+        fun afterwards(menu: DiscMenu, ms: Long): Boolean {
+            player.discMenu.value = menu
+            testScheduler.runCurrent()
+            testScheduler.advanceTimeBy(ms)
+            return gps.discPlaysFilm
+        }
+        player.durationMs.value = 5_400_000
+        assertFalse(afterwards(DiscMenu.Showing, 60_000))
+        assertFalse(afterwards(DiscMenu.Hidden, 5_000), "the clock may still be the menu's")
+        assertTrue(afterwards(DiscMenu.Hidden, 20_000))
+        assertTrue(afterwards(DiscMenu.Showing, 20_000), "a pop-up over the film")
+        watch.cancel()
+    }
+
+    @Test
     fun `an extra saves no place in the film`() = runTest {
         val progress = "/api/v1/admin/movies/mov-1/watch-state/position"
         StubServer(mapOf(progress to { _: HttpExchange -> "{}" })).use { stub ->

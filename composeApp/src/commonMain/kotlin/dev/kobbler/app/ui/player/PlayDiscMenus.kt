@@ -3,11 +3,14 @@ package dev.kobbler.app.ui.player
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.ui.navigation.Destination
+import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Player
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -52,13 +55,15 @@ private const val SameLengthMs = 2_000L
 private const val FilmSettlesMs = 15_000L
 
 /** libVLC does not say which playlist a disc plays, but the film's length gives it away. */
+@OptIn(FlowPreview::class)
 internal suspend fun GlobalPlayerState.watchDiscForFilm(player: Player): Unit = coroutineScope {
     launch { player.discMenu.collect { discMenu = it } }
     player.durationMs.collectLatest { lengthMs ->
         discPlaysFilm = false
         val filmMs = ((streamSession?.durationSeconds ?: 0.0) * 1000).toLong()
         if (discStart != DiscStart.Menus || filmMs <= 0 || abs(lengthMs - filmMs) > SameLengthMs) return@collectLatest
-        delay(FilmSettlesMs)
+        // A menu may be as long as the film.
+        player.discMenu.debounce(FilmSettlesMs).first { it != DiscMenu.Showing }
         discPlaysFilm = true
     }
 }
