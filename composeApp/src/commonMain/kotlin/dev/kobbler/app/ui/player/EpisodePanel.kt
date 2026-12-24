@@ -85,6 +85,7 @@ fun EpisodePanel(
         val width = sidePanelWidth(formFactor, maxWidth)
         if (maxWidth - width >= 260.dp) {
             stoodOn?.let {
+                FootShade()
                 EpisodeDetails(
                     show, season, it, it.id == currentEpisodeId, show.seasons.getOrNull(seasonIdx + 1), formFactor,
                     Modifier.align(Alignment.BottomStart).padding(start = if (phone) 20.dp else 36.dp, bottom = if (phone) 16.dp else 30.dp)

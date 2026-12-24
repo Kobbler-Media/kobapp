@@ -119,6 +119,8 @@ fun LiveChannelRail(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = sidePanelWidth(formFactor, maxWidth)
         val screen = maxHeight
+        val roomForDetails = maxWidth - width >= 260.dp
+        if (roomForDetails && stoodOn != null) FootShade()
         SidePanel(
             "channelrail", formFactor, width, onDismiss,
             modifier.onPreviewKeyEvent { event ->
@@ -155,7 +157,7 @@ fun LiveChannelRail(
                 else -> ChannelRows(column.channels, currentChannelId, clock, formFactor, screen, onPick, stand, onHold = { held = it })
             }
         }
-        if (maxWidth - width >= 260.dp) {
+        if (roomForDetails) {
             ChannelDetails(
                 pick = { stoodOn }, currentId = currentChannelId, follows = follows, clock = clock, formFactor = formFactor, favs = tab == RailTab.Favs,
                 modifier = Modifier.align(Alignment.BottomStart).padding(start = if (phone) 20.dp else 36.dp, bottom = if (phone) 16.dp else 30.dp)

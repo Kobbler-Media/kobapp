@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.LiveLeases
@@ -72,7 +71,7 @@ internal fun BoxScope.LiveNotes(state: GlobalPlayerState, title: String, formFac
 private fun BoxScope.CornerTitle(lead: String?, channel: PlayerChannel?, title: String, formFactor: FormFactor, running: Boolean) {
     val colors = KobappTheme.colors
     val phone = formFactor == FormFactor.Phone
-    Box(Modifier.matchParentSize().background(remember(colors) { Brush.verticalGradient(0.5f to colors.bg.copy(alpha = 0f), 1f to colors.bg.copy(alpha = 0.92f)) }))
+    FootShade()
     Column(
         Modifier.align(Alignment.BottomStart).windowInsetsPadding(kobChromeInsets).padding(horizontal = if (phone) 20.dp else 36.dp, vertical = if (phone) 18.dp else 27.dp).widthIn(max = 420.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),

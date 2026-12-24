@@ -110,6 +110,13 @@ internal fun BoxScope.SidePanel(
     }
 }
 
+/** Keeps words at the foot of the screen readable over a bright picture. */
+@Composable
+internal fun BoxScope.FootShade() {
+    val bg = KobappTheme.colors.bg
+    Box(Modifier.matchParentSize().background(remember(bg) { Brush.verticalGradient(0.5f to bg.copy(alpha = 0f), 1f to bg.copy(alpha = 0.92f)) }))
+}
+
 /** Beside the foot of the list: the thumb is there already. */
 @Composable
 internal fun PanelClose(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
