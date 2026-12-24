@@ -144,6 +144,8 @@ internal class VlcVideoSink(private val onAspect: (Int, Int) -> Unit) : DesktopV
         fun swap() {
             val frames = frames ?: return
             val show = this === current && (renderingEnabled || extraFrames.getAndUpdate { if (it > 0) it - 1 else 0 } > 0)
+            // VLC blends its overlays into the alpha too, and the window would show through them.
+            if (show) Gl.makeOpaque()
             frames.finishBack(show)
             if (show) {
                 framesRendered.incrementAndGet()

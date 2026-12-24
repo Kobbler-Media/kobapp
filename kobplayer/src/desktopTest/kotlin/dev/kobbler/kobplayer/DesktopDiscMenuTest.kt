@@ -40,6 +40,13 @@ class DesktopDiscMenuTest {
     }
 
     @Test
+    fun `a half-transparent menu leaves the picture opaque`() = withDisc("bdj-blend") { player ->
+        player.awaitYellow("the bar", 1700, 870)
+        val panel = assertNotNull(awaitFrame(player.video!!)).let { it.getColor(150 * it.width / 1920, 150 * it.height / 1080) }
+        assertEquals(255, panel ushr 24, "#%08x".format(panel))
+    }
+
+    @Test
     fun `a disc without video plays, with a picture and no clock`() = withDisc("bdj-awt") { player ->
         player.awaitYellow("the first cell", 300, 190)
         player.pictureShown.await("the menu counts as a picture") { it }
@@ -48,6 +55,18 @@ class DesktopDiscMenuTest {
         assertEquals(PlayerState.PLAYING, player.state.value)
         assertEquals(false, player.isBuffering.value)
         assertEquals(0L to 0L, player.currentMs.value to player.durationMs.value)
+    }
+
+    @Test
+    fun `the mouse points at and clicks what is under it on a letterboxed picture`() = withDisc("hdmv-pages") { player ->
+        val (width, height) = 1000 to 1000
+        fun point(x: Int, y: Int, press: Boolean) =
+            player.pointDiscAt(x / 1920f * width, (height - width * 9 / 16) / 2f + y / 1080f * width * 9 / 16, width, height, null, press)
+        player.awaitYellow("PLAY", 240, 400)
+        point(400, 600, press = false)
+        player.awaitYellow("SETUP", 240, 600)
+        point(400, 500, press = true)
+        player.awaitYellow("the first scene", 200, 400)
     }
 
     @Test

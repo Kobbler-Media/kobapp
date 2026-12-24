@@ -5,6 +5,8 @@ import java.lang.foreign.MemoryLayout
 import java.lang.foreign.MemorySegment
 import java.lang.foreign.SymbolLookup
 import java.lang.foreign.ValueLayout.ADDRESS
+import java.lang.foreign.ValueLayout.JAVA_BYTE
+import java.lang.foreign.ValueLayout.JAVA_FLOAT
 import java.lang.foreign.ValueLayout.JAVA_INT
 import java.lang.invoke.MethodHandle
 
@@ -124,6 +126,7 @@ internal object Gl {
     private const val CLAMP_TO_EDGE = 0x812F
     private const val FRAMEBUFFER = 0x8D40
     private const val COLOR_ATTACHMENT0 = 0x8CE0
+    private const val COLOR_BUFFER_BIT = 0x4000
 
     private fun gl(name: String, result: MemoryLayout?, vararg args: MemoryLayout): MethodHandle =
         downcall(Egl.proc(name).takeUnless { it == MemorySegment.NULL } ?: throw UnsatisfiedLinkError(name), result, *args)
@@ -139,6 +142,9 @@ internal object Gl {
     private val deleteFramebuffers by lazy { gl("glDeleteFramebuffers", null, JAVA_INT, ADDRESS) }
     private val bindFramebuffer by lazy { gl("glBindFramebuffer", null, JAVA_INT, JAVA_INT) }
     private val framebufferTexture2D by lazy { gl("glFramebufferTexture2D", null, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT, JAVA_INT) }
+    private val colorMask by lazy { gl("glColorMask", null, JAVA_BYTE, JAVA_BYTE, JAVA_BYTE, JAVA_BYTE) }
+    private val clearColor by lazy { gl("glClearColor", null, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT, JAVA_FLOAT) }
+    private val clear by lazy { gl("glClear", null, JAVA_INT) }
     private val flush by lazy { gl("glFlush", null) }
     private val finish by lazy { gl("glFinish", null) }
     private val eglImageTargetTexture2D by lazy { gl("glEGLImageTargetTexture2DOES", null, JAVA_INT, ADDRESS) }
@@ -179,6 +185,14 @@ internal object Gl {
 
     fun bindFramebuffer(framebuffer: Int) {
         bindFramebuffer.invoke(FRAMEBUFFER, framebuffer)
+    }
+
+    /** The colours of the bound framebuffer stay as they are; the clear colour left behind is the one VLC uses. */
+    fun makeOpaque() {
+        colorMask.invoke(0.toByte(), 0.toByte(), 0.toByte(), 1.toByte())
+        clearColor.invoke(0f, 0f, 0f, 1f)
+        clear.invoke(COLOR_BUFFER_BIT)
+        colorMask.invoke(1.toByte(), 1.toByte(), 1.toByte(), 1.toByte())
     }
 
     fun deleteTexture(texture: Int) = delete(deleteTextures, texture)
