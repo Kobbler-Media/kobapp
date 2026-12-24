@@ -28,8 +28,6 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.SmartDisplay
-import androidx.compose.material.icons.outlined.Crop
-import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.outlined.Edit
@@ -100,9 +98,6 @@ import dev.kobbler.app.ui.player.KEY_PICTURE_IN_PICTURE
 import dev.kobbler.app.ui.player.pictureInPictureSetting
 import dev.kobbler.app.ui.player.KEY_MINI_PLAYER_ON_BACK
 import dev.kobbler.app.ui.player.miniPlayerOnBackSetting
-import dev.kobbler.app.ui.player.KEY_TRIM_BLACK_BARS
-import dev.kobbler.app.ui.player.trimBlackBarsSetting
-import dev.kobbler.app.ui.player.normalizeVolume
 import dev.kobbler.kobplayer.PlayerEngine
 import dev.kobbler.kobplayer.playerEngines
 import dev.kobbler.kobplayer.videoDecoderChoices
@@ -216,7 +211,6 @@ fun SettingsScreen(
     val engines = remember { playerEngines() }
     var videoDecoding by remember { mutableStateOf(videoDecodingSetting().key) }
     var matchDisplayRefresh by remember { mutableStateOf(matchDisplayRefreshSetting()) }
-    var trimBlackBars by remember { mutableStateOf(trimBlackBarsSetting()) }
     var pictureInPicture by remember { mutableStateOf(pictureInPictureSetting(formFactor)) }
     var miniPlayerOnBack by remember { mutableStateOf(miniPlayerOnBackSetting()) }
     var playbackSpeed by remember { mutableStateOf(UserSettings.getString(KEY_DEFAULT_PLAYBACK_SPEED) ?: "1.0") }
@@ -392,14 +386,6 @@ fun SettingsScreen(
                     options = SPEED_OPTIONS,
                     onSelect = { playbackSpeed = it; UserSettings.putString(KEY_DEFAULT_PLAYBACK_SPEED, it) },
                 )
-                SettingsDivider()
-                SettingsToggleRow(
-                    icon = Icons.Outlined.GraphicEq,
-                    title = "Level volume between titles",
-                    key = "normalize-volume",
-                    checked = normalizeVolume,
-                    onToggle = { normalizeVolume = it },
-                )
                 // Only libVLC on Android exposes the output device.
                 if (clientKind.startsWith("android")) {
                     SettingsDivider()
@@ -444,19 +430,6 @@ fun SettingsScreen(
                         onToggle = {
                             miniPlayerOnBack = it
                             Settings.putString(KEY_MINI_PLAYER_ON_BACK, it.toString())
-                        },
-                    )
-                }
-                if (clientKind.startsWith("android") || clientKind == "desktop") {
-                    SettingsDivider()
-                    SettingsToggleRow(
-                        icon = Icons.Outlined.Crop,
-                        title = "Trim black bars",
-                        key = "trim-black-bars",
-                        checked = trimBlackBars,
-                        onToggle = {
-                            trimBlackBars = it
-                            Settings.putString(KEY_TRIM_BLACK_BARS, it.toString())
                         },
                     )
                 }

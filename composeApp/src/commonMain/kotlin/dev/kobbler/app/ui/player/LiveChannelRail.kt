@@ -1,72 +1,89 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Tv
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import dev.kobbler.app.data.IptvChannel
 import dev.kobbler.app.data.KobblerApi
-import dev.kobbler.app.data.LiveChannel
+import dev.kobbler.app.data.LiveFollowAiring
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.CenterFocusedItem
-import dev.kobbler.app.ui.components.KobChip
-import dev.kobbler.app.ui.components.KobChipStyle
-import dev.kobbler.app.ui.components.rememberCached
-import dev.kobbler.app.ui.components.rememberTvFocusState
-import dev.kobbler.app.ui.components.tvClickable
-import dev.kobbler.app.ui.components.tvFocusGlow
-import dev.kobbler.app.ui.dashboard.livetv.ChannelLogo
-import dev.kobbler.app.ui.dashboard.livetv.LiveThumb
-import dev.kobbler.app.ui.dashboard.livetv.hhmmRange
-import dev.kobbler.app.ui.dashboard.livetv.parseLiveInstant
-import dev.kobbler.kobfocus.focusKey
-import dev.kobbler.kobfocus.focusKeyGroup
+import dev.kobbler.app.ui.dashboard.livetv.ChannelLabel
+import dev.kobbler.app.ui.dashboard.livetv.Follows
+import dev.kobbler.app.ui.dashboard.livetv.GuideCell
+import dev.kobbler.app.ui.dashboard.livetv.GuideClock
+import dev.kobbler.app.ui.dashboard.livetv.GuideFav
+import dev.kobbler.app.ui.dashboard.livetv.NoListings
+import dev.kobbler.app.ui.dashboard.livetv.localHhMm
+import dev.kobbler.app.ui.dashboard.livetv.pickFavs
+import dev.kobbler.app.ui.dashboard.livetv.refreshFollowAirings
+import dev.kobbler.app.ui.dashboard.livetv.rememberFollowAirings
+import dev.kobbler.app.ui.dashboard.livetv.rememberFollows
+import dev.kobbler.app.ui.dashboard.livetv.rememberGuideClock
+import dev.kobbler.app.ui.dashboard.livetv.singleCell
+import dev.kobbler.app.ui.dashboard.livetv.timeUntil
+import dev.kobbler.app.ui.dashboard.livetv.toFav
+import dev.kobbler.app.ui.player.audiobook.PanelTab
 import dev.kobbler.kobfocus.LocalFocusScope
-import dev.kobbler.app.ui.components.Async
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 
-private val PanelWidth = 420.dp
-private val PanelRowHeight = 92.dp
-private val SheetRowHeight = 68.dp
-private val SheetMaxHeight = 360.dp
+private enum class RailTab { Channels, Favs }
+
+/** What the list is standing on, for the details at the other side of the picture. */
+@Immutable
+internal class RailPick(val channel: PlayerChannel, val cell: GuideCell?)
 
 /**
- * The channel switcher over a live stream: OK switches on the same surface, and nothing
- * about playback is owned here — [onPick] hands the channel to [switchLiveChannel], which
- * moves the existing session rather than rebuilding the player.
+ * The guide's "now" column over the player: same channels, same art, same order. OK switches on the
+ * same surface, and nothing about playback is owned here.
  *
- * On a remote it is a column against the right edge, which is the direction the viewer
- * pressed to open it: a bar across the bottom of the picture is a phone's shape and fits
- * three channels on a ten-foot screen. LEFT walks back out to the transport. A phone gets
- * the same rows as a sheet over the bottom of the player, where its thumb is.
+ * Right from the live edge opened it, and Right again goes on to Favs; Left goes back the same way.
  */
 @Composable
 fun LiveChannelRail(
@@ -77,289 +94,248 @@ fun LiveChannelRail(
     tunersInUse: Int,
     tunerCount: Int,
     modifier: Modifier = Modifier,
-    onPick: (LiveChannel) -> Unit,
+    iptv: Boolean = false,
+    previous: PlayerChannel? = null,
+    onPick: (PlayerChannel) -> Unit,
     onOpenGuide: (() -> Unit)?,
     onDismiss: () -> Unit,
 ) {
-    val colors = KobappTheme.colors
-    val dimens = KobappTheme.dimens
+    val column = rememberChannelColumn(api, iptv)
+    val follows = rememberFollows(api)
+    val clock = rememberGuideClock(active = true)
+    var tab by remember { mutableStateOf(RailTab.Channels) }
+    var stoodOn by remember { mutableStateOf<RailPick?>(null) }
+    var held by remember { mutableStateOf<RailPick?>(null) }
     val phone = formFactor == FormFactor.Phone
-    var chosenFavouritesOnly by remember { mutableStateOf<Boolean?>(null) }
+    val scope = LocalFocusScope.current
 
-    val (state, _) = rememberCached("livetv-rail") { api.getLiveGuideNow(limit = 200) }
-    val all = (state as? Async.Ready)?.value ?: emptyList()
-    val loading = state is Async.Loading
-    val favouriteCount = all.count { it.favourite }
-    // Favourites is the useful default, but only when there are any — an empty rail
-    // reads as a broken tuner — and only when it holds what is on screen, which the rail
-    // has to open on.
-    val watchingFavourite = currentChannelId == null || all.any { it.id == currentChannelId && it.favourite }
-    val favouritesOnly = chosenFavouritesOnly ?: (favouriteCount > 0 && watchingFavourite)
-    val channels = remember(all, favouritesOnly) {
-        if (favouritesOnly) all.filter { it.favourite } else all
-    }
-
-    val listState = rememberLazyListState()
-    var focusedIndex by remember { mutableIntStateOf(-1) }
-    val currentIndex = remember(channels, currentChannelId) {
-        channels.indexOfFirst { it.id == currentChannelId }.takeIf { it >= 0 }
-    }
-
-    Column(
-        modifier
-            .then(if (phone) Modifier.fillMaxWidth() else Modifier.width(PanelWidth).fillMaxHeight())
-            .background(colors.bg.copy(alpha = if (phone) 0.94f else 0.97f))
-            .focusKeyGroup("channelrail")
-            // The column owns UP and DOWN; only the axis that leaves it is intercepted.
-            // On a phone the sheet is read by dragging, so nothing is.
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                if (phone) return@onPreviewKeyEvent false
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = sidePanelWidth(formFactor, maxWidth)
+        val screen = maxHeight
+        SidePanel(
+            "channelrail", formFactor, width, onDismiss,
+            modifier.onPreviewKeyEvent { event ->
+                if (phone || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.DirectionLeft, Key.Back, Key.Escape -> { onDismiss(); true }
+                    Key.DirectionLeft -> { if (tab == RailTab.Favs) tab = RailTab.Channels else onDismiss(); true }
+                    Key.DirectionRight -> { if (tab == RailTab.Channels) tab = RailTab.Favs; true }
                     else -> false
                 }
-            }
-            .padding(horizontal = dimens.s5, vertical = dimens.s4),
-        verticalArrangement = Arrangement.spacedBy(dimens.s3),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(dimens.s3),
-            modifier = Modifier.fillMaxWidth(),
+            },
+            closeLabel = "Close channels",
         ) {
-            Text("Channels", style = KobappTheme.type.h3, color = colors.textHi)
-            KobChip(
-                text = if (favouritesOnly) "Favourites $favouriteCount" else "All ${all.size}",
-                style = KobChipStyle.AccentTint,
-                accent = accent,
-                onClick = { chosenFavouritesOnly = !favouritesOnly },
-                modifier = Modifier.focusKey("rail.filter", entryEligible = false),
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                PanelTab(if (iptv && !phone) "Your channels" else "Channels", tab == RailTab.Channels, "tab.channels", { tab = RailTab.Channels })
+                PanelTab("Favs", tab == RailTab.Favs, "tab.favs", { tab = RailTab.Favs }, Icons.Rounded.Star)
+                Spacer(Modifier.weight(1f))
+                if (onOpenGuide != null && !phone) PanelTab("Full guide", false, "guide", onOpenGuide)
+            }
+            val tuners = "$tunersInUse of $tunerCount tuners in use".takeIf { tunerCount > 0 && !iptv }
+            if (tuners != null || (phone && onOpenGuide != null)) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(tuners.orEmpty(), style = KobappTheme.type.caption, color = KobappTheme.colors.textLo, modifier = Modifier.weight(1f).padding(4.dp))
+                if (onOpenGuide != null && phone) PanelTab("Full guide", false, "guide", onOpenGuide)
+            }
+            val stand = { pick: RailPick -> stoodOn = pick }
+            when {
+                tab == RailTab.Favs -> FavsList(api, column, follows, iptv, previous, currentChannelId, clock, formFactor, onPick, stand)
+                column == null -> Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = accent, modifier = Modifier.size(28.dp))
+                }
+                column.channels.isEmpty() -> Text(
+                    if (iptv) "Star channels on the IPTV page and they are listed here." else "No channels",
+                    style = KobappTheme.type.bodySm, color = KobappTheme.colors.textLo, modifier = Modifier.padding(vertical = 24.dp),
+                )
+                else -> ChannelRows(column.channels, currentChannelId, clock, formFactor, screen, onPick, stand, onHold = { held = it })
+            }
+        }
+        if (maxWidth - width >= 260.dp) {
+            ChannelDetails(
+                pick = { stoodOn }, currentId = currentChannelId, follows = follows, clock = clock, formFactor = formFactor, favs = tab == RailTab.Favs,
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = if (phone) 20.dp else 36.dp, bottom = if (phone) 16.dp else 30.dp)
+                    .width((maxWidth - width - if (phone) 24.dp else 48.dp).coerceAtMost(480.dp)),
             )
-            Spacer(Modifier.weight(1f))
-            if (tunerCount > 0) {
-                Text(
-                    "$tunersInUse/$tunerCount",
-                    style = KobappTheme.type.caption,
-                    color = colors.textLo,
-                )
-            }
-            // DOWN reads the column now, so the full guide is a control rather than a
-            // key a viewer has to be told about.
-            if (onOpenGuide != null) {
-                KobChip(
-                    text = "Full guide",
-                    style = KobChipStyle.Default,
-                    accent = accent,
-                    onClick = onOpenGuide,
-                    modifier = Modifier.focusKey("rail.guide", entryEligible = false),
-                )
-            }
         }
+    }
+    LaunchedEffect(tab, column == null) {
+        if (phone) return@LaunchedEffect
+        if (tab == RailTab.Channels && column?.channels?.any { it.id == currentChannelId } == true) scope.restore("channelrail.ch.$currentChannelId")
+        else if (tab == RailTab.Favs) scope.restore("channelrail.fav.0", maxFrames = 60)
+    }
+    held?.let { RailMenu(it, api, follows) { held = null } }
+}
 
-        if (loading && channels.isEmpty()) {
-            Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(color = accent, modifier = Modifier.size(28.dp))
-            }
-            return@Column
-        }
-        if (channels.isEmpty()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(dimens.s2),
-                modifier = Modifier.height(120.dp),
-            ) {
-                Icon(Icons.Outlined.Tv, null, tint = colors.textXlo, modifier = Modifier.size(20.dp))
-                Text("No channels", style = KobappTheme.type.bodySm, color = colors.textLo)
-            }
-            return@Column
-        }
-
-        CenterFocusedItem(listState, focusedIndex, topRow = 0)
-        BoxWithConstraints(if (phone) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().weight(1f)) {
-        val viewport = if (phone) minOf(maxHeight, SheetMaxHeight) else maxHeight
-        val rowHeight = if (phone) SheetRowHeight else PanelRowHeight
-        val centreOffsetPx = with(LocalDensity.current) { ((viewport - rowHeight) / 2).coerceAtLeast(0.dp).roundToPx() }
-        // Placed before the first measure rather than scrolled to after it: every frame the
-        // list spent getting there was the rail visibly jumping each time it opened.
-        val placedFor = remember(listState) { mutableStateOf<Pair<List<LiveChannel>, Int>?>(null) }
-        if (currentIndex != null && placedFor.value != (channels to currentIndex)) {
-            placedFor.value = channels to currentIndex
-            listState.requestScrollToItem(currentIndex, -centreOffsetPx)
-        }
+@Composable
+private fun ColumnScope.ChannelRows(
+    channels: List<PlayerChannel>,
+    currentId: String?,
+    clock: GuideClock,
+    formFactor: FormFactor,
+    screen: Dp,
+    onPick: (PlayerChannel) -> Unit,
+    onStand: (RailPick) -> Unit,
+    onHold: (RailPick) -> Unit,
+) {
+    val phone = formFactor == FormFactor.Phone
+    val rowHeight = railRowHeight(formFactor)
+    val gap = 5.dp
+    val currentIndex = remember(channels, currentId) { channels.indexOfFirst { it.id == currentId }.takeIf { it >= 0 } }
+    LaunchedEffect(currentIndex) { currentIndex?.let { onStand(RailPick(channels[it], channels[it].cellAt(clock.now))) } }
+    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+        val state = rememberPanelListState(currentIndex, rowHeight, gap, maxHeight, channels, thumb = phone)
+        var focused by remember { mutableIntStateOf(-1) }
+        CenterFocusedItem(state, focused, topRow = 0)
         LazyColumn(
-            state = listState,
-            verticalArrangement = Arrangement.spacedBy(if (phone) dimens.s1 else dimens.s2),
-            contentPadding = PaddingValues(vertical = KobappTheme.dimens.focusBleed),
-            modifier = if (phone) Modifier.fillMaxWidth().heightIn(max = SheetMaxHeight) else Modifier.fillMaxSize(),
+            state = state,
+            verticalArrangement = Arrangement.spacedBy(gap, if (phone) Alignment.Bottom else Alignment.Top),
+            contentPadding = PaddingValues(top = if (phone) thumbListTop(currentIndex, rowHeight, gap, maxHeight) else 8.dp, bottom = if (phone) 8.dp else screen * 0.42f),
+            modifier = Modifier.fillMaxSize(),
         ) {
             itemsIndexed(channels, key = { _, it -> it.id }) { index, channel ->
+                val cell = channel.cellAt(clock.now)
                 ChannelRow(
-                    channel = channel,
-                    accent = accent,
-                    current = channel.id == currentChannelId,
-                    compact = phone,
+                    channel, cell, clock, "ch.${channel.id}", current = channel.id == currentId, formFactor = formFactor,
+                    // Nothing is focused under a thumb, so there the ring says which one is playing.
+                    chosen = phone && channel.id == currentId,
                     preferredEntry = index == (currentIndex ?: 0),
-                    onFocused = { focusedIndex = index },
+                    onFocused = { focused = index; onStand(RailPick(channel, cell)) },
                     onClick = { onPick(channel) },
+                    onHold = { onHold(RailPick(channel, cell)) },
                 )
             }
-        }
-        }
-        // The player's entry pass only sees rows already composed, and a lazy column far
-        // from the top has not composed the current one yet, so it fell to the first row.
-        val focusScope = LocalFocusScope.current
-        LaunchedEffect(currentIndex) {
-            val index = currentIndex ?: return@LaunchedEffect
-            focusScope.restore("channelrail.ch.${channels[index].id}")
         }
     }
 }
 
-/**
- * One channel as the guide sees it: the still for what is on, how far through it is, and
- * what follows. The channel being watched carries the accent on every edge it has — it is
- * the one thing the panel has to answer at a glance.
- */
+internal fun railRowHeight(formFactor: FormFactor): Dp = if (formFactor == FormFactor.Phone) 58.dp else if (formFactor == FormFactor.TV) 60.dp else 70.dp
+
 @Composable
-private fun ChannelRow(
-    channel: LiveChannel,
-    accent: Color,
+internal fun ChannelRow(
+    channel: PlayerChannel,
+    cell: GuideCell?,
+    clock: GuideClock,
+    focusKey: String,
     current: Boolean,
-    compact: Boolean,
+    formFactor: FormFactor,
     preferredEntry: Boolean,
     onFocused: () -> Unit,
     onClick: () -> Unit,
+    onHold: (() -> Unit)? = null,
+    height: Dp = railRowHeight(formFactor),
+    chosen: Boolean = false,
 ) {
-    val colors = KobappTheme.colors
-    val focusState = rememberTvFocusState()
-    val thumbWidth: Dp = if (compact) 60.dp else 92.dp
-    val thumbHeight: Dp = if (compact) 34.dp else 52.dp
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 11.dp else 13.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(if (compact) SheetRowHeight else PanelRowHeight)
-            .focusKey("ch.${channel.id}", preferredEntry = preferredEntry)
-            .onFocusChanged { if (it.isFocused) onFocused() }
-            .tvFocusGlow(focusState, cornerRadiusDp = 12f, scale = 1.01f)
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (current) lerp(colors.elev2, accent, 0.16f) else colors.elev1)
-            .border(if (current) 2.dp else 1.dp, if (current) accent else colors.lineSoft, RoundedCornerShape(12.dp))
-            .tvClickable(focusState, onClick)
-            .padding(horizontal = if (compact) 12.dp else 13.dp),
+    PanelRow(
+        focusKey, preferredEntry, current, cell?.tint, height, onFocused, onClick, onHold, empty = cell == null, chosen = chosen,
+        lead = { ChannelMark(channel, formFactor) },
     ) {
-        Text(
-            channel.lcn ?: "",
-            style = KobappTheme.type.caption.copy(fontWeight = FontWeight.Bold),
-            color = if (current) accent else colors.textMd,
-            maxLines = 1,
-            textAlign = TextAlign.End,
-            modifier = Modifier.width(24.dp),
-        )
-        ChannelLogo(channel, accent, if (compact) 34.dp else 40.dp)
-        // The still, not a coloured bar: the guide everywhere else in the app leads with
-        // programme artwork, and this row is the same guide seen from inside the player.
-        LiveThumb(
-            channel.now?.imageUrl ?: channel.now?.posterUrl,
-            width = thumbWidth,
-            height = thumbHeight,
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    channel.name,
-                    style = KobappTheme.type.labelSm,
-                    color = if (current) accent else colors.textLo,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (current) WatchingTag(accent)
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            cell?.imageUrl?.let {
+                AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxHeight().aspectRatio(if (formFactor == FormFactor.Phone) 4f / 3 else 16f / 9))
             }
-            Text(
-                channel.now?.title ?: "No guide data",
-                style = KobappTheme.type.caption.copy(fontWeight = FontWeight.SemiBold),
-                color = if (current) colors.textHi else colors.textMd,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                nowLine(channel),
-                style = KobappTheme.type.labelSm,
-                color = colors.textLo,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // "What is on after this" is the other half of the decision, and the rail was
-            // the one guide surface that never showed it.
-            if (!compact) {
-                channel.next?.title?.let { nextTitle ->
-                    Text(
-                        "Next · $nextTitle",
-                        style = KobappTheme.type.labelSm,
-                        color = colors.textXlo,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
+                Text(
+                    cell?.let { it.showAt(clock.now)?.title ?: it.title } ?: NoListings,
+                    style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = if (cell == null) KobappTheme.colors.textLo else KobappTheme.colors.textHi,
+                    maxLines = if (height > 64.dp) 2 else 1, overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    if (current) WatchingTag(KobappTheme.colors.accLive)
+                    cell?.let { RowTiming(it, clock) }
                 }
             }
-            ProgressBar(channel, if (current) accent else colors.textXlo)
         }
-        if (compact) {
-            Text(
-                minutesLeftLabel(channel),
-                style = KobappTheme.type.labelSm,
-                color = colors.textLo,
-            )
-        }
+        cell?.takeIf { it.isOn(clock.now) }?.let { ElapsedStrip(it, clock, Modifier.align(Alignment.BottomStart)) }
+    }
+}
+
+internal fun channelMarkWidth(formFactor: FormFactor): Dp = if (formFactor == FormFactor.Phone) 60.dp else 70.dp
+
+@Composable
+internal fun ChannelMark(channel: PlayerChannel, formFactor: FormFactor) {
+    Column(Modifier.width(channelMarkWidth(formFactor)).padding(end = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        ChannelLabel(channel.name, channel.logoUrl, Modifier.fillMaxWidth().then(if (channel.logoUrl != null) Modifier.height(34.dp) else Modifier))
+        channel.number?.let { Text(it, style = KobappTheme.type.labelSm, color = KobappTheme.colors.textLo, maxLines = 1) }
+    }
+}
+
+@Composable
+private fun RowTiming(cell: GuideCell, clock: GuideClock) {
+    val now = clock.now
+    val text = if (cell.isOn(now)) "${timeUntil(cell.end, now)} left" else "${cell.start.localHhMm()}, in ${timeUntil(cell.start, now)}"
+    Text(text, style = KobappTheme.type.caption, color = KobappTheme.colors.textMd, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+@Composable
+private fun ElapsedStrip(cell: GuideCell, clock: GuideClock, modifier: Modifier) {
+    val gone = ((clock.now - cell.start) / (cell.end - cell.start)).toFloat().coerceIn(0f, 1f)
+    Box(modifier.fillMaxWidth().height(3.dp).background(KobappTheme.colors.textHi.copy(alpha = 0.18f))) {
+        Box(Modifier.fillMaxWidth(gone).fillMaxHeight().background(KobappTheme.colors.accLive))
     }
 }
 
 @Composable
 internal fun WatchingTag(accent: Color) {
-    Box(
-        Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(accent)
-            .padding(horizontal = 5.dp, vertical = 1.dp),
-    ) {
-        Text("WATCHING", style = KobappTheme.type.labelSm, color = KobappTheme.colors.bg)
-    }
+    Text(
+        "WATCHING", style = KobappTheme.type.labelSm, color = KobappTheme.colors.bg, maxLines = 1,
+        modifier = Modifier.background(accent, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+    )
 }
 
+/** The way back, then followed shows: what is on now, then what is soonest. */
 @Composable
-private fun ProgressBar(channel: LiveChannel, tint: Color) {
-    val colors = KobappTheme.colors
-    val pct = channel.now?.progressPct
-    Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(colors.elev3)) {
-        if (pct != null) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth((pct / 100f).coerceIn(0f, 1f))
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(tint),
+private fun ColumnScope.FavsList(
+    api: KobblerApi,
+    column: ChannelColumn?,
+    follows: Follows,
+    iptv: Boolean,
+    previous: PlayerChannel?,
+    currentId: String?,
+    clock: GuideClock,
+    formFactor: FormFactor,
+    onPick: (PlayerChannel) -> Unit,
+    onStand: (RailPick) -> Unit,
+) {
+    val airings = rememberFollowAirings(api)
+    val recordings = rememberCoroutineScope()
+    val now = clock.now
+    val favs = remember(airings, now, iptv) {
+        pickFavs(airings.orEmpty().filter { (it.source != LiveFollowAiring.Tuner) == iptv }.mapNotNull { it.toFav() }, emptyList(), now)
+    }
+    val phone = formFactor == FormFactor.Phone
+    LazyColumn(
+        verticalArrangement = Arrangement.spacedBy(5.dp, if (phone) Alignment.Bottom else Alignment.Top),
+        contentPadding = PaddingValues(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().weight(1f),
+    ) {
+        if (previous != null) {
+            item("last.label") { PanelLabel("Last channel") }
+            item("last") {
+                val channel = column?.channels?.firstOrNull { it.id == previous.id } ?: previous
+                val cell = channel.cellAt(now)
+                ChannelRow(channel, cell, clock, "fav.0", current = false, formFactor = formFactor, preferredEntry = true, onFocused = { onStand(RailPick(channel, cell)) }, onClick = { onPick(channel) })
+            }
+        }
+        if (airings != null) item("shows.label") { PanelLabel(if (favs.isEmpty()) "Follow shows and teams in the guide to find them here." else "Your shows") }
+        itemsIndexed(favs, key = { _, it -> it.key }) { index, fav ->
+            val channel = column?.channels?.firstOrNull { it.id == fav.channelId } ?: fav.asChannel(iptv)
+            val cell = singleCell(fav.show)
+            ChannelRow(
+                channel, cell, clock, "fav.${index + if (previous != null) 1 else 0}", current = channel.id == currentId && fav.show.isOn(now), formFactor = formFactor,
+                preferredEntry = previous == null && index == 0,
+                onFocused = { onStand(RailPick(channel, cell)) },
+                onClick = {
+                    if (fav.show.isOn(now)) onPick(channel)
+                    else if (fav.show.recordable) recordings.launch { runCatching { api.recordLiveGuideEntry(fav.show.id) }.onSuccess { refreshFollowAirings() } }
+                },
             )
         }
     }
 }
 
-private fun nowLine(channel: LiveChannel): String {
-    val now = channel.now ?: return ""
-    return listOfNotNull(
-        hhmmRange(now.startTime, now.endTime).takeIf { it.isNotEmpty() },
-        minutesLeftLabel(channel).takeIf { it.isNotEmpty() },
-    ).joinToString(" · ")
-}
+private fun GuideFav.asChannel(iptv: Boolean) = PlayerChannel(
+    channelId, channelName, null, channelLogo, listOf(singleCell(show)),
+    iptv = if (iptv) IptvChannel(channelId, channelName, channelLogo, null, null, null) else null,
+)
 
-private fun minutesLeftLabel(channel: LiveChannel): String {
-    val left = channel.minutesLeft
-        ?: channel.now?.endTime?.let { end ->
-            val endMs = parseLiveInstant(end)?.toEpochMilliseconds() ?: return ""
-            ((endMs - kotlin.time.Clock.System.now().toEpochMilliseconds()) / 60_000L).toInt()
-        }
-        ?: return ""
-    return if (left <= 0) "ending" else "$left min"
-}
+@Composable
+internal fun PanelLabel(text: String) =
+    Text(text, style = KobappTheme.type.caption.copy(fontWeight = FontWeight.SemiBold), color = KobappTheme.colors.textLo, modifier = Modifier.padding(horizontal = 4.dp, vertical = 5.dp))

@@ -22,8 +22,6 @@ import androidx.compose.material.icons.outlined.CastConnected
 import androidx.compose.material.icons.outlined.Speaker
 import androidx.compose.material.icons.outlined.SpeakerGroup
 import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -110,6 +108,7 @@ fun CastControllerDialog(
     onPlayPause: (() -> Unit)?,
     onStop: () -> Unit,
     onDismiss: () -> Unit,
+    onPlayHere: (() -> Unit)? = null,
 ) {
     val colors = KobappTheme.colors
     val type = KobappTheme.type
@@ -160,14 +159,7 @@ fun CastControllerDialog(
                         }
                     }
                     if (onPlayPause != null) {
-                        CastTransportButton(
-                            key = "cast.playpause",
-                            icon = if (session.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            description = if (session.isPlaying) "Pause" else "Play",
-                            tint = colors.textHi,
-                            iconSize = 26.dp,
-                            onClick = onPlayPause,
-                        )
+                        CastPlayDisc(session.isPlaying, 44.dp, onPlayPause)
                     }
                 }
             }
@@ -181,8 +173,15 @@ fun CastControllerDialog(
             ) { Text("Stop casting", color = colors.bg, style = type.body) }
         },
         dismissButton = {
-            KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("cast.close")) {
-                Text("Close", color = colors.textHi, style = type.body)
+            Row {
+                if (session != null && onPlayHere != null) {
+                    KobButton(onClick = onPlayHere, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("cast.here")) {
+                        Text("Play here", color = colors.textHi, style = type.body)
+                    }
+                }
+                KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("cast.close")) {
+                    Text("Close", color = colors.textHi, style = type.body)
+                }
             }
         },
         containerColor = colors.elev1,

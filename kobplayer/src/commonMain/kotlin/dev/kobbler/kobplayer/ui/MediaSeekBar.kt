@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
@@ -41,11 +42,18 @@ data class SeekBarRegion(
     val startFraction: Float,
     val endFraction: Float,
     val color: Color,
+    val mark: RegionMark = RegionMark.Fill,
 )
+
+/** [Gap] cuts the bar where playback jumps over a part; [Underline] runs beneath it. */
+enum class RegionMark { Fill, Underline, Gap }
 
 // A step lands on 1f exactly, but a live edge that is drawn from a polled buffer is only
 // ever nearly there.
 private const val AtEndFraction = 0.999f
+
+// Shift turns the ten-second step into a minute.
+private const val ShiftSteps = 6
 
 /**
  * Keys that mean "the one you are on" — OK on a remote, Enter on a keyboard, Space where the
@@ -68,6 +76,10 @@ internal val ActivateKeys = setOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnte
  * @param bufferedProgress Optional buffered amount [0..1] shown as a lighter fill
  * @param chapterMarkers Optional list of fractions [0..1] where chapter markers should be drawn
  * @param regions Optional colored duration regions (drawn behind buffered/progress fills)
+ * @param limits The stretch a seek may land in; a programme bar is wider than what can be played
+ * @param liveEdge Where live is, marked with a line
+ * @param lit A stretch raised out of the bar: the chapter whose card is lit
+ * @param restingHandle Shows the handle at all times, not only while the bar is in use
  * @param focusDecoration Applied to the bar so the host app can supply its own focus ring
  * @param dpadStepFraction Fraction moved per LEFT/RIGHT press; 0 disables stepping
  * @param onPastEnd RIGHT pressed with the playhead already at the end. A live tune spends
@@ -93,10 +105,17 @@ fun MediaSeekBar(
     idleTrackHeight: Dp = 3.dp,
     activeTrackHeight: Dp = 6.dp,
     thumbRadius: Dp = 7.dp,
+    touchHeight: Dp = 28.dp,
+    handleColor: Color = activeColor,
+    restingHandle: Boolean = false,
+    limits: ClosedFloatingPointRange<Float> = 0f..1f,
+    liveEdge: Float? = null,
+    lit: ClosedFloatingPointRange<Float>? = null,
     focusDecoration: Modifier = Modifier,
     dpadStepFraction: Float = 0f,
     onPastEnd: (() -> Unit)? = null,
     onActivate: (() -> Unit)? = null,
+    description: String = "Seek",
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(0f) }
@@ -111,14 +130,16 @@ fun MediaSeekBar(
         animationSpec = tween(150),
     )
     val currentThumbRadius by animateDpAsState(
-        targetValue = if (visuallyActive) thumbRadius else 0.dp,
+        targetValue = if (visuallyActive || restingHandle) thumbRadius else 0.dp,
         animationSpec = tween(150),
     )
 
     fun displayFraction() = keyFraction ?: if (isDragging) dragFraction else progress().coerceIn(0f, 1f)
     val onHoverState by rememberUpdatedState(onHover)
     val onSeekState by rememberUpdatedState(onSeek)
+    val onSeekingState by rememberUpdatedState(onSeeking)
     val onActivateState by rememberUpdatedState(onActivate)
+    val limitsState by rememberUpdatedState(limits)
 
     // A held D-pad direction fires one key event per repeat, so the seek is committed
     // once the presses stop rather than on every step.
@@ -133,8 +154,8 @@ fun MediaSeekBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(28.dp) // touch target
-            .semantics { contentDescription = "Seek" }
+            .height(touchHeight)
+            .semantics { contentDescription = description }
             .then(focusDecoration)
             .onFocusChanged { isFocused = it.isFocused }
             .then(
@@ -151,19 +172,29 @@ fun MediaSeekBar(
                                 return@onKeyEvent true
                             }
                             val base = keyFraction ?: displayFraction()
+                            val jump = when (event.key) {
+                                Key.MoveHome -> limits.start
+                                Key.MoveEnd -> limits.endInclusive
+                                else -> null
+                            }
+                            if (jump != null && dpadStepFraction > 0f) {
+                                keyFraction = jump
+                                onSeeking?.invoke(jump)
+                                return@onKeyEvent true
+                            }
                             val forward = when (event.key) {
                                 Key.DirectionLeft -> false
                                 Key.DirectionRight -> true
                                 else -> return@onKeyEvent false
                             }
                             val past = onPastEnd
-                            if (forward && past != null && base >= AtEndFraction) {
+                            if (forward && past != null && base >= limits.endInclusive * AtEndFraction) {
                                 past()
                                 return@onKeyEvent true
                             }
                             if (dpadStepFraction <= 0f) return@onKeyEvent false
-                            val next = (base + if (forward) dpadStepFraction else -dpadStepFraction)
-                                .coerceIn(0f, 1f)
+                            val step = if (event.isShiftPressed) dpadStepFraction * ShiftSteps else dpadStepFraction
+                            val next = (base + if (forward) step else -step).coerceIn(limits)
                             keyFraction = next
                             onSeeking?.invoke(next)
                             true
@@ -175,27 +206,26 @@ fun MediaSeekBar(
             )
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
-                    val fraction = (offset.x / size.width).coerceIn(0f, 1f)
-                    onSeek(fraction)
+                    onSeekState((offset.x / size.width).coerceIn(limitsState))
                 }
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         isDragging = true
-                        dragFraction = (offset.x / size.width).coerceIn(0f, 1f)
-                        onSeeking?.invoke(dragFraction)
+                        dragFraction = (offset.x / size.width).coerceIn(limitsState)
+                        onSeekingState?.invoke(dragFraction)
                     },
                     onDragEnd = {
                         isDragging = false
-                        onSeek(dragFraction)
+                        onSeekState(dragFraction)
                     },
                     onDragCancel = {
                         isDragging = false
                     },
                     onHorizontalDrag = { change, _ ->
-                        dragFraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                        onSeeking?.invoke(dragFraction)
+                        dragFraction = (change.position.x / size.width).coerceIn(limitsState)
+                        onSeekingState?.invoke(dragFraction)
                     },
                 )
             }
@@ -242,6 +272,7 @@ fun MediaSeekBar(
 
             // Colored duration regions (behind buffered/progress so played portion paints over them)
             for (region in regions) {
+                if (region.mark != RegionMark.Fill) continue
                 val start = region.startFraction.coerceIn(0f, 1f)
                 val end = region.endFraction.coerceIn(0f, 1f)
                 if (end <= start) continue
@@ -252,21 +283,24 @@ fun MediaSeekBar(
                 )
             }
 
+            val from = width * limits.start
             // Buffered progress
             if (bufferedProgress > 0f) {
                 drawRoundRect(
                     color = bufferedColor,
-                    size = Size(width * bufferedProgress.coerceIn(0f, 1f), trackH),
+                    topLeft = Offset(from, 0f),
+                    size = Size((width * bufferedProgress.coerceIn(0f, 1f) - from).coerceAtLeast(0f), trackH),
                     cornerRadius = cr,
                 )
             }
 
             // Active progress
             val activeWidth = width * displayFraction()
-            if (activeWidth > 0f) {
+            if (activeWidth > from) {
                 drawRoundRect(
                     color = activeColor,
-                    size = Size(activeWidth, trackH),
+                    topLeft = Offset(from, 0f),
+                    size = Size(activeWidth - from, trackH),
                     cornerRadius = cr,
                 )
             }
@@ -286,6 +320,35 @@ fun MediaSeekBar(
                 }
             }
 
+            for (region in regions) {
+                val start = width * region.startFraction.coerceIn(0f, 1f)
+                val length = width * region.endFraction.coerceIn(0f, 1f) - start
+                if (length <= 0f) continue
+                when (region.mark) {
+                    RegionMark.Fill -> Unit
+                    RegionMark.Underline -> drawRect(region.color, Offset(start, trackH + 3.dp.toPx()), Size(length, 3.dp.toPx()))
+                    RegionMark.Gap -> {
+                        drawRect(Color.Black.copy(alpha = 0.85f), Offset(start, 0f), Size(length, trackH))
+                        for (x in listOf(start, start + length)) drawRect(region.color, Offset(x - 1.dp.toPx(), 0f), Size(2.dp.toPx(), trackH))
+                    }
+                }
+            }
+
+            if (lit != null) {
+                val rise = 4.dp.toPx()
+                drawRoundRect(
+                    color = handleColor,
+                    topLeft = Offset(width * lit.start, -rise),
+                    size = Size(width * (lit.endInclusive - lit.start), trackH + rise * 2),
+                    cornerRadius = CornerRadius(rise, rise),
+                )
+            }
+
+            if (liveEdge != null) {
+                val rise = 6.dp.toPx()
+                drawRect(activeColor, Offset(width * liveEdge.coerceIn(0f, 1f) - 1.5.dp.toPx(), -rise), Size(3.dp.toPx(), trackH + rise * 2))
+            }
+
             // Thumb dot. Under a remote it is also the focus indicator: the bar spans
             // the whole player, so ringing the control would draw a box around the
             // screen instead of pointing at the part that actually moves.
@@ -293,10 +356,10 @@ fun MediaSeekBar(
             if (thumbR > 0f) {
                 val centre = Offset(activeWidth.coerceIn(thumbR, width - thumbR), trackH / 2)
                 if (focusShown) {
-                    drawCircle(color = activeColor.copy(alpha = 0.28f), radius = thumbR * 2.4f, center = centre)
-                    drawCircle(color = activeColor.copy(alpha = 0.5f), radius = thumbR * 1.6f, center = centre)
+                    drawCircle(color = handleColor.copy(alpha = 0.28f), radius = thumbR * 2.4f, center = centre)
+                    drawCircle(color = handleColor.copy(alpha = 0.5f), radius = thumbR * 1.6f, center = centre)
                 }
-                drawCircle(color = activeColor, radius = thumbR, center = centre)
+                drawCircle(color = handleColor, radius = thumbR, center = centre)
             }
         }
     }

@@ -24,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -145,11 +144,12 @@ fun SubtitleOverlay(
     timeline: PlayerTimeline,
     formFactor: FormFactor,
     modifier: Modifier = Modifier,
+    delayMs: Long = 0,
     compact: Boolean = false,
 ) {
     if (cues.isEmpty()) return
     val cursor = remember(cues) { intArrayOf(0) }
-    val active by playerMs.collectAsPlayheadState(cues, timeline) { findCueAt(cues, timeline.toAbsoluteMs(it), cursor) }
+    val active by playerMs.collectAsPlayheadState(cues, timeline, delayMs) { findCueAt(cues, timeline.toAbsoluteMs(it) - delayMs, cursor) }
 
     var displayed by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(active?.text) {

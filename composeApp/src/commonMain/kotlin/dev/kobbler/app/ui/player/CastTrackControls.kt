@@ -1,11 +1,13 @@
 package dev.kobbler.app.ui.player
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -16,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -43,9 +46,9 @@ internal fun CastSkipButton(skip: CastSkip, onSeekTo: (Long) -> Unit, modifier: 
             .focusKey("cast-skip")
             .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.05f)
             .clip(RoundedCornerShape(999.dp))
-            .border(1.dp, colors.accCal, RoundedCornerShape(999.dp))
+            .background(colors.elev2)
             .clickable { onSeekTo((skip.endSeconds * 1000).toLong()) }
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = 18.dp, vertical = 14.dp),
     )
 }
 
@@ -57,7 +60,7 @@ internal fun CastTrackMenus(
 ) {
     val subtitles = tracks.subtitleInfos()
     val audio = tracks.audioInfos()
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth()) {
         if (subtitles.isNotEmpty()) {
             TrackMenu(
                 key = "cast-subtitles",
@@ -70,7 +73,7 @@ internal fun CastTrackMenus(
         if (audio.size > 1) {
             TrackMenu(
                 key = "cast-audio",
-                label = "Audio",
+                label = "Sound",
                 options = audio.map { it.id.toInt() to it.label },
                 selected = tracks.activeAudioIndex,
                 onSelect = { it?.let(onSelectAudio) },
@@ -92,20 +95,14 @@ private fun TrackMenu(
     var expanded by remember { mutableStateOf(false) }
     val current = (options.firstOrNull { it.first == selected } ?: options.first()).second
     Box {
-        Text(
-            text = "$label: $current",
-            style = type.bodySm,
-            color = colors.textHi,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .focusKey(key)
-                .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.05f)
-                .clip(RoundedCornerShape(999.dp))
-                .background(colors.elev2)
-                .clickable { expanded = true }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        )
+        Row(
+            Modifier.focusKey(key).tvAutoGlow(cornerRadiusDp = 12f, scale = 1.02f).clip(RoundedCornerShape(12.dp))
+                .clickable { expanded = true }.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(label, style = type.body, color = colors.textHi, modifier = Modifier.weight(1f))
+            Text(current, style = type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.textHi, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, containerColor = colors.elev2) {
             options.forEach { (id, name) ->
                 val active = id == selected

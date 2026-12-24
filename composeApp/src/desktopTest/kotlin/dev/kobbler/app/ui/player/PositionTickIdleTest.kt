@@ -49,6 +49,8 @@ class PositionTickIdleTest {
         Second line
     """.trimIndent()
 
+    private lateinit var global: GlobalPlayerState
+
     private val intro = SkipSegment("intro", startSeconds = 60.0, endSeconds = 150.0)
 
     private fun ComposeUiTest.shows(text: String) =
@@ -77,7 +79,7 @@ class PositionTickIdleTest {
                     isPlaying.value = true
                     state.value = PlayerState.PLAYING
                 }
-                val state = GlobalPlayerState().apply {
+                val state = GlobalPlayerState().also { global = it }.apply {
                     mediaType = "episode"
                     mediaId = "ep-1"
                     sessionId = "sess-1"
@@ -116,7 +118,7 @@ class PositionTickIdleTest {
     fun `a tick that changes nothing on screen leaves the composition alone`() = playing { player ->
         mainClock.advanceTimeBy(6_000)
         waitForIdle()
-        assertEquals(0, onAllNodesWithText("/ 30:00", substring = true).fetchSemanticsNodes().size, "controls still up")
+        assertEquals(0, onAllNodesWithText("left", substring = true).fetchSemanticsNodes().size, "controls still up")
 
         val withinCue = invalidationsWhile {
             for (ms in 10_750L..13_750L step 250) {
@@ -135,9 +137,22 @@ class PositionTickIdleTest {
     @Test
     fun `the shown controls still follow the playhead`() = playing { player ->
         revealControls(FormFactor.Phone)
-        shows("0:10 / 30:00")
+        shows("29:49 left")
         player.currentMs.value = 12_500
-        shows("0:12 / 30:00")
+        shows("0:12")
+        shows("29:47 left")
+    }
+
+    @Test
+    fun `subtitles made later wait, and ones made earlier come sooner`() = playing { player ->
+        fun gone() = waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("First line").fetchSemanticsNodes().isEmpty() }
+        global.subtitleDelayMs = 2_000
+        gone()
+        player.currentMs.value = 12_100
+        shows("First line")
+        global.subtitleDelayMs = -8_000
+        shows("Second line")
+        assertEquals(-8_000, player.subtitleDelayMs)
     }
 
     @Test
@@ -148,8 +163,8 @@ class PositionTickIdleTest {
         waitForIdle()
         onRoot().performTouchInput { click(center) }
         waitUntil(timeoutMillis = UiTimeoutMs) {
-            onAllNodesWithText("/ 30:00", substring = true).fetchSemanticsNodes().isNotEmpty()
+            onAllNodesWithText("left", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        onNodeWithText("1:35 / 30:00").assertExists()
+        onNodeWithText("28:25 left").assertExists()
     }
 }

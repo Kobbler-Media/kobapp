@@ -3,7 +3,6 @@ package dev.kobbler.app.ui.player
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LibraryEventFrame
 import dev.kobbler.app.data.PictureArea
-import dev.kobbler.app.platform.Settings
 import dev.kobbler.kobplayer.PictureCrop
 import dev.kobbler.kobplayer.Loudness
 import io.ktor.client.HttpClient
@@ -38,8 +37,8 @@ class DebridSessionEventsTest {
 
     @Test
     fun `black bars measured mid-play are trimmed at once, and a picture that fills the frame is left whole`() = runBlocking {
-        val previous = Settings.getString(KEY_TRIM_BLACK_BARS)
-        Settings.putString(KEY_TRIM_BLACK_BARS, "true")
+        val previous = trimBlackBars
+        trimBlackBars = true
         try {
             val state = GlobalPlayerState()
             val player = FakePlayer()
@@ -51,7 +50,7 @@ class DebridSessionEventsTest {
             assertEquals(null, state.picture)
             assertEquals(null, player.croppedTo)
         } finally {
-            if (previous != null) Settings.putString(KEY_TRIM_BLACK_BARS, previous) else Settings.remove(KEY_TRIM_BLACK_BARS)
+            trimBlackBars = previous
         }
     }
 }

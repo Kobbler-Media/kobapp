@@ -22,6 +22,8 @@ import dev.kobbler.app.platform.CastFeature
 import dev.kobbler.app.platform.CastLoad
 import dev.kobbler.app.platform.CastSender
 import dev.kobbler.kobplayer.Player
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -140,6 +142,7 @@ fun CastHandoff(
     }
 
     val device by cast.device.collectAsState()
+    LaunchedEffect(cast) { cast.volume.collect { gps.castVolume = it } }
     // What the receiver is playing, which is not always what this device last loaded:
     // picking the next episode here has to move the cast too, not start a second watch.
     var castedMediaId by remember { mutableStateOf<String?>(null) }
@@ -181,7 +184,6 @@ fun CastHandoff(
         if (gps.isFullscreen) {
             gps.isFullscreen = false
             gps.isMiniPlayer = true
-            gps.isCastExpanded = true
         }
         val held = CastSessionDto(
             deviceName = target.name,
@@ -198,11 +200,17 @@ fun CastHandoff(
         suspend fun keepHere(notice: String) {
             if (gps.castSession == null) gps.castSession = held
             gps.castNotice.show(notice)
+            gps.castComesBack = true
             cast.stop()
         }
         if (target.connecting) {
             gps.castSession = held
-            gps.onCastDisconnect = { gps.teardownScope.launch { cast.stop() } }
+            // Nothing has moved yet, so calling it off leaves the viewer where they were.
+            gps.onCastDisconnect = {
+                gps.castComesBack = true
+                gps.teardownScope.launch { cast.stop() }
+            }
+            gps.onCastPlayHere = gps.onCastDisconnect
             return@LaunchedEffect
         }
         // Nothing the server makes carries a film's sound alone, and a speaker plays no picture.
@@ -301,6 +309,7 @@ fun CastHandoff(
                 is CastEvent.SkipChanged -> gps.castSession = gps.castSession?.copy(skip = event.skip)
                 CastEvent.Failed -> gps.castSession?.takeUnless { it.connecting }?.let { session ->
                     gps.castNotice.show(couldNotPlay(session.deviceName))
+                    gps.castComesBack = true
                     cast.stop()
                 }
                 // A cast book and a read-aloud are their own screens' to follow.
@@ -319,6 +328,7 @@ fun CastHandoff(
  * seek itself landed.
  */
 private val CastScrubSettle = 4.seconds
+private const val CastVolumeSettle = 120L
 
 private val CapabilitiesWait = 2.seconds
 
@@ -354,6 +364,20 @@ private fun armCastTransport(cast: CastSender, gps: GlobalPlayerState) {
         gps.teardownScope.launch { cast.togglePlayPause() }
     }
     gps.onCastDisconnect = { gps.teardownScope.launch { cast.stop() } }
+    gps.onCastPlayHere = {
+        gps.castComesBack = true
+        gps.teardownScope.launch { cast.stop() }
+    }
+    var volumeSend: Job? = null
+    gps.onCastVolume = { level ->
+        gps.castVolume = level
+        // A dragged slider asks for a new level every frame, and each is a request to the receiver.
+        volumeSend?.cancel()
+        volumeSend = gps.teardownScope.launch {
+            delay(CastVolumeSettle)
+            cast.setVolume(level)
+        }
+    }
     gps.onCastSeek = { absoluteMs -> castSeek(cast, gps, absoluteMs) }
     gps.onCastSubtitle = { id ->
         gps.castSession = gps.castSession?.let { it.copy(tracks = it.tracks?.copy(activeSubtitleId = id)) }
@@ -370,6 +394,9 @@ private fun dropCast(gps: GlobalPlayerState) {
     gps.isCastExpanded = false
     gps.onCastPlayPause = null
     gps.onCastDisconnect = null
+    gps.onCastPlayHere = null
+    gps.onCastVolume = null
+    gps.castComesBack = false
     gps.onCastSeek = null
     gps.onCastSubtitle = null
     gps.onCastAudio = null
@@ -380,7 +407,8 @@ private fun castScrubIsSettling(gps: GlobalPlayerState): Boolean =
     gps.castScrubbedAt?.elapsedNow()?.let { it < CastScrubSettle } == true
 
 /**
- * Put the watch back on this device, at the receiver's position.
+ * What is left once the receiver is let go: nothing but the place it had got to, unless the watch
+ * was asked back here, by the viewer or by a receiver that could not play it.
  *
  * The local player was only paused, so its stream is still open — but it is paused at
  * where the handover happened, which by now is however long the cast ran ago.
@@ -392,9 +420,17 @@ private suspend fun handBackFromCast(
     onResumeHere: (mediaType: String, mediaId: String) -> Unit,
 ) {
     val cast = gps.castSession ?: return
-    // The cast player stood in for the fullscreen one; the picture goes back where it was.
-    val onCastScreen = gps.isCastExpanded
+    // One that never connected took nothing away from here.
+    val comesBack = gps.castComesBack || cast.connecting
     dropCast(gps)
+    if (!comesBack) {
+        // The receiver's last word is saved after the player is gone, whose own place is where the cast began.
+        if (player != null && gps.isActive) gps.stop(player, api, gps.teardownScope)
+        val type = cast.mediaType
+        val id = cast.mediaId
+        if (type != null && id != null && cast.positionMs > 0) gps.teardownScope.launch { gps.reportProgress(api, type, id, cast.positionMs) }
+        return
+    }
     // What the receiver was playing is not open here: it went on to another episode, or
     // this device joined a cast already running. It is opened the way any title is.
     if (cast.mediaId != gps.mediaId) {
@@ -408,10 +444,8 @@ private suspend fun handBackFromCast(
         }
         return
     }
-    if (onCastScreen) {
-        gps.isMiniPlayer = false
-        gps.isFullscreen = true
-    }
+    gps.isMiniPlayer = false
+    gps.isFullscreen = true
     if (player != null) {
         val resume = gps.isVideoPlaying && cast.isPlaying
         if (cast.positionMs > 0) player.landAt(gps.timeline.toPlayerMs(cast.positionMs), resume = resume)

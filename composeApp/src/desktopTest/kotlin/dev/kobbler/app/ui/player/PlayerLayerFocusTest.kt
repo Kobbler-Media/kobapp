@@ -78,7 +78,7 @@ class PlayerLayerFocusTest {
         val api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token")
         val scope = showPlayer(playing(), api)
 
-        onNodeWithContentDescription("Subtitles").performClick()
+        onNodeWithContentDescription("Subtitles and sound").performClick()
         waitForIdle()
         onNodeWithText("Find subtitles…").performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { scope.focused?.startsWith("player.") != true }

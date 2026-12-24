@@ -74,7 +74,7 @@ class PlayerLoadingStateTest {
     @Test
     fun `a remote press brings the transport once the stream is open`() = runPlayer(starting = false) {
         onNodeWithContentDescription("Seek").assertIsDisplayed()
-        // The TV's transport is the bar and the status label, not the disc.
-        onNodeWithContentDescription("Paused").assertIsDisplayed()
+        // The TV's transport is the bar and the menus, not the disc.
+        onNodeWithContentDescription("Speed and picture").assertIsDisplayed()
     }
 }

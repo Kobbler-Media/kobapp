@@ -1,19 +1,23 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.Modifier
-import dev.kobbler.app.ui.navigation.backInput
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.data.StreamSearchResult
 import dev.kobbler.app.ui.detail.StreamOptionsOverlay
+import dev.kobbler.app.ui.detail.StreamReport
 import dev.kobbler.app.ui.detail.withReport
+import dev.kobbler.app.ui.navigation.BackInterceptors
+import dev.kobbler.app.ui.navigation.LocalBackInterceptors
+import dev.kobbler.app.ui.navigation.backInput
 import dev.kobbler.kobfocus.FocusScopeHost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -71,33 +75,41 @@ fun StreamPickerHost(gps: GlobalPlayerState, api: KobblerApi) {
     LaunchedEffect(picker) {
         api.libraryEvents().collect { frame -> picker.result = applyWarmReady(picker.result, frame) }
     }
-    val scope = rememberCoroutineScope()
     val dismiss = { gps.streamPicker = null }
+    val backs = remember { BackInterceptors() }
     // Drawn outside the scaffold, whose key handler is what carries a remote's Back to
-    // InterceptBack, so the press is caught here.
-    FocusScopeHost(id = "stream-picker") {
-        Box(Modifier.backInput { dismiss(); true }) {
+    // InterceptBack, so the press is carried from here.
+    CompositionLocalProvider(LocalBackInterceptors provides backs) { FocusScopeHost(id = "stream-picker") {
+        Box(Modifier.backInput { backs.consume() }) {
             StreamOptionsOverlay(
                 options = picker.result?.options.orEmpty(),
                 errors = picker.result?.errors.orEmpty(),
                 loading = picker.result == null,
                 onSelect = picker.onSelect,
                 onDismiss = dismiss,
-                onReport = { option, bad -> scope.launch { picker.result = api.reporting(picker.result, option, bad) } },
+                playing = gps.debridPlayback?.playing?.takeIf { gps.isDebrid },
+                title = gps.title.takeIf { gps.isFullscreen && it.isNotBlank() },
+                subtitle = gps.subtitle,
+                onReports = { marks -> gps.teardownScope.launch { gps.sendReports(api, null, marks) } },
             )
         }
-    }
+    } }
 }
 
-internal suspend fun KobblerApi.reporting(found: StreamSearchResult?, option: StreamOption, bad: Boolean): StreamSearchResult? =
-    try {
-        reportBadCopy(option, bad)
-        found?.withReport(option, bad)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        found?.copy(errors = found.errors + "Couldn't save that report — try again.")
+internal suspend fun GlobalPlayerState.sendReports(api: KobblerApi, found: StreamSearchResult?, marks: List<StreamReport>): StreamSearchResult? {
+    var result = found
+    for (mark in marks) {
+        try {
+            api.reportBadCopy(mark.option, mark.bad)
+            result = result?.withReport(mark.option, mark.bad)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            flashNote("Couldn't save that report")
+        }
     }
+    return result
+}
 
 /** A switch of the release already playing picks up at the playhead, not the last save. */
 internal fun GlobalPlayerState.switchFromSec(player: dev.kobbler.kobplayer.Player?, id: String): Int? =

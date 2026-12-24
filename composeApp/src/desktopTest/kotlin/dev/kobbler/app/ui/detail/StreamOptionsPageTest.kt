@@ -1,10 +1,13 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
@@ -13,30 +16,26 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.data.StreamQuality
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.BackButtonGutter
-import dev.kobbler.app.ui.components.BackButtonSize
-import dev.kobbler.app.ui.components.BackButtonTop
 import dev.kobbler.app.ui.detail.tvshow.press
 import dev.kobbler.app.ui.navigation.BackInterceptors
 import dev.kobbler.app.ui.navigation.LocalBackInterceptors
 import dev.kobbler.app.ui.player.PLAYBACK_WORKED
-import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -64,21 +63,23 @@ class StreamOptionsPageTest {
         lateinit var focus: FocusManager
         val picked = mutableListOf<String>()
         val reports = mutableListOf<Pair<String, Boolean>>()
+        var open by mutableStateOf(true)
     }
 
-    private fun DesktopComposeUiTest.showPage(formFactor: FormFactor, options: List<StreamOption> = listOf(remux, web)): Page {
+    private fun DesktopComposeUiTest.showPage(formFactor: FormFactor, options: List<StreamOption> = listOf(remux, web), playing: StreamOption? = null): Page {
         val page = Page()
         setContent {
             CompositionLocalProvider(LocalBackInterceptors provides page.backs) {
                 KobappTheme(formFactor = formFactor) {
                     page.focus = LocalFocusManager.current
-                    StreamOptionsOverlay(
+                    if (page.open) StreamOptionsOverlay(
                         options = options,
                         errors = emptyList(),
                         loading = false,
                         onSelect = { page.picked += it.id },
-                        onReport = { option, bad -> page.reports += option.id to bad },
-                        onDismiss = { page.dismissed++ },
+                        playing = playing,
+                        onReports = { sent -> page.reports += sent.map { it.option.id to it.bad } },
+                        onDismiss = { page.dismissed++; page.open = false },
                     )
                 }
             }
@@ -90,17 +91,11 @@ class StreamOptionsPageTest {
     }
 
     @Test
-    fun `phone back is the app's arrow at the search bar's spot`() = runUiTest(412, 900) {
+    fun `a phone closes the list from its foot, by the thumb`() = runUiTest(412, 900) {
         val page = showPage(FormFactor.Phone)
-        val arrow = onNodeWithContentDescription("Back", useUnmergedTree = true).getBoundsInRoot()
-        val centreX = (arrow.left + arrow.right) / 2
-        val centreY = (arrow.top + arrow.bottom) / 2
-        val expected = BackButtonGutter(FormFactor.Phone, gutterFor(FormFactor.Phone)) + BackButtonSize / 2
-        assertTrue(abs((centreX - expected).value) <= 1f, "arrow centre x is $centreX, want $expected")
-        assertTrue(abs((centreY - (BackButtonTop + BackButtonSize / 2)).value) <= 1f, "arrow centre y is $centreY")
-        assertEquals(22.dp, arrow.right - arrow.left)
-
-        onNodeWithContentDescription("Back").performClick()
+        val close = onNodeWithContentDescription("Close streams").getBoundsInRoot()
+        assertTrue(close.bottom > 840.dp && close.right > 350.dp, "close is at $close")
+        onNodeWithContentDescription("Close streams").performClick()
         waitForIdle()
         assertEquals(1, page.dismissed)
     }
@@ -117,25 +112,41 @@ class StreamOptionsPageTest {
     fun `a row spells out quality, size, source, availability and language apart from its release name`() {
         for ((ff, size) in listOf(FormFactor.Phone to (412 to 900), FormFactor.TV to (1280 to 720))) runUiTest(size.first, size.second) {
             showPage(ff)
-            for (chip in listOf("2160p", "Instant", "Played before", "DV", "HEVC", "TrueHD Atmos", "EN · ES", "Torrentio", "72.6 GB")) {
-                onNodeWithText(chip).assertIsDisplayed()
+            for (word in listOf("2160p", "Ready", "DV, HEVC, TrueHD Atmos", "EN ES", "Torrentio", "72.6 GB")) {
+                onAllNodesWithText(word, substring = true, useUnmergedTree = true).onFirst().assertIsDisplayed()
             }
-            onNodeWithText(remux.releaseTitle).assertIsDisplayed()
+            onNodeWithText(remux.releaseTitle, useUnmergedTree = true).assertIsDisplayed()
             onAllNodesWithText("match", substring = true).assertCountEquals(0)
         }
     }
 
     @Test
-    fun `a copy can be reported bad from its row without playing it, and a reported one taken back`() = runUiTest(412, 900) {
-        val page = showPage(FormFactor.Phone, listOf(remux, web.copy(reportedBad = true, playback = "failed", group = "failed")))
-        onNodeWithText("Reported bad", substring = true).assertIsDisplayed()
+    fun `marks are sent when the list closes, and one taken back is not sent`() = runUiTest(412, 900) {
+        val other = web.copy(id = "other", releaseKey = "h3", releaseTitle = "Other.Copy")
+        val page = showPage(FormFactor.Phone, listOf(remux, web.copy(releaseKey = "h2", reportedBad = true, playback = "failed", group = "failed"), other))
+        onNodeWithText("Marked bad", substring = true).assertIsDisplayed()
 
-        onNodeWithContentDescription("Report bad copy").performClick()
         onNodeWithContentDescription("Undo report").performClick()
+        onAllNodesWithContentDescription("Report bad copy")[0].performClick()
+        onAllNodesWithContentDescription("Report bad copy")[1].performClick()
+        onAllNodesWithContentDescription("Undo report")[1].performClick()
         waitForIdle()
+        assertEquals(emptyList(), page.reports.toList(), "sent before the list closed")
 
-        assertEquals(listOf("remux" to true, "web" to false), page.reports.toList())
+        onNodeWithContentDescription("Close streams").performClick()
+        waitForIdle()
+        assertEquals(setOf("remux" to true, "web" to false), page.reports.toSet())
         assertEquals(emptyList(), page.picked.toList())
+    }
+
+    @Test
+    fun `closing with the playing copy marked bad moves on to the next ready one`() = runUiTest(412, 900) {
+        val next = remux.copy(id = "next", releaseKey = "h2", releaseTitle = "Next.Ready.Copy", playback = null, group = "played")
+        val page = showPage(FormFactor.Phone, listOf(remux, next), playing = remux)
+        onAllNodesWithContentDescription("Report bad copy")[0].performClick()
+        onNodeWithContentDescription("Close streams").performClick()
+        waitForIdle()
+        assertEquals(listOf("next"), page.picked.toList())
     }
 
     @Test
@@ -146,20 +157,23 @@ class StreamOptionsPageTest {
         // The button's label is up as a window of its own, which takes no keys.
         onAllNodes(isRoot()).onFirst().performKeyInput { pressKey(Key.Enter) }
         waitForIdle()
+        onNodeWithText("Marked bad", substring = true).assertIsDisplayed()
+        assertTrue(page.backs.consume())
+        waitForIdle()
         assertEquals(listOf("remux" to true), page.reports.toList())
         assertEquals(emptyList(), page.picked.toList())
     }
 
     @Test
-    fun `a long release name stays on one line until held, then shows whole`() = runUiTest(360, 800) {
+    fun `a long release name stays on two lines until held, then shows whole`() = runUiTest(320, 800) {
         showPage(FormFactor.Phone)
         val name = onNodeWithText(remux.releaseTitle, useUnmergedTree = true)
-        val oneLine = name.getBoundsInRoot().let { it.bottom - it.top }
+        val short = name.getBoundsInRoot().let { it.bottom - it.top }
         name.performTouchInput { longClick() }
         waitForIdle()
         val whole = onNodeWithText(remux.releaseTitle, useUnmergedTree = true).getBoundsInRoot().let { it.bottom - it.top }
-        assertTrue(oneLine < 24.dp, "release name took $oneLine before holding")
-        assertTrue(whole > oneLine * 1.5f, "release name grew from $oneLine to only $whole")
+        assertTrue(short < 48.dp, "release name took $short before holding")
+        assertTrue(whole > short * 1.4f, "release name grew from $short to only $whole")
     }
 
     @Test

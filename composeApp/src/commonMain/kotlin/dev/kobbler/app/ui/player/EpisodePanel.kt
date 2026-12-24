@@ -1,27 +1,21 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,45 +27,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import dev.kobbler.app.data.Episode
+import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.data.indexOfEpisode
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.CenterFocusedItem
-import dev.kobbler.app.ui.components.KobChip
-import dev.kobbler.app.ui.components.KobChipStyle
 import dev.kobbler.app.ui.components.rememberArtTone
-import dev.kobbler.app.ui.components.rememberTvFocusState
-import dev.kobbler.app.ui.components.tvClickable
-import dev.kobbler.app.ui.components.tvFocusGlow
-import dev.kobbler.app.ui.detail.tvshow.EpisodeThumbnail
 import dev.kobbler.app.ui.detail.tvshow.airDateLabel
+import dev.kobbler.app.ui.player.audiobook.PanelTab
 import dev.kobbler.kobfocus.LocalFocusScope
-import dev.kobbler.kobfocus.focusKey
-import dev.kobbler.kobfocus.focusKeyGroup
+import dev.kobbler.kobplayer.ui.KeyHint
 
-private val PanelWidth = 460.dp
-private val PhonePanelMaxWidth = 420.dp
-
-/**
- * The show's episodes from inside the player, as a column against the right edge — the
- * same shape as [LiveChannelRail], on every form factor: a phone plays landscape, so a
- * bottom sheet would leave room for two rows with no art.
- */
+/** The show's episodes from inside the player, a season to a tab. */
 @Composable
 fun EpisodePanel(
     show: TvShow,
@@ -79,203 +61,120 @@ fun EpisodePanel(
     accent: Color,
     formFactor: FormFactor,
     canStream: Boolean,
-    modifier: Modifier = Modifier,
     onPick: (episodeId: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = KobappTheme.colors
-    val dimens = KobappTheme.dimens
     val phone = formFactor == FormFactor.Phone
     val playingAt = remember(show, currentEpisodeId) { currentEpisodeId?.let(show.seasons::indexOfEpisode) }
     var seasonIdx by remember(show.id) { mutableIntStateOf(playingAt?.first ?: 0) }
     val season = show.seasons.getOrNull(seasonIdx)
-    val artTone = rememberArtTone(show.backdropUrl ?: show.posterUrl, accent)
+    val episodes = season?.episodes.orEmpty()
+    val currentIndex = episodes.indexOfFirst { it.id == currentEpisodeId }.takeIf { it >= 0 }
     val today = remember { localToday() }
+    val tone = rememberArtTone(show.backdropUrl ?: show.posterUrl, accent)
+    var stoodOn by remember { mutableStateOf<Episode?>(null) }
+    val focusScope = LocalFocusScope.current
+    LaunchedEffect(seasonIdx) {
+        val at = episodes.getOrNull(currentIndex ?: 0)
+        stoodOn = at
+        if (!phone) at?.let { focusScope.restore("episodepanel.ep.${it.id ?: it.number}", maxFrames = 60) }
+    }
 
-    Column(
-        modifier
-            .then(if (phone) Modifier.fillMaxWidth(0.58f).widthIn(max = PhonePanelMaxWidth) else Modifier.width(PanelWidth))
-            .fillMaxHeight()
-            .background(colors.bg.copy(alpha = 0.96f))
-            .focusKeyGroup("episodepanel")
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.Back, Key.Escape -> { onDismiss(); true }
-                    else -> false
-                }
-            }
-            .padding(horizontal = if (phone) dimens.s4 else dimens.s5, vertical = dimens.s4),
-        verticalArrangement = Arrangement.spacedBy(dimens.s3),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                Text("Episodes", style = KobappTheme.type.h3, color = colors.textHi)
-                Text(
-                    show.title,
-                    style = KobappTheme.type.caption,
-                    color = colors.textLo,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val width = sidePanelWidth(formFactor, maxWidth)
+        if (maxWidth - width >= 260.dp) {
+            stoodOn?.let {
+                EpisodeDetails(
+                    show, season, it, it.id == currentEpisodeId, show.seasons.getOrNull(seasonIdx + 1), formFactor,
+                    Modifier.align(Alignment.BottomStart).padding(start = if (phone) 20.dp else 36.dp, bottom = if (phone) 16.dp else 30.dp)
+                        .width((maxWidth - width - if (phone) 24.dp else 48.dp).coerceAtMost(480.dp)),
                 )
             }
-            // A remote has Back; a phone in landscape has nothing on screen to close with.
-            if (formFactor != FormFactor.TV) {
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Outlined.Close, "Close episodes", tint = colors.textHi)
-                }
-            }
         }
-
-        if (show.seasons.size > 1) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(dimens.s2),
-                contentPadding = PaddingValues(vertical = dimens.focusBleed),
-            ) {
-                itemsIndexed(show.seasons, key = { _, s -> s.id ?: s.number }) { idx, s ->
-                    KobChip(
-                        text = if (s.number == 0) "Specials" else "Season ${s.number}",
-                        style = if (idx == seasonIdx) KobChipStyle.AccentTint else KobChipStyle.Default,
-                        accent = accent,
-                        onClick = { seasonIdx = idx },
-                        modifier = Modifier.focusKey("season.${s.number}", entryEligible = false),
-                    )
+        SidePanel(
+            "episodepanel", formFactor, width, onDismiss,
+            Modifier.onPreviewKeyEvent { event ->
+                if (phone || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionLeft -> { if (seasonIdx > 0) seasonIdx-- else onDismiss(); true }
+                    Key.DirectionRight -> { if (seasonIdx < show.seasons.lastIndex) seasonIdx++; true }
+                    else -> false
                 }
-            }
-        }
-
-        val episodes = season?.episodes.orEmpty()
-        val currentIndex = episodes.indexOfFirst { it.id == currentEpisodeId }.takeIf { it >= 0 }
-        val listState = rememberLazyListState()
-        var focusedIndex by remember { mutableIntStateOf(-1) }
-        CenterFocusedItem(listState, focusedIndex, topRow = 0)
-        BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                // LEFT is the way back out to the transport, but only from the list: across
-                // the season chips it is how a remote reaches an earlier season.
-                .onPreviewKeyEvent { event ->
-                    if (!phone && event.type == KeyEventType.KeyDown && event.key == Key.DirectionLeft) {
-                        onDismiss(); true
-                    } else false
-                },
+            },
+            closeLabel = "Close episodes",
         ) {
-            val rowHeightGuess = if (phone) 120.dp else 140.dp
-            val centreOffsetPx = with(LocalDensity.current) { ((maxHeight - rowHeightGuess) / 2).coerceAtLeast(0.dp).roundToPx() }
-            // Placed before the first measure, so the panel does not visibly scroll down to
-            // the episode being watched each time it opens.
-            val placedFor = remember(listState) { mutableStateOf<Pair<Int, Int?>?>(null) }
-            if (placedFor.value != (seasonIdx to currentIndex)) {
-                placedFor.value = seasonIdx to currentIndex
-                if (currentIndex != null) listState.requestScrollToItem(currentIndex, -centreOffsetPx)
-                else listState.requestScrollToItem(0)
-            }
-            LazyColumn(
-                state = listState,
-                verticalArrangement = Arrangement.spacedBy(dimens.s2),
-                contentPadding = PaddingValues(vertical = dimens.focusBleed),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                itemsIndexed(episodes, key = { idx, ep -> ep.id ?: "${season?.number}:$idx" }) { idx, ep ->
-                    val current = ep.id != null && ep.id == currentEpisodeId
-                    val airsSoon = ep.filePath == null && ep.airDate?.let { it > today } == true
-                    val playable = ep.id != null && !current && !airsSoon && (ep.filePath != null || canStream)
-                    EpisodePanelRow(
-                        episode = ep,
-                        accent = accent,
-                        artTone = artTone,
-                        current = current,
-                        airsSoon = airsSoon,
-                        airLabel = ep.airDate?.let { airDateLabel(it, today) },
-                        compact = phone,
-                        preferredEntry = idx == (currentIndex ?: 0),
-                        onFocused = { focusedIndex = idx },
-                        onClick = { if (playable) onPick(ep.id) },
-                    )
+            val tabs = rememberLazyListState(playingAt?.first ?: 0)
+            LaunchedEffect(seasonIdx) { tabs.animateScrollToItem((seasonIdx - 1).coerceAtLeast(0)) }
+            LazyRow(state = tabs, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                itemsIndexed(show.seasons, key = { _, s -> s.id ?: s.number }) { idx, s ->
+                    PanelTab(if (s.number == 0) "Specials" else "Season ${s.number}", idx == seasonIdx, "season.${s.number}", { seasonIdx = idx })
                 }
             }
-        }
-
-        val focusScope = LocalFocusScope.current
-        LaunchedEffect(currentIndex) {
-            val id = currentIndex?.let { episodes[it].id } ?: return@LaunchedEffect
-            focusScope.restore("episodepanel.ep.$id")
+            val rowHeight = if (phone) 62.dp else 64.dp
+            val gap = 5.dp
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val list = rememberPanelListState(currentIndex, rowHeight, gap, maxHeight, seasonIdx, thumb = phone)
+                var focused by remember { mutableIntStateOf(-1) }
+                CenterFocusedItem(list, focused, topRow = 0)
+                LazyColumn(
+                    state = list,
+                    verticalArrangement = Arrangement.spacedBy(gap, if (phone) Alignment.Bottom else Alignment.Top),
+                    contentPadding = PaddingValues(top = if (phone) thumbListTop(currentIndex, rowHeight, gap, maxHeight) else 8.dp, bottom = if (phone) 8.dp else 24.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    itemsIndexed(episodes, key = { idx, ep -> ep.id ?: "${season?.number}:$idx" }) { idx, ep ->
+                        val current = ep.id != null && ep.id == currentEpisodeId
+                        val airsSoon = ep.filePath == null && ep.airDate?.let { it > today } == true
+                        val playable = ep.id != null && !current && !airsSoon && (ep.filePath != null || canStream)
+                        PanelRow(
+                            "ep.${ep.id ?: ep.number}", preferredEntry = idx == (currentIndex ?: 0), current = current, chosen = phone && current, tint = null, height = rowHeight,
+                            onFocused = { focused = idx; stoodOn = ep }, onClick = { if (playable) onPick(ep.id) }, base = tone, lead = {},
+                        ) { EpisodeCard(ep, current, airsSoon, ep.airDate?.takeIf { airsSoon }?.let { airDateLabel(it, today) }, phone) }
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun EpisodePanelRow(
-    episode: Episode,
-    accent: Color,
-    artTone: Color,
-    current: Boolean,
-    airsSoon: Boolean,
-    airLabel: String?,
-    compact: Boolean,
-    preferredEntry: Boolean,
-    onFocused: () -> Unit,
-    onClick: () -> Unit,
-) {
+private fun EpisodeCard(episode: Episode, current: Boolean, airsSoon: Boolean, airs: String?, phone: Boolean) {
     val colors = KobappTheme.colors
-    val focusState = rememberTvFocusState()
-    val shape = RoundedCornerShape(12.dp)
-    Row(
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusKey("ep.${episode.id ?: episode.number}", preferredEntry = preferredEntry)
-            .onFocusChanged { if (it.isFocused) onFocused() }
-            .tvFocusGlow(focusState, cornerRadiusDp = 12f, scale = 1.01f)
-            .clip(shape)
-            .background(if (current) lerp(colors.elev2, accent, 0.16f) else colors.elev1)
-            .border(if (current) 2.dp else 1.dp, if (current) accent else colors.lineSoft, shape)
-            .tvClickable(focusState, onClick)
-            .padding(10.dp),
-    ) {
-        EpisodeThumbnail(
-            episode = episode,
-            accent = accent,
-            artTone = artTone,
-            watched = episode.isWatched,
-            airsSoon = airsSoon,
-            offline = false,
-            width = if (compact) 120.dp else 156.dp,
-        )
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    listOfNotNull(
-                        "E${episode.number}",
-                        airLabel,
-                        episode.duration?.takeIf { !airsSoon },
-                    ).joinToString(" · "),
-                    style = KobappTheme.type.labelSm,
-                    color = if (current) accent else colors.textLo,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (current) WatchingTag(accent)
-            }
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        episode.thumbnailUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxHeight().aspectRatio(if (phone) 4f / 3 else 16f / 9)) }
+        Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Text(
-                episode.title,
-                style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold),
-                color = if (airsSoon) colors.textLo else colors.textHi,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+                episode.title, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = if (airsSoon) colors.textLo else colors.textHi,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            episode.synopsis?.takeIf { !airsSoon }?.let {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                if (current) WatchingTag(colors.accLive)
                 Text(
-                    it,
-                    style = KobappTheme.type.caption,
-                    color = colors.textLo,
-                    maxLines = if (compact) 2 else 3,
-                    overflow = TextOverflow.Ellipsis,
+                    listOfNotNull("E${episode.number}", airs, "Watched".takeIf { episode.isWatched && !current }, episode.duration?.takeIf { !airsSoon }).joinToString(" · "),
+                    style = KobappTheme.type.caption, color = colors.textMd, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun EpisodeDetails(show: TvShow, season: Season?, episode: Episode, current: Boolean, nextSeason: Season?, formFactor: FormFactor, modifier: Modifier) {
+    val colors = KobappTheme.colors
+    val phone = formFactor == FormFactor.Phone
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(if (phone) 2.dp else 4.dp)) {
+        if (!phone) episode.thumbnailUrl?.let {
+            AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.padding(bottom = 8.dp).width(170.dp).aspectRatio(16f / 9).clip(RoundedCornerShape(10.dp)))
+        }
+        Text(show.title, style = KobappTheme.type.bodySm, color = colors.textMd, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(episode.title, style = if (phone) KobappTheme.type.h3 else KobappTheme.type.h1, color = colors.textHi, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
+        val facts = listOfNotNull(season?.let { "S${it.number} E${episode.number}" }, "watching now".takeIf { current }, episode.duration)
+        if (!phone) Text(facts.joinToString(", "), style = KobappTheme.type.bodySm, color = colors.textMd, maxLines = 1)
+        episode.synopsis?.let { Text(it, style = if (phone) KobappTheme.type.caption else KobappTheme.type.bodySm, color = colors.textMd, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        if (formFactor == FormFactor.TV) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            val player = playerColors()
+            if (!current) KeyHint("OK", "Play", player)
+            if (nextSeason != null) KeyHint("Right", if (nextSeason.number == 0) "Specials" else "Season ${nextSeason.number}", player)
         }
     }
 }

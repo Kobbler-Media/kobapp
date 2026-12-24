@@ -1,27 +1,12 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.PositionResponse
 import dev.kobbler.app.data.SkipSegment
-import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.kobfocus.focusKey
+import dev.kobbler.kobplayer.ui.PlayerChrome
 
 /*
  * The server counts a title watched at 90% even when the ending has not started yet, so a
@@ -64,55 +49,18 @@ fun GlobalPlayerState.dismissResumeOffer() {
 }
 
 @Composable
-fun ResumeOfferCard(
+internal fun ResumeOfferCard(
     atSeconds: Int,
     countdown: Int?,
-    accent: Color,
+    chrome: PlayerChrome,
     thumbnail: (@Composable () -> Unit)?,
     onResume: () -> Unit,
     onCancel: () -> Unit,
     resumeModifier: Modifier,
-    modifier: Modifier = Modifier,
 ) {
-    val colors = KobappTheme.colors
-    val type = KobappTheme.type
-    val dimens = KobappTheme.dimens
-    val shape = RoundedCornerShape(10.dp)
     val at = playbackClock(atSeconds)
-
-    Row(
-        modifier = modifier
-            .widthIn(max = 480.dp)
-            .background(Color.Black.copy(alpha = 0.85f), shape)
-            .border(1.dp, Color.White.copy(alpha = 0.1f), shape)
-            .padding(dimens.s3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(dimens.s3),
-    ) {
-        thumbnail?.invoke()
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("PICK UP WHERE YOU LEFT OFF", style = type.caption, color = colors.textLo, maxLines = 1)
-            Text(
-                "Stopped at $at",
-                style = type.bodySm.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textHi,
-                maxLines = 1,
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(dimens.s1)) {
-            KobButton(
-                text = if (countdown != null) "Resume from $at ($countdown)" else "Resume from $at",
-                onClick = onResume,
-                style = KobButtonStyle.Accent,
-                accent = accent,
-                modifier = resumeModifier.focusKey("ctrl.resumeoffer.resume"),
-            )
-            KobButton(
-                text = "Cancel",
-                onClick = onCancel,
-                style = KobButtonStyle.Ghost,
-                modifier = Modifier.focusKey("ctrl.resumeoffer.cancel"),
-            )
-        }
+    PromptCard("Pick up where you left off", "Stopped at $at", null, chrome, picture = thumbnail) {
+        PromptAnswer(if (countdown != null) "Resume from $at ($countdown)" else "Resume from $at", main = true, onResume, resumeModifier.focusKey("ctrl.resumeoffer.resume"))
+        PromptAnswer("Cancel", main = false, onCancel, Modifier.focusKey("ctrl.resumeoffer.cancel"))
     }
 }

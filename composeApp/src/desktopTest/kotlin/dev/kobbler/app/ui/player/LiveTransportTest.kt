@@ -1,6 +1,5 @@
 package dev.kobbler.app.ui.player
 
-import dev.kobbler.app.data.LiveBuffer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -13,7 +12,7 @@ import kotlin.test.assertTrue
 /**
  * The live seek bar spans the ring buffer, so a seek is either a step back into the
  * buffer or a no-op at the edge. There is no network catch-up behind it: the buffer
- * starts when the tuner did, which is what the programme region has to survive.
+ * starts when the tuner did.
  */
 class LiveTransportTest {
 
@@ -104,49 +103,5 @@ class LiveTransportTest {
     @Test
     fun a_programme_hours_long_is_still_re_read_within_the_ceiling() {
         assertEquals(10.minutes, nextNowRefreshDelay("2026-08-31T00:00:00Z", at))
-    }
-
-    private fun state(programmeStart: String, bufferStart: String = "2026-08-30T09:20:00Z") =
-        GlobalPlayerState().apply {
-            isLive = true
-            liveTimeshift = false
-            liveBuffer = LiveBuffer(
-                startTime = bufferStart,
-                endTime = "2026-08-30T09:50:00Z",
-                liveEdgeSeconds = 1800.0,
-                durationSeconds = 1800.0,
-                retainedSeconds = 1800.0,
-                capSeconds = 10800.0,
-            )
-            liveNowStart = programmeStart
-            liveNowEnd = "2026-08-30T09:50:00Z"
-        }
-
-    @Test
-    fun the_programme_region_marks_where_it_starts_inside_the_buffer() {
-        // Buffer opened 09:20, programme began 09:25 — five minutes into a thirty
-        // minute buffer, so a sixth of the way along.
-        val region = liveProgrammeRegion(
-            state("2026-08-30T09:25:00Z"),
-            bufferMs,
-            androidx.compose.ui.graphics.Color.White,
-        )
-        assertTrue(region != null, "a programme inside the buffer gets a region")
-        assertEquals(1f / 6f, region.startFraction, 0.01f)
-        assertEquals(1f, region.endFraction, 0.01f)
-    }
-
-    @Test
-    fun a_programme_that_began_before_the_tune_is_clamped_not_dropped() {
-        // Joined at 09:20 on a programme that started at 09:00. The first twenty
-        // minutes were never received by anything, so the region starts at the
-        // buffer's own start rather than off the left of the bar.
-        val region = liveProgrammeRegion(
-            state("2026-08-30T09:00:00Z"),
-            bufferMs,
-            androidx.compose.ui.graphics.Color.White,
-        )
-        assertTrue(region != null, "the part that was received is still markable")
-        assertEquals(0f, region.startFraction, 0.001f)
     }
 }

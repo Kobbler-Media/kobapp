@@ -15,10 +15,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -97,7 +101,8 @@ class PlayerTvPickerTest {
 
     private fun ComposeUiTest.assertFocusedOn(text: String) {
         val focused = onNode(isFocused(), useUnmergedTree = false).fetchSemanticsNode()
-        val texts = focused.config.getOrElse(androidx.compose.ui.semantics.SemanticsProperties.Text) { emptyList() }.map { it.text }
+        val texts = focused.config.getOrElse(SemanticsProperties.Text) { emptyList() }.map { it.text } +
+            focused.config.getOrElse(SemanticsProperties.ContentDescription) { emptyList() }
         assertTrue(texts.any { text in it }, "focus is on $texts, not '$text'")
     }
 
@@ -124,20 +129,32 @@ class PlayerTvPickerTest {
     }
 
     @Test
-    fun `audio opens as a row and ok picks a track`() = tvPlayer { rig ->
-        open("Audio")
-        walkRight(rig, from = "English", to = "Commentary")
+    fun `subtitles and sound are two rows of one strip, and a pick closes it`() = tvPlayer { rig ->
+        open("Subtitles and sound")
+        walkRight(rig, from = "English", to = "French")
+        press(Key.Enter)
+        assertEquals(french, rig.subtitle)
+        onNodeWithText("Commentary").assertDoesNotExist()
+
+        open("Subtitles and sound")
+        assertFocusedOn("French")
+        runOnIdle { rig.focus.moveFocus(FocusDirection.Down) }
+        waitForIdle()
+        onNodeWithText("Commentary").requestFocus()
         press(Key.Enter)
         assertEquals(commentary, rig.audio)
+        onNodeWithText("Commentary").assertDoesNotExist()
     }
 
     @Test
-    fun `back closes an open row without leaving the player`() = tvPlayer { rig ->
-        for (menu in listOf("Chapters", "Subtitles", "Audio")) {
+    fun `back closes an open menu without leaving the player`() = tvPlayer { rig ->
+        for ((menu, choice) in listOf("Chapters" to "Middle", "Subtitles and sound" to "French", "Speed and picture" to "Stretch")) {
             open(menu)
+            onNode(hasText(choice) or hasContentDescription(choice)).assertExists()
             press(Key.Back)
-            assertEquals(0, rig.backs, "back on the $menu row left the player")
-            assertTrue(onAllNodesWithText("French").fetchSemanticsNodes().isEmpty() && onAllNodesWithText("Middle").fetchSemanticsNodes().isEmpty() && onAllNodesWithText("Commentary").fetchSemanticsNodes().isEmpty(), "the $menu row stayed open")
+            assertEquals(0, rig.backs, "back in $menu left the player")
+            onNode(hasText(choice) or hasContentDescription(choice)).assertDoesNotExist()
+            assertFocusedOn(menu)
         }
     }
 }

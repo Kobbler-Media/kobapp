@@ -108,7 +108,7 @@ internal fun AlternativesSection(
             modifier = Modifier.heightIn(max = 240.dp).focusKeyGroup("alternatives"),
         ) {
             items(alternatives, key = { it.id }) { option ->
-                StreamOptionRow(option = option, accent = accent, onSelect = { onPick(option) }, modifier = Modifier.focusKey("alt.${option.id}"))
+                StreamOptionRow(option = option, onSelect = { onPick(option) }, modifier = Modifier.focusKey("alt.${option.id}"))
             }
         }
     }

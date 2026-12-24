@@ -141,6 +141,15 @@ class DlnaCastTest {
     }
 
     @Test
+    fun `the renderer's own volume is read and set from here`() = casting { c ->
+        await(c) { c.gps.castVolume == 0.3f && c.gps.onCastVolume != null }
+        c.gps.onCastVolume?.invoke(0.5f)
+        c.gps.onCastVolume?.invoke(0.65f)
+        await(c) { c.tv.volume == 65 }
+        assertEquals(1, c.tv.actions.count { it == "SetVolume" })
+    }
+
+    @Test
     fun `load, poll, seek, skip, end and go on to the next episode`() = casting { c ->
         val (kobbler, tv, gps) = c
         assertTrue(tv.uris.last().endsWith("/api/v1/admin/playback/sessions/s1/stream.ts"), tv.uris.last())

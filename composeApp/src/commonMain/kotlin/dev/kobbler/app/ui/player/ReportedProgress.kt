@@ -43,6 +43,7 @@ suspend fun GlobalPlayerState.reportProgress(
     mirror: Boolean = true,
 ) {
     if (mediaType in NonResumableMediaTypes || discExtra != null) return
+    if (editingSkips) return
     // Another device got further and the viewer has not said which one wins yet.
     if (handoff != null) return
     if (!finished && isShortOfResume(mediaId, posMs)) return

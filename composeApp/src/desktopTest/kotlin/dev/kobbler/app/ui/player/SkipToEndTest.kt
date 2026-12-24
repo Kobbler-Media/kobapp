@@ -97,7 +97,7 @@ class SkipToEndTest {
 
     @Test
     fun `skipping a film's closing credits hands the screen back`() {
-        val out = pressSkip(creditsToEof, "Skip Credits", mediaType = "movie")
+        val out = pressSkip(creditsToEof, "Finish film", mediaType = "movie")
         assertEquals(1, out.backs)
         assertEquals(emptyList(), out.seeks)
         assertTrue(out.paused, "left playing, so the exit parks the credits in the mini player")

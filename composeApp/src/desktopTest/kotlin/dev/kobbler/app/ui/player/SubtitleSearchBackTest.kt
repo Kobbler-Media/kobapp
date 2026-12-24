@@ -3,13 +3,10 @@ package dev.kobbler.app.ui.player
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertHeightIsEqualTo
-import androidx.compose.ui.test.assertWidthIsEqualTo
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
@@ -51,12 +48,9 @@ class SubtitleSearchBackTest {
     }
 
     @Test
-    fun `phone back is the app's bare arrow`() = runUiTest(900, 412) {
+    fun `a phone closes the sheet from its head, where it was opened`() = runUiTest(900, 412) {
         val sheet = showSheet(FormFactor.Phone)
-        onNodeWithContentDescription("Back", useUnmergedTree = true)
-            .assertWidthIsEqualTo(22.dp)
-            .assertHeightIsEqualTo(22.dp)
-        onNodeWithContentDescription("Back").performClick()
+        onNodeWithContentDescription("Close subtitle search").performClick()
         waitForIdle()
         assertEquals(1, sheet.dismissed)
     }
@@ -64,7 +58,7 @@ class SubtitleSearchBackTest {
     @Test
     fun `on a tv the remote's back closes the sheet, which has no button`() = runUiTest(1280, 720) {
         val sheet = showSheet(FormFactor.TV)
-        assertEquals(0, onAllNodesWithContentDescription("Back").fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodesWithContentDescription("Close subtitle search").fetchSemanticsNodes().size)
         assertTrue(sheet.backs.consume())
         assertEquals(1, sheet.dismissed)
     }

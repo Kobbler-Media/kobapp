@@ -85,6 +85,7 @@ fun PlayOnButton(
                 scope.launch { router.stop() }
             },
             onDismiss = close,
+            onPlayHere = gps?.onCastPlayHere?.let { here -> { close(); here() } },
         )
     } else {
         LaunchedEffect(router) { router.scanActively() }

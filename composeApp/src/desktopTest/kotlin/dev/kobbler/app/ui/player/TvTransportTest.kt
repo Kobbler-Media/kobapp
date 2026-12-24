@@ -9,7 +9,6 @@ import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -24,7 +23,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
@@ -42,8 +40,7 @@ import kotlin.test.assertEquals
  * A remote lands on the seek bar, so the bar is the transport; the 88dp disc that used to
  * carry play/pause sat over the picture burning a focus ring the remote spent on nothing
  * new. And a popup anchored to a 36dp icon is the wrong shape for a D-pad: the TV opens
- * its menus as full-width rows the remote walks like a list, and cycles what has one
- * dimension (speed, aspect) with the one press it already gives.
+ * its menus as full-width rows the remote walks like a list.
  */
 @OptIn(ExperimentalTestApi::class)
 class TvTransportTest {
@@ -108,12 +105,10 @@ class TvTransportTest {
         waitForIdle()
     }
 
-    /** From the bar: down to the control row, right to the subtitles stop. */
+    /** From the bar, the first Down is the control reached for most. */
     private fun ComposeUiTest.toSubtitles() {
         move(FocusDirection.Down)
-        onNodeWithText("1x").assert(isFocused())
-        move(FocusDirection.Right)
-        onNodeWithContentDescription("Subtitles").assert(isFocused())
+        onNodeWithContentDescription("Subtitles and sound").assert(isFocused())
     }
 
     @Test
@@ -123,8 +118,8 @@ class TvTransportTest {
         showPlayingMovie(player)
 
         onAllNodesWithContentDescription("Play/Pause").assertCountEquals(0)
-        onNodeWithContentDescription("Playing").assertIsDisplayed()
-        onNodeWithText("1:00:00 / 2:37:24").assertIsDisplayed()
+        onNodeWithText("1:00:00").assertIsDisplayed()
+        onNodeWithText("1:37:24 left").assertIsDisplayed()
     }
 
     @Test
@@ -140,10 +135,12 @@ class TvTransportTest {
         // composes, and a walk started before it lands moves from the old owner.
         flushFocus()
 
-        // The row opens with the current selection focused, not the first entry.
-        onNodeWithText("Off").assert(isFocused())
+        // Nothing is on, so the row opens past Off, on what the press was for.
+        onNodeWithText("English").assert(isFocused())
 
-        // Walk to English with the D-pad: the row runs sideways, like every row in the app.
+        // The row runs sideways, like every row in the app.
+        move(FocusDirection.Left)
+        onNodeWithText("Off").assert(isFocused())
         move(FocusDirection.Right)
         onNodeWithText("English").assert(isFocused())
 
@@ -155,7 +152,7 @@ class TvTransportTest {
         assertEquals("0", player.selectedSubtitleTrack.value?.id, "OK on the row did not select")
         onNodeWithText("English").assertDoesNotExist()
         // The row is gone and focus is back on the button that opened it.
-        onNodeWithContentDescription("Subtitles").assert(isFocused())
+        onNodeWithContentDescription("Subtitles and sound").assert(isFocused())
     }
 
     /**
@@ -173,22 +170,28 @@ class TvTransportTest {
         onNodeWithContentDescription("Seek").assert(isFocused())
 
         move(FocusDirection.Down)
-        onNodeWithContentDescription("Subtitles").assert(isFocused())
+        onNodeWithContentDescription("Subtitles and sound").assert(isFocused())
     }
 
     @Test
-    fun `speed is one stop on a tv`() = runUiTest {
+    fun `speed is a row in speed and picture, and stays open once chosen`() = runUiTest {
         val player = FakePlayer()
         player.play()
         showPlayingMovie(player)
 
-        move(FocusDirection.Down)
-        onNodeWithText("1x").assert(isFocused())
+        toSubtitles()
+        move(FocusDirection.Right)
+        onNodeWithContentDescription("Speed and picture").assert(isFocused())
+        onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
+        waitForIdle()
+        flushFocus()
 
+        onNodeWithText("1x").assert(isFocused())
+        move(FocusDirection.Right)
         onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
         waitForIdle()
 
-        assertEquals(1.25f, player.playbackSpeed.value, "OK on the speed stop did not cycle")
+        assertEquals(1.25f, player.playbackSpeed.value, "OK did not choose the speed")
         onNodeWithText("1.25x").assertIsDisplayed()
     }
 
@@ -208,7 +211,7 @@ class TvTransportTest {
         waitForIdle()
         assertEquals(0, backPressed, "a back with a row open left the player")
         onNodeWithText("Off").assertDoesNotExist()
-        onNodeWithContentDescription("Subtitles").assert(isFocused())
+        onNodeWithContentDescription("Subtitles and sound").assert(isFocused())
 
         onNode(isFocused()).performKeyInput { pressKey(Key.Back) }
         waitForIdle()
@@ -231,7 +234,7 @@ class TvTransportTest {
         mainClock.advanceTimeBy(12_000)
         waitForIdle()
 
-        onNodeWithContentDescription("Subtitles").assertIsDisplayed()
+        onNodeWithText("Off").assertIsDisplayed()
     }
 
     /**
@@ -277,23 +280,6 @@ class TvTransportTest {
         onNodeWithContentDescription("Seek").assertIsDisplayed()
 
         mainClock.advanceTimeBy(1_500)
-        waitForIdle()
-        onNodeWithContentDescription("Seek").assertDoesNotExist()
-    }
-
-    @Test
-    fun `the tv chrome still auto-hides after cycling the aspect ratio`() = runUiTest {
-        val player = FakePlayer()
-        player.play()
-        showPlayingMovie(player)
-
-        onNodeWithText("Fit").requestFocus()
-        flushFocus()
-        onNode(isFocused()).performKeyInput { pressKey(Key.DirectionCenter) }
-        waitForIdle()
-        onNodeWithText("Crop").assertIsDisplayed()
-
-        mainClock.advanceTimeBy(5_500)
         waitForIdle()
         onNodeWithContentDescription("Seek").assertDoesNotExist()
     }

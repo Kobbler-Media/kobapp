@@ -3,17 +3,14 @@ package dev.kobbler.app.ui.detail
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Undo
@@ -26,185 +23,108 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import dev.kobbler.kobfocus.focusKey
-import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
-import dev.kobbler.app.ui.components.KobChip
-import dev.kobbler.app.ui.components.KobChipStyle
-import dev.kobbler.app.ui.components.LabelledIconButton
-import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
-import dev.kobbler.app.ui.components.tvFocusGlow
-import dev.kobbler.app.ui.components.tvMarquee
 import dev.kobbler.app.ui.player.PLAYBACK_FAILED
-import dev.kobbler.app.ui.player.PLAYBACK_WORKED
 import dev.kobbler.app.ui.player.isInstant
+import dev.kobbler.app.ui.player.playerColors
+import dev.kobbler.kobfocus.LocalFocusVisibility
+import dev.kobbler.kobfocus.focusKey
+import dev.kobbler.kobfocus.focusKeyGroup
+import dev.kobbler.kobplayer.ui.RoundButton
 
 @Composable
 internal fun StreamOptionRow(
     option: StreamOption,
-    accent: Color,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
-    onReport: ((bad: Boolean) -> Unit)? = null,
+    playing: Boolean = false,
+    marked: Boolean = option.reportedBad,
+    onFlag: (() -> Unit)? = null,
 ) {
     val colors = KobappTheme.colors
     val compact = LocalFormFactor.current == FormFactor.Phone
     val focus = rememberTvFocusState()
+    val lit = focus.isFocused && LocalFocusVisibility.current.visible
     var whole by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(10.dp)
-    val meta = streamMeta(option)
+    val shape = RoundedCornerShape(8.dp)
+    val hi = if (lit) colors.bg else colors.textHi
+    val lo = if (lit) colors.bg.copy(alpha = 0.72f) else colors.textMd
+    val size = formatFileSize(option.size).ifEmpty { null }
 
-    // The report button sits beside the row's own focus target, not inside it: a focusable
+    // The flag sits beside the row's own focus target, not inside it: a focusable
     // ancestor swallows a D-pad press aimed at its descendants.
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusKeyGroup("row.${option.id}")
-            .focusGroup()
-            .tvFocusGlow(focus, cornerRadiusDp = 10f, scale = TvFocusScale.Subtle)
-            .clip(shape)
-            .background(colors.elev1),
+        modifier = Modifier.fillMaxWidth().focusKeyGroup("row.${option.id}").focusGroup().clip(shape)
+            .background(if (playing) colors.accMovies.copy(alpha = 0.22f) else Color.Transparent),
     ) {
         Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 16.dp),
-            modifier = modifier
-                .weight(1f)
-                .clip(shape)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
+            modifier = modifier.weight(1f).clip(shape).background(if (lit) colors.textHi else Color.Transparent)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .tvClickable(focus, onLongClick = { whole = !whole }, onClick = onSelect)
-                .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = 12.dp),
+                .alpha(if (marked) 0.55f else 1f)
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 9.dp, vertical = 6.dp),
         ) {
-            KobChip(
-                text = option.quality.resolution ?: "SD",
-                style = KobChipStyle.AccentTint,
-                accent = accent,
-                modifier = Modifier.widthIn(min = if (compact) 58.dp else 68.dp),
+            Text(
+                option.quality.resolution ?: "SD", style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = hi, maxLines = 1,
+                modifier = Modifier.width(if (compact) 46.dp else 54.dp),
             )
-
             Column(Modifier.weight(1f)) {
                 Text(
                     option.releaseTitle,
-                    style = KobappTheme.type.body.copy(fontWeight = FontWeight.Medium),
-                    color = colors.textHi,
-                    maxLines = if (whole) Int.MAX_VALUE else 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.tvMarquee(focus.isFocused && !whole),
+                    style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold, textDecoration = if (marked) TextDecoration.LineThrough else null), color = hi,
+                    maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
                 )
-                packFileName(option)?.let {
-                    Text(
-                        "↳ $it",
-                        style = KobappTheme.type.caption,
-                        color = colors.textLo,
-                        maxLines = if (whole) Int.MAX_VALUE else 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                val chips = streamChips(option)
-                if (chips.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        chips.forEach { StreamChip(it, accent) }
-                    }
-                }
-                if (compact && meta.isNotEmpty()) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        meta.forEachIndexed { i, part ->
-                            if (i > 0) Text("·", style = KobappTheme.type.caption, color = colors.textXlo)
-                            Text(part, style = KobappTheme.type.caption, color = colors.textLo, maxLines = 1)
-                        }
-                    }
-                }
+                packFileName(option)?.let { Text("File: $it", style = KobappTheme.type.caption, color = lo, maxLines = if (whole) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis) }
+                val specs = listOfNotNull(
+                    listOfNotNull(option.quality.hdr, option.quality.codec, option.quality.audio).joinToString(", ", transform = ::streamSpecLabel).ifEmpty { null },
+                    option.audioLanguages.joinToString(" ") { it.uppercase() }.ifEmpty { null },
+                    size.takeIf { compact },
+                    sourceName(option).takeIf { compact },
+                )
+                if (specs.isNotEmpty()) Text(specs.joinToString(" · "), style = KobappTheme.type.caption, color = lo, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-
-            if (!compact && meta.isNotEmpty()) {
-                Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(min = 96.dp)) {
-                    meta.forEachIndexed { i, part ->
-                        Text(
-                            part,
-                            style = if (i == 0) KobappTheme.type.body.copy(fontWeight = FontWeight.Medium) else KobappTheme.type.caption,
-                            color = if (i == 0) colors.textHi else colors.textLo,
-                            maxLines = 1,
-                        )
-                    }
-                }
+            if (!compact) Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(max = 130.dp)) {
+                size?.let { Text(it, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = hi, maxLines = 1) }
+                Text(sourceName(option), style = KobappTheme.type.caption, color = lo, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-
+            val (state, tint) = when {
+                marked -> "Marked bad" to colors.err
+                playing -> "Playing" to colors.accMovies
+                option.playback == PLAYBACK_FAILED -> "Failed" to colors.textLo
+                option.isInstant -> "Ready" to colors.ok
+                else -> "Not ready" to colors.textLo
+            }
+            Text(
+                state, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = if (lit) colors.bg else tint, maxLines = 1, textAlign = TextAlign.End,
+                modifier = Modifier.widthIn(min = if (compact) 48.dp else 70.dp),
+            )
         }
-
-        if (onReport != null && option.releaseKey != null) {
-            val end = Modifier.padding(end = if (compact) 4.dp else 8.dp).focusKey("report")
-            if (option.reportedBad) {
-                LabelledIconButton(Icons.AutoMirrored.Outlined.Undo, "Undo report", { onReport(false) }, end, tint = colors.textMd)
-            } else {
-                LabelledIconButton(Icons.Outlined.Flag, "Report bad copy", { onReport(true) }, end, tint = colors.textLo)
-            }
+        if (onFlag != null && option.releaseKey != null) {
+            val end = Modifier.focusKey("report")
+            if (marked) RoundButton("Undo report", Icons.AutoMirrored.Outlined.Undo, onFlag, playerColors(), 48.dp, 20.dp, end, named = true)
+            else RoundButton("Report bad copy", Icons.Outlined.Flag, onFlag, playerColors(), 48.dp, 20.dp, end, tint = colors.textLo, named = true)
         }
     }
 }
-
-private enum class ChipTone { Spec, Ok, Accent, Err }
-
-private data class StreamChipSpec(val label: String, val tone: ChipTone)
-
-@Composable
-private fun StreamChip(chip: StreamChipSpec, accent: Color) {
-    val colors = KobappTheme.colors
-    val tint = when (chip.tone) {
-        ChipTone.Spec -> null
-        ChipTone.Ok -> colors.ok
-        ChipTone.Accent -> accent
-        ChipTone.Err -> colors.err
-    }
-    if (tint == null) {
-        KobChip(chip.label, style = KobChipStyle.Ghost)
-    } else {
-        KobChip(
-            chip.label,
-            style = KobChipStyle.AccentTint,
-            accent = tint,
-            leading = { Box(Modifier.size(6.dp).clip(CircleShape).background(tint)) },
-        )
-    }
-}
-
-// Of ready / likely / unknown / uncached, only the first earns a chip: "will cache" on
-// everything not confirmed instant is the opposite of the truth for an option kobload
-// simply had not probed. A grouped option's history is already its section's heading.
-private fun streamChips(option: StreamOption): List<StreamChipSpec> = buildList {
-    if (option.isInstant) add(StreamChipSpec("Instant", ChipTone.Ok))
-    if (option.group == null) when (option.playback) {
-        PLAYBACK_WORKED -> add(StreamChipSpec("Played before", ChipTone.Accent))
-        PLAYBACK_FAILED -> add(StreamChipSpec("Failed before", ChipTone.Err))
-    }
-    listOfNotNull(option.quality.hdr, option.quality.codec, option.quality.audio)
-        .forEach { add(StreamChipSpec(streamSpecLabel(it), ChipTone.Spec)) }
-    if (option.audioLanguages.isNotEmpty()) {
-        add(StreamChipSpec(option.audioLanguages.joinToString(" · ") { it.uppercase() }, ChipTone.Spec))
-    }
-}
-
-private fun streamMeta(option: StreamOption): List<String> = listOfNotNull(
-    formatFileSize(option.size).ifEmpty { null },
-    sourceName(option),
-)
 
 internal fun streamSpecLabel(raw: String): String = when (raw.lowercase()) {
     "avc", "h264", "h.264" -> "H.264"

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import dev.kobbler.app.data.ApiException
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.TunersBusy
 import dev.kobbler.app.data.LiveChannel
 import dev.kobbler.app.data.LiveRecording
 import dev.kobbler.app.data.LiveSession
@@ -12,6 +13,7 @@ import dev.kobbler.app.ui.dashboard.livetv.LastLiveChannelKey
 import dev.kobbler.app.ui.dashboard.livetv.localHhMm
 import dev.kobbler.app.ui.dashboard.livetv.parseLiveInstant
 import dev.kobbler.kobplayer.Player
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -52,6 +54,7 @@ fun startLiveWatch(
     gps.liveSessionId = null
     gps.mediaType = "livetv"
     gps.mediaId = channel.id
+    gps.live.tuned(channel.forPlayer())
     gps.title = channel.name
     gps.subtitle = channel.now?.title
     gps.posterUrl = channel.now?.imageUrl ?: channel.now?.posterUrl ?: channel.logoUrl
@@ -79,7 +82,7 @@ fun startLiveWatch(
             gps.applyLiveSession(session, player, api, channel.id, channel.name, channel.logoUrl, channel.now?.title)
             gps.playUnmuted(player)
         } catch (e: Exception) {
-            if (gps.mediaId == channel.id) {
+            if (gps.mediaId == channel.id && !gps.showBusyTuners(e, api)) {
                 gps.failWith(
                     e,
                     listOf(
@@ -105,8 +108,8 @@ fun startLiveWatch(
  * The channel being left is not touched until [GlobalPlayerState.load] swaps the source
  * out from under it. The server takes the new channel's tuner before it lets the old one
  * go, so what is on screen for the length of the request is a live picture rather than
- * the tail of a stream that has stopped — and a change that keeps a picture until it has
- * another one needs nothing laid over it to be bearable.
+ * the tail of a stream that has stopped. A change that fails gives the old channel back with a
+ * note: it never stopped playing.
  */
 suspend fun switchLiveChannel(
     channel: LiveChannel,
@@ -115,13 +118,13 @@ suspend fun switchLiveChannel(
     api: KobblerApi,
 ) {
     val sid = gps.liveSessionId
-    val previous = gps.mediaId
-    if (previous == channel.id) return
-    rememberLastLiveChannel(channel)
+    if (gps.mediaId == channel.id) return
+    val left = LeftChannel(gps)
     // The one path with no numbers on it, and the one whose whole quality is how long it
     // takes: the trace runs from the press to the first frame of the new channel.
     PlaybackTrace.begin("switch to ${channel.name}")
     // Claim the target before the request so a second switch in flight wins over this one.
+    gps.live.changingTo = channel.forPlayer()
     gps.mediaId = channel.id
     gps.title = channel.name
     gps.subtitle = channel.now?.title
@@ -130,21 +133,48 @@ suspend fun switchLiveChannel(
         val session = if (sid != null) api.switchLiveSessionChannel(sid, channel.id)
         else api.openLiveSession(channel.id)
         if (gps.mediaId != channel.id) return
+        rememberLastLiveChannel(channel)
+        gps.live.tuned(channel.forPlayer())
         gps.applyLiveSession(session, player, api, channel.id, channel.name, channel.logoUrl, channel.now?.title)
         gps.playUnmuted(player)
+    } catch (e: CancellationException) {
+        if (gps.mediaId == channel.id) left.restore(gps)
+        throw e
     } catch (e: Exception) {
-        if (gps.mediaId == channel.id) {
-            gps.mediaId = previous
-            gps.failWith(
-                e,
-                listOf(
-                    "Channel: ${channel.name}",
-                    "Session: ${sid ?: "(new)"}",
-                    "Endpoint: ${api.apiUrl}/api/v1/admin/livetv/sessions",
-                ),
-            )
-        }
+        if (gps.mediaId != channel.id) return
+        left.restore(gps)
+        if (!gps.showBusyTuners(e, api)) gps.flashNote("${channel.name} isn't coming through")
     }
+}
+
+/** What the player said about a channel before it was asked to leave it. */
+private class LeftChannel(gps: GlobalPlayerState) {
+    private val mediaId = gps.mediaId
+    private val title = gps.title
+    private val subtitle = gps.subtitle
+    private val posterUrl = gps.posterUrl
+
+    fun restore(gps: GlobalPlayerState) {
+        gps.live.changingTo = null
+        gps.mediaId = mediaId
+        gps.title = title
+        gps.subtitle = subtitle
+        gps.posterUrl = posterUrl
+    }
+}
+
+/** The channels already on are the way out of a full house: any number can watch what a tuner is on. */
+private suspend fun GlobalPlayerState.showBusyTuners(e: Exception, api: KobblerApi): Boolean {
+    if ((e as? ApiException)?.code != TunersBusy) return false
+    val leases = try {
+        api.getLiveLeases()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        return false
+    }
+    live.busy = leases
+    return true
 }
 
 /**
@@ -252,6 +282,7 @@ fun startRecordingPlayback(
                 destination = null,
                 session = session,
             )
+            gps.recordingId = recording.id
             gps.playUnmuted(player)
         } catch (e: Exception) {
             if (gps.mediaId == id) {

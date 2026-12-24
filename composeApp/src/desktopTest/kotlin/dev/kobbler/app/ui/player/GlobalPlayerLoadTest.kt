@@ -48,19 +48,19 @@ class GlobalPlayerLoadTest {
 
     @Test
     fun theSessionsPictureIsTrimmedOnlyWhenTheDeviceSettingIsOn() = runTest {
-        val previous = Settings.getString(KEY_TRIM_BLACK_BARS)
+        val previous = trimBlackBars
         val area = dev.kobbler.app.data.PictureArea(0.0, 0.12, 1.0, 0.76)
         try {
-            Settings.remove(KEY_TRIM_BLACK_BARS)
+            trimBlackBars = false
             val off = FakePlayer().also { load(it, seekToSec = 0, picture = area) }
-            Settings.putString(KEY_TRIM_BLACK_BARS, "true")
+            trimBlackBars = true
             val on = FakePlayer().also { load(it, seekToSec = 0, picture = area) }
             val bare = FakePlayer().also { load(it, seekToSec = 0) }
             assertEquals(null, off.croppedTo)
             assertEquals(dev.kobbler.kobplayer.PictureCrop(0.0, 0.12, 1.0, 0.76), on.croppedTo)
             assertEquals(null, bare.croppedTo)
         } finally {
-            if (previous != null) Settings.putString(KEY_TRIM_BLACK_BARS, previous) else Settings.remove(KEY_TRIM_BLACK_BARS)
+            trimBlackBars = previous
         }
     }
 

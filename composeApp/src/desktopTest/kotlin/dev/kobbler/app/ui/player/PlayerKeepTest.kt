@@ -1,15 +1,17 @@
 package dev.kobbler.app.ui.player
 
-import dev.kobbler.app.runUiTest
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.FocusScopeStore
@@ -22,7 +24,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class PlayerKeepTest {
 
-    private fun keepButtons(canWant: Boolean): Int {
+    private fun keepLines(canWant: Boolean): Int {
         val player = FakePlayer().apply { durationMs.value = 1_380_000L }
         val state = GlobalPlayerState().apply {
             mediaType = "movie"
@@ -52,6 +54,9 @@ class PlayerKeepTest {
             }
             waitForIdle()
             revealControls(FormFactor.Phone)
+            val more = onAllNodes(hasContentDescription("More"))
+            if (more.fetchSemanticsNodes().isNotEmpty()) more.onFirst().performClick()
+            waitForIdle()
             val keep = hasText("Keep in library") or hasContentDescription("Keep in library")
             found = onAllNodes(keep, useUnmergedTree = true).fetchSemanticsNodes().size
         }
@@ -60,11 +65,11 @@ class PlayerKeepTest {
 
     @Test
     fun `a contributor can keep the stream from the player`() {
-        assertTrue(keepButtons(canWant = true) > 0, "no Keep in the player controls")
+        assertTrue(keepLines(canWant = true) > 0, "no Keep in the More menu")
     }
 
     @Test
     fun `a viewer is not offered Keep in the player`() {
-        assertEquals(0, keepButtons(canWant = false))
+        assertEquals(0, keepLines(canWant = false))
     }
 }

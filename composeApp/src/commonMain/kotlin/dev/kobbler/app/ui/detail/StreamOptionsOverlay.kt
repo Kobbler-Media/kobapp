@@ -1,47 +1,56 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
-import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.EmptyState
-import dev.kobbler.app.ui.components.KobBackHeader
 import dev.kobbler.app.ui.navigation.InterceptBack
+import dev.kobbler.app.ui.player.PanelLabel
+import dev.kobbler.app.ui.player.PanelLoading
+import dev.kobbler.app.ui.player.PanelTitleRow
+import dev.kobbler.app.ui.player.SidePanel
 import dev.kobbler.app.ui.player.isInstant
-import dev.kobbler.app.ui.safeBottomPadding
-import dev.kobbler.app.ui.safeTopPadding
+import dev.kobbler.app.ui.player.playerColors
+import dev.kobbler.app.ui.player.sidePanelFade
 import dev.kobbler.kobfocus.focusKey
-import dev.kobbler.kobfocus.focusKeyGroup
+import dev.kobbler.kobplayer.ui.KeyHint
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 
+/**
+ * The releases of a title, over what is playing or over its page. The flag only marks a row: what
+ * was marked goes out through [onReports] once the panel is gone, so a slip can be taken back.
+ */
 @Composable
 fun StreamOptionsOverlay(
     options: List<StreamOption>,
@@ -49,105 +58,77 @@ fun StreamOptionsOverlay(
     loading: Boolean,
     onSelect: (StreamOption) -> Unit,
     onDismiss: () -> Unit,
-    onReport: ((StreamOption, bad: Boolean) -> Unit)? = null,
+    playing: StreamOption? = null,
+    title: String? = null,
+    subtitle: String? = null,
+    onReports: ((List<StreamReport>) -> Unit)? = null,
 ) {
-    val colors = KobappTheme.colors
     val formFactor = LocalFormFactor.current
-    val gutter = gutterFor(formFactor)
-    val accent = colors.accMovies
-    val firstStreamFocus = remember { FocusRequester() }
-    InterceptBack(enabled = true, onBack = onDismiss)
+    val phone = formFactor == FormFactor.Phone
+    val marks = remember { StreamMarks() }
+    val sent by rememberUpdatedState(onReports)
+    DisposableEffect(marks) { onDispose { marks.reports().takeIf { it.isNotEmpty() }?.let { sent?.invoke(it) } } }
+    val close = {
+        val instead = options.takeOverFrom(playing, marks)
+        if (instead != null) onSelect(instead) else onDismiss()
+    }
+    InterceptBack(enabled = true, onBack = close)
 
+    val focus = remember { FocusRequester() }
     // A touch screen draws focus as a ring, which on a phone reads as a selection.
     LaunchedEffect(options, loading) {
-        if (!loading && options.isNotEmpty() && formFactor != FormFactor.Phone) {
+        if (!loading && options.isNotEmpty() && !phone) {
             delay(100)
-            runCatching { firstStreamFocus.requestFocus() }
+            runCatching { focus.requestFocus() }
         }
     }
-
-    Column(
-        Modifier
-            .focusKeyGroup("streamOptions")
-            .fillMaxSize()
-            .background(colors.bg)
-            .safeTopPadding(),
-    ) {
-        KobBackHeader(onDismiss, formFactor, gutter) {
-            BrowseHeader(
-                title = "Stream options",
-                accent = accent,
-                countLine = countLine(options, loading, withProvider = formFactor != FormFactor.Phone),
-                compact = formFactor == FormFactor.Phone,
-            )
+    BoxWithConstraints(Modifier.fillMaxSize().background(KobappTheme.colors.bg.copy(alpha = 0.55f)).clickable(remember { MutableInteractionSource() }, indication = null, onClick = close)) {
+        val upright = maxWidth < 600.dp
+        val width = if (upright) maxWidth else when (formFactor) {
+            FormFactor.Phone -> maxWidth * 0.82f
+            FormFactor.TV -> maxWidth * 0.66f
+            FormFactor.Desktop -> (maxWidth * 0.62f).coerceAtMost(860.dp)
         }
-
-        errors.forEach { err ->
-            Text(
-                err,
-                style = KobappTheme.type.bodySm,
-                color = colors.err,
-                modifier = Modifier.padding(horizontal = gutter, vertical = 2.dp),
-            )
-        }
-
-        when {
-            loading -> LoadingState()
-            options.isEmpty() -> EmptyState(icon = Icons.Outlined.CloudOff, title = "No streams found")
-            else -> StreamList(options, accent, gutter, firstStreamFocus, onSelect, onReport)
-        }
-    }
-}
-
-private fun countLine(options: List<StreamOption>, loading: Boolean, withProvider: Boolean): String? {
-    if (loading || options.isEmpty()) return null
-    return listOfNotNull(
-        if (options.size == 1) "1 stream" else "${options.size} streams",
-        "${options.count { it.isInstant }} instant",
-        options.first().debridProvider.takeIf { withProvider && it.isNotBlank() }?.let(::debridServiceName),
-    ).joinToString(" · ")
-}
-
-@Composable
-private fun LoadingState() {
-    val colors = KobappTheme.colors
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = colors.textHi, modifier = Modifier.size(40.dp))
-            Spacer(Modifier.height(12.dp))
-            Text("Searching for streams…", style = KobappTheme.type.bodySm, color = colors.textMd)
+        if (title != null && maxWidth - width > 200.dp) PickerTitle(title, subtitle, formFactor, onReports != null, Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 30.dp).width(maxWidth - width - 36.dp))
+        SidePanel("streamOptions", formFactor, width, close, closeLabel = "Close streams", closeAtEnd = true, fade = if (upright) 0.dp else sidePanelFade(formFactor)) {
+            PanelTitleRow("Stream options")
+            countLine(options, loading)?.let { Text(it, style = KobappTheme.type.caption, color = KobappTheme.colors.textLo, modifier = Modifier.padding(start = 4.dp)) }
+            errors.forEach { Text(it, style = KobappTheme.type.bodySm, color = KobappTheme.colors.err, modifier = Modifier.padding(start = 4.dp, top = 2.dp)) }
+            when {
+                loading -> PanelLoading()
+                options.isEmpty() -> EmptyState(icon = Icons.Outlined.CloudOff, title = "No streams found")
+                else -> StreamList(options, playing, marks, phone, focus, onSelect, marks::flip.takeIf { onReports != null })
+            }
         }
     }
 }
 
 @Composable
-private fun StreamList(
+private fun ColumnScope.StreamList(
     options: List<StreamOption>,
-    accent: Color,
-    gutter: Dp,
-    firstStreamFocus: FocusRequester,
+    playing: StreamOption?,
+    marks: StreamMarks,
+    phone: Boolean,
+    entry: FocusRequester,
     onSelect: (StreamOption) -> Unit,
-    onReport: ((StreamOption, bad: Boolean) -> Unit)?,
+    onFlag: ((StreamOption) -> Unit)?,
 ) {
-    val first = options.first().id
+    val opensOn = (options.firstOrNull { it.sameCopyAs(playing) } ?: options.first()).id
     LazyColumn(
-        contentPadding = PaddingValues(start = gutter, end = gutter, top = 12.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.fillMaxSize().safeBottomPadding(),
+        contentPadding = PaddingValues(top = 4.dp, bottom = if (phone) 72.dp else 24.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+        modifier = Modifier.fillMaxWidth().weight(1f),
     ) {
         streamSections(options).forEach { section ->
-            section.title?.let { title ->
-                item(key = "section.$title") { SectionLabel(title, section.options.size) }
-            }
+            section.title?.let { item(key = "section.$it") { PanelLabel(it) } }
             items(section.options, key = { it.id }) { option ->
                 StreamOptionRow(
                     option = option,
-                    accent = accent,
                     onSelect = { onSelect(option) },
-                    onReport = onReport?.let { report -> { bad -> report(option, bad) } },
-                    modifier = Modifier
-                        .focusKey("option.${option.id}")
-                        .then(if (option.id == first) Modifier.focusRequester(firstStreamFocus) else Modifier),
+                    playing = option.sameCopyAs(playing),
+                    marked = marks.isBad(option),
+                    onFlag = onFlag?.let { { it(option) } },
+                    modifier = Modifier.focusKey("option.${option.id}").then(if (option.id == opensOn) Modifier.focusRequester(entry) else Modifier),
                 )
             }
         }
@@ -155,14 +136,23 @@ private fun StreamList(
 }
 
 @Composable
-private fun SectionLabel(title: String, count: Int) {
-    val colors = KobappTheme.colors
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.padding(start = 4.dp, top = 14.dp, bottom = 2.dp),
-    ) {
-        Text(title, style = KobappTheme.type.label, color = colors.textMd)
-        Text("$count", style = KobappTheme.type.label, color = colors.textXlo)
+private fun PickerTitle(title: String, subtitle: String?, formFactor: FormFactor, marks: Boolean, modifier: Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = KobappTheme.type.h2, color = KobappTheme.colors.textHi, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        subtitle?.let { Text(it, style = KobappTheme.type.bodySm, color = KobappTheme.colors.textMd, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        if (formFactor != FormFactor.TV) return@Column
+        val colors = playerColors()
+        KeyHint("OK", "Choose", colors)
+        if (marks) KeyHint("Right", "Mark as bad", colors)
+        KeyHint("Back", "Close", colors)
     }
+}
+
+private fun countLine(options: List<StreamOption>, loading: Boolean): String? {
+    if (loading || options.isEmpty()) return null
+    return listOfNotNull(
+        if (options.size == 1) "1 stream" else "${options.size} streams",
+        "${options.count { it.isInstant }} ready",
+        options.first().debridProvider.takeIf { it.isNotBlank() }?.let(::debridServiceName),
+    ).joinToString(", ")
 }

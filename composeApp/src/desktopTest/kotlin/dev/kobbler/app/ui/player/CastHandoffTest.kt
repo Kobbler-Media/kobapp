@@ -11,17 +11,8 @@ import dev.kobbler.app.data.CastTextTrack
 import dev.kobbler.app.data.CastTracks
 import dev.kobbler.app.data.ClientCapabilities
 import dev.kobbler.app.data.KobblerApi
-import dev.kobbler.app.platform.CastDevice
 import dev.kobbler.app.platform.CastEvent
-import dev.kobbler.app.platform.CastLoad
-import dev.kobbler.app.platform.CastSender
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -42,7 +33,7 @@ class CastHandoffTest {
         "/api/v1/admin/playback/tokens" to { _: HttpExchange -> """{"token":"cast-tok"}""" },
         "/api/v1/library/stats" to { _: HttpExchange -> """{"kobload_configured":false}""" },
         "/api/v1/admin/config" to { _: HttpExchange -> """{"cast_receiver_app_id":"ABC123"}""" },
-        "/api/v1/admin/movies/movie-1/progress" to { _: HttpExchange -> "{}" },
+        "/api/v1/admin/movies/movie-1/watch-state/position" to { _: HttpExchange -> "{}" },
     )
 
     private fun GlobalPlayerState.open(
@@ -155,7 +146,7 @@ class CastHandoffTest {
     }
 
     @Test
-    fun `ending a cast picks the watch up where the receiver left it`() = runUiTest {
+    fun `play here picks the watch up where the receiver left it`() = runUiTest {
         StubServer(routes).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val player = FakePlayer().also { it.durationMs.value = 7_200_000 }
@@ -168,7 +159,7 @@ class CastHandoffTest {
             runBlocking { cast.say(CastEvent.Position(2_400.0, 7_200.0, isPlaying = true)) }
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession?.positionMs == 2_400_000L }
 
-            cast.disconnect()
+            gps.onCastPlayHere?.invoke()
             waitUntil(timeoutMillis = UiTimeoutMs) { "play" in player.calls }
 
             assertTrue(
@@ -258,7 +249,7 @@ class CastHandoffTest {
     }
 
     @Test
-    fun `casting from the fullscreen player opens the cast player in its place`() = runUiTest {
+    fun `casting from the fullscreen player leaves the small controller over the page behind`() = runUiTest {
         StubServer(routes).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val player = FakePlayer().also { it.durationMs.value = 7_200_000 }
@@ -269,18 +260,17 @@ class CastHandoffTest {
             cast.connecting("Living Room TV")
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession != null }
 
-            assertTrue(gps.isCastExpanded, "left on a mini bar over the screen behind")
+            assertTrue(!gps.isCastExpanded, "the large controller covers the page the viewer came from")
             assertTrue(!gps.isFullscreen, "still holding the phone in landscape for a picture on the TV")
 
             cast.disconnect()
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession == null }
-            assertTrue(!gps.isCastExpanded)
             assertTrue(gps.isFullscreen && !gps.isMiniPlayer, "handed back to a mini player, not the screen it left")
         }
     }
 
     @Test
-    fun `a cast put down from its own screen goes back to the fullscreen player`() = runUiTest {
+    fun `play here goes back to the fullscreen player, from either size of controller`() = runUiTest {
         StubServer(routes).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val player = FakePlayer().also { it.durationMs.value = 7_200_000 }
@@ -291,14 +281,15 @@ class CastHandoffTest {
             cast.connect("Living Room TV")
             waitUntil(timeoutMillis = UiTimeoutMs) { cast.loads.isNotEmpty() }
 
-            cast.disconnect()
+            gps.isCastExpanded = true
+            gps.onCastPlayHere?.invoke()
             waitUntil(timeoutMillis = UiTimeoutMs) { "play" in player.calls }
             assertTrue(gps.isFullscreen && !gps.isMiniPlayer, "the picture did not come back")
         }
     }
 
     @Test
-    fun `a cast collapsed to the mini bar hands back to the mini player`() = runUiTest {
+    fun `stopping a cast leaves the video closed and keeps the place it reached`() = runUiTest {
         StubServer(routes).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val player = FakePlayer().also { it.durationMs.value = 7_200_000 }
@@ -308,11 +299,36 @@ class CastHandoffTest {
             setContent { CastHandoff(cast, gps, api, player) }
             cast.connect("Living Room TV")
             waitUntil(timeoutMillis = UiTimeoutMs) { cast.loads.isNotEmpty() }
-            gps.isCastExpanded = false
+            runBlocking { cast.say(CastEvent.Position(2_400.0, 7_200.0, isPlaying = true)) }
+            waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession?.positionMs == 2_400_000L }
+            player.calls.clear()
 
-            cast.disconnect()
-            waitUntil(timeoutMillis = UiTimeoutMs) { "play" in player.calls }
-            assertTrue(gps.isMiniPlayer && !gps.isFullscreen)
+            gps.onCastDisconnect?.invoke()
+            waitUntil(timeoutMillis = UiTimeoutMs) { cast.stopped && gps.castSession == null && gps.mediaId == null }
+            waitUntil(timeoutMillis = UiTimeoutMs) { "2400" in stub.requestBodies["/api/v1/admin/movies/movie-1/watch-state/position"].orEmpty() }
+
+            assertFalse("play" in player.calls, "carried on here: ${player.calls}")
+            assertFalse(gps.isFullscreen || gps.isMiniPlayer)
+        }
+    }
+
+    @Test
+    fun `dragging the volume sends the level it settles on`() = runUiTest {
+        StubServer(routes).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "token")
+            val player = FakePlayer().also { it.durationMs.value = 7_200_000 }
+            val gps = loaded(api, player)
+            val cast = FakeSender()
+
+            setContent { CastHandoff(cast, gps, api, player) }
+            cast.connect("Living Room TV")
+            cast.volume.value = 0.4f
+            waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession != null && gps.castVolume == 0.4f }
+
+            listOf(0.5f, 0.6f, 0.7f).forEach { gps.onCastVolume?.invoke(it) }
+            assertEquals(0.7f, gps.castVolume)
+            waitUntil(timeoutMillis = UiTimeoutMs) { cast.volumes.isNotEmpty() }
+            assertEquals(listOf(0.7f), cast.volumes)
         }
     }
 
@@ -338,7 +354,7 @@ class CastHandoffTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession?.positionMs == 2_400_000L }
             player.calls.clear()
 
-            cast.disconnect()
+            gps.onCastPlayHere?.invoke()
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession == null && "seek:2400000" in player.calls }
             waitForIdle()
 
@@ -463,7 +479,7 @@ class CastHandoffTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession?.positionMs == 300_000L }
             player.calls.clear()
 
-            cast.disconnect()
+            gps.onCastPlayHere?.invoke()
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession == null }
             waitForIdle()
 
@@ -492,7 +508,7 @@ class CastHandoffTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.castSession?.positionMs == 266_000L }
             player.seeksDropped = 1
 
-            cast.disconnect()
+            gps.onCastPlayHere?.invoke()
             waitUntil(timeoutMillis = UiTimeoutMs) { player.currentMs.value == 266_000L }
             assertTrue(player.isPlaying.value)
         }
@@ -528,7 +544,7 @@ class CastHandoffTest {
             gps.onCastSeek?.invoke(120_000L)
             waitUntil(timeoutMillis = UiTimeoutMs) { cast.seeks == listOf(120) }
 
-            cast.disconnect()
+            gps.onCastPlayHere?.invoke()
             waitUntil(timeoutMillis = UiTimeoutMs) { resumed != null }
             assertEquals("episode" to "ep-9", resumed)
             assertTrue("play" !in player.calls)

@@ -1,85 +1,11 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FastRewind
-import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
-import dev.kobbler.app.ui.dashboard.livetv.localHhMm
 import dev.kobbler.app.ui.dashboard.livetv.parseLiveInstant
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
-import kotlinx.coroutines.flow.StateFlow
-import dev.kobbler.kobfocus.focusKey
-import dev.kobbler.kobfocus.focusKeyGroup
-
-/**
- * Whether playback is at the live edge, and the way back to it.
- *
- * The seek bar spans the ring buffer, so stepping back is the scrubber's job. All that is
- * left is saying where the playhead sits relative to the edge, and offering a way home.
- */
-@Composable
-fun LiveEdgeIndicator(
-    state: GlobalPlayerState,
-    accent: Color,
-    playerMs: StateFlow<Long>,
-    durationMs: Long,
-    onJumpToLive: () -> Unit,
-) {
-    if (!state.liveTimeshift) {
-        LivePill(accent)
-        return
-    }
-    val behindSeconds by playerMs.collectAsPlayheadState(durationMs) { ((durationMs - it) / 1000).coerceAtLeast(0L) }
-    if (behindSeconds < AtLiveEdgeSeconds) {
-        LivePill(accent)
-        return
-    }
-    KobButton(
-        text = "Jump to live · ${behindLabel(behindSeconds)} behind",
-        onClick = onJumpToLive,
-        style = KobButtonStyle.Accent,
-        accent = accent,
-        cornerRadiusDp = 999f,
-        leading = { Icon(Icons.Outlined.SkipNext, null, modifier = Modifier.size(18.dp)) },
-        modifier = Modifier.focusKey("ctrl.jumplive", entryEligible = false),
-    )
-}
-
-@Composable
-private fun LivePill(accent: Color) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(accent)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-        Text("LIVE", style = KobappTheme.type.labelSm, color = KobappTheme.colors.bg)
-    }
-}
 
 // HLS hands out whole segments, so a couple of seconds behind the edge still is the edge.
 const val AtLiveEdgeSeconds = 12L
@@ -161,36 +87,3 @@ fun timeshiftTargetSeconds(seekMs: Long, bufferMs: Long): Int? {
 
 // Below this a seek is the pinned playhead reporting itself, not a step away from it.
 private const val MinStepBackMs = 5_000L
-
-private fun behindLabel(seconds: Long): String {
-    if (seconds < 60) return "${seconds}s"
-    val mins = seconds / 60
-    if (mins < 60) return "$mins min"
-    val h = mins / 60
-    val m = mins % 60
-    return if (m == 0L) "${h}h" else "${h}h ${m}m"
-}
-
-/**
- * Where the programme now airing sits inside the buffer, as a seek-bar region — the
- * scrubber spans everything retained since tune-in, which is usually more than one
- * programme, so without this there is nothing to aim at.
- */
-fun liveProgrammeRegion(
-    state: GlobalPlayerState,
-    durationMs: Long,
-    tint: Color,
-): dev.kobbler.kobplayer.ui.SeekBarRegion? {
-    if (durationMs <= 0) return null
-    val bufferStart = parseLiveInstant(state.liveBuffer?.startTime) ?: return null
-    val start = parseLiveInstant(state.liveNowStart) ?: return null
-    val end = parseLiveInstant(state.liveNowEnd) ?: return null
-    val startFraction = ((start - bufferStart).inWholeMilliseconds.toFloat() / durationMs).coerceIn(0f, 1f)
-    val endFraction = ((end - bufferStart).inWholeMilliseconds.toFloat() / durationMs).coerceIn(0f, 1f)
-    if (endFraction <= startFraction) return null
-    return dev.kobbler.kobplayer.ui.SeekBarRegion(
-        startFraction = startFraction,
-        endFraction = endFraction,
-        color = tint.copy(alpha = 0.35f),
-    )
-}

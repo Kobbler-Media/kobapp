@@ -3,6 +3,7 @@ package dev.kobbler.app.ui.player
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -155,17 +156,25 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
     // tears the surface down and re-parses, which on its own is indistinguishable from
     // the player having lost the stream — this is what names it as a rewind.
     var liveSeekingLabel by mutableStateOf<String?>(null)
-    var adPosture by mutableStateOf(dev.kobbler.app.data.LiveAdPostureShade)
+    /** Everything else a live channel needs, from either kind of source. */
+    val live = LiveState()
+    var adPosture by mutableStateOf(dev.kobbler.app.data.LiveAdPostureButton)
     var adSkipDisabled by mutableStateOf(false)
 
     // Media enrichment
     var chapters by mutableStateOf<List<dev.kobbler.app.data.SessionChapter>>(emptyList())
+    /** How much later than written subtitles are shown, for the title that is open. */
+    var subtitleDelayMs by mutableLongStateOf(0L)
     var skipSegments by mutableStateOf<List<dev.kobbler.app.data.SkipSegment>>(emptyList())
     var thumbnailsUrl by mutableStateOf<String?>(null)
 
     // The library file behind the current session, when it is a local one. Skip
     // detection addresses its events to a file id, so a player has to know its own.
     var fileId by mutableStateOf<String?>(null)
+    /** The Live TV recording being played, whatever library title it plays as. */
+    var recordingId by mutableStateOf<String?>(null)
+    /** The playhead is being moved about to set skip points, which is not watching. */
+    var editingSkips by mutableStateOf(false)
     // A playlist on the movie's disc other than its film. It is the same movie id, but none
     // of the film's progress, download or resume belongs to it.
     var discExtra by mutableStateOf<Int?>(null)
@@ -222,7 +231,12 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
     var castSession by mutableStateOf<CastSessionDto?>(null)
     var isCastExpanded by mutableStateOf(false)
     var onCastPlayPause: (() -> Unit)? = null
+    /** Ends the cast and leaves the video closed; [onCastPlayHere] ends it and carries on here. */
     var onCastDisconnect: (() -> Unit)? = null
+    var onCastPlayHere: (() -> Unit)? = null
+    internal var castComesBack = false
+    var castVolume by mutableStateOf<Float?>(null)
+    var onCastVolume: ((Float) -> Unit)? = null
     /** Absolute media time, as every position outside the player is. */
     var onCastSeek: ((Long) -> Unit)? = null
     var onCastSubtitle: ((Int?) -> Unit)? = null
@@ -510,6 +524,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         preparingNote = null
         recoveryNotice = false
         mediaType = type
+        if (id != mediaId) subtitleDelayMs = 0
         mediaId = id
         title = newTitle
         subtitle = newSubtitle
@@ -526,6 +541,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         skipSegments = session?.skipSegments ?: emptyList()
         thumbnailsUrl = session?.thumbnailsUrl
         fileId = session?.fileId
+        recordingId = null
         this.discExtra = discExtra
         trackLoudness = session?.audioTracks.orEmpty().loudnessByStream()
         videoWidth = session?.videoWidth
@@ -729,10 +745,14 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         liveTuneError = null
         livePausedAtSeconds = null
         liveSeekingLabel = null
+        live.ended()
         chapters = emptyList()
+        subtitleDelayMs = 0
         skipSegments = emptyList()
         thumbnailsUrl = null
         fileId = null
+        recordingId = null
+        editingSkips = false
         discExtra = null
         trackLoudness = emptyMap()
         videoWidth = null
@@ -752,6 +772,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         isCastExpanded = false
         onCastPlayPause = null
         onCastDisconnect = null
+        onCastPlayHere = null
+        onCastVolume = null
         onCastSeek = null
         onCastSubtitle = null
         onCastAudio = null

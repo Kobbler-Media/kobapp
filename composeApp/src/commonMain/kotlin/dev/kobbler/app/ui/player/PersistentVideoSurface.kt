@@ -93,15 +93,21 @@ fun PersistentVideoSurface(
     if (!state.isVideoPlaying && cast == null) return
 
     if (cast != null) {
+        val controls = CastControls(
+            onPlayPause = { state.onCastPlayPause?.invoke() },
+            onSeekTo = { ms -> state.onCastSeek?.invoke(ms) },
+            onPlayHere = { state.onCastPlayHere?.invoke() },
+            onStop = { state.onCastDisconnect?.invoke() },
+            volume = state.castVolume,
+            onVolume = { level -> state.onCastVolume?.invoke(level) },
+            hereLabel = playHereLabel(formFactor),
+        )
         if (state.isCastExpanded) {
             CastExpandedController(
                 session = cast,
-                subtitle = cast.subtitle,
                 posterUrl = state.posterUrl,
                 backdropUrl = state.backdropUrl,
-                onPlayPause = { state.onCastPlayPause?.invoke() },
-                onSeekTo = { ms -> state.onCastSeek?.invoke(ms) },
-                onDisconnect = { state.onCastDisconnect?.invoke() },
+                controls = controls,
                 onCollapse = { state.isCastExpanded = false },
                 onSelectSubtitle = { id -> state.onCastSubtitle?.invoke(id) },
                 onSelectAudio = { index -> state.onCastAudio?.invoke(index) },
@@ -110,17 +116,9 @@ fun PersistentVideoSurface(
         }
         Box(Modifier.fillMaxSize().then(if (miniBottomInset > 0.dp) Modifier.padding(bottom = miniBottomInset) else Modifier)) {
             CastMiniController(
-                deviceName = cast.deviceName,
-                title = cast.mediaTitle,
-                subtitle = cast.subtitle,
-                isPlaying = cast.isPlaying,
-                positionMs = cast.positionMs,
-                durationMs = cast.durationMs,
-                connecting = cast.connecting,
-                skip = cast.skip,
-                onPlayPause = { state.onCastPlayPause?.invoke() },
-                onSeekTo = { ms -> state.onCastSeek?.invoke(ms) },
-                onDisconnect = { state.onCastDisconnect?.invoke() },
+                session = cast,
+                art = castArt(state.posterUrl, state.backdropUrl)?.url,
+                controls = controls,
                 onExpand = { state.isCastExpanded = true },
                 modifier = Modifier.align(Alignment.BottomCenter),
             )
@@ -215,6 +213,7 @@ fun PersistentVideoSurface(
     LaunchedEffect(useServerSubs, state.sessionId) {
         if (useServerSubs) player.selectSubtitleTrack(null)
     }
+    LaunchedEffect(player, state.subtitleDelayMs) { player.setSubtitleDelay(state.subtitleDelayMs) }
     val subtitleCues = rememberSubtitleCues(
         url = state.activeServerSubtitleUrl,
         client = api.httpClient,
@@ -372,6 +371,7 @@ fun PersistentVideoSurface(
                     cues = subtitleCues,
                     playerMs = player.currentMs,
                     timeline = state.timeline,
+                    delayMs = state.subtitleDelayMs,
                     formFactor = formFactor,
                     compact = isMini,
                 )

@@ -77,13 +77,44 @@ class CastControllerTest {
         waitForIdle()
 
         assertEquals(0, behind, "the tap went through to the screen behind the mini controller")
-        onNodeWithText("Stop casting").assertExists()
-
         onNodeWithText("Stop casting").performClick()
         onNodeWithContentDescription("Collapse").performClick()
         waitForIdle()
         assertEquals(0, behind, "the tap went through the full-screen cast player")
         onNodeWithText("Stop casting").assertDoesNotExist()
+    }
+
+    @Test
+    fun `stop and play here are two buttons, on the small controller and the large one`() = runUiTest {
+        val state = casting()
+        val done = mutableListOf<String>()
+        state.onCastDisconnect = { done += "stop" }
+        state.onCastPlayHere = { done += "here" }
+        show(state) {}
+
+        onNodeWithContentDescription("Stop casting").performClick()
+        onNodeWithContentDescription("Play on this phone").performClick()
+        state.isCastExpanded = true
+        waitForIdle()
+        onNodeWithText("Stop casting").performClick()
+        onNodeWithText("Play on this phone").performClick()
+
+        assertEquals(listOf("stop", "here", "stop", "here"), done)
+    }
+
+    @Test
+    fun `the receiver's volume is on the large controller once it has said what it is`() = runUiTest {
+        val state = casting()
+        state.isCastExpanded = true
+        val levels = mutableListOf<Float>()
+        state.onCastVolume = { levels += it }
+        show(state) {}
+        onNodeWithContentDescription("Volume").assertDoesNotExist()
+
+        state.castVolume = 0.2f
+        waitForIdle()
+        onNodeWithContentDescription("Volume").performClick()
+        assertEquals(0.5f, levels.single(), 0.02f)
     }
 
     @Test
@@ -141,9 +172,9 @@ class CastControllerTest {
         show(state) {}
 
         onNodeWithText("Skip Credits").assertExists()
-        onNodeWithText("Subtitles: French").performClick()
+        onNodeWithText("French").performClick()
         onNodeWithText("Off").performClick()
-        onNodeWithText("Audio: Japanese").performClick()
+        onNodeWithText("Japanese").performClick()
         onNodeWithText("English").performClick()
         waitForIdle()
 

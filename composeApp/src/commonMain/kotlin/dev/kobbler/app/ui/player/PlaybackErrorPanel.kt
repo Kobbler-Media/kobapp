@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,8 +51,13 @@ import dev.kobbler.app.ui.components.rememberFocusOnAppear
 import dev.kobbler.app.ui.kobChromeInsets
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
+import kotlinx.coroutines.flow.first
 
 private val WideLayoutMin = 720.dp
+
+/** Somewhere else to go from a channel that isn't coming through. */
+@Immutable
+class WayOut(val key: String, val label: String, val onTake: () -> Unit)
 
 /**
  * A failed playback, drawn over whatever the player last showed. [details] is the full
@@ -71,6 +77,7 @@ fun PlaybackErrorPanel(
     onPickAlternative: (StreamOption) -> Unit = {},
     reportStatus: ReportStatus = ReportStatus.Idle,
     onRetryReport: (() -> Unit)? = null,
+    waysOut: List<WayOut> = emptyList(),
 ) {
     val colors = KobappTheme.colors
     val type = KobappTheme.type
@@ -90,7 +97,7 @@ fun PlaybackErrorPanel(
         val gutter = if (wide) dimens.pageGutterTv * 2 else dimens.pageGutterPhone
         Column(
             Modifier
-                .align(if (wide) Alignment.CenterStart else Alignment.Center)
+                .align(if (wide) Alignment.BottomStart else Alignment.Center)
                 .padding(horizontal = gutter, vertical = dimens.s5)
                 .widthIn(max = 560.dp)
                 .fillMaxWidth()
@@ -132,6 +139,9 @@ fun PlaybackErrorPanel(
                         modifier = Modifier.focusKey("retry", entry, preferredEntry = true),
                         leading = { Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp)) },
                     )
+                }
+                for (way in waysOut) {
+                    KobButton(text = way.label, onClick = way.onTake, size = KobButtonSize.Prominent, modifier = Modifier.focusKey(way.key))
                 }
                 if (alternatives.isNotEmpty()) {
                     KobButton(

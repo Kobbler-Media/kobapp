@@ -3,7 +3,14 @@ package dev.kobbler.app.ui.player
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LiveChannel
 import io.ktor.client.HttpClient
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -14,8 +21,8 @@ import kotlin.test.assertTrue
  *
  * The old tune outlives the request now — the server takes the new channel's tuner before
  * it lets the old one go — so what is on screen while the switch is in flight is a live
- * picture, not the tail of a stream that has stopped. Blanking it, freezing it or putting
- * a caption over it are all ways of covering a gap this no longer has.
+ * picture, not the tail of a stream that has stopped. The title already names the channel
+ * being changed to; the picture is never blanked or frozen for it.
  */
 class LiveChannelSwitchTest {
 
@@ -65,13 +72,25 @@ class LiveChannelSwitchTest {
     }
 
     @Test
+    fun `the title names the new channel while the old picture plays on`() = runTest {
+        val opening = CountDownLatch(1)
+        StubServer(mapOf("/api/v1/admin/livetv/sessions/live-1/channel" to { _ -> opening.await(10, TimeUnit.SECONDS); "{}" })).use { stub ->
+            val gps = tuned()
+            val change = launch(Dispatchers.IO) { switchLiveChannel(channel("chan-b"), playing(), gps, KobblerApi(HttpClient(), stub.url, "token")) }
+            withContext(Dispatchers.IO) { withTimeout(10_000) { while (gps.live.changingTo == null) delay(10) } }
+            assertEquals("Channel chan-b", gps.live.changingTo?.name)
+            opening.countDown()
+            change.join()
+            assertNull(gps.live.changingTo)
+        }
+    }
+
+    @Test
     fun `a switch that fails gives the channel back`() = runTest {
         val gps = tuned()
         switchLiveChannel(channel("chan-b"), playing(), gps, api)
 
         assertEquals("chan-a", gps.mediaId, "a failed switch left the player on a channel it never opened")
-        // The picture carries the change on its own. A caption over it is chrome for a
-        // gesture that is meant to read as one cut.
-        assertNull(gps.liveSeekingLabel, "a channel change captioned itself")
+        assertNull(gps.live.changingTo, "still naming a channel it is not going to")
     }
 }

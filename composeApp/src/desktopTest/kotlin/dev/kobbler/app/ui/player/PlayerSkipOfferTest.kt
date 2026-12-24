@@ -4,7 +4,6 @@ import dev.kobbler.app.runUiTest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -50,9 +49,7 @@ class PlayerSkipOfferTest {
                     onPlayPause = {},
                     onSeek = { rig.seeks += it },
                     onBack = {},
-                    offer = if (rig.offered) { focus ->
-                        KobButton(text = "Skip Credits", onClick = { rig.skips++ }, modifier = focus.align(Alignment.BottomEnd))
-                    } else null,
+                    prompt = if (rig.offered) { focus, _ -> KobButton(text = "Skip Credits", onClick = { rig.skips++ }, modifier = focus) } else null,
                 )
             }
         }
@@ -98,10 +95,65 @@ class PlayerSkipOfferTest {
         rig.offered = false
         mainClock.advanceTimeBy(300)
         waitForIdle()
-        check(onAllNodesWithContentDescription("Playing").fetchSemanticsNodes().isEmpty()) { "the controls were already up" }
+        check(onAllNodesWithContentDescription("Seek").fetchSemanticsNodes().isEmpty()) { "the controls were already up" }
         press(Key.DirectionCenter)
-        check(onAllNodesWithContentDescription("Playing").fetchSemanticsNodes().isNotEmpty()) { "OK went nowhere after the skip button left" }
+        check(onAllNodesWithContentDescription("Seek").fetchSemanticsNodes().isNotEmpty()) { "OK went nowhere after the skip button left" }
         assertEquals(0, rig.skips)
+    }
+
+    private fun introPlayer(formFactor: FormFactor = FormFactor.TV, onBack: () -> Unit = {}, test: ComposeUiTest.(FakePlayer) -> Unit) = runUiTest(width = 960, height = 540) {
+        val player = FakePlayer().apply {
+            durationMs.value = 1_380_000L
+            currentMs.value = 32_000L
+            isPlaying.value = true
+        }
+        val state = GlobalPlayerState().apply {
+            mediaType = "episode"
+            mediaId = "ep-1"
+            sessionId = "sess-1"
+            title = "Episode"
+            skipSegments = listOf(SkipSegment("intro", startSeconds = 30.0, endSeconds = 90.0))
+        }
+        setContent {
+            FocusScopeHost(id = "test", store = FocusScopeStore()) {
+                KobappTheme(formFactor = formFactor) {
+                    FullscreenVideoPlayer(player, state, KobblerApi(HttpClient(), "http://127.0.0.1:1", "token"), formFactor, onBack, isFullscreen = true, videoSurface = { })
+                }
+            }
+        }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        test(player)
+    }
+
+    @Test
+    fun `the offer fades after ten seconds and takes no press after that`() = introPlayer { player ->
+        onNodeWithText("Skip Intro").assertExists()
+        mainClock.advanceTimeBy(10_500)
+        waitForIdle()
+        onNodeWithText("Skip Intro").assertDoesNotExist()
+        player.calls.clear()
+        press(Key.DirectionCenter)
+        assertTrue(player.calls.none { it.startsWith("seek") }, "a faded offer was taken: ${player.calls}")
+        onNodeWithText("Skip Intro").assertExists()
+    }
+
+    @Test
+    fun `back dismisses the offer and stays in the player`() {
+        var left = 0
+        introPlayer(onBack = { left++ }) {
+            press(Key.Back)
+            onNodeWithText("Skip Intro").assertDoesNotExist()
+            assertEquals(0, left)
+            press(Key.Back)
+            assertEquals(1, left)
+        }
+    }
+
+    @Test
+    fun `s takes the offer from a keyboard`() = introPlayer(FormFactor.Desktop) { player ->
+        press(Key.S)
+        assertTrue(player.calls.any { it.startsWith("seek:90") }, "S did not skip: ${player.calls}")
     }
 
     /**

@@ -29,7 +29,7 @@ fun PlaybackFailureStage(state: GlobalPlayerState, player: Player?, api: Kobbler
 }
 
 @Composable
-internal fun PlaybackFailurePanel(state: GlobalPlayerState, player: Player?, api: KobblerApi?) {
+internal fun PlaybackFailurePanel(state: GlobalPlayerState, player: Player?, api: KobblerApi?, waysOut: List<WayOut> = emptyList()) {
     val error = state.loadingError ?: return
     val help = state.failureHelp
     // Outlives the panel: a retry clears the error, which takes the panel down with it.
@@ -40,7 +40,7 @@ internal fun PlaybackFailurePanel(state: GlobalPlayerState, player: Player?, api
     }
     InterceptBack(enabled = true, onBack = dismiss)
     PlaybackErrorPanel(
-        title = if (state.mediaType == "livetv") "Couldn't tune in" else "Couldn't play this",
+        title = if (state.mediaType == "livetv" || state.mediaType == "iptv") "Couldn't tune in" else "Couldn't play this",
         eyebrow = state.title.takeIf { it.isNotBlank() },
         reason = help?.summary ?: playbackFailureSummary(null),
         details = error,
@@ -59,5 +59,6 @@ internal fun PlaybackFailurePanel(state: GlobalPlayerState, player: Player?, api
         onPickAlternative = { option -> help?.onPickAlternative?.invoke(option) },
         reportStatus = state.reportStatus,
         onRetryReport = api?.let { client -> { scope.launch { state.submitReport(client, error) } } },
+        waysOut = waysOut,
     )
 }

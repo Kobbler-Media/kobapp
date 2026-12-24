@@ -1,0 +1,145 @@
+package dev.kobbler.app.ui.player
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import dev.kobbler.app.data.IptvChannel
+import dev.kobbler.app.data.IptvEpgEntry
+import dev.kobbler.app.data.IptvStreamDto
+import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.LiveChannel
+import dev.kobbler.app.data.LiveLeases
+import dev.kobbler.app.ui.dashboard.livetv.GuideCell
+import dev.kobbler.app.ui.dashboard.livetv.guideCells
+import dev.kobbler.app.ui.dashboard.livetv.toRow
+import dev.kobbler.app.ui.dashboard.livetv.toShow
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.mapNotNull
+
+/** A channel as the player knows it, from the aerial or from a provider. */
+@Immutable
+class PlayerChannel internal constructor(
+    val id: String,
+    val name: String,
+    val number: String?,
+    val logoUrl: String?,
+    internal val cells: List<GuideCell>,
+    internal val tuner: LiveChannel? = null,
+    internal val iptv: IptvChannel? = null,
+) {
+    internal fun cellAt(now: Instant): GuideCell? = cells.firstOrNull { it.isOn(now) }
+    internal fun titleAt(now: Instant): String? = cellAt(now)?.let { it.showAt(now)?.title ?: it.title }
+}
+
+internal fun LiveChannel.forPlayer(cells: List<GuideCell> = guideCells(listOfNotNull(now?.toShow(), next?.toShow()))) =
+    PlayerChannel(id, name, lcn, logoUrl, cells, tuner = this)
+
+internal fun IptvChannel.forPlayer(programmes: List<IptvEpgEntry> = listOfNotNull(nowPlaying)) =
+    PlayerChannel(id, name, null, iconUrl, guideCells(programmes.mapNotNull { it.toShow() }), iptv = this)
+
+/** What a live channel adds to a player: where it came from, what is on it, and the one being changed to. */
+@Stable
+class LiveState internal constructor() {
+    var channel by mutableStateOf<PlayerChannel?>(null)
+        internal set
+    /** What was on before this, for the way back. */
+    var previous by mutableStateOf<PlayerChannel?>(null)
+        internal set
+    /** Asked for and not up yet; the picture is still the one before. */
+    var changingTo by mutableStateOf<PlayerChannel?>(null)
+        internal set
+    /** Goes up by one each time a channel change lands, so the title can be shown for a moment. */
+    var arrivals by mutableIntStateOf(0)
+        internal set
+    var tunedAt by mutableStateOf<Instant?>(null)
+        internal set
+    /** The provider's stream that is on, and how many carry this channel. */
+    var stream by mutableStateOf<IptvStreamDto?>(null)
+        internal set
+    var streamCount by mutableIntStateOf(0)
+        internal set
+    /** Every tuner is taken, and by what. */
+    var busy by mutableStateOf<LiveLeases?>(null)
+        internal set
+    /** Recordings started here, by channel: a channel change leaves them running. */
+    internal val recordings = mutableStateMapOf<String, String>()
+    /** Stopped here, though a listing fetched before that still says they are recording. */
+    internal val stopped = mutableStateListOf<String>()
+    internal var schedule by mutableStateOf<List<GuideCell>>(emptyList())
+        private set
+    private var scheduleOf: String? = null
+
+    internal fun tuned(to: PlayerChannel, now: Instant = Clock.System.now()) {
+        val from = channel
+        if (from != null && from.id != to.id) {
+            previous = from
+            arrivals++
+        }
+        channel = to
+        changingTo = null
+        busy = null
+        tunedAt = now
+        if (scheduleOf != to.id) {
+            scheduleOf = to.id
+            schedule = to.cells
+        }
+    }
+
+    /** A first tune that may never land still says which channel it was and what else carries it. */
+    internal fun opening(to: PlayerChannel, streams: Int) {
+        if (channel == null) channel = to
+        streamCount = streams
+    }
+
+    internal fun scheduled(id: String, cells: List<GuideCell>) {
+        if (scheduleOf == id && cells.isNotEmpty()) schedule = cells
+    }
+
+    internal fun ended() {
+        channel = null
+        stream = null
+        streamCount = 0
+        changingTo = null
+        busy = null
+        tunedAt = null
+        schedule = emptyList()
+        scheduleOf = null
+    }
+}
+
+private val ScheduleBehind = 2.hours
+private val ScheduleAhead = 8.hours
+private val ScheduleEvery = 30.minutes
+
+/** Keeps the day around the playhead for the channel that is on: the bar, its ticks and "Next" are read from it. */
+@Composable
+internal fun LiveScheduleFeed(state: GlobalPlayerState, api: KobblerApi) {
+    val channel = state.live.channel ?: return
+    LaunchedEffect(channel.id) {
+        while (true) {
+            val now = Clock.System.now()
+            val cells = try {
+                if (channel.iptv != null) guideCells(api.getIptvChannelEpg(channel.id).mapNotNull { it.toShow() })
+                else api.getLiveGuide((now - ScheduleBehind).toString(), (now + ScheduleAhead).toString(), listOf(channel.id)).firstOrNull()?.toRow()?.cells.orEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                emptyList()
+            }
+            state.live.scheduled(channel.id, cells)
+            delay(ScheduleEvery)
+        }
+    }
+}

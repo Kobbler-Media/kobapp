@@ -49,6 +49,7 @@ class CastDialogsTest {
     fun `the controller shows what is playing and stops the cast`() = runUiTest {
         var toggles = 0
         var stops = 0
+        var here = 0
         val session = playing
         setContent {
             KobappTheme {
@@ -60,6 +61,7 @@ class CastDialogsTest {
                     onPlayPause = { toggles++ },
                     onStop = { stops++ },
                     onDismiss = {},
+                    onPlayHere = { here++ },
                 )
             }
         }
@@ -68,6 +70,8 @@ class CastDialogsTest {
         onNodeWithText("S1 E1 • Meth(od)").assertExists()
         onNodeWithContentDescription("Pause").performClick()
         onNodeWithText("Stop casting").performClick()
+        onNodeWithText("Play here").performClick()
+        assertEquals(1, here)
         assertEquals(1, toggles)
         assertEquals(1, stops)
     }
@@ -100,8 +104,8 @@ class CastDialogsTest {
                 setContent {
                     KobappTheme {
                         CastExpandedController(
-                            session = playing, subtitle = playing.subtitle, posterUrl = poster, backdropUrl = backdrop,
-                            onPlayPause = {}, onSeekTo = {}, onDisconnect = {}, onCollapse = {},
+                            session = playing, posterUrl = poster, backdropUrl = backdrop,
+                            controls = CastControls(onPlayPause = {}, onSeekTo = {}, onPlayHere = {}, onStop = {}), onCollapse = {},
                         )
                     }
                 }

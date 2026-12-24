@@ -31,18 +31,11 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class LiveChannelRailFocusTest {
 
-    private fun guideNow(favourites: Set<Int>) = buildString {
-        append("""{"items":[""")
-        append((1..60).joinToString(",") {
-            val fav = it in favourites
-            """{"channel":{"id":"c$it","lcn":$it,"name":"Channel $it","favourite":$fav}}"""
-        })
-        append("]}")
-    }
+    private val guideNow = (1..60).joinToString(",", """{"items":[""", "]}") { """{"channel":{"id":"c$it","lcn":$it,"name":"Channel $it","favourite":${it % 2 == 0}}}""" }
 
-    private fun opensOn(current: Int, favourites: Set<Int>) = runUiTest(width = 960, height = 540) {
+    private fun opensOn(current: Int) = runUiTest(width = 960, height = 540) {
         DataCache.clear()
-        StubServer(mapOf("/api/v1/admin/livetv/guide/now" to { _ -> guideNow(favourites) })).use { stub ->
+        StubServer(mapOf("/api/v1/admin/livetv/guide/now" to { _ -> guideNow })).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             var railOpen by mutableStateOf(false)
             setContent {
@@ -81,8 +74,5 @@ class LiveChannelRailFocusTest {
     }
 
     @Test
-    fun `a favourite far down the list`() = opensOn(current = 45, favourites = (1..60).toSet())
-
-    @Test
-    fun `a channel that is not a favourite`() = opensOn(current = 45, favourites = setOf(2, 3, 4))
+    fun `the channel being watched, far down the list`() = opensOn(current = 45)
 }

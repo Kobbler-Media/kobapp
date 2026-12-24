@@ -1,31 +1,12 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.PlaybackClient
 import dev.kobbler.app.data.WatchProgress
-import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.kobfocus.focusKey
+import dev.kobbler.kobplayer.ui.PlayerChrome
 import kotlin.math.abs
 
 /*
@@ -126,72 +107,27 @@ internal fun playbackClock(totalSeconds: Int): String {
     return if (h > 0) "$h:${m.toString().padStart(2, '0')}:$sec" else "$m:$sec"
 }
 
-/** The offer, drawn where the skip button sits. */
 @Composable
-fun HandoffCard(
+internal fun HandoffCard(
     progress: WatchProgress,
     otherEpisode: Boolean,
     stayCountdown: Int?,
-    accent: Color,
+    chrome: PlayerChrome,
     onJump: () -> Unit,
     onStay: () -> Unit,
-    modifier: Modifier = Modifier,
+    jumpModifier: Modifier,
 ) {
-    val colors = KobappTheme.colors
-    val type = KobappTheme.type
-    val dimens = KobappTheme.dimens
-    val device = progress.clientLabel ?: "another device"
     val ep = progress.episode
     val code = ep?.let { "S${it.seasonIdentifier}E${it.episodeIdentifier}" }
-    val title = when {
-        ep != null -> ep.title ?: "Episode ${ep.episodeIdentifier}"
-        else -> progress.movieTitle ?: "This movie"
-    }
-    val where = if (progress.watched) "Finished" else "Stopped at ${playbackClock(progress.positionSeconds)}"
-    val jumpLabel = if (otherEpisode && code != null) "Go to $code" else "Jump to ${playbackClock(progress.positionSeconds)}"
-    val shape = RoundedCornerShape(10.dp)
-
-    Row(
-        modifier = modifier
-            .widthIn(max = 440.dp)
-            .background(Color.Black.copy(alpha = 0.85f), shape)
-            .border(1.dp, Color.White.copy(alpha = 0.1f), shape)
-            .padding(dimens.s3),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(dimens.s3),
+    val title = if (ep != null) ep.title ?: "Episode ${ep.episodeIdentifier}" else progress.movieTitle ?: "This movie"
+    val at = playbackClock(progress.positionSeconds)
+    PromptCard(
+        kicker = "Watched on ${progress.clientLabel ?: "another device"}",
+        title = if (code != null) "$code · $title" else title,
+        detail = if (progress.watched) "Finished" else "Stopped at $at",
+        chrome = chrome,
     ) {
-        Icon(Icons.Outlined.Devices, contentDescription = null, tint = colors.textMd)
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                "WATCHED ON ${device.uppercase()}",
-                style = type.caption,
-                color = colors.textLo,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                if (code != null) "$code · $title" else title,
-                style = type.bodySm.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textHi,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(where, style = type.caption, color = colors.textMd)
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(dimens.s1)) {
-            KobButton(
-                text = jumpLabel,
-                onClick = onJump,
-                style = KobButtonStyle.Accent,
-                accent = accent,
-                modifier = Modifier.focusKey("ctrl.handoff.jump"),
-            )
-            KobButton(
-                text = if (stayCountdown != null) "Stay here ($stayCountdown)" else "Stay here",
-                onClick = onStay,
-                style = KobButtonStyle.Ghost,
-                modifier = Modifier.focusKey("ctrl.handoff.stay"),
-            )
-        }
+        PromptAnswer(if (otherEpisode && code != null) "Go to $code" else "Jump to $at", main = true, onJump, jumpModifier.focusKey("ctrl.handoff.jump"))
+        PromptAnswer(if (stayCountdown != null) "Stay here ($stayCountdown)" else "Stay here", main = false, onStay, Modifier.focusKey("ctrl.handoff.stay"))
     }
 }

@@ -159,6 +159,9 @@ class FakePlayer(private val clock: CoroutineScope = CoroutineScope(Dispatchers.
     override fun setNormalizationGain(gain: Float) { normalization = gain }
     override fun volumeUp(step: Float) { }
     override fun volumeDown(step: Float) { }
+    var subtitleDelayMs = 0L
+        private set
+    override fun setSubtitleDelay(ms: Long) { subtitleDelayMs = ms }
     override fun setPlaybackSpeed(speed: Float) { playbackSpeed.value = speed }
     override fun selectAudioTrack(track: TrackInfo?) {
         record("audio:${track?.id}")
