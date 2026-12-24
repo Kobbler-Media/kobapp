@@ -103,10 +103,13 @@ class LiveState internal constructor() {
         changingTo = null
         busy = null
         tunedAt = now
-        if (scheduleOf != to.id) {
-            scheduleOf = to.id
-            schedule = to.cells
-        }
+        list(to)
+    }
+
+    private fun list(of: PlayerChannel) {
+        if (scheduleOf == of.id) return
+        scheduleOf = of.id
+        schedule = of.cells
     }
 
     /** What the server says is recording [channelId]. [shown] is what was up when it was asked: an answer older than a press is no answer. */
@@ -122,7 +125,10 @@ class LiveState internal constructor() {
 
     /** A first tune that may never land still says which channel it was and what else carries it. */
     internal fun opening(to: PlayerChannel, streams: Int) {
-        if (channel == null) channel = to
+        if (channel == null) {
+            channel = to
+            list(to)
+        }
         streamCount = streams
     }
 
