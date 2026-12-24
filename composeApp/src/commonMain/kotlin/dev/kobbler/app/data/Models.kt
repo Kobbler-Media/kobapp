@@ -605,6 +605,8 @@ data class LiveBuffer(
     val retainedSeconds: Double,
     val capSeconds: Double,
     val tuneError: String? = null,
+    /** A recording took the tuner: what is saved still plays, but nothing new arrives. */
+    val preempted: Boolean = false,
 )
 
 @Immutable

@@ -38,8 +38,9 @@ class LiveAdPostureTest {
     }
 
     @Test
-    fun unknownOrAbsentPostureFallsBackToShade() {
-        assertEquals(LiveAdPostureShade, resolveAdPosture(null))
-        assertEquals(LiveAdPostureShade, resolveAdPosture("aggressive"))
+    fun unknownOrAbsentPostureOffersTheButton() {
+        assertEquals(LiveAdPostureButton, resolveAdPosture(null))
+        assertEquals(LiveAdPostureButton, resolveAdPosture("aggressive"))
+        assertEquals(LiveAdPostureShade, resolveAdPosture("shade"))
     }
 }

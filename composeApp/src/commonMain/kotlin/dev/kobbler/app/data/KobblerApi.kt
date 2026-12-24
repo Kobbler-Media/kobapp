@@ -125,18 +125,24 @@ class ApiException(
     val serverMessage: String? = null,
     val reason: String? = null,
     val viewerReason: String? = null,
+    /** Which refusal this is, where the server names it: see [TunersBusy]. */
+    val code: String? = null,
 ) : Exception(viewerReason ?: serverMessage ?: "Server error ($statusCode $statusDescription)")
 
-private class ServerError(val message: String?, val reason: String?)
+/** Every tuner is taken; the channels already on can still be joined. */
+const val TunersBusy = "tuners_busy"
+
+private class ServerError(val message: String?, val reason: String?, val code: String?)
 
 private fun parseServerError(body: String): ServerError = try {
     val obj = Json.parseToJsonElement(body).jsonObject
     ServerError(
         message = (obj["error"] ?: obj["message"])?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
         reason = obj["reason"]?.jsonPrimitive?.contentOrNull,
+        code = (obj["code"] as? JsonPrimitive)?.contentOrNull,
     )
 } catch (_: Exception) {
-    ServerError(null, null)
+    ServerError(null, null, null)
 }
 
 // -- API response DTOs --
@@ -567,6 +573,9 @@ data class SkipSegment(
     val confidence: Double? = null,
     val source: String = "",
 )
+
+@Serializable
+data class SkipSegmentsResponse(val segments: List<SkipSegment> = emptyList())
 
 // -- Debrid streaming DTOs --
 
@@ -1262,6 +1271,20 @@ data class IptvLiveSessionDto(
     val method: String? = null,
     @SerialName("playlist_url") val playlistUrl: String? = null,
     @SerialName("direct_url") val directUrl: String? = null,
+    val source: IptvStreamDto? = null,
+    @SerialName("source_count") val sourceCount: Int = 0,
+    val now: IptvEpgEntryDto? = null,
+    val next: IptvEpgEntryDto? = null,
+)
+
+/** One provider's stream of a channel. */
+@Serializable
+data class IptvStreamDto(
+    val id: String,
+    @SerialName("provider_name") val providerName: String? = null,
+    val name: String? = null,
+    val quality: String? = null,
+    @SerialName("health_score") val healthScore: Int? = null,
 )
 
 @Serializable
@@ -1337,7 +1360,7 @@ const val LiveAdPostureAuto = "auto"
  */
 fun resolveAdPosture(value: String?): String = when (value) {
     LiveAdPostureShade, LiveAdPostureButton, LiveAdPostureAuto -> value
-    else -> LiveAdPostureShade
+    else -> LiveAdPostureButton
 }
 
 /** Ad skip collapses on news and live sport, and the server says which those are. */
@@ -1525,6 +1548,9 @@ data class LiveAdBreakDto(
 )
 
 @Serializable
+data class LiveAdBreaksResponse(val items: List<LiveAdBreakDto> = emptyList())
+
+@Serializable
 data class LiveProvenanceDto(
     @SerialName("channel_name") val channelName: String? = null,
     val lcn: Int? = null,
@@ -1654,6 +1680,7 @@ data class LiveBufferDto(
     @SerialName("retained_seconds") val retainedSeconds: Double = 0.0,
     @SerialName("cap_seconds") val capSeconds: Double = 0.0,
     @SerialName("tune_error") val tuneError: String? = null,
+    val preempted: Boolean = false,
 )
 
 @Serializable
@@ -2504,7 +2531,7 @@ class KobblerApi(
                 ""
             }
             val error = parseServerError(body)
-            throw ApiException(status.value, status.description, error.message, error.reason, headers[FailureReasonHeader])
+            throw ApiException(status.value, status.description, error.message, error.reason, headers[FailureReasonHeader], error.code)
         }
         // bodyAsText() suspends on network I/O. Dispatching it to Dispatchers.Default pins a
         // CPU worker for the whole read, so concurrent requests queue behind core count and
@@ -3447,9 +3474,13 @@ class KobblerApi(
             epg.map { it.toModel(apiUrl) }
         }
 
-    suspend fun playIptvChannel(channelId: String): IptvLiveSessionDto {
+    suspend fun getIptvStreams(channelId: String): List<IptvStreamDto> =
+        decode<List<IptvStreamDto>>(get("/api/v1/admin/iptv/channels/$channelId/sources"))
+
+    suspend fun playIptvChannel(channelId: String, sourceId: String? = null): IptvLiveSessionDto {
         val body = buildJsonObject {
             put("channel_id", channelId)
+            sourceId?.let { put("source_id", it) }
             put("capabilities", capabilitiesJson())
         }
         return decode<IptvLiveSessionDto>(post("/api/v1/admin/iptv/sessions", body.toString()))
@@ -3854,6 +3885,7 @@ class KobblerApi(
                 retainedSeconds = it.retainedSeconds,
                 capSeconds = it.capSeconds,
                 tuneError = it.tuneError,
+                preempted = it.preempted,
             )
         }
 
@@ -3872,6 +3904,40 @@ class KobblerApi(
         DataCache.invalidate("livetv-recordings")
         return rec
     }
+
+    /** Replaces every part of the kinds named in [types]; a kind left out is left alone. */
+    suspend fun setSkipSegments(movie: Boolean, fileId: String, types: List<String>, segments: List<SkipSegment>): List<SkipSegment> {
+        val body = buildJsonObject {
+            put("types", JsonArray(types.map { JsonPrimitive(it) }))
+            put("segments", JsonArray(segments.map { buildJsonObject {
+                put("segment_type", it.segmentType)
+                put("start_seconds", it.startSeconds)
+                put("end_seconds", it.endSeconds)
+            } }))
+        }
+        val file = if (movie) "movies/files" else "tv/episodes/files"
+        return decode<SkipSegmentsResponse>(put("/api/v1/admin/$file/$fileId/skip-segments", body.toString())).segments
+    }
+
+    suspend fun getAdBreaks(recordingId: String): List<LiveAdBreakDto> =
+        decode<LiveAdBreaksResponse>(get("/api/v1/admin/livetv/recordings/$recordingId/ad-breaks")).items
+
+    suspend fun addAdBreak(recordingId: String, startSeconds: Double, endSeconds: Double) {
+        post("/api/v1/admin/livetv/recordings/$recordingId/ad-breaks", adBreakTimes(startSeconds, endSeconds))
+    }
+
+    suspend fun moveAdBreak(recordingId: String, breakId: String, startSeconds: Double, endSeconds: Double) {
+        patch("/api/v1/admin/livetv/recordings/$recordingId/ad-breaks/$breakId", adBreakTimes(startSeconds, endSeconds))
+    }
+
+    suspend fun deleteAdBreak(recordingId: String, breakId: String) {
+        delete("/api/v1/admin/livetv/recordings/$recordingId/ad-breaks/$breakId")
+    }
+
+    private fun adBreakTimes(startSeconds: Double, endSeconds: Double) = buildJsonObject {
+        put("start_seconds", startSeconds)
+        put("end_seconds", endSeconds)
+    }.toString()
 
     suspend fun getLiveRecordingPlayback(recordingId: String): StreamSession? {
         return decode<SessionResponse>(get("/api/v1/admin/livetv/recordings/$recordingId/playback")).toStreamSession()
