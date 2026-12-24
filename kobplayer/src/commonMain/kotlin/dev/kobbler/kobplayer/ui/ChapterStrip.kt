@@ -35,6 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
+private val CardGap = 10.dp
+private val EdgeRoom = 4.dp
+
 internal fun chapterAt(chapters: List<OverlayChapter>, ms: Long): Int =
     chapters.indexOfLast { it.startMs <= ms }.coerceAtLeast(0)
 
@@ -69,9 +72,11 @@ internal fun ChapterStrip(
         val density = LocalDensity.current
         val cardPx = with(density) { cardWidth.roundToPx() }
         val middle = anchorX?.toInt() ?: with(density) { (maxWidth / 2).roundToPx() }
+        val total = cardWidth * chapters.size + CardGap * (chapters.size - 1).coerceAtLeast(0) + EdgeRoom * 2
+        val fits = total <= maxWidth
         // Under a button, the padding puts a card there and any card can be brought to it.
         val lead = if (anchorX == null) (middle - cardPx / 2).coerceAtLeast(0) else 0
-        val state = rememberLazyListState(opensOn, -lead)
+        val state = rememberLazyListState(if (fits) 0 else opensOn, -lead)
         LaunchedEffect(lit) {
             val seen = state.layoutInfo
             val card = seen.visibleItemsInfo.firstOrNull { it.index == lit }
@@ -80,9 +85,12 @@ internal fun ChapterStrip(
         }
         LazyRow(
             state = state,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = if (anchorX == null) PaddingValues(horizontal = 4.dp)
-            else with(density) { middle.toDp() - cardWidth / 2 }.let { PaddingValues(start = it.coerceAtLeast(4.dp), end = (maxWidth - it - cardWidth).coerceAtLeast(4.dp)) },
+            horizontalArrangement = Arrangement.spacedBy(CardGap),
+            contentPadding = if (anchorX == null) PaddingValues(horizontal = EdgeRoom)
+            else with(density) { middle.toDp() - cardWidth / 2 }.let {
+                if (fits) PaddingValues(start = it.coerceIn(EdgeRoom, maxWidth - total + EdgeRoom), end = EdgeRoom)
+                else PaddingValues(start = it.coerceAtLeast(EdgeRoom), end = (maxWidth - it - cardWidth).coerceAtLeast(EdgeRoom))
+            },
         ) {
             itemsIndexed(chapters) { i, chapter ->
                 ChapterCard(
