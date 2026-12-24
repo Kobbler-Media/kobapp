@@ -351,7 +351,7 @@ class TtsController(
             url = api.ttsCastAudioUrl(id, token),
             title = nowPlayingTitle,
             subtitle = nowPlayingSubtitle,
-            coverUrl = resolveUrlOrNull(api.apiUrl, nowPlayingCoverUrl)?.let { withPlaybackToken(it, token) },
+            coverUrl = resolveUrlOrNull(api.apiUrl, nowPlayingCoverUrl)?.let { if (it.startsWith("${api.apiUrl}/")) withPlaybackToken(it, token) else it },
         )
         castingTo = receiver
         val timelineIn = CompletableDeferred<Unit>()

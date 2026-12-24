@@ -15,6 +15,7 @@ import kotlin.test.assertTrue
  * playback token in the query, which VLC fetches directly.
  */
 class PlayerUrlTest {
+    private val server = "https://kob.example.com"
 
     /** Served unauthenticated on the session id the client had to be authorised to mint. */
     @Test
@@ -30,7 +31,17 @@ class PlayerUrlTest {
             // form the server serves without a credential.
             "https://kob.example.com/api/v1/admin/livetv/channels/abc/stream.ts?session=xyz",
         )
-        for (url in urls) assertFalse(playerUrlNeedsToken(url), url)
+        for (url in urls) assertFalse(playerUrlNeedsToken(url, server), url)
+    }
+
+    @Test
+    fun `a credential never leaves the server that issued it`() {
+        val urls = listOf(
+            "http://provider.example/timeshift/u/p/120/2026-12-24:15-00/1.ts",
+            "https://kob.example.com.evil.example/api/v1/admin/books/b1/audio/f1",
+            "http://127.0.0.1:4000/offline/b1/f1",
+        )
+        for (url in urls) assertFalse(playerUrlNeedsToken(url, server), url)
     }
 
     @Test
@@ -43,7 +54,7 @@ class PlayerUrlTest {
             // No session to ride, so this would cold-tune a physical tuner.
             "https://kob.example.com/api/v1/admin/livetv/channels/abc/stream.ts",
         )
-        for (url in urls) assertTrue(playerUrlNeedsToken(url), url)
+        for (url in urls) assertTrue(playerUrlNeedsToken(url, server), url)
     }
 
     @Test

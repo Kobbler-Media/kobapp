@@ -92,8 +92,11 @@ private const val LiveDirectPath = "/api/v1/admin/livetv/channels/"
  * Everything the server keys on a session id is served without one: the client had to be
  * authorised to mint the session, and the id is the capability. What is left is the debrid
  * play route and the audiobook files, whose ids are permanent — those keep their auth.
+ *
+ * An IPTV provider serves its archive itself, and must never see a credential for this server.
  */
-internal fun playerUrlNeedsToken(url: String): Boolean = when {
+internal fun playerUrlNeedsToken(url: String, apiUrl: String): Boolean = when {
+    !url.startsWith("${apiUrl.trimEnd('/')}/") -> false
     PublicPlaybackPaths.any { it in url } -> false
     LiveDirectPath in url && "session=" in url -> false
     else -> true
@@ -2274,7 +2277,7 @@ class KobblerApi(
      * credential in a log. See [dev.kobbler.app.ui.player.GlobalPlayerState.lastStreamUrl].
      */
     suspend fun playerUrl(url: String): String {
-        if (!playerUrlNeedsToken(url) || offline?.servesLocally(url) == true) return url
+        if (!playerUrlNeedsToken(url, apiUrl) || offline?.servesLocally(url) == true) return url
         val token = mintedPlaybackToken() ?: return url
         return withPlaybackToken(url, token)
     }
@@ -2308,7 +2311,7 @@ class KobblerApi(
      * the callers that cannot afford to suspend are the ones that need it.
      */
     private fun withHeldPlaybackToken(url: String): String {
-        if (!playerUrlNeedsToken(url)) return url
+        if (!playerUrlNeedsToken(url, apiUrl)) return url
         val token = playbackToken ?: return url
         return withPlaybackToken(url, token)
     }

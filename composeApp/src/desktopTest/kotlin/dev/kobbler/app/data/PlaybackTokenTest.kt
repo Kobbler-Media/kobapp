@@ -59,6 +59,17 @@ class PlaybackTokenTest {
         }
     }
 
+    @Test
+    fun `an address elsewhere is handed over as it is`() = runTest {
+        val mints = AtomicInteger()
+        server(mints).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "token")
+            val url = "http://provider.example/timeshift/u/p/120/2026-12-24:15-00/1.ts"
+            assertEquals(url, api.playerUrl(url))
+            assertEquals(0, mints.get())
+        }
+    }
+
     /** A token the server has forgotten has to be replaceable. */
     @Test
     fun `a lost token is re-minted`() = runTest {
