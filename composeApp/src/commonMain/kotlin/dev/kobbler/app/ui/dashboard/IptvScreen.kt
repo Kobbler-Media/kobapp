@@ -192,6 +192,7 @@ fun IptvScreen(
                     }
                 },
                 modifier = Modifier.fillMaxSize().imePaddingUnlessTv(),
+                solid = formFactor == FormFactor.Phone,
             ) {
                 IptvList(home, data, events, airings, clock, follows, actions, if (tv) IptvMetrics.Tv else IptvMetrics.Default, gutter, labelWidth)
             }
@@ -403,7 +404,11 @@ private fun FollowingRail(following: IptvFollowing, clock: GuideClock, metrics: 
                 imageUrl = airing.imageUrl, tint = airing.tint, width = metrics.artWidth, height = metrics.cardHeight,
                 focusKey = "airing.${airing.key}",
                 preferredEntry = index == 0 && following.events.isEmpty(),
-                onPick = { if (live) actions.onWatch(channel.toChannel()) else actions.onMore(pick) },
+                onPick = {
+                    if (pick is IptvPick.Marathon) actions.play(pick.show)
+                    else if (live) actions.onWatch(channel.toChannel())
+                    else actions.onMore(pick)
+                },
                 onMore = { actions.onMore(pick) },
             )
         }

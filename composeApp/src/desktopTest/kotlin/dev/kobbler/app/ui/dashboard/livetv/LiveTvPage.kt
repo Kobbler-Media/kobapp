@@ -108,9 +108,10 @@ internal fun liveTvPage(
     formFactor: FormFactor,
     routes: Routes = LiveTvStub.routes,
     ready: String = "Morning News",
+    size: Pair<Int, Int> = sizes.getValue(formFactor),
     body: DesktopComposeUiTest.(LiveTvOutcome, StubServer) -> Unit,
 ) {
-    val (width, height) = sizes.getValue(formFactor)
+    val (width, height) = size
     val outcome = LiveTvOutcome()
     runUiTest(width = width, height = height) {
         DataCache.clear()

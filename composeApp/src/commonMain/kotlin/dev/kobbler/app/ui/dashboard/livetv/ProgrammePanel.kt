@@ -36,60 +36,60 @@ internal fun ProgrammePanel(pick: GuidePick, model: GuideModel) {
     val now = model.clock.now
     val live = cell == null || cell.isOn(now)
     val entry = rememberFocusOnAppear()
-    GuideDialog(onDismiss = close) {
-        PanelArt(show?.imageUrl ?: cell?.imageUrl)
-        PanelBody {
-            PanelTitle(cell?.title ?: pick.channel.name)
-            PanelText(
-                listOfNotNull(
-                    pick.channel.name.takeIf { cell != null },
-                    cell?.let { "${it.start.localHhMm()} to ${it.end.localHhMm()}" },
-                    cell?.takeIf { it.isOn(now) }?.let { "${timeUntil(it.end, now)} left" },
-                    cell?.takeIf { !it.start.isLocalToday() }?.start?.localDayLabel(),
-                    show?.episode,
-                    cell?.takeIf { it.isRun }?.let { "${it.shows.size} short shows" },
-                    show?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
-                ).joinToString(" · "),
-            )
-            show?.synopsis?.let { PanelText(it) }
-            if (cell != null && cell.isRun) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    cell.shows.forEach { RunShow(it, model, ended = it.end <= now) }
+    ShowSheet(
+        onDismiss = close,
+        art = show?.imageUrl ?: cell?.imageUrl,
+        actions = {
+            if (live) {
+                PanelButton("Watch", primary = true, focusRequester = entry) {
+                    close()
+                    model.onWatch(pick.channel)
                 }
             }
-            val problem = model.recordings.problem?.takeIf { (id, _) -> cell?.shows.orEmpty().any { it.id == id } }
-            if (problem != null) PanelText(problem.second, KobappTheme.colors.err)
-            PanelActions {
-                if (live) {
-                    PanelButton("Watch", primary = true, focusRequester = entry) {
-                        close()
-                        model.onWatch(pick.channel)
-                    }
-                }
-                val one = show
-                if (one != null && one.recordable && one.end > now) {
-                    val recording = model.recordings.isSet(one)
-                    PanelButton(
-                        if (recording) "Cancel recording" else "Record",
-                        icon = if (recording) Icons.Outlined.Close else Icons.Filled.FiberManualRecord,
-                        tint = if (recording) null else KobappTheme.colors.err,
-                        enabled = !model.recordings.isBusy(one),
-                        focusRequester = entry.takeIf { !live },
-                    ) { model.recordings.toggle(one) }
-                }
-                if (one != null) FollowButton(one, model.follows)
-                if (one != null && one.recordable && model.onSeriesRule != null) {
-                    PanelButton("Record the series", icon = Icons.Outlined.BookmarkAdd) {
-                        close()
-                        model.onSeriesRule.invoke(one.id)
-                    }
-                }
-                PanelButton("Channel", icon = Icons.Outlined.CalendarMonth, focusRequester = entry.takeIf { !live && one == null }) {
+            val one = show
+            if (one != null && one.recordable && one.end > now) {
+                val recording = model.recordings.isSet(one)
+                PanelButton(
+                    if (recording) "Cancel recording" else "Record",
+                    icon = if (recording) Icons.Outlined.Close else Icons.Filled.FiberManualRecord,
+                    tint = if (recording) null else KobappTheme.colors.err,
+                    enabled = !model.recordings.isBusy(one),
+                    focusRequester = entry.takeIf { !live },
+                ) { model.recordings.toggle(one) }
+            }
+            if (one != null) FollowButton(one, model.follows)
+            if (one != null && one.recordable && model.onSeriesRule != null) {
+                PanelButton("Record the series", icon = Icons.Outlined.BookmarkAdd) {
                     close()
-                    model.onOpenChannel(pick.channel.id)
+                    model.onSeriesRule.invoke(one.id)
                 }
+            }
+            PanelButton("Channel", icon = Icons.Outlined.CalendarMonth, focusRequester = entry.takeIf { !live && one == null }) {
+                close()
+                model.onOpenChannel(pick.channel.id)
+            }
+        },
+    ) {
+        PanelTitle(cell?.title ?: pick.channel.name)
+        PanelText(
+            listOfNotNull(
+                pick.channel.name.takeIf { cell != null },
+                cell?.let { "${it.start.localHhMm()} to ${it.end.localHhMm()}" },
+                cell?.takeIf { it.isOn(now) }?.let { "${timeUntil(it.end, now)} left" },
+                cell?.takeIf { !it.start.isLocalToday() }?.start?.localDayLabel(),
+                show?.episode,
+                cell?.takeIf { it.isRun }?.let { "${it.shows.size} short shows" },
+                show?.genres?.takeIf { it.isNotEmpty() }?.joinToString(", "),
+            ).joinToString(" · "),
+        )
+        show?.synopsis?.let { PanelText(it) }
+        if (cell != null && cell.isRun) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                cell.shows.forEach { RunShow(it, model, ended = it.end <= now) }
             }
         }
+        val problem = model.recordings.problem?.takeIf { (id, _) -> cell?.shows.orEmpty().any { it.id == id } }
+        if (problem != null) PanelText(problem.second, KobappTheme.colors.err)
     }
 }
 

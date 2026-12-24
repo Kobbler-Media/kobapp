@@ -12,6 +12,7 @@ import dev.kobbler.app.data.shows
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.rememberCached
+import dev.kobbler.app.ui.dashboard.iptv.iptvName
 import dev.kobbler.app.ui.dashboard.iptv.toChannel
 import dev.kobbler.app.ui.dashboard.livetv.GuideShow
 import dev.kobbler.app.ui.dashboard.livetv.guideTimeLabel
@@ -121,9 +122,9 @@ private fun LiveFollowAiring.card(now: Instant): LiveCard {
     return LiveCard(
         key = key,
         channelId = source.id,
-        iptv = source.toChannel(),
+        iptv = source.toChannel(title.takeIf { this.source == LiveFollowAiring.AlwaysOn }),
         title = if (sides.isEmpty()) title else sides.joinToString(" v "),
-        facts = facts(parseLiveInstant(startTime)?.takeIf { !on && it > now }, source.name),
+        facts = facts(parseLiveInstant(startTime)?.takeIf { !on && it > now }, iptvName(source.name)),
         imageUrl = imageUrl,
         onNow = on,
     )

@@ -307,6 +307,7 @@ fun SearchOverlay(
             enabled = autoFocusQuery,
             returnTo = returning?.let { listOfNotNull(it.focusKey, firstResultKey) },
             queryField = focusRequester,
+            touch = formFactor == FormFactor.Phone,
         )
         FocusFirstResult(
             armed = focusResults,
@@ -534,11 +535,13 @@ private fun SearchContent(
  * field instead would raise the on-screen keyboard over the results they came back to.
  */
 @Composable
-private fun EntryFocus(enabled: Boolean, returnTo: List<String>?, queryField: FocusRequester) {
+private fun EntryFocus(enabled: Boolean, returnTo: List<String>?, queryField: FocusRequester, touch: Boolean) {
     val scope = LocalFocusScope.current
     LaunchedEffect(enabled) {
         if (!enabled) return@LaunchedEffect
-        if (returnTo?.any { scope.restore(it, maxFrames = 40) } != true) queryField.requestFocus()
+        if (returnTo?.any { scope.restore(it, maxFrames = 40) } == true) return@LaunchedEffect
+        // A row under a finger never takes focus.
+        if (returnTo == null || !touch) queryField.requestFocus()
     }
 }
 

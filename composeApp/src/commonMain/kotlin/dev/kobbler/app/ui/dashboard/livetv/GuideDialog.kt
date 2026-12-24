@@ -3,6 +3,7 @@ package dev.kobbler.app.ui.dashboard.livetv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +28,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -39,13 +41,17 @@ import dev.kobbler.app.ui.navigation.backInput
 import dev.kobbler.kobfocus.FocusScope
 import dev.kobbler.kobfocus.LocalFocusScope
 
+@Composable
+internal fun GuideDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    GuideWindow(onDismiss) { Column(Modifier.verticalScroll(rememberScrollState()), content = content) }
+
 /**
  * A window over the guide: a sheet from the bottom on a phone, a card elsewhere. A dialog is
  * outside the scaffold's key handling, which is what turns arrows into focus moves on desktop
  * and routes BACK; Android TV does both natively.
  */
 @Composable
-internal fun GuideDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun GuideWindow(onDismiss: () -> Unit, content: @Composable (height: Dp) -> Unit) {
     val phone = LocalFormFactor.current == FormFactor.Phone
     // Its own memory: the page's must still name the row this was opened from.
     val focusScope = remember { FocusScope() }
@@ -53,7 +59,7 @@ internal fun GuideDialog(onDismiss: () -> Unit, content: @Composable ColumnScope
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val focusManager = LocalFocusManager.current
         CompositionLocalProvider(LocalFocusScope provides focusScope) {
-            Box(
+            BoxWithConstraints(
                 contentAlignment = if (phone) Alignment.BottomCenter else Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
@@ -71,16 +77,14 @@ internal fun GuideDialog(onDismiss: () -> Unit, content: @Composable ColumnScope
                         direction != null && event.type == KeyEventType.KeyDown && focusManager.moveFocus(direction)
                     },
             ) {
-                Column(
-                    modifier = Modifier
+                Box(
+                    Modifier
                         .then(if (phone) Modifier.fillMaxWidth() else Modifier.padding(24.dp).widthIn(max = 520.dp).fillMaxWidth())
                         .heightIn(max = 640.dp)
                         .clip(if (phone) KobappTheme.shapes.sheet else KobappTheme.shapes.modal)
                         .background(KobappTheme.colors.elev1)
-                        .pointerInput(Unit) { detectTapGestures { } }
-                        .verticalScroll(rememberScrollState()),
-                    content = content,
-                )
+                        .pointerInput(Unit) { detectTapGestures { } },
+                ) { content(this@BoxWithConstraints.maxHeight) }
             }
         }
     }

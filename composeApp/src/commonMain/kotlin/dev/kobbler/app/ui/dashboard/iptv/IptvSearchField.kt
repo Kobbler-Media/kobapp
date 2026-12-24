@@ -26,7 +26,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.dashboard.livetv.PanelIcon
 import dev.kobbler.kobfocus.focusKey
 
@@ -53,7 +55,10 @@ internal fun IptvSearchField(query: String, onQuery: (String) -> Unit, modifier:
                 cursorBrush = SolidColor(colors.accIptv),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
-                modifier = Modifier.fillMaxWidth().focusKey("iptvsearch", entryEligible = false).semantics { contentDescription = "Search IPTV" },
+                modifier = Modifier.fillMaxWidth()
+                    // On a touchscreen a field is all that takes focus, so a page handing it out would raise the keyboard.
+                    .then(if (LocalFormFactor.current == FormFactor.Phone) Modifier else Modifier.focusKey("iptvsearch", entryEligible = false))
+                    .semantics { contentDescription = "Search IPTV" },
             )
         }
         if (query.isNotEmpty()) PanelIcon(Icons.Outlined.Close, "Clear search", colors.textMd, "clear") { onQuery("") }

@@ -1,9 +1,16 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -20,6 +27,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.AuthState
@@ -30,8 +38,12 @@ import dev.kobbler.app.runFor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.DataCache
+import dev.kobbler.app.ui.dashboard.iptv.IptvSearchPlaceholder
 import dev.kobbler.app.ui.player.StubServer
 import dev.kobbler.kobfocus.FocusScopeHost
+import dev.kobbler.kobfocus.LocalFocusScopeStore
+import dev.kobbler.kobfocus.focusInert
+import dev.kobbler.kobfocus.rememberFocusScopeStore
 import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -89,9 +101,12 @@ class IptvPageTest {
     private fun page(
         formFactor: FormFactor,
         routes: Map<String, (HttpExchange) -> String> = this.routes,
+        size: Pair<Int, Int> = sizes.getValue(formFactor),
+        covered: () -> Boolean = { false },
+        ready: String = "Derby Day",
         body: DesktopComposeUiTest.(Outcome, StubServer) -> Unit,
     ) {
-        val (w, h) = sizes.getValue(formFactor)
+        val (w, h) = size
         val outcome = Outcome()
         runUiTest(width = w, height = h) {
             DataCache.clear()
@@ -99,23 +114,73 @@ class IptvPageTest {
                 val api = KobblerApi(HttpClient(), stub.url, "token")
                 setContent {
                     val auth = AuthState(rememberCoroutineScope(), formFactor)
-                    CompositionLocalProvider(LocalAuthState provides auth) {
+                    CompositionLocalProvider(LocalAuthState provides auth, LocalFocusScopeStore provides rememberFocusScopeStore()) {
                         KobappTheme(formFactor = formFactor) {
                             FocusScopeHost(id = "iptv") {
-                                IptvScreen(
-                                    api = api,
-                                    formFactor = formFactor,
-                                    onWatch = { outcome.watched += it.id },
-                                    onChannelClick = { outcome.opened += it.id },
-                                )
+                                Box(Modifier.focusInert(covered())) {
+                                    IptvScreen(
+                                        api = api,
+                                        formFactor = formFactor,
+                                        onWatch = { outcome.watched += it.id },
+                                        onChannelClick = { outcome.opened += it.id },
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                waitFor("Derby Day")
+                waitFor(ready)
                 waitForIdle()
                 body(outcome, stub)
             }
+        }
+    }
+
+    @Test
+    fun `on a phone the search field waits to be tapped`() {
+        val field = hasSetTextAction()
+        // Desktop lets a card take focus where a touchscreen refuses it, so here there are none.
+        val bare = routes.mapValues { (path, answer) ->
+            when (path.substringAfterLast('/')) {
+                "events" -> { _ -> """{"events":[]}""" }
+                "always-on", "channels" -> { _ -> """{"items":[],"total":0}""" }
+                "favourites" -> if ("epg" in path) { _ -> """{"grid":[]}""" } else { _ -> "[]" }
+                "groups" -> { _ -> "[]" }
+                else -> answer
+            }
+        }
+        for (size in listOf(400 to 820, 820 to 400)) {
+            var covered by mutableStateOf(false)
+            page(FormFactor.Phone, bare, size = size, covered = { covered }, ready = IptvSearchPlaceholder) { _, _ ->
+                mainClock.advanceTimeBy(2_000)
+                waitForIdle()
+                onNode(field).assertIsNotFocused()
+                onNode(field).performClick()
+                waitForIdle()
+                onNode(field).assertIsFocused()
+
+                runOnIdle { covered = true }
+                waitForIdle()
+                runOnIdle { covered = false }
+                mainClock.advanceTimeBy(2_000)
+                waitForIdle()
+                onNode(field).assertIsNotFocused()
+            }
+        }
+    }
+
+    @Test
+    fun `on a phone held sideways every sheet shows its buttons without scrolling`() {
+        val art = "\"image_url\":\"http://127.0.0.1:1/x.jpg\""
+        val pictured = routes +
+            ("/api/v1/admin/iptv/epg/favourites" to { ex -> routes.getValue("/api/v1/admin/iptv/epg/favourites")(ex).replace("\"title\":\"Derby Day\"", "\"title\":\"Derby Day\",$art,\"description\":\"${"A long account of the day. ".repeat(12)}\"") }) +
+            ("/api/v1/admin/iptv/always-on" to { _ -> """{"items":[{"title":"Seinfeld",$art,"channels":[{"id":"i4","name":"24/7 Seinfeld"},{"id":"i8","name":"Seinfeld 2"}]}],"total":1}""" })
+        for (title in listOf("Derby Day", "Orlando Magic", "Seinfeld")) page(FormFactor.Phone, pictured, size = 780 to 360, ready = "Orlando Magic") { _, _ ->
+            scrollTo(title)
+            onAllNodesWithText(title).onFirst().performTouchInput { longClick() }
+            waitForIdle()
+            val watch = onNodeWithText("Watch").getUnclippedBoundsInRoot()
+            assertTrue(watch.bottom <= 360.dp && watch.height >= 36.dp, "$title: Watch is $watch")
         }
     }
 

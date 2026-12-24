@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.dashboard.livetv
 
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,6 +11,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.ui.player.StubServer
@@ -44,6 +48,22 @@ class LiveTvPageTest {
 
     private fun DesktopComposeUiTest.waitForBody(stub: StubServer, path: String, vararg parts: String) =
         waitUntil("$path was sent ${parts.toList()}", UiTimeoutMs) { stub.requestBodies["/api/v1/admin/livetv/$path"]?.let { body -> parts.all { it in body } } == true }
+
+    @Test
+    fun `on a phone held sideways the sheet has its picture beside the words and its buttons in view`() {
+        val guide = "/api/v1/admin/livetv/guide"
+        val pictured: Routes = LiveTvStub.routes + (guide to { ex ->
+            LiveTvStub.routes.getValue(guide)(ex).replace("\"title\":\"Morning News\"", "\"title\":\"Morning News\",\"image_url\":\"http://127.0.0.1:1/x.jpg\",\"synopsis\":\"${"What happened overnight. ".repeat(14)}\"")
+        })
+        fun sheet(size: Pair<Int, Int>, check: (title: DpRect, watch: DpRect) -> Unit) = liveTvPage(FormFactor.Phone, pictured, size = size) { _, _ ->
+            open("Morning News")
+            check(card("Morning News").getUnclippedBoundsInRoot(), onNodeWithText("Watch").getUnclippedBoundsInRoot())
+        }
+        for (size in listOf(640 to 360, 780 to 360, 915 to 412)) sheet(size) { title, watch ->
+            assertTrue(title.left > 150.dp && watch.bottom <= size.second.dp && watch.height >= 36.dp, "$size: title from ${title.left}, Watch is $watch")
+        }
+        sheet(400 to 820) { title, watch -> assertTrue(title.left == 18.dp && watch.top > title.bottom, "upright: title from ${title.left}, Watch from ${watch.top}") }
+    }
 
     @Test
     fun `the header is the three tabs and no search field`() = everywhere { _, _, _ ->

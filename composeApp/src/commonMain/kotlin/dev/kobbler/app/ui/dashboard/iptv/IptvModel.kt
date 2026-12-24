@@ -28,7 +28,8 @@ internal data class IptvRow(val channel: IptvChannel, val cells: List<GuideCell>
 
 internal fun IptvSchedule.toRow() = IptvRow(channel, guideCells(programmes.mapNotNull { it.toShow() }))
 
-internal fun IptvSource.toChannel() = IptvChannel(id = id, name = name, iconUrl = null, category = null, language = null, country = null)
+/** [show] names a channel that plays nothing else. */
+internal fun IptvSource.toChannel(show: String? = null) = IptvChannel(id = id, name = show ?: name, iconUrl = null, category = null, language = null, country = null)
 
 /** Teams are followed by name wherever it turns up; an event without two sides, by its own. */
 internal val IptvEvent.followable: List<String> get() = sides.ifEmpty { listOf(title) }

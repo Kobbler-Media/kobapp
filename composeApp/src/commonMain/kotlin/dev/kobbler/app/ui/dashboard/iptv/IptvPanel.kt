@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard.iptv
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
@@ -25,13 +26,10 @@ import dev.kobbler.app.ui.components.rememberFocusOnAppear
 import dev.kobbler.app.ui.dashboard.livetv.FollowStar
 import dev.kobbler.app.ui.dashboard.livetv.Follows
 import dev.kobbler.app.ui.dashboard.livetv.GuideCell
-import dev.kobbler.app.ui.dashboard.livetv.GuideDialog
-import dev.kobbler.app.ui.dashboard.livetv.PanelActions
-import dev.kobbler.app.ui.dashboard.livetv.PanelArt
-import dev.kobbler.app.ui.dashboard.livetv.PanelBody
 import dev.kobbler.app.ui.dashboard.livetv.PanelButton
 import dev.kobbler.app.ui.dashboard.livetv.PanelText
 import dev.kobbler.app.ui.dashboard.livetv.PanelTitle
+import dev.kobbler.app.ui.dashboard.livetv.ShowSheet
 import dev.kobbler.app.ui.dashboard.livetv.guideTimeLabel
 import dev.kobbler.app.ui.dashboard.livetv.localHhMm
 import dev.kobbler.app.ui.dashboard.livetv.parseLiveInstant
@@ -55,7 +53,7 @@ internal class IptvActions(
     }
 
     fun play(show: IptvAlwaysOn) {
-        show.channels.firstOrNull()?.let { onWatch(it.toChannel()) }
+        show.channels.firstOrNull()?.let { onWatch(it.toChannel(show.title)) }
     }
 
     fun play(channel: IptvChannel, cell: GuideCell?, now: Instant) {
@@ -75,36 +73,31 @@ internal fun IptvPanel(pick: IptvPick, now: Instant, follows: Follows, actions: 
         onDismiss()
         actions.onWatch(channel)
     }
-    GuideDialog(onDismiss) {
-        when (pick) {
-            is IptvPick.Event -> EventPanel(pick.event, now, follows, watch)
-            is IptvPick.Marathon -> MarathonPanel(pick.show, follows, watch)
-            is IptvPick.Programme -> ProgrammePanel(pick, now, follows, actions, watch, onDismiss)
-        }
+    when (pick) {
+        is IptvPick.Event -> EventPanel(pick.event, now, follows, watch, onDismiss)
+        is IptvPick.Marathon -> MarathonPanel(pick.show, follows, watch, onDismiss)
+        is IptvPick.Programme -> ProgrammePanel(pick, now, follows, actions, watch, onDismiss)
     }
 }
 
 @Composable
-private fun EventPanel(event: IptvEvent, now: Instant, follows: Follows, onWatch: (IptvChannel) -> Unit) {
+private fun EventPanel(event: IptvEvent, now: Instant, follows: Follows, onWatch: (IptvChannel) -> Unit, onDismiss: () -> Unit) {
     val entry = rememberFocusOnAppear()
     val starts = parseLiveInstant(event.startsAt)
     val open = event.isLive(now) || (starts != null && starts - now < DoorsOpen)
-    PanelBody {
+    StreamsSheet(onDismiss, null, event.channels, entry, watchFirst = open, onWatch = { onWatch(it.toChannel()) }) {
         PanelTitle(event.sides.ifEmpty { listOf(event.title) }.joinToString(" v "))
         PanelText(listOfNotNull(event.competition, starts?.let { (if (event.isLive(now)) "Started " else "Starts ") + guideTimeLabel(it) }).joinToString(" · "))
         event.followable.forEach { side -> FollowLine(side, LiveFollow.Contains, follows) }
-        Streams(event.channels, entry, watchFirst = open, onWatch)
     }
 }
 
 @Composable
-private fun MarathonPanel(show: IptvAlwaysOn, follows: Follows, onWatch: (IptvChannel) -> Unit) {
-    PanelArt(show.imageUrl)
-    PanelBody {
+private fun MarathonPanel(show: IptvAlwaysOn, follows: Follows, onWatch: (IptvChannel) -> Unit, onDismiss: () -> Unit) {
+    StreamsSheet(onDismiss, show.imageUrl, show.channels, rememberFocusOnAppear(), watchFirst = true, onWatch = { onWatch(it.toChannel(show.title)) }) {
         PanelTitle(show.title)
         PanelText("Plays around the clock")
         FollowLine(show.title, LiveFollow.Title, follows)
-        Streams(show.channels, rememberFocusOnAppear(), watchFirst = true, onWatch)
     }
 }
 
@@ -120,19 +113,9 @@ private fun ProgrammePanel(
     val entry = rememberFocusOnAppear()
     val (channel, cell) = pick
     val live = cell == null || cell.isOn(now)
-    PanelArt(cell?.imageUrl)
-    PanelBody {
-        PanelTitle(cell?.title ?: iptvName(channel.name))
-        PanelText(
-            listOfNotNull(
-                iptvName(channel.name).takeIf { cell != null },
-                cell?.let { "${guideTimeLabel(it.start)} to ${it.end.localHhMm()}" },
-                channel.category.takeIf { cell == null },
-            ).joinToString(" · "),
-        )
-        cell?.shows?.singleOrNull()?.synopsis?.let { PanelText(it) }
-        cell?.shows?.forEach { show -> FollowLine(show.title, LiveFollow.Title, follows, at = show.start.localHhMm().takeIf { cell.isRun }) }
-        PanelActions {
+    ShowSheet(
+        onDismiss, cell?.imageUrl,
+        actions = {
             if (live) PanelButton("Watch", primary = true, focusRequester = entry) { onWatch(channel.playing(cell, now)) }
             PanelButton("Channel", icon = Icons.Outlined.CalendarMonth, focusRequester = entry.takeIf { !live }) {
                 onDismiss()
@@ -145,7 +128,18 @@ private fun ProgrammePanel(
                 onDismiss()
                 actions.onToggleFavourite(channel)
             }
-        }
+        },
+    ) {
+        PanelTitle(cell?.title ?: iptvName(channel.name))
+        PanelText(
+            listOfNotNull(
+                iptvName(channel.name).takeIf { cell != null },
+                cell?.let { "${guideTimeLabel(it.start)} to ${it.end.localHhMm()}" },
+                channel.category.takeIf { cell == null },
+            ).joinToString(" · "),
+        )
+        cell?.shows?.singleOrNull()?.synopsis?.let { PanelText(it) }
+        cell?.shows?.forEach { show -> FollowLine(show.title, LiveFollow.Title, follows, at = show.start.localHhMm().takeIf { cell.isRun }) }
     }
 }
 
@@ -161,13 +155,26 @@ private fun FollowLine(term: String, match: String, follows: Follows, at: String
 
 /** Best source first: one button for that, and the rest by name for when it will not play. */
 @Composable
-private fun Streams(channels: List<IptvSource>, entry: FocusRequester, watchFirst: Boolean, onWatch: (IptvChannel) -> Unit) {
-    val best = channels.firstOrNull() ?: return
-    if (watchFirst) PanelActions { PanelButton("Watch", primary = true, focusRequester = entry) { onWatch(best.toChannel()) } }
+private fun StreamsSheet(
+    onDismiss: () -> Unit,
+    art: String?,
+    channels: List<IptvSource>,
+    entry: FocusRequester,
+    watchFirst: Boolean,
+    onWatch: (IptvSource) -> Unit,
+    about: @Composable ColumnScope.() -> Unit,
+) {
+    val best = channels.firstOrNull()?.takeIf { watchFirst }
     val rest = if (watchFirst) channels.drop(1) else channels
-    if (rest.isEmpty()) return
-    PanelText(if (watchFirst) "Other streams" else "Streams")
-    rest.take(MostStreams).forEachIndexed { index, source ->
-        PanelButton(source.name, focusRequester = entry.takeIf { !watchFirst && index == 0 }) { onWatch(source.toChannel()) }
-    }
+    ShowSheet(
+        onDismiss, art,
+        actions = best?.let { { PanelButton("Watch", primary = true, focusRequester = entry) { onWatch(it) } } },
+        more = {
+            if (rest.isNotEmpty()) PanelText(if (watchFirst) "Other streams" else "Streams")
+            rest.take(MostStreams).forEachIndexed { index, source ->
+                PanelButton(source.name, focusRequester = entry.takeIf { !watchFirst && index == 0 }) { onWatch(source) }
+            }
+        },
+        about = about,
+    )
 }
