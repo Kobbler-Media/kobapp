@@ -5,11 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.input.then
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.Star
@@ -31,7 +28,6 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LiveFollow
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.dashboard.livetv.ChannelLabel
 import dev.kobbler.app.ui.dashboard.livetv.Follows
 import dev.kobbler.app.ui.dashboard.livetv.GuideClock
 import dev.kobbler.app.ui.dashboard.livetv.GuideDialog
@@ -71,7 +67,7 @@ internal fun ChannelDetails(
             AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.padding(bottom = 8.dp).width(190.dp).aspectRatio(16f / 9).clip(RoundedCornerShape(10.dp)))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ChannelLabel(stood.channel.name, stood.channel.logoUrl, Modifier.widthIn(max = 90.dp).then(if (stood.channel.logoUrl != null) Modifier.size(64.dp, 32.dp) else Modifier), Alignment.CenterStart)
+            ChannelBadge(stood.channel, formFactor)
             cell?.let {
                 val left = timeUntil(it.end, now)
                 val note = if (!it.isOn(now)) "Starts in ${timeUntil(it.start, now)}" else if (current) "Watching, $left left" else "On now, $left left"

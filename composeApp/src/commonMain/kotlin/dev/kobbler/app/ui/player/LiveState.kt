@@ -48,8 +48,9 @@ class PlayerChannel internal constructor(
 internal fun LiveChannel.forPlayer(cells: List<GuideCell> = guideCells(listOfNotNull(now?.toShow(), next?.toShow()))) =
     PlayerChannel(id, name, lcn, logoUrl, cells, tuner = this)
 
+/** By name alone, as on the IPTV page: providers' icons are whatever they found, often dark on clear. */
 internal fun IptvChannel.forPlayer(programmes: List<IptvEpgEntry> = listOfNotNull(nowPlaying)) =
-    PlayerChannel(id, iptvName(name), null, iconUrl, guideCells(programmes.mapNotNull { it.toShow() }), iptv = this)
+    PlayerChannel(id, iptvName(name), null, null, guideCells(programmes.mapNotNull { it.toShow() }), iptv = this)
 
 /** What a live channel adds to a player: where it came from, what is on it, and the one being changed to. */
 @Stable

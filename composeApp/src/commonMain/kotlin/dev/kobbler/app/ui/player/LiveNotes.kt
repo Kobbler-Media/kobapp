@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.text.input.then
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,9 +32,8 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.LiveLeases
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.kobChromeInsets
-import dev.kobbler.app.ui.dashboard.livetv.ChannelLabel
 import dev.kobbler.app.ui.dashboard.livetv.rememberGuideClock
+import dev.kobbler.app.ui.kobChromeInsets
 import dev.kobbler.app.ui.navigation.InterceptBack
 import dev.kobbler.kobfocus.LocalFocusScope
 import dev.kobbler.kobfocus.focusKey
@@ -81,7 +79,7 @@ private fun BoxScope.CornerTitle(lead: String?, channel: PlayerChannel?, title: 
     ) {
         if (channel != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (lead != null) Text(lead, style = KobappTheme.type.bodySm, color = colors.textMd)
-            ChannelLabel(channel.name, channel.logoUrl, Modifier.widthIn(max = 160.dp).then(if (channel.logoUrl != null) Modifier.size(width = 56.dp, height = 28.dp) else Modifier))
+            ChannelBadge(channel, formFactor)
         }
         Text(title, style = if (phone) KobappTheme.type.h3 else KobappTheme.type.h1, color = colors.textHi, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (running) LinearProgressIndicator(Modifier.width(270.dp).height(3.dp), color = colors.accLive, trackColor = colors.textHi.copy(alpha = 0.18f))

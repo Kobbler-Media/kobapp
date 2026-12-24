@@ -88,7 +88,7 @@ internal fun rememberLiveView(
         title = listed ?: name,
         subtitle = show?.episode,
         heading = PlayerHeading(
-            logoUrl = if (listed != null) live.channel?.logoUrl ?: state.posterUrl else null,
+            logoUrl = if (listed != null) live.channel?.logoUrl ?: state.posterUrl.takeIf { state.mediaType == "livetv" } else null,
             name = name.takeIf { listed != null },
             note = when {
                 behind != null -> "Watching from $watchedFrom"

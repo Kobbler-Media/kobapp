@@ -1,20 +1,23 @@
 package dev.kobbler.app.ui.player
 
-import dev.kobbler.app.runUiTest
-import dev.kobbler.app.UiTimeoutMs
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.sp
+import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.FocusScopeStore
@@ -22,6 +25,8 @@ import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+
+private const val LongTitle = "Los tiempos de Dios son perfectos y no hay prisa"
 
 @OptIn(ExperimentalTestApi::class)
 class EpisodePanelTest {
@@ -39,7 +44,7 @@ class EpisodePanelTest {
                     Episode(
                         id = "s${s}e$e",
                         number = e,
-                        title = "S$s Episode $e",
+                        title = if (s == 1 && e == 4) LongTitle else "S$s Episode $e",
                         synopsis = "What happens in S$s E$e.",
                         filePath = "/media/s${s}e$e.mkv",
                     )
@@ -96,7 +101,7 @@ class EpisodePanelTest {
         showPlayer(formFactor, onPlay = { picked = it })
         openPanel()
 
-        onNodeWithText("WATCHING").assertExists()
+        onNodeWithText("Watching, E9").assertExists()
         onNodeWithText("S1 Episode 10").performClick()
         waitForIdle()
 
@@ -109,6 +114,20 @@ class EpisodePanelTest {
 
     @Test
     fun `a desktop picks another episode from the panel`() = picksAnotherEpisode(FormFactor.Desktop)
+
+    @Test
+    fun `a long title gets two lines, over watching in words`() {
+        for (formFactor in FormFactor.entries) runUiTest(width = 915, height = 540) {
+            showPlayer(formFactor, playing = "s1e3")
+            openPanel()
+            val title = onAllNodesWithText(LongTitle, useUnmergedTree = true).fetchSemanticsNodes().map { node ->
+                buildList { node.config[SemanticsActions.GetTextLayoutResult].action!!.invoke(this) }.single()
+            }.first { it.layoutInput.maxLines == 2 && it.layoutInput.style.fontSize < 18.sp }
+            if (formFactor == FormFactor.Phone) assertEquals(2, title.lineCount)
+            assertTrue(!title.didOverflowHeight, "$formFactor: the title is cut")
+            onNodeWithText("WATCHING", useUnmergedTree = true).assertDoesNotExist()
+        }
+    }
 
     @Test
     fun `the panel shows the summary and switches seasons`() = runUiTest(width = 1280, height = 720) {

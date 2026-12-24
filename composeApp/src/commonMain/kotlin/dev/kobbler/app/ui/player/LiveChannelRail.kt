@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -237,11 +239,11 @@ internal fun ChannelRow(
             cell?.imageUrl?.let {
                 AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxHeight().aspectRatio(if (formFactor == FormFactor.Phone) 1f else 16f / 9))
             }
-            Column(Modifier.weight(1f).padding(horizontal = if (formFactor == FormFactor.Phone) 8.dp else 11.dp)) {
+            Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
                 Text(
                     cell?.let { it.showAt(clock.now)?.title ?: it.title } ?: NoListings,
                     style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold, lineHeight = 18.sp), color = if (cell == null) KobappTheme.colors.textLo else KobappTheme.colors.textHi,
-                    maxLines = if (formFactor == FormFactor.Phone || height > 64.dp) 2 else 1, overflow = TextOverflow.Ellipsis,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 RowTiming(cell, clock, current)
                 next?.let { RowNote("Next ${it.start.localHhMm()} ${it.title}") }
@@ -251,12 +253,12 @@ internal fun ChannelRow(
     }
 }
 
-internal fun channelMarkWidth(formFactor: FormFactor): Dp = if (formFactor == FormFactor.Phone) 60.dp else 70.dp
+internal fun channelMarkWidth(formFactor: FormFactor): Dp = if (formFactor == FormFactor.Phone) 60.dp else 78.dp
 
 @Composable
 internal fun ChannelMark(channel: PlayerChannel, formFactor: FormFactor) {
     Column(Modifier.width(channelMarkWidth(formFactor)).padding(end = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ChannelLabel(channel.name, channel.logoUrl, Modifier.fillMaxWidth().then(if (channel.logoUrl != null) Modifier.height(34.dp) else Modifier))
+        ChannelLabel(channel.name, channel.logoUrl, Modifier.fillMaxWidth().then(if (channel.logoUrl != null) Modifier.height(34.dp) else Modifier), logo = Modifier.fillMaxSize())
         channel.number?.let { Text(it, style = KobappTheme.type.labelSm, color = KobappTheme.colors.textLo, maxLines = 1) }
     }
 }
@@ -269,12 +271,25 @@ private fun RowTiming(cell: GuideCell?, clock: GuideClock, current: Boolean) {
         cell.isOn(now) -> "${timeUntil(cell.end, now)} left"
         else -> "${cell.start.localHhMm()}, in ${timeUntil(cell.start, now)}"
     }
+    WatchingNote(current, timing)
+}
+
+/** The line under a title in a list, which says so in words when it is the one on. */
+@Composable
+internal fun WatchingNote(watching: Boolean, rest: String?) {
     val live = KobappTheme.colors.accLive
     RowNote(buildAnnotatedString {
-        if (current) withStyle(SpanStyle(color = live, fontWeight = FontWeight.SemiBold)) { append("Watching") }
-        if (current && timing != null) append(", ")
-        timing?.let(::append)
+        if (watching) withStyle(SpanStyle(color = live, fontWeight = FontWeight.SemiBold)) { append("Watching") }
+        if (watching && rest != null) append(", ")
+        rest?.let(::append)
     })
+}
+
+/** A channel beside words about it: its logo starts where they do. */
+@Composable
+internal fun ChannelBadge(channel: PlayerChannel, formFactor: FormFactor) {
+    val logo = when (formFactor) { FormFactor.Phone -> DpSize(64.dp, 34.dp); FormFactor.TV -> DpSize(84.dp, 34.dp); FormFactor.Desktop -> DpSize(94.dp, 40.dp) }
+    ChannelLabel(channel.name, channel.logoUrl, if (channel.logoUrl != null) Modifier.size(logo) else Modifier.widthIn(max = 160.dp), Alignment.CenterStart, Modifier.fillMaxSize())
 }
 
 @Composable
@@ -344,7 +359,7 @@ private fun ColumnScope.FavsList(
 }
 
 private fun GuideFav.asChannel(iptv: Boolean) = PlayerChannel(
-    channelId, if (iptv) iptvName(channelName) else channelName, null, channelLogo, listOf(singleCell(show)),
+    channelId, if (iptv) iptvName(channelName) else channelName, null, channelLogo.takeUnless { iptv }, listOf(singleCell(show)),
     iptv = if (iptv) IptvChannel(channelId, channelName, channelLogo, null, null, null) else null,
 )
 

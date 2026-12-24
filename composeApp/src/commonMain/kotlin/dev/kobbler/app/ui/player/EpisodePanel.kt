@@ -1,6 +1,5 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -39,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.Season
@@ -142,19 +142,13 @@ fun EpisodePanel(
 private fun EpisodeCard(episode: Episode, current: Boolean, airsSoon: Boolean, airs: String?, phone: Boolean) {
     val colors = KobappTheme.colors
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        episode.thumbnailUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxHeight().aspectRatio(if (phone) 4f / 3 else 16f / 9)) }
+        episode.thumbnailUrl?.let { AsyncImage(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxHeight().aspectRatio(if (phone) 1f else 16f / 9)) }
         Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
             Text(
-                episode.title, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = if (airsSoon) colors.textLo else colors.textHi,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                episode.title, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold, lineHeight = 18.sp), color = if (airsSoon) colors.textLo else colors.textHi,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                if (current) WatchingTag(colors.accLive)
-                Text(
-                    listOfNotNull("E${episode.number}", airs, "Watched".takeIf { episode.isWatched && !current }, episode.duration?.takeIf { !airsSoon }).joinToString(" · "),
-                    style = KobappTheme.type.caption, color = colors.textMd, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
+            WatchingNote(current, listOfNotNull("E${episode.number}", airs, "Watched".takeIf { episode.isWatched && !current }, episode.duration?.takeIf { !airsSoon }).joinToString(" · "))
         }
     }
 }
@@ -178,12 +172,4 @@ private fun EpisodeDetails(show: TvShow, season: Season?, episode: Episode, curr
             if (nextSeason != null) KeyHint("Right", if (nextSeason.number == 0) "Specials" else "Season ${nextSeason.number}", player)
         }
     }
-}
-
-@Composable
-private fun WatchingTag(accent: Color) {
-    Text(
-        "WATCHING", style = KobappTheme.type.labelSm, color = KobappTheme.colors.bg, maxLines = 1,
-        modifier = Modifier.background(accent, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
-    )
 }
