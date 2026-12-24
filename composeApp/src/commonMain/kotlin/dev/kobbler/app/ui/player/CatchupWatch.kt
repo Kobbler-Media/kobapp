@@ -9,7 +9,7 @@ import kotlinx.coroutines.launch
 /** A programme played from the provider's archive: a title with an end, though [LiveState.channel] stays the channel it came from. */
 internal const val CatchupType = "catchup"
 
-/** One go at an archive. The server hands out an address it hasn't tried, so the player is the first to know it is dead. */
+/** One go at an archive, which can refuse the player moments after it answered the server. */
 internal class CatchupTry {
     var shown = false
     var retried = false
