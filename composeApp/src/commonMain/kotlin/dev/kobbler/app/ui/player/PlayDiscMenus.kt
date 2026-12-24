@@ -8,9 +8,6 @@ import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.flow.combine
 import kotlin.math.abs
 
-/** Only a disc image reaches a player whole: the server hands out a disc folder title by title. */
-internal val Movie.isDiscImage: Boolean get() = filePath?.endsWith(".iso", ignoreCase = true) == true
-
 /** Plays the movie's disc as a disc player would, from its first screen. */
 internal suspend fun GlobalPlayerState.playDiscMenus(player: Player, api: KobblerApi, movie: Movie) {
     if (mediaId == movie.id && discStart == DiscStart.Menus) {

@@ -24,6 +24,7 @@ internal data class VideoFileDto(
     @SerialName("file_path") val filePath: String,
     @SerialName("file_size") val fileSize: Long? = null,
     val format: String? = null,
+    val available: Boolean = true,
     // A flattened string for movies, the parsed release object for episodes.
     val quality: JsonElement? = null,
     @SerialName("release_title") val releaseTitle: String? = null,

@@ -2693,6 +2693,11 @@ class KobblerApi(
         LibraryMedia.Book, LibraryMedia.Audiobook -> decode<BookFilesDto>(get("/api/v1/library/books/$id/files")).toModels()
     }
 
+    /** Whether the movie plays from a Blu-ray image: a session opens the newest file that is there. */
+    suspend fun playsDiscImage(movieId: String): Boolean =
+        decode<List<VideoFileDto>>(get("/api/v1/admin/movies/$movieId/files")).firstOrNull { it.available }
+            ?.filePath?.endsWith(".iso", ignoreCase = true) == true
+
     /** Deletes the file, rejects its release and wants the title again, so a new search starts. */
     suspend fun replaceLibraryFile(media: LibraryMedia, id: String, fileId: String) {
         post("/api/v1/admin/library/${media.wire}/$id/replace", buildJsonObject { put("file_id", fileId); put("reason", JsonNull) }.toString())

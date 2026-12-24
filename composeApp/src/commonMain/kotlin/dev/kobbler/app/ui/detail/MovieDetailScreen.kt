@@ -45,7 +45,6 @@ import dev.kobbler.app.platform.deviceRegion
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.player.KeepAction
-import dev.kobbler.app.ui.player.isDiscImage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -68,6 +67,10 @@ fun MovieDetailScreen(
     val accent = KobappTheme.colors.accMovies
     val extras by produceState(emptyList<MovieExtra>(), movie.id, movie.filePath) {
         if (onPlayExtra != null && movie.filePath != null) value = runCatching { api.getMovieExtras(movie.id) }.getOrDefault(emptyList())
+    }
+    // Only a disc image reaches a player whole: the server hands out a disc folder title by title.
+    val hasDiscMenus by produceState(false, movie.id, movie.filePath) {
+        value = onPlayDiscMenus != null && movie.filePath != null && runCatching { api.playsDiscImage(movie.id) }.getOrDefault(false)
     }
     val toast = rememberToastState()
     // The player opens on the logo; fetched only then, it was the last thing to appear.
@@ -97,7 +100,7 @@ fun MovieDetailScreen(
                 movie = movie, api = api, accent = accent,
                 onPlay = onPlay, onStream = onStream, onStreamPick = onStreamPick,
                 onWatchedChanged = onWatchedChanged,
-                onPlayDiscMenus = onPlayDiscMenus,
+                onPlayDiscMenus = onPlayDiscMenus.takeIf { hasDiscMenus },
                 keep = keep,
                 toast = toast,
                 wide = wide,
@@ -150,7 +153,7 @@ private fun ActionRow(
             canKeep = keep != null,
             canManageKids = kids != null,
             canReplace = replace != null,
-            hasDiscMenus = onPlayDiscMenus != null && movie.isDiscImage,
+            hasDiscMenus = onPlayDiscMenus != null,
         ),
     )
     val actions = plan.map { action ->
