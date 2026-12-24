@@ -4,6 +4,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.ui.components.DataCache
@@ -73,6 +75,21 @@ class ChannelRowsTest {
             assertEquals(0, count("WATCHING"))
             val timing = lines("Watching, 51 min left").single { it.layoutInput.text.spanStyles.isNotEmpty() }
             assertFalse(timing.isLineEllipsized(0), "$width: the time left is cut off")
+        }
+    }
+
+    @Test
+    fun `the close button keeps its place and covers no channel's name`() {
+        for ((width, height) in listOf(640 to 360, 780 to 360, 891 to 412, 915 to 412)) watching(FormFactor.Phone, width, height) {
+            DataCache.put("livetv-rail", column.map { PlayerChannel(it.id, "TNT SPORT 2 FHD", null, null, it.cells) })
+            revealControls(FormFactor.Phone)
+            onNodeWithContentDescription("Channels").performClick()
+            mainClock.advanceTimeBy(500)
+            waitForIdle()
+            val close = onNodeWithContentDescription("Close channels").getUnclippedBoundsInRoot()
+            assertEquals((width.dp - sidePanelWidth(FormFactor.Phone, width.dp)).value, close.left.value, 0.5f)
+            val names = onAllNodesWithText("TNT SPORT 2 FHD", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot.left }.filter { it >= close.left.value }
+            assertTrue(names.isNotEmpty() && names.all { it >= close.right.value + 3f }, "${width}x$height: names from ${names.minOrNull()}, the button to ${close.right}")
         }
     }
 

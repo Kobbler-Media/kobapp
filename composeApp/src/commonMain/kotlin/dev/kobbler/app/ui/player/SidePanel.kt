@@ -66,6 +66,9 @@ import dev.kobbler.kobplayer.ui.rowSize
 /** Room at the left where the picture fades into the panel. */
 internal fun sidePanelFade(formFactor: FormFactor): Dp = if (formFactor == FormFactor.TV) 57.dp else if (formFactor == FormFactor.Phone) 46.dp else 72.dp
 
+/** Moves the list clear of the button beside its foot, which stays under the thumb. */
+private val CloseClearance = 8.dp
+
 internal fun sidePanelWidth(formFactor: FormFactor, screen: Dp): Dp = when (formFactor) {
     FormFactor.TV -> 435.dp
     FormFactor.Desktop -> 500.dp
@@ -91,6 +94,7 @@ internal fun BoxScope.SidePanel(
 ) {
     val bg = KobappTheme.colors.bg
     val phone = formFactor == FormFactor.Phone
+    val clear = if (phone && closeLabel != null && !closeAtEnd) CloseClearance else 0.dp
     Box(
         modifier.align(Alignment.CenterEnd).width(width).fillMaxHeight()
             .background(Brush.horizontalGradient(0f to if (fade > 0.dp) Color.Transparent else bg, fade / width * 0.55f to bg.copy(alpha = if (fade > 0.dp) 0.82f else 1f), fade / width to bg))
@@ -103,7 +107,7 @@ internal fun BoxScope.SidePanel(
             },
     ) {
         Column(
-            Modifier.fillMaxSize().then(if (fade == 0.dp) Modifier.windowInsetsPadding(kobChromeInsets) else Modifier).padding(start = if (fade == 0.dp) 16.dp else fade, end = if (formFactor == FormFactor.TV) 30.dp else 20.dp, top = if (formFactor == FormFactor.TV) 24.dp else 12.dp),
+            Modifier.fillMaxSize().then(if (fade == 0.dp) Modifier.windowInsetsPadding(kobChromeInsets) else Modifier).padding(start = (if (fade == 0.dp) 16.dp else fade) + clear, end = (if (formFactor == FormFactor.TV) 30.dp else 20.dp) - clear, top = if (formFactor == FormFactor.TV) 24.dp else 12.dp),
             content = content,
         )
         if (phone && closeLabel != null) PanelClose(closeLabel, onDismiss, Modifier.align(if (closeAtEnd) Alignment.BottomEnd else Alignment.BottomStart).padding(bottom = 12.dp, end = if (closeAtEnd) 20.dp else 0.dp))
