@@ -30,10 +30,13 @@ class BrowseHeaderSteadyTest {
 
     private class Edges(val categories: Dp, val search: Dp)
 
-    private fun DesktopComposeUiTest.edges(title: String) = Edges(
-        categories = onNodeWithText("Categories").getBoundsInRoot().right,
-        search = onNodeWithContentDescription("Search $title").getBoundsInRoot().right,
-    )
+    private fun DesktopComposeUiTest.edges(title: String): Edges {
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Categories").fetchSemanticsNodes().isNotEmpty() }
+        return Edges(
+            categories = onNodeWithText("Categories").getBoundsInRoot().right,
+            search = onNodeWithContentDescription("Search $title").getBoundsInRoot().right,
+        )
+    }
 
     private fun headerEdges(tv: Boolean): Pair<Edges, Edges> {
         val title = if (tv) "TV Shows" else "Movies"
