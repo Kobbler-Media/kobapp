@@ -7,6 +7,8 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.UtcOffset
+import kotlinx.datetime.asTimeZone
 
 class GuideTimelineTest {
 
@@ -41,7 +43,7 @@ class GuideTimelineTest {
         // Nepal is 5:45 ahead, so its half hours are quarter past and quarter to in UTC.
         assertEquals(
             listOf("2026-12-24T09:15:00Z", "2026-12-24T09:45:00Z").map(Instant::parse),
-            ticksBetween(from, from + 1.hours, 30.minutes, TimeZone.of("Asia/Kathmandu")),
+            ticksBetween(from, from + 1.hours, 30.minutes, UtcOffset(hours = 5, minutes = 45).asTimeZone()),
         )
     }
 
