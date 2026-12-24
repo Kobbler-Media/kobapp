@@ -26,6 +26,12 @@ internal sealed interface HomeRow {
         override val spotlights get() = queue.items.map { it.spotlight() }
     }
 
+    data class Upcoming(val queue: UpcomingQueue, val calendar: Boolean) : HomeRow {
+        override val key = "upcoming"
+        override val title = "Coming up"
+        override val spotlights get() = queue.items.map { it.spotlight() }
+    }
+
     data class Posters(override val key: String, override val title: String, val items: List<RecentlyAddedItem>) : HomeRow {
         override val spotlights get() = items.map { it.spotlight() }
     }
@@ -78,7 +84,13 @@ internal fun homeLead(watching: UpNextQueue, reading: UpNextQueue, menu: List<Me
 }
 
 /** Every row under the hero, each block of them where the person's menu puts it. */
-internal fun homeRows(data: HomeData, lead: HomeLead, live: List<HomeRow.Live>, menu: List<MenuEntry>): List<HomeRow> {
+internal fun homeRows(
+    data: HomeData,
+    lead: HomeLead,
+    upcoming: UpcomingQueue,
+    live: List<HomeRow.Live>,
+    menu: List<MenuEntry>,
+): List<HomeRow> {
     fun rowsOf(block: HomeBlock): List<HomeRow> = buildList {
         if (block == lead.otherBlock && lead.other.items.isNotEmpty()) {
             add(HomeRow.Continue(continueTitle(lead.other.items), lead.other))
@@ -87,6 +99,7 @@ internal fun homeRows(data: HomeData, lead: HomeLead, live: List<HomeRow.Live>, 
         when (block) {
             HomeBlock.Watching -> {
                 if (data.recentlyAdded.isNotEmpty()) add(HomeRow.Posters(RecentRowKey, "Recently Added", data.recentlyAdded))
+                if (upcoming.items.isNotEmpty()) add(HomeRow.Upcoming(upcoming, calendar = menu.shows("calendar")))
                 if (data.stremioContinue.isNotEmpty()) add(HomeRow.Stremio(data.stremioContinue))
                 if (data.forYou.isNotEmpty()) add(HomeRow.ForYou(data.forYou))
                 data.sections.forEachIndexed { i, section -> add(HomeRow.Discover("section-$i", section)) }

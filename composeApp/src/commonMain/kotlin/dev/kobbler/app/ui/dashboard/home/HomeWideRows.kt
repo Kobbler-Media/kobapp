@@ -27,6 +27,7 @@ import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RecentlyAddedItem
+import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
@@ -54,6 +55,8 @@ internal fun HomeWideRow(
     onRecentClick: (RecentlyAddedItem) -> Unit,
     onDiscoverItemClick: (DiscoverItem) -> Unit,
     onLiveClick: (LiveCard) -> Unit,
+    onUpcomingClick: (UpcomingItem) -> Unit,
+    onCalendarClick: () -> Unit,
 ) {
     val colors = KobappTheme.colors
     val rail = rememberRailFocus()
@@ -82,6 +85,12 @@ internal fun HomeWideRow(
                     actions = rememberUpNextActions(item, api, row.queue.hide),
                     modifier = Modifier.card(c) { item.spotlight() },
                 )
+            }
+            is HomeRow.Upcoming -> {
+                itemsIndexed(row.queue.items) { c, item ->
+                    UpcomingCard(item, api, row.queue.hide, onUpcomingClick, Modifier.card(c) { item.spotlight() })
+                }
+                if (row.calendar) item { CalendarCard(onCalendarClick, Modifier.card(row.queue.items.size) { Spotlight() }) }
             }
             is HomeRow.Posters -> itemsIndexed(row.items) { c, item ->
                 PosterCard(

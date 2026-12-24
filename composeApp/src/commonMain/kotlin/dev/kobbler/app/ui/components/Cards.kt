@@ -334,7 +334,7 @@ fun BookCover(
 // Its own restart scope, so focus moving on or off a card recomposes the line that
 // scrolls rather than the whole card.
 @Composable
-private fun MarqueeLine(
+internal fun MarqueeLine(
     text: String,
     style: TextStyle,
     color: Color,

@@ -1099,6 +1099,8 @@ private fun SingleTabContent(
                 menu = LocalAuthState.current.menu,
                 onDiscoverItemClick = { item -> nav.navigate(discoverItemDestination(item)) },
                 onLiveClick = { card -> openLiveCard(card, nav, player, gps, api, playerScope) },
+                onUpcomingClick = { item -> linkDestination(item.link)?.let(nav::navigate) },
+                onCalendarClick = { nav.navigate(Destination.Tab.Calendar) },
                 onRecentClick = { item ->
                     val linked = item.link?.let(::linkDestination)
                     when {

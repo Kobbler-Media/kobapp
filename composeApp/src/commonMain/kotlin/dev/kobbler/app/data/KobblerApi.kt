@@ -1,5 +1,6 @@
 package dev.kobbler.app.data
 
+import kotlinx.datetime.LocalDate
 import dev.kobbler.app.platform.browserCapabilities
 import dev.kobbler.app.platform.connectRoundTripMs
 import dev.kobbler.kobplayer.Loudness
@@ -1085,6 +1086,36 @@ data class ShowListDto(
     @SerialName("content_category") val contentCategory: String? = null,
     val watched: Boolean = false,
 )
+
+@Serializable
+private data class UpcomingResponse(val items: List<UpcomingItemDto> = emptyList())
+
+@Serializable
+private data class UpcomingItemDto(
+    val id: String,
+    @SerialName("media_type") val mediaType: String,
+    val title: String,
+    val subtitle: String? = null,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("backdrop_url") val backdropUrl: String? = null,
+    val date: String,
+    val link: String,
+) {
+    fun toModel(base: String) = UpcomingItem(
+        id = id,
+        mediaType = when (mediaType) {
+            "movie" -> MediaType.Movie
+            "sport" -> MediaType.SportsEvent
+            else -> MediaType.TvShow
+        },
+        title = title,
+        subtitle = subtitle,
+        imageUrl = resolveUrlOrNull(base, imageUrl),
+        backdropUrl = resolveUrlOrNull(base, backdropUrl),
+        date = LocalDate.parse(date.take(10)),
+        link = link,
+    )
+}
 
 // -- Calendar DTOs --
 
@@ -4263,16 +4294,22 @@ class KobblerApi(
     private fun recommendationBody(mediaType: String, tmdbId: Long) =
         buildJsonObject { put("media_type", mediaType); put("tmdb_id", tmdbId) }.toString()
 
+    suspend fun getUpcoming(): List<UpcomingItem> =
+        decodeMap<UpcomingResponse, List<UpcomingItem>>(get("/api/v1/admin/up-next/upcoming")) { r -> r.items.map { it.toModel(apiUrl) } }
+
     suspend fun getDiscover(): HomeData = coroutineScope {
         val probe = async { quiet(Unit) { checkStreamingAvailability() } }
+        val upcoming = async { quiet(emptyList()) { getUpcoming() } }
         val body = get("/api/v1/admin/discover")
         probe.await()
+        val comingUp = upcoming.await()
         decodeMap<DiscoverResponseDto, HomeData>(body) { resp ->
             val shelves = resp.shelves(apiUrl)
             HomeData(
                 watchNext = resp.watchNext.map { it.toContinueItem(apiUrl) },
                 readNext = resp.readNext.map { it.toContinueItem(apiUrl) },
                 shelves = shelves,
+                upcoming = comingUp,
                 recentlyAdded = if (shelves.isEmpty()) resp.recentlyAdded.map { it.toRecentlyAddedItem(apiUrl) } else emptyList(),
                 stremioContinue = resp.stremioContinue.map { it.toStremioContinueItem(apiUrl) },
                 forYou = resp.forYou.map { it.toForYouItem(apiUrl) },

@@ -702,6 +702,20 @@ data class HomeData(
     val sections: List<DiscoverSection> = emptyList(),
     val readNext: List<ContinueItem> = emptyList(),
     val shelves: List<HomeShelf> = emptyList(),
+    val upcoming: List<UpcomingItem> = emptyList(),
+)
+
+/** What joins Up Next once it comes out. */
+@Immutable
+data class UpcomingItem(
+    val id: String,
+    val mediaType: MediaType,
+    val title: String,
+    val subtitle: String?,
+    val imageUrl: String?,
+    val backdropUrl: String?,
+    val date: LocalDate,
+    val link: String,
 )
 
 @Immutable

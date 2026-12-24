@@ -44,6 +44,7 @@ import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.data.UpNextItem
+import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
@@ -84,6 +85,8 @@ internal fun HomeWide(
     onDiscoverItemClick: (DiscoverItem) -> Unit,
     onContinueDetails: (ContinueItem) -> Unit = {},
     onLiveClick: (LiveCard) -> Unit = {},
+    onUpcomingClick: (UpcomingItem) -> Unit = {},
+    onCalendarClick: () -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
     topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
@@ -93,7 +96,8 @@ internal fun HomeWide(
     val lead = rememberHomeLead(homeData, menu)
     val queue = lead.lead
     val upNext = queue.items
-    val rows = remember(homeData, lead, live, menu) { homeRows(homeData, lead, live, menu) }
+    val upcoming = rememberUpcomingQueue(homeData.upcoming)
+    val rows = remember(homeData, lead, upcoming, live, menu) { homeRows(homeData, lead, upcoming, live, menu) }
 
     // By id, not position: returning to the page refetches and can reorder Up Next while
     // focus is restored to a hero button, which must still act on the same item. Like the
@@ -212,6 +216,8 @@ internal fun HomeWide(
                                 onRecentClick = onRecentClick,
                                 onDiscoverItemClick = onDiscoverItemClick,
                                 onLiveClick = onLiveClick,
+                                onUpcomingClick = onUpcomingClick,
+                                onCalendarClick = onCalendarClick,
                             )
                         }
                     }

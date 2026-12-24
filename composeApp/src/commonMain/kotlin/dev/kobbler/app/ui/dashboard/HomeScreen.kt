@@ -38,6 +38,8 @@ internal fun HomeScreen(
     onRecentClick: (RecentlyAddedItem) -> Unit = {},
     onDiscoverItemClick: (DiscoverItem) -> Unit = {},
     onLiveClick: (LiveCard) -> Unit = {},
+    onUpcomingClick: (UpcomingItem) -> Unit = {},
+    onCalendarClick: () -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
 ) {
@@ -77,6 +79,8 @@ internal fun HomeScreen(
                     onRecentClick = onRecentClick,
                     onDiscoverItemClick = onDiscoverItemClick,
                     onLiveClick = onLiveClick,
+                    onUpcomingClick = onUpcomingClick,
+                    onCalendarClick = onCalendarClick,
                     menu = menu,
                     live = live.orEmpty(),
                     topBar = topBar,
@@ -106,6 +110,8 @@ internal fun HomeScreen(
                             onRecentClick = onRecentClick,
                             onDiscoverItemClick = onDiscoverItemClick,
                             onLiveClick = onLiveClick,
+                            onUpcomingClick = onUpcomingClick,
+                            onCalendarClick = onCalendarClick,
                             menu = menu,
                             live = live.orEmpty(),
                         )

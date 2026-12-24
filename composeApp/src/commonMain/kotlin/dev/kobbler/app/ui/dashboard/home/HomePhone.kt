@@ -53,6 +53,7 @@ import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.data.UpNextItem
+import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.WideCard
@@ -76,6 +77,8 @@ internal fun HomePhone(
     onRecentClick: (RecentlyAddedItem) -> Unit,
     onDiscoverItemClick: (DiscoverItem) -> Unit,
     onLiveClick: (LiveCard) -> Unit = {},
+    onUpcomingClick: (UpcomingItem) -> Unit = {},
+    onCalendarClick: () -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
 ) {
@@ -83,7 +86,8 @@ internal fun HomePhone(
     val gutter = KobappTheme.dimens.pageGutterPhone
     val lead = rememberHomeLead(homeData, menu)
     val queue = lead.lead
-    val rows = remember(homeData, lead, live, menu) { homeRows(homeData, lead, live, menu) }
+    val upcoming = rememberUpcomingQueue(homeData.upcoming)
+    val rows = remember(homeData, lead, upcoming, live, menu) { homeRows(homeData, lead, upcoming, live, menu) }
     val upNext = queue.items
     val hero = upNext.firstOrNull()
     val stack = upNext.drop(1)
@@ -190,7 +194,7 @@ internal fun HomePhone(
 
             rows.forEach { row ->
                 item(key = row.key) {
-                    HomePhoneRow(row, api, spotlight, onContinueClick, onRecentClick, onDiscoverItemClick, onLiveClick)
+                    HomePhoneRow(row, api, spotlight, onContinueClick, onRecentClick, onDiscoverItemClick, onLiveClick, onUpcomingClick, onCalendarClick)
                 }
             }
         }

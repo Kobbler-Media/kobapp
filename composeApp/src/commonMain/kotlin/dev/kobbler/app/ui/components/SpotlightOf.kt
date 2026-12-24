@@ -7,8 +7,11 @@ import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.data.UpNextItem
+import dev.kobbler.app.data.UpcomingItem
 
 fun UpNextItem.spotlight() = Spotlight(backdropUrl = backdropUrl, posterUrl = mediaArtUrl, title = title)
+
+fun UpcomingItem.spotlight() = Spotlight(backdropUrl = backdropUrl, posterUrl = imageUrl, title = title)
 
 fun ContinueItem.spotlight() = Spotlight(backdropUrl = backdropUrl, posterUrl = imageUrl, title = title)
 
