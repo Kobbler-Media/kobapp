@@ -707,11 +707,13 @@ private fun gutter(chrome: PlayerChrome): Dp = when (chrome) {
 /** Dark over the picture in both themes, and flat: a blur would cost a cheap box its frame rate. */
 private fun controlsScrim(chrome: PlayerChrome, scrim: Color, menu: PlayerMenu?): Brush {
     val tall = menu == PlayerMenu.Chapters || (menu != null && chrome == PlayerChrome.Tv)
-    val top = if (chrome == PlayerChrome.Tv) 0f else 0.62f
+    val top = if (chrome == PlayerChrome.Tv) 0f else 0.8f
     val from = if (tall) 0.3f else 0.45f
     return Brush.verticalGradient(
         0f to scrim.copy(alpha = top),
-        0.22f to scrim.copy(alpha = 0f),
+        // Still dark behind the second line of the title, over the whitest picture.
+        0.12f to scrim.copy(alpha = top * 0.75f),
+        0.3f to scrim.copy(alpha = 0f),
         from to scrim.copy(alpha = 0f),
         (from + 0.25f) to scrim.copy(alpha = 0.78f),
         0.9f to scrim.copy(alpha = 0.95f),
