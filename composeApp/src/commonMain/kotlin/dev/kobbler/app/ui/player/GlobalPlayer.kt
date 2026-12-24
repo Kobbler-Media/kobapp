@@ -379,6 +379,11 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
     internal var startSerial = 0
         private set
 
+    /** Ends the wait on a start that nobody wants any more, which would otherwise go on to call it lost. */
+    internal fun abandonStart() {
+        startSerial++
+    }
+
     /**
      * How the server said it would deliver the loaded stream. Sets what a start is
      * allowed to cost before it is called lost — see [startBudgetMs].
@@ -711,9 +716,9 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
 
     /** Stop playback and clean up. */
     fun stop(player: dev.kobbler.kobplayer.Player, api: KobblerApi, scope: CoroutineScope) {
-        // Ends any start still being supervised and any fallback walk, which would otherwise
-        // run on and report a failure over whatever screen the viewer went to.
-        startSerial++
+        // And any fallback walk: both would run on and report a failure over whatever screen
+        // the viewer went to.
+        abandonStart()
         debridPlayback?.abandon()
         playOnOpen = false
         player.stop()

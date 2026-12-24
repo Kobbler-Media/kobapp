@@ -78,6 +78,7 @@ class LiveState internal constructor() {
     /** The provider keeps this channel's programmes, so the one on now can be started over. */
     var archived by mutableStateOf(false)
         internal set
+    internal var catchup: CatchupTry? = null
     /** Every tuner is taken, and by what. */
     var busy by mutableStateOf<LiveLeases?>(null)
         internal set
@@ -134,6 +135,7 @@ class LiveState internal constructor() {
         stream = null
         streamCount = 0
         archived = false
+        catchup = null
         arriving = false
         changingTo = null
         busy = null

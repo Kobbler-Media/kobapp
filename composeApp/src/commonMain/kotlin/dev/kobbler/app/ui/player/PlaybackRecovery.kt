@@ -257,6 +257,7 @@ suspend fun GlobalPlayerState.watchPlayback(player: Player, api: KobblerApi) = c
             if (slowStartWatch?.isActive != true) slowStartWatch = launch { watchSlowStart(player, api) }
         }
     }
+    launch { player.pictureShown.collect { if (it && mediaType == CatchupType) live.catchup?.shown = true } }
     launch { learnBuffering(player, api) }
     launch { reportStalls(player, api) }
     launch { reportGlitches(player, api) }
@@ -377,6 +378,12 @@ suspend fun GlobalPlayerState.recoverPlayback(
     val id = mediaId
     if (!canRecoverSession || type == null || id == null) return false
     if (isRecovering) return true
+    val unseen = live.catchup?.takeIf { type == CatchupType && !it.shown && !player.pictureShown.value }
+    if (unseen?.retried == true) {
+        playLiveInstead(player, api)
+        return true
+    }
+    unseen?.retried = true
     if (!spendRecoveryBudget()) {
         failWith(
             cause ?: IllegalStateException("Stream keeps failing — try a different source"),
@@ -427,7 +434,7 @@ suspend fun GlobalPlayerState.recoverPlayback(
 
     var last: Throwable? = cause
     try {
-        for (wait in RECOVERY_BACKOFFS_MS) {
+        for (wait in if (unseen != null) RECOVERY_BACKOFFS_MS.take(1) else RECOVERY_BACKOFFS_MS) {
             if (wait > 0) delay(wait)
             // A stop while this was waiting means nobody is watching any more.
             if (mediaId != id) return true
@@ -471,6 +478,10 @@ suspend fun GlobalPlayerState.recoverPlayback(
     } finally {
         isRecovering = false
         endReconnectNotice(notice)
+    }
+    if (unseen != null) {
+        playLiveInstead(player, api)
+        return true
     }
     failWith(last ?: IllegalStateException("Could not reopen the stream"), diagnosticContext(), serverReason = deadReason)
     return true
@@ -579,6 +590,7 @@ private suspend fun GlobalPlayerState.reopenIptv(
     }
     sessionId = session.sessionId
     val url = session.streamUrl(api) ?: return false
+    live.stream = session.source
     live.archived = session.hasCatchup
     load(
         player = player, api = api, type = "iptv", id = id,

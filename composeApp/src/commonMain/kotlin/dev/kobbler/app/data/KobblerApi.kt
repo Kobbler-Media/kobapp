@@ -3491,10 +3491,11 @@ class KobblerApi(
         return decode<IptvLiveSessionDto>(post("/api/v1/admin/iptv/sessions", body.toString()))
     }
 
-    suspend fun catchupIptv(channelId: String, programmeId: String): IptvLiveSessionDto {
+    suspend fun catchupIptv(channelId: String, programmeId: String, sourceId: String?): IptvLiveSessionDto {
         val body = buildJsonObject {
             put("channel_id", channelId)
             put("epg_id", programmeId)
+            sourceId?.let { put("source_id", it) }
         }
         return decode<IptvLiveSessionDto>(post("/api/v1/admin/iptv/catchup", body.toString()))
     }

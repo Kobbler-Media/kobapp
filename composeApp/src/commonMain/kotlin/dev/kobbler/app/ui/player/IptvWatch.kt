@@ -15,12 +15,13 @@ fun startIptvWatch(
     gps: GlobalPlayerState,
     api: KobblerApi,
     scope: CoroutineScope,
+    sourceId: String? = null,
 ) {
     if (player == null || gps.isPreparing) return
     gps.isPreparing = true
     gps.preparingNote = "Probing live sources — this can take up to a minute."
     gps.isFullscreen = true
-    scope.launch { openIptvChannel(channel, player, gps, api, sourceId = null) }
+    scope.launch { openIptvChannel(channel, player, gps, api, sourceId) }
 }
 
 /** Moves a playing provider channel to another, or to another stream of the same one. The old picture stays until there is a new one. */

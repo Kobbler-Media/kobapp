@@ -45,7 +45,7 @@ class StartOverTest {
 
     private fun server(archive: Boolean = true, archiveCode: Int = 200) = StubServer(
         mapOf(
-            answering(Tune, """{"session_id":"i1","direct_url":"/iptv.ts","source_count":1,"has_catchup":$archive}"""),
+            answering(Tune, """{"session_id":"i1","direct_url":"/iptv.ts","source_count":3,"source":{"id":"s2","provider_name":"Trex"},"has_catchup":$archive}"""),
             answering(Catchup, """{"session_id":"c1","method":"direct_play","direct_url":"$Provider","duration_seconds":3600.0}"""),
             answering(Close, "{}"),
         ),
@@ -78,6 +78,7 @@ class StartOverTest {
                 waitForIdle()
                 assertEquals(listOf(Tune, Close, Catchup), asked.toList(), "${formFactor.name}: the provider allows one connection, so live goes first")
                 assertTrue("\"epg_id\":\"epg-1\"" in stub.requestBodies.getValue(Catchup) && "\"channel_id\":\"iptv-1\"" in stub.requestBodies.getValue(Catchup), stub.requestBodies.getValue(Catchup))
+                assertTrue("\"source_id\":\"s2\"" in stub.requestBodies.getValue(Catchup), "the archive of the stream being watched: ${stub.requestBodies.getValue(Catchup)}")
                 assertEquals("Match of the Day", state.title)
                 assertEquals(false, state.isLive)
 
@@ -85,6 +86,7 @@ class StartOverTest {
                 onNodeWithContentDescription("Back to live").performClick()
                 waitUntil(timeoutMillis = UiTimeoutMs) { state.mediaId == "iptv-1" && !state.isPreparing && asked.count { it == Tune } == 2 }
                 assertEquals("iptv", state.mediaType)
+                assertTrue("\"source_id\":\"s2\"" in stub.requestBodies.getValue(Tune), "${formFactor.name}: ${stub.requestBodies.getValue(Tune)}")
             }
         }
     }
@@ -109,6 +111,7 @@ class StartOverTest {
             assertEquals("iptv", state.mediaType)
             assertTrue(player.loadedUrl!!.contains("/iptv.ts"))
             assertTrue("live" in state.playerNote.orEmpty(), state.playerNote)
+            assertTrue("\"source_id\":\"s2\"" in stub.requestBodies.getValue(Tune), stub.requestBodies.getValue(Tune))
         }
     }
 
