@@ -1,9 +1,7 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import dev.kobbler.app.ui.offline.continueAvailableOffline
-import dev.kobbler.app.ui.offline.recentAvailableOffline
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -22,9 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.IntState
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -32,8 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -47,7 +40,9 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.HomeData
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.RecentlyAddedItem
+import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.platform.FormFactor
@@ -56,8 +51,6 @@ import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.CenterFocusedItem
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.HoldPageTop
-import dev.kobbler.app.ui.components.PosterCard
-import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.SpotlightBackdrop
 import dev.kobbler.app.ui.components.SpotlightState
 import dev.kobbler.app.ui.components.WideCard
@@ -67,8 +60,6 @@ import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.spotlightOn
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 
 private val HeroBarFade = 200.dp
 
@@ -82,20 +73,27 @@ const val UpNextCardTag = "upnext-card"
 
 const val RecentCardTag = "recent-card"
 
+private const val HeroKey = "hero"
+
 @Composable
-fun HomeWide(
+internal fun HomeWide(
     homeData: HomeData,
     api: KobblerApi,
     onContinueClick: (ContinueItem) -> Unit,
     onRecentClick: (RecentlyAddedItem) -> Unit,
     onDiscoverItemClick: (DiscoverItem) -> Unit,
     onContinueDetails: (ContinueItem) -> Unit = {},
+    onLiveClick: (LiveCard) -> Unit = {},
+    menu: List<MenuEntry> = defaultMenu(isKids = false),
+    live: List<HomeRow.Live> = emptyList(),
     topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
 ) {
     val colors = KobappTheme.colors
     val tv = LocalFormFactor.current == FormFactor.TV
-    val queue = rememberUpNextQueue(homeData)
+    val lead = rememberHomeLead(homeData, menu)
+    val queue = lead.lead
     val upNext = queue.items
+    val rows = remember(homeData, lead, live, menu) { homeRows(homeData, lead, live, menu) }
 
     // By id, not position: returning to the page refetches and can reorder Up Next while
     // focus is restored to a hero button, which must still act on the same item. Like the
@@ -106,30 +104,36 @@ fun HomeWide(
     // Read only inside the composables below that need it: as a value here, one D-pad
     // press recomposes the page and every card on it.
     val spotlight = rememberSpotlightState(
-        (restoredHero ?: upNext.firstOrNull())?.spotlight() ?: homeData.recentlyAdded.firstOrNull()?.spotlight(),
+        (restoredHero ?: upNext.firstOrNull())?.spotlight() ?: rows.firstOrNull()?.spotlights?.firstOrNull(),
     )
     val hasSpotlight by remember(spotlight) { derivedStateOf { spotlight.shown != null } }
-    val focusedRow = remember { mutableIntStateOf(-1) }
+    // By key: a row arriving above the focused one must not send the page after its neighbour.
+    val focusedKey = remember { mutableStateOf<String?>(null) }
+    val firstRow = if (upNext.isNotEmpty()) 1 else 0
+    val focusedRow = remember(rows, firstRow) {
+        derivedStateOf {
+            when (val key = focusedKey.value) {
+                null -> -1
+                HeroKey -> if (firstRow == 1) 0 else -1
+                else -> rows.indexOfFirst { it.key == key }.let { if (it < 0) -1 else it + firstRow }
+            }
+        }
+    }
 
     PrefetchBackdrops(upNext)
 
     val listState = rememberLazyListState()
 
-    var lazyIndex = 0
-    val upNextRow = if (upNext.isNotEmpty()) lazyIndex++ else -1
+    val upNextRow = if (upNext.isNotEmpty()) 0 else -1
     // Up Next is the row entry focus lands on, and the hero above it is the thing that
     // row is describing — hold the page at the top until focus moves past it.
     CenterFocusedPageRow(listState, focusedRow, topRow = upNextRow)
-    val recentRow = if (homeData.recentlyAdded.isNotEmpty()) lazyIndex++ else -1
-    val stremioRow = if (homeData.stremioContinue.isNotEmpty()) lazyIndex++ else -1
-    val forYouRow = if (homeData.forYou.isNotEmpty()) lazyIndex++ else -1
-    val sectionRows = homeData.sections.map { lazyIndex++ }
 
     val density = LocalDensity.current
     var topBarHeightPx by remember { mutableIntStateOf(0) }
     var viewportPx by remember { mutableIntStateOf(0) }
     var stripPx by remember { mutableIntStateOf(0) }
-    var recentPx by remember { mutableIntStateOf(0) }
+    var firstRowPx by remember { mutableIntStateOf(0) }
     val barFadePx = with(density) { HeroBarFade.toPx() }
     val scrolledFraction = {
         if (listState.firstVisibleItemIndex > 0) 1f
@@ -151,7 +155,7 @@ fun HomeWide(
         }
 
         // TV only: on a pointer platform the hold would fight the wheel.
-        HoldPageTop(hold = { tv && focusedRow.intValue >= 0 && focusedRow.intValue == upNextRow }) {
+        HoldPageTop(hold = { tv && focusedKey.value == HeroKey }) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
@@ -163,13 +167,13 @@ fun HomeWide(
                 ),
             ) {
                 if (upNext.isNotEmpty()) {
-                    item(key = "hero") {
+                    item(key = HeroKey) {
                         Column(Modifier.testTag(HomeHeroTag)) {
                             val heroIndex = upNext.indexOfFirst { it.mediaId == heroId.value }.coerceAtLeast(0)
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(heroHeight(viewportPx, stripPx, recentPx, density))
+                                    .height(heroHeight(viewportPx, stripPx, firstRowPx, density))
                                     .padding(start = pageGutter(), end = pageGutter(), bottom = 12.dp),
                                 contentAlignment = Alignment.BottomStart,
                             ) {
@@ -178,139 +182,37 @@ fun HomeWide(
                                     onPlay = { upNext[heroIndex].source?.let(onContinueClick) },
                                     onDetails = { upNext[heroIndex].source?.let(onContinueDetails) },
                                     // The page-top hold covers the billboard too: it describes Up Next.
-                                    onFocused = { focusedRow.intValue = upNextRow },
+                                    onFocused = { focusedKey.value = HeroKey },
                                 )
                             }
                             Box(Modifier.onSizeChanged { stripPx = it.height }) {
                                 UpNextStrip(
+                                    title = continueTitle(upNext),
                                     items = upNext,
                                     api = api,
                                     onHide = queue.hide,
                                     onClick = { idx -> upNext[idx].source?.let(onContinueClick) },
                                     spotlight = spotlight,
-                                    onFocused = { i -> heroId.value = upNext[i].mediaId; focusedRow.intValue = upNextRow },
+                                    onFocused = { i -> heroId.value = upNext[i].mediaId; focusedKey.value = HeroKey },
                                 )
                             }
                         }
                     }
                 }
 
-                if (homeData.recentlyAdded.isNotEmpty()) {
-                    item(key = "recent") {
-                        val rail = rememberRailFocus()
-                        Box(Modifier.onSizeChanged { recentPx = it.height }) {
-                            HomeRail(
-                                title = "Recently Added",
-                                state = rail.state,
-                                key = "recent",
-                            ) {
-                                itemsIndexed(homeData.recentlyAdded) { c, item ->
-                                    PosterCard(
-                                        title = item.title,
-                                        imageUrl = item.imageUrl,
-                                        subtitle = item.subtitle,
-                                        accentColor = colors.accentForRecentlyAdded(item.itemType),
-                                        offline = recentAvailableOffline(item.itemType, item.id),
-                                        watched = item.watched,
-                                        onClick = { onRecentClick(item) },
-                                        modifier = Modifier
-                                            .testTag("$RecentCardTag.$c")
-                                            .focusKey("item.$c")
-                                            .spotlightOn(spotlight) { item.spotlight() }
-                                            .onFocusChanged {
-                                                if (it.isFocused) {
-                                                    rail.focused = c
-                                                    focusedRow.intValue = recentRow
-                                                }
-                                            },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (homeData.stremioContinue.isNotEmpty()) {
-                    item(key = "stremio") {
-                        val rail = rememberRailFocus()
-                        HomeRail(title = StremioContinueTitle, state = rail.state, key = "stremio") {
-                            itemsIndexed(homeData.stremioContinue) { c, entry ->
-                                StremioContinueCard(
-                                    entry = entry,
-                                    onClick = { onDiscoverItemClick(entry.item) },
-                                    modifier = Modifier
-                                        .focusKey("item.$c")
-                                        .spotlightOn(spotlight) { entry.item.spotlight() }
-                                        .onFocusChanged {
-                                            if (it.isFocused) {
-                                                rail.focused = c
-                                                focusedRow.intValue = stremioRow
-                                            }
-                                        },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (homeData.forYou.isNotEmpty()) {
-                    item(key = "foryou") {
-                        val rail = rememberRailFocus()
-                        HomeRail(title = ForYouTitle, state = rail.state, key = "foryou") {
-                            itemsIndexed(homeData.forYou) { c, entry ->
-                                ForYouCard(
-                                    entry = entry,
-                                    api = api,
-                                    onClick = onDiscoverItemClick,
-                                    modifier = Modifier
-                                        .focusKey("item.$c")
-                                        .spotlightOn(spotlight) { entry.item.spotlight() }
-                                        .onFocusChanged {
-                                            if (it.isFocused) {
-                                                rail.focused = c
-                                                focusedRow.intValue = forYouRow
-                                            }
-                                        },
-                                )
-                            }
-                        }
-                    }
-                }
-
-                homeData.sections.forEachIndexed { i, section ->
-                    item(key = "section-$i") {
-                        val sectionAccent = colors.accentForSection(section.sectionKey)
-                        val wantScope = rememberCoroutineScope()
-                        val rail = rememberRailFocus()
-                        HomeRail(
-                            title = section.title,
-                            state = rail.state,
-                            key = "section-$i",
-                        ) {
-                            itemsIndexed(section.items) { c, item ->
-                                val card = rememberDiscoverCard(item, api, wantScope, onDiscoverItemClick)
-                                PosterCard(
-                                    title = item.title,
-                                    imageUrl = item.posterUrl,
-                                    subtitle = when (item.mediaType) {
-                                        "book" -> item.authors.firstOrNull() ?: ""
-                                        else -> item.year?.toString() ?: ""
-                                    },
-                                    accentColor = sectionAccent,
-                                    statusBadge = card.status,
-                                    contextMenuItems = card.menu,
-                                    onClick = { onDiscoverItemClick(item) },
-                                    modifier = Modifier
-                                        .focusKey("item.$c")
-                                        .spotlightOn(spotlight) { item.spotlight() }
-                                        .onFocusChanged {
-                                            if (it.isFocused) {
-                                                rail.focused = c
-                                                focusedRow.intValue = sectionRows[i]
-                                            }
-                                        },
-                                )
-                            }
+                rows.forEachIndexed { i, row ->
+                    item(key = row.key) {
+                        Box(if (i == 0) Modifier.onSizeChanged { firstRowPx = it.height } else Modifier) {
+                            HomeWideRow(
+                                row = row,
+                                api = api,
+                                spotlight = spotlight,
+                                onFocused = { focusedKey.value = row.key },
+                                onContinueClick = onContinueClick,
+                                onRecentClick = onRecentClick,
+                                onDiscoverItemClick = onDiscoverItemClick,
+                                onLiveClick = onLiveClick,
+                            )
                         }
                     }
                 }
@@ -342,39 +244,20 @@ fun HomeWide(
 internal val HeroMinHeight = 160.dp
 internal val HeroMaxHeight = 300.dp
 
-private fun heroHeight(viewportPx: Int, stripPx: Int, recentPx: Int, density: Density): Dp {
+private fun heroHeight(viewportPx: Int, stripPx: Int, firstRowPx: Int, density: Density): Dp {
     if (viewportPx == 0 || stripPx == 0) return HeroMaxHeight
-    val left = with(density) { (viewportPx - stripPx - recentPx).toDp() }
+    val left = with(density) { (viewportPx - stripPx - firstRowPx).toDp() }
     return left.coerceIn(HeroMinHeight, HeroMaxHeight)
 }
 
-@Stable
-private class RailFocus(val state: LazyListState) {
-    var focused by mutableIntStateOf(-1)
-}
-
-// Returns a value, so it is not restartable: a state read here would invalidate whichever
-// lazy item called it. The centring read lives in its own scope instead.
 @Composable
-private fun rememberRailFocus(): RailFocus {
-    val state = rememberLazyListState()
-    val rail = remember(state) { RailFocus(state) }
-    CenterFocusedRailItem(rail)
-    return rail
-}
-
-@Composable
-private fun CenterFocusedRailItem(rail: RailFocus) {
-    CenterFocusedItem(rail.state, rail.focused)
-}
-
-@Composable
-private fun CenterFocusedPageRow(state: LazyListState, row: IntState, topRow: Int) {
-    CenterFocusedItem(state, row.intValue, topRow = topRow)
+private fun CenterFocusedPageRow(state: LazyListState, row: State<Int>, topRow: Int) {
+    CenterFocusedItem(state, row.value, topRow = topRow)
 }
 
 @Composable
 private fun UpNextStrip(
+    title: String,
     items: List<UpNextItem>,
     api: KobblerApi,
     onHide: (String) -> Unit,
@@ -389,7 +272,7 @@ private fun UpNextStrip(
     // a hole between the title and the strip.
     Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp).focusKeyGroup("upnext")) {
         Text(
-            "Up Next",
+            title,
             color = colors.textHi,
             style = KobappTheme.type.h3,
             modifier = Modifier.padding(start = gutter),
@@ -427,30 +310,6 @@ private fun UpNextStrip(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun HomeRail(
-    title: String,
-    state: LazyListState,
-    key: String,
-    content: LazyListScope.() -> Unit,
-) {
-    val gutter = pageGutter()
-    val railGap = KobappTheme.dimens.railGap
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).focusKeyGroup(key)) {
-        SectionHeading(title = title, accent = null, modifier = Modifier.padding(horizontal = gutter))
-        Spacer(Modifier.height(10.dp))
-        RailPager(state, gutter, enabled = LocalFormFactor.current != FormFactor.TV) {
-            LazyRow(
-                state = state,
-                modifier = Modifier.fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = gutter),
-                horizontalArrangement = Arrangement.spacedBy(railGap),
-                content = content,
-            )
         }
     }
 }

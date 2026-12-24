@@ -11,9 +11,11 @@ import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.data.HomeData
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.MediaType
+import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.toUpNextItem
 import dev.kobbler.app.ui.components.CardAction
@@ -24,11 +26,18 @@ internal class UpNextQueue(val items: List<UpNextItem>, val hide: (String) -> Un
 
 /** Up Next as fetched, less whatever was just waved off here, until the next fetch has its say. */
 @Composable
-internal fun rememberUpNextQueue(homeData: HomeData): UpNextQueue {
-    val hidden = remember(homeData) { mutableStateSetOf<String>() }
-    val all = remember(homeData) { homeData.watchNext.map { it.toUpNextItem() } }
+internal fun rememberUpNextQueue(fetched: List<ContinueItem>): UpNextQueue {
+    val hidden = remember(fetched) { mutableStateSetOf<String>() }
+    val all = remember(fetched) { fetched.map { it.toUpNextItem() } }
     val shown by remember(all, hidden) { derivedStateOf { all.filterNot { it.mediaId in hidden } } }
     return remember(shown, hidden) { UpNextQueue(shown) { hidden += it } }
+}
+
+@Composable
+internal fun rememberHomeLead(homeData: HomeData, menu: List<MenuEntry>): HomeLead {
+    val watching = rememberUpNextQueue(homeData.watchNext)
+    val reading = rememberUpNextQueue(homeData.readNext)
+    return remember(watching, reading, menu) { homeLead(watching, reading, menu) }
 }
 
 @Composable

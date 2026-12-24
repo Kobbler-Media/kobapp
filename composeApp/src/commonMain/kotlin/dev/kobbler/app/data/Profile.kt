@@ -21,6 +21,8 @@ data class Profile(
      */
     val needsRelink: Boolean = false,
     val lastUsedAtMs: Long = 0,
+    /** As the server last sent it. Null from a server too old to have menus. */
+    val menu: List<MenuEntry>? = null,
 ) {
     /** The chosen name, or the best guess the email allows until someone sets one. */
     val displayName: String

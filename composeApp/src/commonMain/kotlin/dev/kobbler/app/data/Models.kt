@@ -685,6 +685,8 @@ data class HomeData(
     val stremioContinue: List<StremioContinueItem> = emptyList(),
     val forYou: List<ForYouItem> = emptyList(),
     val sections: List<DiscoverSection> = emptyList(),
+    val readNext: List<ContinueItem> = emptyList(),
+    val shelves: List<HomeShelf> = emptyList(),
 )
 
 @Immutable

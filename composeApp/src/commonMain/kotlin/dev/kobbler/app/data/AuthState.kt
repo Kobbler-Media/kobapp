@@ -15,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -116,6 +118,7 @@ data class MeResponse(
     val avatar_url: String? = null,
     val has_pin: Boolean = false,
     val is_kids: Boolean = false,
+    val menu: List<MenuEntry>? = null,
 )
 
 enum class AuthScreen { Loading, Login, Picker, LoggedIn }
@@ -150,6 +153,11 @@ class AuthState(
     val isKids: Boolean get() = currentProfile?.isKids == true
 
     val canWant: Boolean get() = currentProfile?.canWant == true
+
+    val menu: List<MenuEntry> get() = currentProfile?.menu ?: defaultMenu(isKids)
+
+    private val menuSaves = Mutex()
+    private var savingMenus = 0
 
     /** When true, always show the picker on launch (default true for TV/Desktop). */
     var showPickerOnLaunch by mutableStateOf(false)
@@ -561,6 +569,7 @@ class AuthState(
                     avatarUrl = me.avatar_url,
                     hasPin = me.has_pin,
                     isKids = me.is_kids,
+                    menu = if (savingMenus > 0) it.menu else me.menu,
                     needsRelink = false,
                 )
             }
@@ -570,6 +579,46 @@ class AuthState(
         } catch (_: Exception) {
             // Offline or transient; keep cached profile state.
         }
+    }
+
+    /** A menu the server pushed. One that lands during a save predates it, and the save's answer follows. */
+    fun applyMenu(menu: List<MenuEntry>) {
+        val id = currentProfileId ?: return
+        if (savingMenus == 0) updateProfile(id) { it.copy(menu = menu) }
+    }
+
+    /** Shown at once and saved one at a time, so quick changes land in the order they were made. */
+    suspend fun saveMenu(menu: List<MenuEntry>): Boolean =
+        putMenu(menu, order = menu.map { it.id }, hidden = menu.filter { it.hidden }.map { it.id })
+
+    suspend fun resetMenu(): Boolean = putMenu(null, order = emptyList(), hidden = emptyList())
+
+    private suspend fun putMenu(shown: List<MenuEntry>?, order: List<String>, hidden: List<String>): Boolean {
+        val profile = currentProfile ?: return false
+        savingMenus++
+        if (shown != null) updateProfile(profile.id) { it.copy(menu = shown) }
+        var saved: List<MenuEntry>? = null
+        try {
+            menuSaves.withLock {
+                val resp = httpClient.put("${profile.apiUrl}/api/v1/admin/me/menu") {
+                    header(HttpHeaders.Authorization, "Bearer ${profile.token}")
+                    contentType(ContentType.Application.Json)
+                    setBody(json.encodeToString(mapOf("order" to order, "hidden" to hidden)))
+                }
+                if (resp.status.isSuccess()) saved = json.decodeFromString<MenuResponse>(resp.bodyAsText()).menu
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            saved = null
+        } finally {
+            savingMenus--
+        }
+        if (savingMenus == 0) {
+            val menu = saved
+            updateProfile(profile.id) { it.copy(menu = menu ?: profile.menu) }
+        }
+        return saved != null
     }
 
     fun cancelPinLogin() {

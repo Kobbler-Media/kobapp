@@ -108,7 +108,7 @@ class LiveGuideReturnTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Watching").fetchSemanticsNodes().isNotEmpty() }
             mainClock.advanceTimeBy(1_000)
             UserSettings.putString(LastLiveChannelKey, "c4")
-            val steps = defaultNavConfig.sidebarTabs.indexOf(Destination.Tab.LiveTv)
+            val steps = defaultNavConfig.menuTabs.indexOf(Destination.Tab.LiveTv)
             (listOf(Key.Back) + List(steps) { Key.DirectionDown } + Key.DirectionRight).forEach { key ->
                 onRoot().performKeyInput { pressKey(key) }
                 mainClock.advanceTimeBy(400)

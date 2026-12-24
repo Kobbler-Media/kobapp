@@ -81,7 +81,7 @@ class RailEntryFocusTest {
 
     private fun DesktopComposeUiTest.railTo(nav: NavigationState, tab: Destination.Tab) {
         press(Key.Back)
-        val tabs = defaultNavConfig.sidebarTabs
+        val tabs = defaultNavConfig.menuTabs
         val steps = tabs.indexOf(tab) - tabs.indexOf(nav.currentTab)
         press(List(kotlin.math.abs(steps)) { if (steps > 0) Key.DirectionDown else Key.DirectionUp })
         press(Key.DirectionRight)

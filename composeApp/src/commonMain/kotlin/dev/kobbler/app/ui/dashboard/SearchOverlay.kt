@@ -182,10 +182,11 @@ fun SearchOverlay(
                     libraryLoading = false
                 }
             }
-            if (scope.discoverMediaTypes.isNotEmpty()) {
+            val discoverTypes = scope.discoverMediaTypes(scopes)
+            if (discoverTypes.isNotEmpty()) {
                 discoverLoading = true
                 launch {
-                    session.discover = api.searchDiscover(text, scope.discoverMediaTypes)
+                    session.discover = api.searchDiscover(text, discoverTypes)
                     discoverLoading = false
                 }
             }

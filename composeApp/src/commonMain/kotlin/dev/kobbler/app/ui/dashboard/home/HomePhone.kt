@@ -1,7 +1,6 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import dev.kobbler.app.ui.offline.continueAvailableOffline
-import dev.kobbler.app.ui.offline.recentAvailableOffline
 
 import androidx.compose.foundation.background
 import dev.kobbler.app.ui.scrollsUnderTopChrome
@@ -35,7 +34,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,18 +49,16 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.HomeData
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.RecentlyAddedItem
+import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.WideCard
-import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.SpotlightBackdrop
-import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.SpotlightOnRowScroll
 import dev.kobbler.app.ui.components.SpotlightOnScroll
-import dev.kobbler.app.ui.components.SpotlightState
 import dev.kobbler.app.ui.components.hostedBackdrop
 import dev.kobbler.app.ui.components.showingBadge
 import dev.kobbler.app.ui.components.StripedArt
@@ -70,26 +66,30 @@ import dev.kobbler.app.ui.components.bottomItemKey
 import dev.kobbler.app.ui.components.rememberSpotlightState
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.bleedHorizontally
-import dev.kobbler.app.ui.navigation.PhoneRailGap
 import dev.kobbler.app.ui.navigation.UpNextCardGap
 
 @Composable
-fun HomePhone(
+internal fun HomePhone(
     homeData: HomeData,
     api: KobblerApi,
     onContinueClick: (ContinueItem) -> Unit,
     onRecentClick: (RecentlyAddedItem) -> Unit,
     onDiscoverItemClick: (DiscoverItem) -> Unit,
+    onLiveClick: (LiveCard) -> Unit = {},
+    menu: List<MenuEntry> = defaultMenu(isKids = false),
+    live: List<HomeRow.Live> = emptyList(),
 ) {
     val colors = KobappTheme.colors
     val gutter = KobappTheme.dimens.pageGutterPhone
-    val queue = rememberUpNextQueue(homeData)
+    val lead = rememberHomeLead(homeData, menu)
+    val queue = lead.lead
+    val rows = remember(homeData, lead, live, menu) { homeRows(homeData, lead, live, menu) }
     val upNext = queue.items
     val hero = upNext.firstOrNull()
     val stack = upNext.drop(1)
 
     val listState = rememberLazyListState()
-    val spotlight = rememberSpotlightState(hero?.spotlight() ?: homeData.recentlyAdded.firstOrNull()?.spotlight())
+    val spotlight = rememberSpotlightState(hero?.spotlight() ?: rows.firstOrNull()?.spotlights?.firstOrNull())
     SpotlightOnScroll(
         state = spotlight,
         position = { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset },
@@ -98,12 +98,7 @@ fun HomePhone(
             when (val key = listState.bottomItemKey()) {
                 "hero" -> listOfNotNull(hero?.spotlight())
                 "upnext-strip" -> stack.map { it.spotlight() }
-                "recent" -> homeData.recentlyAdded.map { it.spotlight() }
-                "stremio" -> homeData.stremioContinue.map { it.item.spotlight() }
-                "foryou" -> homeData.forYou.map { it.item.spotlight() }
-                is String -> key.removePrefix("section-").toIntOrNull()
-                    ?.let { homeData.sections.getOrNull(it) }?.items?.map { it.spotlight() }.orEmpty()
-                else -> emptyList()
+                else -> rows.firstOrNull { it.key == key }?.spotlights.orEmpty()
             }
         },
     )
@@ -155,7 +150,7 @@ fun HomePhone(
                 item(key = "upnext-strip") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "Up Next",
+                            continueTitle(upNext),
                             color = colors.textHi,
                             style = KobappTheme.type.h3,
                         )
@@ -193,88 +188,9 @@ fun HomePhone(
                 }
             }
 
-            if (homeData.recentlyAdded.isNotEmpty()) {
-                item(key = "recent") {
-                    PhoneRail(
-                        title = "Recently Added",
-                        items = homeData.recentlyAdded,
-                        spotlight = spotlight,
-                        spotlightOf = { it.spotlight() },
-                    ) { item ->
-                        PosterCard(
-                            title = item.title,
-                            imageUrl = item.imageUrl,
-                            subtitle = item.subtitle,
-                            accentColor = colors.accentForRecentlyAdded(item.itemType),
-                            offline = recentAvailableOffline(item.itemType, item.id),
-                            watched = item.watched,
-                            onClick = { onRecentClick(item) },
-                            modifier = Modifier.showingBadge(spotlight, item.spotlight()),
-                        )
-                    }
-                }
-            }
-
-            if (homeData.stremioContinue.isNotEmpty()) {
-                item(key = "stremio") {
-                    PhoneRail(
-                        title = StremioContinueTitle,
-                        items = homeData.stremioContinue,
-                        spotlight = spotlight,
-                        spotlightOf = { it.item.spotlight() },
-                    ) { entry ->
-                        StremioContinueCard(
-                            entry = entry,
-                            onClick = { onDiscoverItemClick(entry.item) },
-                            modifier = Modifier.showingBadge(spotlight, entry.item.spotlight()),
-                        )
-                    }
-                }
-            }
-
-            if (homeData.forYou.isNotEmpty()) {
-                item(key = "foryou") {
-                    PhoneRail(
-                        title = ForYouTitle,
-                        items = homeData.forYou,
-                        spotlight = spotlight,
-                        spotlightOf = { it.item.spotlight() },
-                    ) { entry ->
-                        ForYouCard(
-                            entry = entry,
-                            api = api,
-                            onClick = onDiscoverItemClick,
-                            modifier = Modifier.showingBadge(spotlight, entry.item.spotlight()),
-                        )
-                    }
-                }
-            }
-
-            homeData.sections.forEachIndexed { i, section ->
-                item(key = "section-$i") {
-                    val sectionAccent = colors.accentForSection(section.sectionKey)
-                    val wantScope = rememberCoroutineScope()
-                    PhoneRail(
-                        title = section.title,
-                        items = section.items,
-                        spotlight = spotlight,
-                        spotlightOf = { it.spotlight() },
-                    ) { item ->
-                        val card = rememberDiscoverCard(item, api, wantScope, onDiscoverItemClick)
-                        PosterCard(
-                            title = item.title,
-                            imageUrl = item.posterUrl,
-                            subtitle = when (item.mediaType) {
-                                "book" -> item.authors.firstOrNull() ?: ""
-                                else -> item.year?.toString() ?: ""
-                            },
-                            accentColor = sectionAccent,
-                            statusBadge = card.status,
-                            contextMenuItems = card.menu,
-                            onClick = { onDiscoverItemClick(item) },
-                            modifier = Modifier.showingBadge(spotlight, item.spotlight()),
-                        )
-                    }
+            rows.forEach { row ->
+                item(key = row.key) {
+                    HomePhoneRow(row, api, spotlight, onContinueClick, onRecentClick, onDiscoverItemClick, onLiveClick)
                 }
             }
         }
@@ -338,31 +254,6 @@ private fun PhoneHero(item: UpNextItem, actions: List<CardAction>, height: Dp, o
                 Spacer(Modifier.height(10.dp))
                 ProgressLine(item.progress, accent)
             }
-        }
-    }
-}
-
-@Composable
-private fun <T> PhoneRail(
-    title: String,
-    items: List<T>,
-    spotlight: SpotlightState,
-    spotlightOf: (T) -> Spotlight,
-    card: @Composable (T) -> Unit,
-) {
-    val gutter = KobappTheme.dimens.pageGutterPhone
-    Column {
-        SectionHeading(title = title, accent = null)
-        Spacer(Modifier.height(10.dp))
-        val rowState = rememberLazyListState()
-        SpotlightOnRowScroll(spotlight, rowState) { items.getOrNull(it)?.let(spotlightOf) }
-        LazyRow(
-            state = rowState,
-            modifier = Modifier.bleedHorizontally(gutter).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = gutter),
-            horizontalArrangement = Arrangement.spacedBy(PhoneRailGap),
-        ) {
-            items(items) { card(it) }
         }
     }
 }

@@ -1778,6 +1778,11 @@ data class DiscoverResponseDto(
     @SerialName("stremio_continue") val stremioContinue: List<kotlinx.serialization.json.JsonObject> = emptyList(),
     @SerialName("for_you") val forYou: List<kotlinx.serialization.json.JsonObject> = emptyList(),
     val sections: List<DiscoverSectionDto> = emptyList(),
+    @SerialName("read_next") val readNext: List<InProgressItem> = emptyList(),
+    @SerialName("next_in_series") val nextInSeries: List<NextInSeriesDto> = emptyList(),
+    @SerialName("recent_ebooks") val recentEbooks: List<RecentBook>? = null,
+    @SerialName("recent_audiobooks") val recentAudiobooks: List<RecentBook>? = null,
+    @SerialName("recent_sports") val recentSports: List<RecentTvEntry> = emptyList(),
 )
 
 @Serializable
@@ -4160,7 +4165,9 @@ class KobblerApi(
         decodeMap<DiscoverResponseDto, HomeData>(body) { resp ->
             HomeData(
                 watchNext = resp.watchNext.map { it.toContinueItem(apiUrl) },
-                recentlyAdded = resp.recentlyAdded.map { it.toRecentlyAddedItem(apiUrl) },
+                readNext = resp.readNext.map { it.toContinueItem(apiUrl) },
+                shelves = resp.shelves(apiUrl),
+                recentlyAdded = resp.recentlyWatchable().map { it.toRecentlyAddedItem(apiUrl) },
                 stremioContinue = resp.stremioContinue.map { it.toStremioContinueItem(apiUrl) },
                 forYou = resp.forYou.map { it.toForYouItem(apiUrl) },
                 sections = resp.sections

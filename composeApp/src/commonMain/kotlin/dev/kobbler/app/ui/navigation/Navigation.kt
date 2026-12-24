@@ -2,7 +2,6 @@ package dev.kobbler.app.ui.navigation
 
 import androidx.compose.foundation.text.input.TextFieldState
 import dev.kobbler.app.ui.components.CardAction
-import androidx.compose.foundation.clickable
 import dev.kobbler.app.offline.Offline
 import dev.kobbler.app.ui.components.ComicSkeleton
 import dev.kobbler.app.ui.components.ReaderSkeleton
@@ -11,7 +10,6 @@ import dev.kobbler.app.ui.components.ChannelSkeleton
 import dev.kobbler.app.ui.detail.refreshesForProgress
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.detail.DetailSkeleton
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.CompositionLocalProvider
@@ -25,7 +23,6 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -35,7 +32,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -47,7 +43,6 @@ import dev.kobbler.app.platform.BackHandler
 import dev.kobbler.app.data.*
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappColorsDefault
-import dev.kobbler.app.theme.KobappDimens
 import dev.kobbler.app.theme.KobappDimensDefault
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.focusInert
@@ -112,6 +107,7 @@ sealed interface Destination {
 
     data object Profile : Destination
     data object WatchHistory : Destination
+    data object Menu : Destination
 
     data class MovieDetail(val movieId: String, val autoPlay: Boolean = false) : Destination
     data class TvShowDetail(
@@ -132,79 +128,6 @@ sealed interface Destination {
     data class LiveChannelDetail(val channelId: String) : Destination
     data class LiveRecordingDetail(val recordingId: String) : Destination
     data class LiveSeriesRuleDetail(val ruleId: String?, val seedGuideId: String? = null) : Destination
-}
-
-// -- Data-driven navigation config --
-
-data class NavConfig(
-    val bottomBarTabs: List<Destination.Tab>,
-    val drawerTabs: List<Destination.Tab>,
-    val sidebarTabs: List<Destination.Tab>,
-)
-
-val defaultNavConfig = NavConfig(
-    // Phone bottom-bar: the 5 most-used tabs.
-    bottomBarTabs = listOf(
-        Destination.Tab.Home,
-        Destination.Tab.Movies,
-        Destination.Tab.TvShows,
-        Destination.Tab.Audiobooks,
-        Destination.Tab.Calendar,
-    ),
-    // Phone drawer: every tab, bottom-bar ones included — a menu that lists only the
-    // leftovers reads as if the app lost half its sections. Settings is not a row here;
-    // it hangs off the profile foot's cog.
-    drawerTabs = listOf(
-        Destination.Tab.Home,
-        Destination.Tab.Movies,
-        Destination.Tab.TvShows,
-        Destination.Tab.Sports,
-        Destination.Tab.LiveTv,
-        Destination.Tab.Iptv,
-        Destination.Tab.Audiobooks,
-        Destination.Tab.Books,
-        Destination.Tab.Offline,
-        Destination.Tab.Downloads,
-        Destination.Tab.Calendar,
-        Destination.Tab.Activity,
-    ),
-    // Desktop/TV sidebar: full set (Settings is appended at the scaffold).
-    sidebarTabs = listOf(
-        Destination.Tab.Home,
-        Destination.Tab.Movies, Destination.Tab.TvShows,
-        Destination.Tab.Sports, Destination.Tab.LiveTv, Destination.Tab.Iptv,
-        Destination.Tab.Audiobooks, Destination.Tab.Books, Destination.Tab.Offline,
-        Destination.Tab.Downloads, Destination.Tab.Calendar, Destination.Tab.Activity,
-    ),
-)
-
-// The server refuses live, IPTV and sports routes for a Kids profile, so their tabs would only ever
-// show an error. Activity stays: it is where a Kids profile reads its notifications.
-private val kidsHiddenTabs =
-    setOf(Destination.Tab.LiveTv, Destination.Tab.Iptv, Destination.Tab.Sports)
-
-// Downloads and Wanted are contributor-only on the server, so a viewer's tab would only show an error.
-fun navConfigFor(isKids: Boolean, canWant: Boolean = true, offline: Boolean = Offline.engine != null): NavConfig {
-    val hidden = (if (isKids) kidsHiddenTabs else emptySet()) +
-        (if (offline) emptySet() else setOf(Destination.Tab.Offline)) +
-        (if (canWant) emptySet() else setOf(Destination.Tab.Downloads))
-    return defaultNavConfig.copy(
-        bottomBarTabs = defaultNavConfig.bottomBarTabs - hidden,
-        drawerTabs = defaultNavConfig.drawerTabs - hidden,
-        sidebarTabs = defaultNavConfig.sidebarTabs - hidden,
-    )
-}
-
-fun searchScopesFor(config: NavConfig): List<SearchScope> {
-    val tabs = config.drawerTabs + config.sidebarTabs
-    return SearchScope.entries.filter {
-        when (it) {
-            SearchScope.LiveTv -> Destination.Tab.LiveTv in tabs
-            SearchScope.Iptv -> Destination.Tab.Iptv in tabs
-            SearchScope.Sports -> Destination.Tab.Sports in tabs
-            else -> true
-        }
-    }
 }
 
 // -- Navigation state --
@@ -271,6 +194,12 @@ class NavigationState {
         return true
     }
 
+    /** Home stands in for a tab that has left the menu; a page opened from it stays open. */
+    fun leaveMissingTab(config: NavConfig) {
+        val tab = currentTab
+        if (tab != Destination.Tab.Settings && tab !in config.menuTabs) replace(tab, Destination.Tab.Home)
+    }
+
     fun backFromRail(): Boolean {
         if (current == Destination.Tab.Home) return false
         navigate(Destination.Tab.Home)
@@ -284,13 +213,16 @@ class NavigationState {
 fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen: (() -> Unit)? = null, isFullscreen: Boolean = false) {
     val nav = remember { NavigationState() }
     val canWant = auth.canWant
-    val navConfig = remember(auth.isKids, canWant) { navConfigFor(auth.isKids, canWant) }
+    val menu = auth.menu
+    val navConfig = remember(menu, canWant) { navConfigFor(menu, canWant) }
+    LaunchedEffect(navConfig) { nav.leaveMissingTab(navConfig) }
     val isAdmin = auth.role == "admin"
     val api = remember(auth.apiUrl, auth.token, canWant, isAdmin) {
         val url = auth.apiUrl ?: return@remember null
         val tok = auth.token ?: return@remember null
         KobblerApi(auth.httpClient, url, tok, canWant = canWant, canManageKids = isAdmin, canDelete = isAdmin, offline = Offline.engine)
     }
+    if (api != null) FollowMenu(auth, api)
     LaunchedEffect(api) {
         val engine = Offline.engine ?: return@LaunchedEffect
         engine.attach(api ?: return@LaunchedEffect, kids = auth.isKids)
@@ -534,7 +466,7 @@ private fun DrawerContent(
     selectedTab: Destination.Tab,
     onNavigate: (Destination.Tab) -> Unit,
 ) {
-    val drawerItems = remember(navConfig) { sidebarItemsFor(navConfig.drawerTabs) }
+    val drawerItems = remember(navConfig) { sidebarItemsFor(navConfig.menuTabs) }
     val drawerProfile = LocalAuthState.current.currentProfile
     val openSettings = { onNavigate(Destination.Tab.Settings) }
     KobSidebar(
@@ -646,8 +578,11 @@ internal fun DesktopScaffold(
 ) {
     var zone by remember { mutableStateOf(Zone.Content) }
     val backInterceptors = LocalBackInterceptors.current
-    val allSidebarTabs = remember(navConfig) { navConfig.sidebarTabs + Destination.Tab.Settings }
-    var sidebarIdx by remember { mutableStateOf(allSidebarTabs.indexOf(nav.currentTab).coerceAtLeast(0)) }
+    val allSidebarTabs = remember(navConfig) { navConfig.menuTabs + Destination.Tab.Settings }
+    var sidebarIdx by remember(allSidebarTabs) {
+        val onSearch = formFactor == FormFactor.TV && nav.searchOpen
+        mutableStateOf(if (onSearch) SIDEBAR_SEARCH_IDX else allSidebarTabs.indexOf(nav.currentTab).coerceAtLeast(0))
+    }
     // Walking up the rail to Search previews every tab on the way, and a pause on one
     // commits it; search is scoped to the page the viewer actually left.
     var railOrigin by remember { mutableStateOf(nav.currentTab) }
@@ -665,7 +600,7 @@ internal fun DesktopScaffold(
     val isDetailScreen = remember(current) {
         current is Destination.MovieDetail || current is Destination.TvShowDetail || current is Destination.BookDetail ||
             current is Destination.AuthorDetail || current is Destination.SeriesDetail || current is Destination.DiscoverItemDetail ||
-            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory ||
+            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu ||
             current is Destination.LiveChannelDetail || current is Destination.LiveRecordingDetail ||
             current is Destination.LiveSeriesRuleDetail
     }
@@ -1157,7 +1092,9 @@ private fun SingleTabContent(
                 formFactor = formFactor,
                 modifier = modifier,
                 isActive = isActive,
+                menu = LocalAuthState.current.menu,
                 onDiscoverItemClick = { item -> nav.navigate(discoverItemDestination(item)) },
+                onLiveClick = { card -> openLiveCard(card, nav, player, gps, api, playerScope) },
                 onRecentClick = { item ->
                     val linked = item.link?.let(::linkDestination)
                     when {
@@ -1299,6 +1236,7 @@ private fun SingleTabContent(
                     formFactor = formFactor,
                     onOpenProfile = { nav.navigate(Destination.Profile) },
                     onOpenWatchHistory = { nav.navigate(Destination.WatchHistory) },
+                    onOpenMenu = { nav.navigate(Destination.Menu) },
                 )
             }
         }
@@ -1556,6 +1494,13 @@ private fun DetailContent(
         is Destination.WatchHistory -> {
             dev.kobbler.app.ui.dashboard.WatchHistoryScreen(
                 api = api,
+                onBack = { nav.goBack() },
+                modifier = modifier,
+                formFactor = formFactor,
+            )
+        }
+        is Destination.Menu -> {
+            dev.kobbler.app.ui.dashboard.MenuScreen(
                 onBack = { nav.goBack() },
                 modifier = modifier,
                 formFactor = formFactor,

@@ -3,6 +3,8 @@ package dev.kobbler.app.ui.dashboard
 import androidx.compose.foundation.layout.Column
 import dev.kobbler.app.ui.dashboard.home.HomeSkeleton
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -12,17 +14,21 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.AsyncContent
 import dev.kobbler.app.ui.components.DataCache
+import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.RefreshOnEvents
 import dev.kobbler.app.ui.components.rememberCached
 import dev.kobbler.app.ui.dashboard.home.HomePhone
 import dev.kobbler.app.ui.dashboard.home.HomeWide
+import dev.kobbler.app.ui.dashboard.home.LiveCard
+import dev.kobbler.app.ui.dashboard.home.firstSteps
+import dev.kobbler.app.ui.dashboard.home.rememberHomeLive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(
+internal fun HomeScreen(
     api: KobblerApi,
     formFactor: FormFactor,
     modifier: Modifier = Modifier,
@@ -31,6 +37,8 @@ fun HomeScreen(
     onContinueDetails: (ContinueItem) -> Unit = {},
     onRecentClick: (RecentlyAddedItem) -> Unit = {},
     onDiscoverItemClick: (DiscoverItem) -> Unit = {},
+    onLiveClick: (LiveCard) -> Unit = {},
+    menu: List<MenuEntry> = defaultMenu(isKids = false),
     topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
 ) {
     val (homeState, homeRetry) = rememberCached("home") { api.getDiscover() }
@@ -55,6 +63,11 @@ fun HomeScreen(
     Column(modifier.fillMaxSize()) {
         if (topBar != null && homeState !is Async.Ready) topBar(false)
         AsyncContent(homeState, skeleton = { HomeSkeleton() }, onRetry = homeRetry, modifier = Modifier.weight(1f)) { homeData ->
+            val live = rememberHomeLive(api, menu, isActive)
+            if (homeData == HomeData() && live?.isEmpty() == true) {
+                EmptyState(Icons.Outlined.Home, "Nothing here yet", firstSteps(menu))
+                return@AsyncContent
+            }
             when (formFactor) {
                 FormFactor.TV, FormFactor.Desktop -> HomeWide(
                     homeData = homeData,
@@ -63,6 +76,9 @@ fun HomeScreen(
                     onContinueDetails = onContinueDetails,
                     onRecentClick = onRecentClick,
                     onDiscoverItemClick = onDiscoverItemClick,
+                    onLiveClick = onLiveClick,
+                    menu = menu,
+                    live = live.orEmpty(),
                     topBar = topBar,
                 )
                 // A wheel or trackpad scrolling up at the top of the page pulls the
@@ -89,6 +105,9 @@ fun HomeScreen(
                             onContinueClick = onContinueClick,
                             onRecentClick = onRecentClick,
                             onDiscoverItemClick = onDiscoverItemClick,
+                            onLiveClick = onLiveClick,
+                            menu = menu,
+                            live = live.orEmpty(),
                         )
                     }
                 }
@@ -108,6 +127,7 @@ private val HomeEventKinds = setOf(
     "tv_episode_updated",
     "library_updated",
     "wanted_status_updated",
+    "menu_changed",
 )
 
 private const val HomeRefreshCoalesceMs = 10_000L

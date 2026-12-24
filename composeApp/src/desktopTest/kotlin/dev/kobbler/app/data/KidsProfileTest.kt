@@ -2,7 +2,6 @@ package dev.kobbler.app.data
 
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.ui.navigation.Destination
-import dev.kobbler.app.ui.navigation.defaultNavConfig
 import dev.kobbler.app.ui.navigation.navConfigFor
 import dev.kobbler.app.ui.player.StubServer
 import kotlinx.coroutines.CoroutineScope
@@ -47,22 +46,13 @@ class KidsProfileTest {
         assertEquals(false, signedIn(isKids = false))
     }
 
+    /** A server too old to send a menu still refuses these to a Kids profile. */
     @Test
     fun `kids navigation has no live tv, iptv or sports anywhere`() {
         val hidden = setOf(Destination.Tab.LiveTv, Destination.Tab.Iptv, Destination.Tab.Sports)
-        val kids = navConfigFor(isKids = true)
-        for (tabs in listOf(kids.bottomBarTabs, kids.drawerTabs, kids.sidebarTabs)) {
+        val kids = navConfigFor(defaultMenu(isKids = true))
+        for (tabs in listOf(kids.bottomBarTabs, kids.menuTabs)) {
             assertTrue(tabs.none { it in hidden }, "$tabs")
-            assertTrue(Destination.Tab.Movies in tabs, "$tabs")
-        }
-        assertEquals(defaultNavConfig, navConfigFor(isKids = false))
-    }
-
-    @Test
-    fun `a viewer has no downloads tab, whose routes need a contributor`() {
-        val viewer = navConfigFor(isKids = false, canWant = false)
-        for (tabs in listOf(viewer.bottomBarTabs, viewer.drawerTabs, viewer.sidebarTabs)) {
-            assertTrue(Destination.Tab.Downloads !in tabs, "$tabs")
             assertTrue(Destination.Tab.Movies in tabs, "$tabs")
         }
     }

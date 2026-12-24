@@ -45,6 +45,7 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.RecordVoiceOver
+import androidx.compose.material.icons.outlined.Reorder
 import androidx.compose.material.icons.outlined.Speaker
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material.icons.outlined.Speed
@@ -81,6 +82,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.app.data.LocalAuthState
+import dev.kobbler.app.data.offers
 import dev.kobbler.app.data.PinLoginMode
 import dev.kobbler.app.data.Profile
 import dev.kobbler.app.data.UserSettings
@@ -186,6 +188,7 @@ fun SettingsScreen(
     formFactor: FormFactor = FormFactor.Desktop,
     onOpenProfile: (() -> Unit)? = null,
     onOpenWatchHistory: (() -> Unit)? = null,
+    onOpenMenu: (() -> Unit)? = null,
 ) {
     val auth = LocalAuthState.current
     val scope = rememberCoroutineScope()
@@ -251,6 +254,19 @@ fun SettingsScreen(
                     meta = active.email ?: displayServer,
                     onClick = { onOpenProfile?.invoke() ?: auth.showPicker() },
                 )
+                Spacer(Modifier.height(dimens.s5))
+            }
+
+            if (onOpenMenu != null && active?.menu != null) {
+                SettingsGroup(label = "Menu") {
+                    SettingsRow(
+                        icon = Icons.Outlined.Reorder,
+                        title = "Your menu",
+                        key = "menu",
+                        value = "Order it, hide what you don't use",
+                        onClick = onOpenMenu,
+                    )
+                }
                 Spacer(Modifier.height(dimens.s5))
             }
 
@@ -491,27 +507,29 @@ fun SettingsScreen(
 
             dev.kobbler.app.ui.offline.OfflineSettings()
 
-            SettingsGroup(label = "Reader & TTS") {
-                SettingsTextInputRow(
-                    icon = Icons.Outlined.RecordVoiceOver,
-                    title = "Preferred TTS voice",
-                    key = "tts-voice",
-                    value = ttsVoice,
-                    placeholder = "Voice name or ID",
-                    onSave = { ttsVoice = it; UserSettings.putString(KEY_TTS_VOICE, it) },
-                )
-                SettingsDivider()
-                SettingsDropdownRow(
-                    icon = Icons.Outlined.Speed,
-                    title = "TTS speed",
-                    key = "tts-speed",
-                    valueLabel = "${ttsSpeed}x",
-                    options = TTS_SPEED_OPTIONS,
-                    onSelect = { ttsSpeed = it; UserSettings.putString(KEY_TTS_SPEED, it) },
-                )
-            }
+            if (auth.menu.offers("books")) {
+                SettingsGroup(label = "Reader & TTS") {
+                    SettingsTextInputRow(
+                        icon = Icons.Outlined.RecordVoiceOver,
+                        title = "Preferred TTS voice",
+                        key = "tts-voice",
+                        value = ttsVoice,
+                        placeholder = "Voice name or ID",
+                        onSave = { ttsVoice = it; UserSettings.putString(KEY_TTS_VOICE, it) },
+                    )
+                    SettingsDivider()
+                    SettingsDropdownRow(
+                        icon = Icons.Outlined.Speed,
+                        title = "TTS speed",
+                        key = "tts-speed",
+                        valueLabel = "${ttsSpeed}x",
+                        options = TTS_SPEED_OPTIONS,
+                        onSelect = { ttsSpeed = it; UserSettings.putString(KEY_TTS_SPEED, it) },
+                    )
+                }
 
-            Spacer(Modifier.height(dimens.s5))
+                Spacer(Modifier.height(dimens.s5))
+            }
 
             SettingsGroup(label = "Server") {
                 SettingsRow(

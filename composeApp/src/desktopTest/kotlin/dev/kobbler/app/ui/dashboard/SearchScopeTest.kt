@@ -11,6 +11,7 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.player.StubServer
@@ -82,8 +83,8 @@ class SearchScopeTest {
     @Test
     fun `sports opens its own scope, offered only where the sports tab is`() {
         assertEquals(SearchScope.Sports, SearchScope.forTab(Destination.Tab.Sports))
-        assertTrue(SearchScope.Sports in searchScopesFor(navConfigFor(isKids = false)))
-        assertTrue(SearchScope.Sports !in searchScopesFor(navConfigFor(isKids = true)))
+        assertTrue(SearchScope.Sports in searchScopesFor(navConfigFor(defaultMenu(isKids = false))))
+        assertTrue(SearchScope.Sports !in searchScopesFor(navConfigFor(defaultMenu(isKids = true))))
     }
 
     @Test

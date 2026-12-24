@@ -54,6 +54,13 @@ enum class SearchScope(val label: String, val placeholder: String) {
             Sports, LiveTv, Iptv -> emptySet()
         }
 
+    /** All asks only about what [scopes] still offers, and about books where there is no film or TV. */
+    fun discoverMediaTypes(scopes: List<SearchScope>): Set<String> {
+        if (this != All) return discoverMediaTypes
+        val offered = scopes.filter { it != All }.flatMapTo(mutableSetOf()) { it.discoverMediaTypes }
+        return discoverMediaTypes.intersect(offered).ifEmpty { offered }
+    }
+
     val suggestionMediaTypes: Set<String>
         get() = when (this) {
             All -> setOf("movie", "tv", "book")
