@@ -16,6 +16,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+/** Nobody makes stills of a channel for its session; a tuner's buffer names its own. */
+private val NeverThumbnailed = setOf("livetv", "iptv", CatchupType)
+
 /** The session's preview frames. A live or still-analysed title keeps growing them, so its list is re-read. */
 @Composable
 internal fun rememberThumbnailCues(state: GlobalPlayerState, api: KobblerApi): List<ThumbnailCue> {
@@ -45,9 +48,9 @@ internal fun rememberThumbnailCues(state: GlobalPlayerState, api: KobblerApi): L
             delay(poll.after(fetch) ?: return@LaunchedEffect)
         }
     }
-    LaunchedEffect(state.sessionId, state.thumbnailsUrl) {
+    LaunchedEffect(state.sessionId, state.thumbnailsUrl, state.mediaType) {
         val sid = state.sessionId ?: return@LaunchedEffect
-        if (state.thumbnailsUrl != null) return@LaunchedEffect
+        if (state.thumbnailsUrl != null || state.mediaType in NeverThumbnailed) return@LaunchedEffect
         awaitThumbnails(probe = { api.checkThumbnailsReady(sid) })?.let { state.thumbnailsUrl = it }
     }
     return cues

@@ -165,10 +165,4 @@ internal fun PlayerSessionEffects(
             }
         }
     }
-
-    LaunchedEffect(state.sessionId, state.thumbnailsUrl) {
-        val sid = state.sessionId ?: return@LaunchedEffect
-        if (state.thumbnailsUrl != null) return@LaunchedEffect
-        awaitThumbnails(probe = { api.checkThumbnailsReady(sid) })?.let { state.thumbnailsUrl = it }
-    }
 }
