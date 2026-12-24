@@ -115,6 +115,12 @@ internal object LibVlc {
     val playerGetFullChapterDescriptions = function("libvlc_media_player_get_full_chapter_descriptions", JAVA_INT, ADDRESS, JAVA_INT, ADDRESS)
     val chapterDescriptionsRelease = function("libvlc_chapter_descriptions_release", null, ADDRESS, JAVA_INT)
 
+    val playerNavigate = function("libvlc_media_player_navigate", null, ADDRESS, JAVA_INT)
+    val playerSetTitle = function("libvlc_media_player_set_title", null, ADDRESS, JAVA_INT)
+    val playerGetTitle = function("libvlc_media_player_get_title", JAVA_INT, ADDRESS)
+    val playerGetFullTitleDescriptions = function("libvlc_media_player_get_full_title_descriptions", JAVA_INT, ADDRESS, ADDRESS)
+    val titleDescriptionsRelease = function("libvlc_title_descriptions_release", null, ADDRESS, JAVA_INT)
+
     val playerGetTracklist = function("libvlc_media_player_get_tracklist", ADDRESS, ADDRESS, JAVA_INT, JAVA_BOOLEAN)
     val playerGetSelectedTrack = function("libvlc_media_player_get_selected_track", ADDRESS, ADDRESS, JAVA_INT)
     val playerGetTrackFromId = function("libvlc_media_player_get_track_from_id", ADDRESS, ADDRESS, ADDRESS)
@@ -216,6 +222,13 @@ internal object TrackLayout {
         if (width <= 0 || height <= 0) return null
         return displaySize(width, height, video.get(JAVA_INT, 8), video.get(JAVA_INT, 12))
     }
+}
+
+/** libvlc_title_description_t: a length, a name and the flags. */
+internal object TitleLayout {
+    private const val Menu = 0x01
+
+    fun isMenu(title: MemorySegment): Boolean = title.reinterpret(24).get(JAVA_INT, 16) and Menu != 0
 }
 
 internal object ChapterLayout {

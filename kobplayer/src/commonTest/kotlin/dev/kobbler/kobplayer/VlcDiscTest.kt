@@ -8,11 +8,19 @@ class VlcDiscTest {
 
     @Test
     fun aBlurayImageOpensAtTheNamedPlaylistWithoutMenus() {
-        val options = vlcMediaOptions(MediaSource.Url("https://x/direct", discPlaylist = 800), PlayerConfig())
+        val options = vlcMediaOptions(MediaSource.Url("https://x/direct", disc = DiscStart.Title(800)), PlayerConfig())
 
         assertTrue("no-bluray-menu" in options, "$options")
         assertTrue("bluray-playlist=800" in options, "$options")
         assertEquals(emptyList(), options.filter { it.startsWith("demux=") })
+    }
+
+    @Test
+    fun aDiscWithItsMenusStartsWhereTheDiscSays() {
+        val options = vlcMediaOptions(MediaSource.Url("https://x/direct", disc = DiscStart.Menus), PlayerConfig())
+
+        assertTrue("bluray-menu" in options, "$options")
+        assertTrue(options.none { it.startsWith("bluray-playlist") || it.startsWith("demux=") }, "$options")
     }
 
     @Test

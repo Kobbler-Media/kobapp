@@ -70,7 +70,7 @@ class DesktopMpvTest {
     @Test
     fun aDiscImageOverHttpPlaysTheNamedPlaylist() = withMpvPlayer { player ->
         val iso = GZIPInputStream(object {}.javaClass.getResourceAsStream("/bluray_main.iso.gz")!!).use { it.readBytes() }
-        player.load(MediaSource.Url(servedWithRanges(iso, "main.iso"), discPlaylist = 800))
+        player.load(MediaSource.Url(servedWithRanges(iso, "main.iso"), disc = DiscStart.Title(800)))
         player.durationMs.await("the film's length") { it > 0 }
         assertTrue(player.durationMs.value in 180_000..182_000, "duration ${player.durationMs.value}")
         player.currentMs.await("under way") { it > 300 }

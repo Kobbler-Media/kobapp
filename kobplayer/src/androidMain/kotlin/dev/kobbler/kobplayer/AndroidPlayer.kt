@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.MotionEvent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -47,6 +48,9 @@ private const val AudioClockPollMs = 250L
 private const val FirstPicturePollMs = 100L
 private const val GlitchPollMs = 1_000L
 private const val StuckFrames = 12
+
+// libVLC's own button number, which libvlcjni passes on as it is given.
+private const val LeftButton = 0
 
 // A view rebuilt on the next frame has its surface within a few; past this the stream is
 // opened without one rather than held up.
@@ -231,6 +235,8 @@ internal class AndroidPlayer(
     private var deferredRedraw: Job? = null
 
     private fun redrawPicture() {
+        // Nothing to seek in, and libVLC's clock for it is no time to seek to.
+        if (discIdles) return
         trail.note("redraw at ${_currentMs.value / 1000}s")
         vlc { if (player.isSeekable) player.setTime(player.time) }
     }
@@ -259,6 +265,7 @@ internal class AndroidPlayer(
     // The layout can come before the vout is attached: banked so the attach can apply it. VLC
     // sizes subtitles to the window it was last told about.
     private var window = 0 to 0
+    private var windowPart = WholePicture
     @Volatile private var pictureAspect: Pair<Int, Int>? = null
 
     private val _contentFrameRate = MutableStateFlow(0f)
@@ -313,10 +320,22 @@ internal class AndroidPlayer(
             window = width to height
             if (voutAttached) vlcPlayer.vlcVout.setWindowSize(width, height)
         }
+        windowPart = part ?: WholePicture
         val aspect = part?.let { pictureAspect(width, height, it) }
         if (aspect == pictureAspect) return
         pictureAspect = aspect
         vlc { coverWindow(aspect) }
+    }
+
+    override fun pointDisc(x: Float, y: Float, press: Boolean) {
+        if (!runsDiscMenus) return
+        val (width, height) = window
+        val (left, top) = windowPoint(x, y, width, height, windowPart)
+        val vout = vlcPlayer.vlcVout
+        vout.sendMouseEvent(MotionEvent.ACTION_MOVE, LeftButton, left, top)
+        if (!press) return
+        vout.sendMouseEvent(MotionEvent.ACTION_DOWN, LeftButton, left, top)
+        vout.sendMouseEvent(MotionEvent.ACTION_UP, LeftButton, left, top)
     }
 
     private fun attachVoutIfReady() {
@@ -401,6 +420,14 @@ internal class AndroidPlayer(
                 deferredRedraw = null
                 redrawPicture()
             }
+        }
+
+        override fun onTitlesChanged() {
+            if (current) onTracksChanged()
+        }
+
+        override fun onTitleSelectionChanged(title: MediaPlayer.Title, index: Int) {
+            if (current) onTracksChanged()
         }
 
         override fun onVoutChanged(count: Int) {

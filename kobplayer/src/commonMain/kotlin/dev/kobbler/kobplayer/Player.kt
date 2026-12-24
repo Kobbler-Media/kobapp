@@ -94,9 +94,17 @@ sealed class MediaSource {
          * seek there on its own calls it; VLC waits out the segments instead.
          */
         val reopenAt: (suspend (playerMs: Long) -> Reopened?)? = null,
-        /** [url] is a whole Blu-ray image, played from the title holding this playlist (its `.mpls` number). */
-        val discPlaylist: Int? = null,
+        /** Set when [url] is a whole Blu-ray image: what to play from it. */
+        val disc: DiscStart? = null,
     ) : MediaSource()
+}
+
+sealed interface DiscStart {
+    /** The title holding this playlist (its `.mpls` number), without the disc's menus. */
+    data class Title(val playlist: Int) : DiscStart
+
+    /** The disc as a disc player starts it, its own menus included; see [playsDiscMenus]. */
+    data object Menus : DiscStart
 }
 
 /**
@@ -273,6 +281,11 @@ interface Player {
      *  showing corrupt frames before the first keyframe. No-op on other platforms. */
     fun setPreloading(preloading: Boolean) {}
     fun setChapter(chapter: Chapter)
+    /** Whether a disc started with [DiscStart.Menus] has a menu of its own on screen. */
+    val discMenu: StateFlow<DiscMenu> get() = NoDiscMenu
+    fun sendDiscKey(key: DiscKey) {}
+    /** The mouse over a disc's menu, in fractions of the whole picture; see [pointDiscAt]. */
+    fun pointDisc(x: Float, y: Float, press: Boolean) {}
     /** Save current frame to file. */
     suspend fun takeScreenshot(path: String)
     /**
@@ -425,6 +438,7 @@ fun stateAfterClockAdvance(current: PlayerState, preloading: Boolean = false): P
     }
 
 private val AlwaysReady: StateFlow<Boolean> = MutableStateFlow(true)
+private val NoDiscMenu: StateFlow<DiscMenu> = MutableStateFlow(DiscMenu.None)
 
 // Android's libVLC reports the clock with every picture; each report recomposes whatever
 // shows the position. A step this size still moves a seconds readout on time.

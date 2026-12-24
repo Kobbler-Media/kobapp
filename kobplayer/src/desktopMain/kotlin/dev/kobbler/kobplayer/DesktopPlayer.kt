@@ -107,9 +107,15 @@ internal class DesktopPlayer(
             if (current) onTracksChanged()
         }
 
+        override fun titlesChanged() {
+            if (current) onTracksChanged()
+        }
+
         // An output still opening when the shape was set took the old one, and no later call reached it.
-        override fun outputsChanged() {
-            if (current) vlc { coverReportedShape() }
+        override fun outputsChanged(count: Int) {
+            if (!current) return
+            vlc { coverReportedShape() }
+            onVideoOutput(count)
         }
     }
 
@@ -194,6 +200,10 @@ internal class DesktopPlayer(
     override fun onStopped() {
         device = null
         video?.clear()
+    }
+
+    override fun pointDisc(x: Float, y: Float, press: Boolean) {
+        if (runsDiscMenus) video?.pointAt(x, y, press)
     }
 
     override fun setVolume(volume: Float) {

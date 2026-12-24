@@ -34,5 +34,5 @@ expect fun deviceDecodesInterlaced(engine: PlayerEngine): Boolean
 
 expect fun deviceHdrFormats(): List<String>
 
-/** Disc images [engine] opens itself (`bluray`), played through [MediaSource.Url.discPlaylist]. */
+/** Disc images [engine] opens itself (`bluray`), played through [MediaSource.Url.disc]. */
 expect fun deviceDiscFormats(engine: PlayerEngine): List<String>

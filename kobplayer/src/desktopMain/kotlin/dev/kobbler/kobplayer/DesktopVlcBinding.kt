@@ -120,6 +120,26 @@ internal class DesktopVlcBinding(val player: MemorySegment) : VlcBinding {
         LibVlc.playerSetChapter.invoke(player, index)
     }
 
+    override fun menuShowing(): Boolean = Arena.ofConfined().use { arena ->
+        val current = LibVlc.playerGetTitle.invoke(player) as Int
+        val out = arena.allocate(ADDRESS)
+        val count = LibVlc.playerGetFullTitleDescriptions.invoke(player, out) as Int
+        val array = out.get(ADDRESS, 0)
+        if (array == MemorySegment.NULL) return false
+        val titles = array.reinterpret(ADDRESS.byteSize() * count)
+        val showing = current in 0..<count && TitleLayout.isMenu(titles.getAtIndex(ADDRESS, current.toLong()))
+        LibVlc.titleDescriptionsRelease.invoke(array, count)
+        showing
+    }
+
+    override fun navigate(mode: Int) {
+        LibVlc.playerNavigate.invoke(player, mode)
+    }
+
+    override fun setTitle(index: Int) {
+        LibVlc.playerSetTitle.invoke(player, index)
+    }
+
     // A stuck call is asked to come unstuck by an interrupt; a stop waiting it out just goes on waiting.
     override fun sleep(ms: Long) {
         try {

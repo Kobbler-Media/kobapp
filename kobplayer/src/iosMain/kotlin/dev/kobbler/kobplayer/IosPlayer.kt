@@ -9,6 +9,7 @@ import kotlinx.cinterop.StableRef
 import kotlinx.cinterop.allocArrayOf
 import kotlinx.cinterop.cstr
 import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.useContents
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.cancel
@@ -91,6 +92,12 @@ internal class IosPlayer(
         fun tracksChanged() {
             if (current) onTracksChanged()
         }
+
+        fun outputsChanged(count: Int) {
+            if (!current) return
+            onTracksChanged()
+            onVideoOutput(count)
+        }
     }
 
     // --- Video ---
@@ -124,6 +131,16 @@ internal class IosPlayer(
         val ratio = aspectRatio.value
         vlc { setFit(ratio) }
         volumes.offer(if (_isMuted.value || isPreloading.value) 0 else userVolume())
+    }
+
+    override fun pointDisc(x: Float, y: Float, press: Boolean) {
+        val view = binding.drawable?.takeIf { press && runsDiscMenus } ?: return
+        val (width, height) = view.bounds.useContents { size.width to size.height }
+        val (videoWidth, videoHeight) = videoSize.value
+        // VLC lays the picture out itself: fitted inside, or covering for a crop.
+        val ratio = if (aspectRatio.value == AspectRatio.CROP) AspectRatio.CROP else AspectRatio.FIT
+        val frame = videoFrameRect(ratio, videoWidth, videoHeight, width.toInt(), height.toInt())
+        tapVlcView(view, frame.left + x * frame.width.toDouble(), frame.top + y * frame.height.toDouble())
     }
 
     override fun updateVideoSize() {

@@ -25,12 +25,13 @@ import kotlin.test.assertTrue
 internal fun withPlayer(
     config: PlayerConfig = PlayerConfig(hardwareAcceleration = false),
     vlcLog: File? = null,
+    timeoutMs: Long = 20_000,
     block: suspend (DesktopPlayer) -> Unit,
 ) {
     val scope = Dispatchers.Default + SupervisorJob()
     val player = testPlayer(scope, config, vlcLog?.path)
     try {
-        runBlocking { withTimeout(20_000) { block(player) } }
+        runBlocking { withTimeout(timeoutMs) { block(player) } }
     } finally {
         player.release()
         scope.cancel()

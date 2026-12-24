@@ -109,6 +109,9 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     private val _pictureCrop = MutableStateFlow<PictureCrop?>(null)
     val pictureCrop: StateFlow<PictureCrop?> = _pictureCrop.asStateFlow()
 
+    private val _discMenu = MutableStateFlow(DiscMenu.None)
+    override val discMenu: StateFlow<DiscMenu> = _discMenu.asStateFlow()
+
     /** True while the caller has asked for a silent preload: opened like any title, held as soon as it can be. */
     internal val isPreloading = MutableStateFlow(false)
 
@@ -116,6 +119,12 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         private set
     @Volatile protected var sourceLive = false
         private set
+    protected val runsDiscMenus: Boolean get() = loadedSource?.disc == DiscStart.Menus
+
+    // A menu drawn over no stream never fills VLC's cache, and a still or a menu's loop drains it.
+    protected val discIdles: Boolean
+        get() = runsDiscMenus && (_discMenu.value == DiscMenu.Showing || _durationMs.value == 0L)
+
     @Volatile private var hasStartedPlaying = false
     @Volatile private var spuDisabled = false
     @Volatile private var subtitleDelayMs = 0L
@@ -172,6 +181,8 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     protected open fun onGlitch(glitch: PlaybackGlitch) {}
 
     internal fun report(glitch: PlaybackGlitch) {
+        // Stills stand and menu loops jump back: on a disc with menus neither is a fault.
+        if (runsDiscMenus && glitch.kind != PlaybackGlitch.Kind.PlayIgnored) return
         val traced = glitch.copy(trail = trail.lines())
         onGlitch(traced)
         _glitches.tryEmit(traced)
@@ -236,7 +247,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     }
 
     init {
-        scope.launch { watchFrozenClock(_state, _currentMs, _isBuffering, _error, held = { isPreloading.value }) }
+        scope.launch { watchFrozenClock(_state, _currentMs, _isBuffering, _error, held = { isPreloading.value || runsDiscMenus }) }
         scope.launch { _state.collect { trail.note("state ${it.name.lowercase()} at ${_currentMs.value / 1000}s") } }
     }
 
@@ -277,6 +288,10 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     /** libVLC 4's stop: the same event ends a title, follows our own stop and a stream that dropped out. */
     protected fun onStopping() {
         if (inputRetired) return
+        if (runsDiscMenus) {
+            _state.value = PlayerState.FINISHED
+            return
+        }
         val next = stateOnStopping(_state.value, requested = false, _currentMs.value, _durationMs.value, sourceLive)
         if (next == PlayerState.ERROR) _error.value = StreamStoppedShort(_currentMs.value, _durationMs.value, sourceLive)
         _state.value = next
@@ -291,7 +306,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     /** [fraction] of the cache filled. */
     protected fun onBuffering(fraction: Float) {
         if (inputRetired) return
-        val filled = fraction.coerceIn(0f, 1f)
+        val filled = if (discIdles) 1f else fraction.coerceIn(0f, 1f)
         _bufferPercent.value = filled
         if (!hasStartedPlaying) return
         _isBuffering.value = filled < 1f
@@ -306,7 +321,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
 
     protected open fun onPosition(timeUs: Long) {
         if (inputRetired) return
-        val timeMs = timeUs / 1000
+        val timeMs = if (runsDiscMenus) discTimeMs(timeUs / 1000, _durationMs.value) ?: return else timeUs / 1000
         if (timeMs != _currentMs.value) {
             val resolved = stateAfterClockAdvance(_state.value, isPreloading.value)
             if (resolved != _state.value) {
@@ -324,7 +339,20 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     }
 
     protected open fun onLength(lengthUs: Long) {
-        if (!inputRetired) _durationMs.value = lengthUs / 1000
+        if (inputRetired) return
+        _durationMs.value = lengthUs / 1000
+        if (runsDiscMenus && lengthUs <= 0) _currentMs.value = 0L
+        settleIdleDisc()
+    }
+
+    protected fun onVideoOutput(count: Int) {
+        if (runsDiscMenus && count > 0 && !reportsPictures) onPictureShown()
+    }
+
+    private fun settleIdleDisc() {
+        if (!discIdles || _state.value != PlayerState.BUFFERING) return
+        _state.value = PlayerState.PLAYING
+        _isBuffering.value = false
     }
 
     protected fun onTracksChanged() {
@@ -343,6 +371,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         inputRetired = true
         sourceLive = source.live
         loadedSource = source
+        _discMenu.value = if (runsDiscMenus) DiscMenu.Hidden else DiscMenu.None
         // `sub-language=none` stops VLC choosing by language, not the demuxer switching on
         // a track the file flags default.
         spuDisabled = source.subtitlesOff
@@ -366,7 +395,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
                 stopAndWait()
             },
         ) {
-            startAt(source, source.startTimeSec?.let { it * 1000L })
+            startAt(source, source.startTimeSec?.takeUnless { runsDiscMenus }?.let { it * 1000L })
         }
     }
 
@@ -383,7 +412,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     // was waiting on it. The stuck one is left alone: any call into it could hang as well.
     private fun B.resumeTitle() {
         val source = loadedSource ?: return
-        val atMs = _currentMs.value.takeUnless { source.live }
+        val atMs = _currentMs.value.takeUnless { source.live || runsDiscMenus }
         inputRetired = true
         pausable = false
         pauseWhenPausable = _state.value == PlayerState.PAUSED
@@ -443,6 +472,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     override fun stop() {
         inputRetired = true
         loadedSource = null
+        _discMenu.value = DiscMenu.None
         seeks.clear()
         lane.supersede {
             pauseWhenPausable = false
@@ -460,7 +490,12 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         onStopped()
     }
 
+    override fun sendDiscKey(key: DiscKey) {
+        if (runsDiscMenus) vlc { sendDiscKey(key) }
+    }
+
     override fun seekTo(ms: Long) {
+        if (discIdles) return
         val clamped = clampSeekTarget(ms, _durationMs.value)
         if (clamped == _currentMs.value && _positionReported.value) return
         trail.note("seek ${_currentMs.value / 1000}s -> ${clamped / 1000}s")
@@ -548,5 +583,8 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         _selectedSubtitleTrack.value = if (spuDisabled) null else subtitles.find { it.id == currentSub }
 
         _chapters.value = player.chapters()
+        if (!runsDiscMenus) return
+        _discMenu.value = if (player.menuShowing()) DiscMenu.Showing else DiscMenu.Hidden
+        settleIdleDisc()
     }
 }

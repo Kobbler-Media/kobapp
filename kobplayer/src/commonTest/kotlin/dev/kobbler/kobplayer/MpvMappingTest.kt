@@ -35,7 +35,7 @@ class MpvMappingTest {
     @Test
     fun aDiscImageOpensThroughLibblurayAtItsPlaylist() {
         assertEquals("https://x/y.mkv", mpvTarget(MediaSource.Url("https://x/y.mkv")))
-        assertEquals("bd://mpls/800/https://x/disc.iso?t=1#playlist=800", mpvTarget(MediaSource.Url("https://x/disc.iso?t=1", discPlaylist = 800)))
+        assertEquals("bd://mpls/800/https://x/disc.iso?t=1#playlist=800", mpvTarget(MediaSource.Url("https://x/disc.iso?t=1", disc = DiscStart.Title(800))))
     }
 
     @Test

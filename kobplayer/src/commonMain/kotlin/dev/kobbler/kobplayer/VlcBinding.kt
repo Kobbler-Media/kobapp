@@ -23,7 +23,23 @@ internal interface VlcBinding {
     fun deselect(type: VlcTrackType)
     fun chapters(): List<Chapter>
     fun setChapter(index: Int)
+    /** libVLC has no word for a menu on screen but its title's flag: kobvlc raises it only while one shows. */
+    fun menuShowing(): Boolean
+    fun navigate(mode: Int)
+    fun setTitle(index: Int)
     fun sleep(ms: Long)
+}
+
+private const val TopMenuTitle = 0
+
+internal fun VlcBinding.sendDiscKey(key: DiscKey) = when (key) {
+    DiscKey.Select -> navigate(0)
+    DiscKey.Up -> navigate(1)
+    DiscKey.Down -> navigate(2)
+    DiscKey.Left -> navigate(3)
+    DiscKey.Right -> navigate(4)
+    DiscKey.PopupMenu -> navigate(5)
+    DiscKey.TopMenu -> setTitle(TopMenuTitle)
 }
 
 private const val StopWaitMs = 5_000L
@@ -44,12 +60,13 @@ internal fun vlcMediaOptions(source: MediaSource.Url, config: PlayerConfig): Lis
     return buildList {
         add("http-user-agent=${headers["user-agent"] ?: config.httpUserAgent}")
         add("network-caching=${source.networkCacheMs ?: config.networkCacheMs}")
-        when (val playlist = source.discPlaylist) {
+        when (val disc = source.disc) {
             null -> add(vlcDemuxOption(source))
-            else -> {
+            is DiscStart.Title -> {
                 add("no-bluray-menu")
-                add("bluray-playlist=$playlist")
+                add("bluray-playlist=${disc.playlist}")
             }
+            DiscStart.Menus -> add("bluray-menu")
         }
         if (config.audioOnly) add("no-video")
         headers["referer"]?.let { add("http-referrer=$it") }

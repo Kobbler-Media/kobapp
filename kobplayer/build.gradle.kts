@@ -131,7 +131,8 @@ tasks.named<Test>("desktopTest") {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("kobplayer.libvlc.dir", libvlcDir.get().dir("lib").asFile.path)
     systemProperty("kobplayer.libmpv.dir", libmpvDir.get().dir("lib").asFile.path)
-}
+    // Discs with menus (bodyjar's test-discs) for DesktopDiscMenuTest, which skips without them.
+    providers.gradleProperty("kobplayer.menuDiscs").orNull?.let { systemProperty("kobplayer.menuDiscs", it) }}
 
 // Plays media in a real Nucleus window and measures it (PlaybackProbe.kt). playback-probe.sh
 // runs it inside a headless KWin: -Pprobe.wayland names that compositor's socket.

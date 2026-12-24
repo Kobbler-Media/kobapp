@@ -10,6 +10,7 @@ import org.jetbrains.skia.Rect
 import org.jetbrains.skia.SamplingMode
 import org.jetbrains.skia.SurfaceOrigin
 import java.lang.foreign.MemorySegment
+import java.lang.foreign.ValueLayout
 import java.lang.foreign.ValueLayout.ADDRESS
 import java.lang.foreign.ValueLayout.JAVA_BOOLEAN
 import java.lang.foreign.ValueLayout.JAVA_INT
@@ -37,6 +38,9 @@ internal class VlcVideoSink(private val onAspect: (Int, Int) -> Unit) : DesktopV
     @Volatile
     var pictureAspect: Pair<Int, Int>? = null
         private set
+
+    @Volatile
+    private var reportedPart = WholePicture
 
     private val extraFrames = AtomicInteger(0)
 
@@ -70,6 +74,7 @@ internal class VlcVideoSink(private val onAspect: (Int, Int) -> Unit) : DesktopV
     override fun reportSize(width: Int, height: Int, part: PictureCrop) {
         val size = width.coerceIn(1, MaxTextureSize) to height.coerceIn(1, MaxTextureSize)
         val aspect = pictureAspect(size.first, size.second, part)
+        reportedPart = part
         if (size != reportedSize) {
             reportedSize = size
             current?.reportSize(size)
@@ -80,6 +85,13 @@ internal class VlcVideoSink(private val onAspect: (Int, Int) -> Unit) : DesktopV
         }
     }
 
+    /** Moves VLC's mouse to a point of the whole picture, in fractions of it. */
+    fun pointAt(x: Float, y: Float, press: Boolean) {
+        val (width, height) = reportedSize ?: return
+        val (left, top) = windowPoint(x, y, width, height, reportedPart)
+        current?.reportMouse(left, top, press)
+    }
+
     inner class Binding {
         @Volatile
         var frames: GlFrames? = null
@@ -87,7 +99,10 @@ internal class VlcVideoSink(private val onAspect: (Int, Int) -> Unit) : DesktopV
 
         private var gl: GlContext? = null
         private var resize: MethodHandle? = null
-        private var resizeOpaque: MemorySegment = MemorySegment.NULL
+        private var mouseMove: MethodHandle? = null
+        private var mousePress: MethodHandle? = null
+        private var mouseRelease: MethodHandle? = null
+        private var windowOpaque: MemorySegment = MemorySegment.NULL
 
         fun setup(): Boolean {
             val display = VideoGl.awaitDisplay()
@@ -137,16 +152,30 @@ internal class VlcVideoSink(private val onAspect: (Int, Int) -> Unit) : DesktopV
         }
 
         @Synchronized
-        fun setWindow(report: MemorySegment, opaque: MemorySegment) {
-            resize = if (report == MemorySegment.NULL) null else downcall(report, null, ADDRESS, JAVA_INT, JAVA_INT)
-            resizeOpaque = opaque
+        fun setWindow(report: MemorySegment, move: MemorySegment, press: MemorySegment, release: MemorySegment, opaque: MemorySegment) {
+            resize = reporter(report, JAVA_INT, JAVA_INT)
+            mouseMove = reporter(move, JAVA_INT, JAVA_INT)
+            mousePress = reporter(press, JAVA_INT)
+            mouseRelease = reporter(release, JAVA_INT)
+            windowOpaque = opaque
             reportedSize?.let(::reportSize)
         }
 
         @Synchronized
         fun reportSize(size: Pair<Int, Int>) {
-            resize?.invoke(resizeOpaque, size.first, size.second)
+            resize?.invoke(windowOpaque, size.first, size.second)
         }
+
+        @Synchronized
+        fun reportMouse(x: Int, y: Int, press: Boolean) {
+            mouseMove?.invoke(windowOpaque, x, y)
+            if (!press) return
+            mousePress?.invoke(windowOpaque, LeftButton)
+            mouseRelease?.invoke(windowOpaque, LeftButton)
+        }
+
+        private fun reporter(address: MemorySegment, vararg args: ValueLayout): MethodHandle? =
+            if (address == MemorySegment.NULL) null else downcall(address, null, ADDRESS, *args)
     }
 
     fun allowFrames(count: Int) = extraFrames.set(count)
@@ -157,6 +186,7 @@ internal class VlcVideoSink(private val onAspect: (Int, Int) -> Unit) : DesktopV
 
     private companion object {
         const val MaxTextureSize = 8192
+        const val LeftButton = 0
     }
 }
 
@@ -208,7 +238,7 @@ private object VideoOutputCallbacks {
     private fun cleanup(opaque: MemorySegment) = guarded { sink(opaque)?.cleanup() }
 
     private fun window(opaque: MemorySegment, resize: MemorySegment, move: MemorySegment, press: MemorySegment, release: MemorySegment, reportOpaque: MemorySegment) =
-        guarded { sink(opaque)?.setWindow(resize, reportOpaque) }
+        guarded { sink(opaque)?.setWindow(resize, move, press, release, reportOpaque) }
 
     // VLC fills the output in itself (RGBA, full range, BT.709, sRGB) and holds us to it.
     private fun updateOutput(opaque: MemorySegment, config: MemorySegment, output: MemorySegment): Boolean {

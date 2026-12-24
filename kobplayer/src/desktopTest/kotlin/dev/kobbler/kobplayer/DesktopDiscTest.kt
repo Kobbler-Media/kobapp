@@ -17,7 +17,7 @@ class DesktopDiscTest {
     fun `a disc image plays its film`() = withPlayer { player ->
         val iso = File(scratch, "main.iso")
         GZIPInputStream(resource("bluray_main.iso.gz").inputStream()).use { input -> iso.outputStream().use { input.copyTo(it) } }
-        player.load(MediaSource.Url(iso.toURI().toString(), discPlaylist = 800))
+        player.load(MediaSource.Url(iso.toURI().toString(), disc = DiscStart.Title(800)))
         player.durationMs.await("the film's length") { it > 0 }
         assertTrue(player.durationMs.value in 180_000..182_000, "duration ${player.durationMs.value}")
         player.currentMs.await("under way") { it > 300 }
@@ -28,7 +28,7 @@ class DesktopDiscTest {
     fun `a named playlist opens instead of the longest`() = withPlayer { player ->
         ProcessBuilder("tar", "xzf", resource("bluray_folder.tar.gz").path, "-C", scratch.path).inheritIO().start().waitFor()
         val disc = scratch.walk().first { it.name == "BDMV" }.parentFile
-        player.load(MediaSource.Url("bluray://${disc.path}", discPlaylist = 250))
+        player.load(MediaSource.Url("bluray://${disc.path}", disc = DiscStart.Title(250)))
         player.durationMs.await("the extra's length") { it > 0 }
         assertTrue(player.durationMs.value in 60_000..62_000, "duration ${player.durationMs.value}")
     }

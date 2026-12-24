@@ -12,6 +12,7 @@ import dev.kobbler.app.data.CastSkip
 import dev.kobbler.app.data.CastTracks
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.TvShow
+import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Loudness
 import dev.kobbler.app.ui.navigation.Destination
 import kotlinx.coroutines.CancellationException
@@ -632,7 +633,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
                     live = type in LiveMediaTypes,
                     durationHintMs = session?.let { durationHintMs(it, timeline) },
                     reopenAt = session?.let { transcodeReopen(api, it, timeline) },
-                    discPlaylist = session?.discPlaylist,
+                    disc = session?.discPlaylist?.let(DiscStart::Title),
                 ),
             )
             // Pause immediately — prefetch only, don't start playback.

@@ -48,7 +48,7 @@ internal const val MpvEmbedVo = "mediacodec_embed"
 
 // The suffix is kobmpv's (common/kobmpv_bd.h): libbluray reads that playlist alone.
 internal fun mpvTarget(source: MediaSource.Url): String =
-    source.discPlaylist?.let { "bd://mpls/$it/${source.url}#playlist=$it" } ?: source.url
+    (source.disc as? DiscStart.Title)?.let { "bd://mpls/${it.playlist}/${source.url}#playlist=${it.playlist}" } ?: source.url
 
 // mpv's %length% quoting, so a value may hold commas and equals signs.
 internal fun mpvOptionList(options: List<Pair<String, String>>): String =

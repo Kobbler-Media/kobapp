@@ -21,7 +21,8 @@ internal interface PlayerListener {
     fun position(timeUs: Long, position: Double)
     fun length(lengthUs: Long)
     fun tracksChanged()
-    fun outputsChanged()
+    fun titlesChanged()
+    fun outputsChanged(count: Int)
 }
 
 internal const val StoppingReasonEos = 1
@@ -63,7 +64,10 @@ internal object PlayerCallbacks {
     private fun trackSelectionChanged(opaque: MemorySegment, type: Int, unselected: MemorySegment, selected: MemorySegment) =
         on(opaque) { tracksChanged() }
 
-    private fun voutChanged(opaque: MemorySegment, count: Int) = on(opaque) { outputsChanged() }
+    private fun titlesChanged(opaque: MemorySegment) = on(opaque) { titlesChanged() }
+    private fun titleSelected(opaque: MemorySegment, title: MemorySegment, index: Int) = on(opaque) { titlesChanged() }
+
+    private fun voutChanged(opaque: MemorySegment, count: Int) = on(opaque) { outputsChanged(count) }
 
     // struct libvlc_media_player_cbs: a uint32_t version, then one function pointer per
     // callback in the header's order (on_media_changed is 0); the ones left NULL are not called.
@@ -81,6 +85,8 @@ internal object PlayerCallbacks {
         slot(7, "lengthChanged", JAVA_LONG)
         slot(8, "trackListChanged", JAVA_INT, JAVA_INT, ADDRESS)
         slot(9, "trackSelectionChanged", JAVA_INT, ADDRESS, ADDRESS)
+        slot(12, "titlesChanged")
+        slot(13, "titleSelected", ADDRESS, JAVA_INT)
         slot(23, "voutChanged", JAVA_INT)
     }
 

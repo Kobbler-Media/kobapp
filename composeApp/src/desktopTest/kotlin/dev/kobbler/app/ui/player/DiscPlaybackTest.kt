@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.player
 
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.PlayerState
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.runBlocking
@@ -43,7 +44,7 @@ class DiscPlaybackTest {
                     destination = null, session = session,
                 )
             }
-            assertEquals(800, player.loadedSource?.discPlaylist)
+            assertEquals(DiscStart.Title(800), player.loadedSource?.disc)
         }
     }
 

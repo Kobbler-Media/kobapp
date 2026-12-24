@@ -43,7 +43,13 @@ internal val playerCallbacks = nativeHeap.alloc<libvlc_media_player_cbs> {
     on_track_selection_changed = staticCFunction { opaque: COpaquePointer?, _: libvlc_track_type_t, _: CPointer<ByteVar>?, _: CPointer<ByteVar>? ->
         events(opaque).tracksChanged()
     }
-    on_vout_changed = staticCFunction { opaque: COpaquePointer?, _: UInt ->
+    on_titles_changed = staticCFunction { opaque: COpaquePointer? ->
         events(opaque).tracksChanged()
+    }
+    on_title_selection_changed = staticCFunction { opaque: COpaquePointer?, _: CPointer<libvlc_title_description_t>?, _: UInt ->
+        events(opaque).tracksChanged()
+    }
+    on_vout_changed = staticCFunction { opaque: COpaquePointer?, count: UInt ->
+        events(opaque).outputsChanged(count.toInt())
     }
 }.ptr
