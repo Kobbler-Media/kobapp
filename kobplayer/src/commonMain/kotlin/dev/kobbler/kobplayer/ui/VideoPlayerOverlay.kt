@@ -1,66 +1,32 @@
 package dev.kobbler.kobplayer.ui
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import dev.kobbler.kobplayer.TrackInfo
-
-import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.heading
-import kotlinx.coroutines.flow.StateFlow
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.outlined.Forward10
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -72,22 +38,58 @@ import androidx.compose.material.icons.outlined.Replay10
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import dev.kobbler.kobplayer.TrackInfo
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 
 /** Where a live channel stands. [behind] is null at the live edge. */
 class LiveStanding(
@@ -220,6 +222,7 @@ fun VideoPlayerOverlay(
     var surfaceFocused by remember { mutableStateOf(false) }
     var seekBarFocused by remember { mutableStateOf(false) }
     var promptFocused by remember { mutableStateOf(false) }
+    val keysAhead = remember { KeysAhead() }
     val root = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val buttonAt = remember { mutableStateMapOf<String, Rect>() }
 
@@ -284,6 +287,12 @@ fun VideoPlayerOverlay(
         onSeekNow(next.targetMs.coerceIn(0, durationNow))
     }
     fun step(byMs: Long) = onSeekNow((positionNow.value + byMs).coerceIn(0, durationNow.coerceAtLeast(0)))
+    fun stepBack(shift: Boolean) = step(if (shift) -MinuteMs else -TapSkipMs)
+    fun stepAhead(shift: Boolean) {
+        val past = onSeekPastEnd
+        if (past != null && positionNow.value >= (range?.liveMs ?: durationNow) - PastEndSlackMs) past()
+        else step(if (shift) MinuteMs else TapSkipMs)
+    }
 
     LaunchedEffect(Unit) { surfaceFocus.requestFocus() }
 
@@ -291,41 +300,6 @@ fun VideoPlayerOverlay(
     // forward the moment the controls appear, which is what every TV player does. A tune with
     // nothing to seek in opens on the first button instead.
     val seekBarTakesDpad = !touch && range?.seekable != false && (durationMs > 0 || onSeekPastEnd != null)
-
-    // The controls leave composition when they auto-hide, taking whatever held focus with
-    // them, and the fade back in restores no one — a remote was left pressing keys at a
-    // player that had stopped listening. Park focus on the root while they are away and
-    // hand it back when they return. A prompt takes that parked focus instead, so OK on the
-    // picture is the skip the viewer is looking at.
-    val prompted = prompt != null && !loading && !overlaid
-    LaunchedEffect(controlsVisible, loading, seekBarTakesDpad, prompted) {
-        if (!controlsVisible || loading) {
-            if (prompted) {
-                repeat(EntryFocusFrames) {
-                    runCatching { promptFocus.requestFocus() }
-                    withFrameNanos { }
-                    if (promptFocused) return@LaunchedEffect
-                }
-            }
-            runCatching { surfaceFocus.requestFocus() }
-            return@LaunchedEffect
-        }
-        if (controls.menu != null) return@LaunchedEffect
-        // AnimatedVisibility has not composed the controls yet on the frame the flag flips, and
-        // a request issued before its target is laid out is dropped without complaint. So it is
-        // repeated until the bar reports that it took it.
-        repeat(EntryFocusFrames) {
-            if (!seekBarTakesDpad) {
-                if (runCatching { playPauseFocus.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
-                withFrameNanos { }
-                return@repeat
-            }
-            runCatching { seekBarFocus.requestFocus() }
-            withFrameNanos { }
-            if (seekBarFocused) return@LaunchedEffect
-        }
-        if (seekBarTakesDpad && !seekBarFocused) runCatching { playPauseFocus.requestFocus() }
-    }
 
     // A closed menu gives focus back to the button that opened it: the viewer was just
     // talking to that control.
@@ -370,6 +344,61 @@ fun VideoPlayerOverlay(
         if (more.isNotEmpty()) add(menuAction(PlayerMenu.More, "More", Icons.Outlined.MoreHoriz, trailing = true))
     }.let { all -> if (touch) all.sortedByDescending { it.wordOnPhone } else all }
 
+    suspend fun focusEntry() {
+        // AnimatedVisibility has not composed the controls yet on the frame the flag flips, and
+        // a request issued before its target is laid out is dropped without complaint. So it is
+        // repeated until the bar reports that it took it.
+        repeat(EntryFocusFrames) {
+            if (!seekBarTakesDpad) {
+                if (runCatching { playPauseFocus.requestFocus() }.getOrDefault(false)) return
+                withFrameNanos { }
+                return@repeat
+            }
+            runCatching { seekBarFocus.requestFocus() }
+            withFrameNanos { }
+            if (seekBarFocused) return
+        }
+        if (seekBarTakesDpad && !seekBarFocused) runCatching { playPauseFocus.requestFocus() }
+    }
+
+    val focusManager = LocalFocusManager.current
+    val pressNow by rememberUpdatedState { key: Key, shift: Boolean ->
+        when {
+            !controls.visible || overlaid -> Unit
+            key in ActivateKeys -> if (controls.menu == null) {
+                if (seekBarFocused) onPlayPause() else row.firstOrNull { it.key == lastButton && it.enabled }?.onClick?.invoke()
+            }
+            seekBarFocused && key == Key.DirectionLeft -> stepBack(shift)
+            seekBarFocused && key == Key.DirectionRight -> stepAhead(shift)
+            else -> focusManager.moveFocus(
+                when (key) { Key.DirectionUp -> FocusDirection.Up; Key.DirectionDown -> FocusDirection.Down; Key.DirectionLeft -> FocusDirection.Left; else -> FocusDirection.Right },
+            )
+        }
+    }
+
+    // The controls leave composition when they auto-hide, taking whatever held focus with
+    // them, and the fade back in restores no one — a remote was left pressing keys at a
+    // player that had stopped listening. Park focus on the root while they are away and
+    // hand it back when they return. A prompt takes that parked focus instead, so OK on the
+    // picture is the skip the viewer is looking at.
+    val prompted = prompt != null && !loading && !overlaid
+    LaunchedEffect(controlsVisible, loading, seekBarTakesDpad, prompted) {
+        if (!controlsVisible || loading) {
+            keysAhead.forget()
+            if (prompted) {
+                repeat(EntryFocusFrames) {
+                    runCatching { promptFocus.requestFocus() }
+                    withFrameNanos { }
+                    if (promptFocused) return@LaunchedEffect
+                }
+            }
+            runCatching { surfaceFocus.requestFocus() }
+            return@LaunchedEffect
+        }
+        if (controls.menu == null) focusEntry()
+        keysAhead.land { key, shift -> pressNow(key, shift) }
+    }
+
     fun Modifier.surfaceKeys(): Modifier = onKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
         val hidden = !controls.visible
@@ -388,13 +417,8 @@ fun VideoPlayerOverlay(
             !surfaceFocused && !promptFocused -> false
             // On a remote, OK over a clear picture only brings the controls up.
             event.key == Key.Enter && !(tv && hidden) -> { onPlayPause(); true }
-            event.key == Key.DirectionLeft -> { step(if (event.isShiftPressed) -MinuteMs else -TapSkipMs); true }
-            event.key == Key.DirectionRight -> {
-                val past = onSeekPastEnd
-                if (past != null && positionNow.value >= (range?.liveMs ?: durationNow) - PastEndSlackMs) past()
-                else step(if (event.isShiftPressed) MinuteMs else TapSkipMs)
-                true
-            }
+            event.key == Key.DirectionLeft -> { stepBack(event.isShiftPressed); true }
+            event.key == Key.DirectionRight -> { stepAhead(event.isShiftPressed); true }
             event.key == Key.MoveHome && !tv -> { onSeekNow(0); true }
             event.key == Key.MoveEnd && !tv -> { onSeekNow(durationNow); true }
             volume != null && (event.key == Key.DirectionUp || event.key == Key.DirectionDown) -> {
@@ -410,6 +434,7 @@ fun VideoPlayerOverlay(
             .onGloballyPositioned { root[0] = it }
             .focusRequester(surfaceFocus)
             .onFocusChanged { surfaceFocused = it.isFocused }
+            .onPreviewKeyEvent { tv && controls.visible && !loading && !overlaid && controls.menu == null && !keysAhead.landed && keysAhead.hold(it) }
             .surfaceKeys()
             .focusable()
             .pointerInput(chrome) {

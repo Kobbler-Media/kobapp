@@ -146,12 +146,14 @@ class FocusScope {
      * the key's own node reports holding. A touchscreen refuses every clickable, so a frame
      * spent per refusal kept a page of episode rows waking the UI thread at every vsync for
      * minutes; and a grant is not trusted alone, since a target behind an inert layer
-     * reports one and then holds nothing.
+     * reports one and then holds nothing. Focus that landed and has already been moved on by the
+     * viewer counts: asking again would take it back from where they went.
      */
     private suspend fun FocusRequester.takesFocus(key: String): Boolean {
         if (!runCatching { requestFocus() }.getOrDefault(false)) return false
+        val landed = focusedKey == key
         withFrameNanos { }
-        return focusedKey == key
+        return focusedKey == key || (landed && focusedKey != null)
     }
 
     /**

@@ -1,13 +1,12 @@
 package dev.kobbler.app.ui.player
 
-import dev.kobbler.app.runUiTest
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.ComposeUiTest
@@ -20,12 +19,14 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.FocusScopeStore
@@ -109,6 +110,48 @@ class TvTransportTest {
     private fun ComposeUiTest.toSubtitles() {
         move(FocusDirection.Down)
         onNodeWithContentDescription("Subtitles and sound").assert(isFocused())
+    }
+
+    /** What a cheap box sees: presses made while the controls are still being composed. */
+    private fun ComposeUiTest.pressAtOnce(keys: List<Key>) {
+        mainClock.autoAdvance = false
+        onRoot().performKeyInput { for (key in keys) { keyDown(key); keyUp(key) } }
+        mainClock.autoAdvance = true
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+    }
+
+    private fun quickly(scene: Scene, keys: List<Key>, check: ComposeUiTest.(FakePlayer) -> Unit) = StubServer(SceneRoutes).use { stub ->
+        runUiTest(width = 960, height = 540) {
+            val player = scenePlayer(scene)
+            setContent { ScenePlayer(scene, sceneState(scene), stub.url, FormFactor.TV, player) }
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            player.calls.clear()
+            pressAtOnce(keys)
+            check(player)
+        }
+    }
+
+    @Test
+    fun `keys pressed before the controls are up are applied in order once they are`() {
+        quickly(Scene.Film, listOf(Key.DirectionUp, Key.DirectionDown)) { onNodeWithContentDescription("Subtitles and sound").assert(isFocused()) }
+        quickly(Scene.Film, listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionRight)) { onNodeWithContentDescription("Speed and picture").assert(isFocused()) }
+        quickly(Scene.Film, listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionCenter)) { player ->
+            assertEquals(emptyList(), player.calls.filter { it == "pause" })
+            onNodeWithText("Off").assertIsDisplayed()
+        }
+        quickly(Scene.Film, listOf(Key.DirectionUp, Key.DirectionDown, Key.DirectionUp, Key.DirectionRight)) { player ->
+            onNodeWithContentDescription("Seek").assert(isFocused())
+            assertEquals(1, player.calls.count { it.startsWith("seek") }, "${player.calls}")
+        }
+        quickly(Scene.Film, listOf(Key.DirectionUp, Key.DirectionCenter)) { player -> assertEquals(1, player.calls.count { it == "pause" }, "${player.calls}") }
+    }
+
+    @Test
+    fun `the same goes for a channel with nothing to seek in`() {
+        quickly(Scene.Iptv, listOf(Key.DirectionCenter)) { onNodeWithContentDescription("Record").assert(isFocused()) }
+        quickly(Scene.Iptv, listOf(Key.DirectionCenter, Key.DirectionRight)) { onNodeWithContentDescription("Start over").assert(isFocused()) }
     }
 
     @Test
