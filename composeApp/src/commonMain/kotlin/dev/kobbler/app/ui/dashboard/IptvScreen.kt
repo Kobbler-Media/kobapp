@@ -1,462 +1,441 @@
 package dev.kobbler.app.ui.dashboard
 
-import dev.kobbler.app.ui.components.listTopFocusRoom
-import androidx.compose.ui.platform.testTag
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import coil3.compose.AsyncImage
+import dev.kobbler.app.data.IptvAlwaysOn
 import dev.kobbler.app.data.IptvChannel
-import dev.kobbler.app.data.IptvEpgEntry
-import dev.kobbler.app.data.IptvEpgFavouritesResponse
-import dev.kobbler.app.data.IptvGroup
-import dev.kobbler.app.data.IptvWatchMatch
+import dev.kobbler.app.data.IptvEvent
+import dev.kobbler.app.data.IptvSource
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.LiveFacet
+import dev.kobbler.app.data.LiveFollow
+import dev.kobbler.app.data.LiveFollowAiring
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import dev.kobbler.app.ui.PinnedHeader
-import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.AsyncContent
 import dev.kobbler.app.ui.components.BrowseHeader
-import dev.kobbler.app.ui.components.EmptyState
+import dev.kobbler.app.ui.components.FocusEdgeSlack
+import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.ListSkeleton
-import dev.kobbler.app.ui.components.SegmentedFilter
-import dev.kobbler.app.ui.components.rememberCached
+import dev.kobbler.app.ui.components.listTopFocusRoom
+import dev.kobbler.app.ui.components.pageGutter
+import dev.kobbler.app.ui.dashboard.home.RailPager
+import dev.kobbler.app.ui.dashboard.home.shiftWheelScrolls
+import dev.kobbler.app.ui.dashboard.iptv.ArtCard
+import dev.kobbler.app.ui.dashboard.iptv.EventCard
+import dev.kobbler.app.ui.dashboard.iptv.IptvActions
+import dev.kobbler.app.ui.dashboard.iptv.IptvData
+import dev.kobbler.app.ui.dashboard.iptv.IptvFollowing
+import dev.kobbler.app.ui.dashboard.iptv.IptvHome
+import dev.kobbler.app.ui.dashboard.iptv.IptvLane
+import dev.kobbler.app.ui.dashboard.iptv.IptvMetrics
+import dev.kobbler.app.ui.dashboard.iptv.IptvPanel
+import dev.kobbler.app.ui.dashboard.iptv.IptvPick
+import dev.kobbler.app.ui.dashboard.iptv.IptvSearchField
+import dev.kobbler.app.ui.dashboard.iptv.Paged
+import dev.kobbler.app.ui.dashboard.iptv.iptvFollowing
+import dev.kobbler.app.ui.dashboard.iptv.matches
+import dev.kobbler.app.ui.dashboard.iptv.rememberIptvEvents
+import dev.kobbler.app.ui.dashboard.iptv.rememberIptvHome
+import dev.kobbler.app.ui.dashboard.iptv.toChannel
+import dev.kobbler.app.ui.dashboard.iptv.withFavourite
 import dev.kobbler.app.ui.dashboard.livetv.CenterFocusedRow
-import dev.kobbler.app.ui.dashboard.livetv.ChannelGuideRow
+import dev.kobbler.app.ui.dashboard.livetv.Follows
+import dev.kobbler.app.ui.dashboard.livetv.FollowsDialog
+import dev.kobbler.app.ui.dashboard.livetv.GuideClock
 import dev.kobbler.app.ui.dashboard.livetv.GuideFocus
-import dev.kobbler.app.ui.dashboard.livetv.GuideSlot
 import dev.kobbler.app.ui.dashboard.livetv.LiveFacetChips
-import dev.kobbler.app.ui.dashboard.livetv.QuickPlayCard
-import dev.kobbler.app.ui.dashboard.livetv.QuickPlayStrip
-import dev.kobbler.app.ui.dashboard.livetv.RowIconButton
-import dev.kobbler.app.ui.dashboard.livetv.localHhMm
+import dev.kobbler.app.ui.dashboard.livetv.PanelIcon
+import dev.kobbler.app.ui.dashboard.livetv.ProgrammeTitle
+import dev.kobbler.app.ui.dashboard.livetv.StayAtTop
+import dev.kobbler.app.ui.dashboard.livetv.guideTimeLabel
 import dev.kobbler.app.ui.dashboard.livetv.parseLiveInstant
+import dev.kobbler.app.ui.dashboard.livetv.rememberFollowAirings
+import dev.kobbler.app.ui.dashboard.livetv.rememberFollows
 import dev.kobbler.app.ui.dashboard.livetv.rememberGuideClock
-import dev.kobbler.app.data.LiveFacet
+import dev.kobbler.app.ui.dashboard.livetv.singleCell
+import dev.kobbler.app.ui.dashboard.livetv.toFav
 import dev.kobbler.app.ui.imePaddingUnlessTv
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.kobfocus.LocalFocusScope
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import dev.kobbler.kobfocus.focusKey
+import dev.kobbler.kobfocus.focusKeyGroup
 import kotlinx.coroutines.launch
 
-private const val PAGE_SIZE = 50
-private const val FavouriteFilter = "favourite"
 // A 1080p TV is 540dp tall; below this the header drops to its compact title.
 private val DenseIptvMaxHeight = 620.dp
+internal const val IptvListTag = "iptv.list"
 
-private enum class IptvTab(val label: String) {
-    Guide("Guide"), Channels("Channels"), Recordings("Recordings"),
-}
-
-private val IptvTabLabels = IptvTab.entries.map { it.label }
-
-private data class IptvHeaderData(
-    val favourites: List<IptvChannel>,
-    val favouriteIds: Map<String, String>,
-    val groups: List<IptvGroup>,
-    val watchMatches: List<IptvWatchMatch>,
-)
-
-/**
- * The Live TV page's shape over a library of tens of thousands of channels: it opens on the
- * favourites, which are the only rows the server describes with a schedule, and pages the
- * rest in behind the All and group chips.
- */
+/** Matches, favourites and round-the-clock shows picked out of a provider's tens of thousands of channels. */
 @Composable
 fun IptvScreen(
     api: KobblerApi,
     modifier: Modifier = Modifier,
     formFactor: FormFactor = FormFactor.Desktop,
+    isActive: Boolean = true,
     onChannelClick: (IptvChannel) -> Unit = {},
     onWatch: (IptvChannel) -> Unit = {},
     onSearchClick: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
-    val focusScope = LocalFocusScope.current
-    var tabIdx by remember { mutableIntStateOf(IptvTab.Guide.ordinal) }
-
-    val (headerState, headerRetry) = rememberCached("iptv-header") {
-        coroutineScope {
-            val favsDeferred = async { runCatching { api.getIptvEpgFavourites() }.getOrDefault(IptvEpgFavouritesResponse()) }
-            // The schedule feed names the favourite channels but not the favourites, and
-            // removing one needs its own id.
-            val idsDeferred = async { runCatching { api.getIptvFavourites() }.getOrDefault(emptyList()) }
-            val groupsDeferred = async { api.getIptvGroups() }
-            val matchesDeferred = async { runCatching { api.getIptvWatchMatches() }.getOrDefault(emptyList()) }
-
-            val favouriteIds = idsDeferred.await().associate { it.channelId to it.id }
-            val favourites = favsDeferred.await().grid.map { fav ->
-                val programmes = fav.programs.map { IptvEpgEntry(it.id, it.title, it.description, it.startTime, it.stopTime, it.categories) }
-                IptvChannel(
-                    id = fav.channel.id,
-                    name = fav.channel.name,
-                    iconUrl = fav.channel.iconUrl,
-                    category = fav.channel.category,
-                    language = null, country = null,
-                    isFavourite = true,
-                    favouriteId = favouriteIds[fav.channel.id],
-                    nowPlaying = programmes.firstOrNull(),
-                    nextUp = programmes.getOrNull(1),
-                )
-            }
-            val matches = matchesDeferred.await()
-                .map {
-                    IptvWatchMatch(
-                        watchId = it.watchId, channelId = it.channelId,
-                        channelName = it.channelName, channelIconUrl = it.channelIconUrl,
-                        epgTitle = it.epgTitle, startTime = it.startTime, stopTime = it.stopTime,
-                        isLive = it.isLive,
-                    )
-                }
-                .distinctBy { Triple(it.watchId, it.channelId, it.startTime) }
-            IptvHeaderData(favourites, favouriteIds, groupsDeferred.await(), matches)
-        }
-    }
-
-    AsyncContent(headerState, skeleton = { ListSkeleton() }, onRetry = headerRetry, modifier = modifier) { data ->
-      BoxWithConstraints(Modifier.fillMaxSize()) {
-        val dense = maxHeight < DenseIptvMaxHeight
-        val colors = KobappTheme.colors
-        val dimens = KobappTheme.dimens
-        val accent = colors.accIptv
-        val compact = formFactor == FormFactor.Phone
-        val gutter = when (formFactor) {
-            FormFactor.TV -> dimens.pageGutterTv
-            FormFactor.Phone -> dimens.pageGutterPhone
-            else -> dimens.pageGutter
-        }
-        val clock = rememberGuideClock(active = tabIdx == IptvTab.Guide.ordinal)
-
-        // Until the viewer picks a chip: the favourites if there are any, since a page that
-        // opens on channel one of twenty-six thousand has opened on nothing in particular.
-        var picked by remember { mutableStateOf<String?>(null) }
-        var hasPicked by remember { mutableStateOf(false) }
-        val filter = if (hasPicked) picked else FavouriteFilter.takeIf { data.favourites.isNotEmpty() }
-
-        var channels by remember { mutableStateOf<List<IptvChannel>>(emptyList()) }
-        var channelTotal by remember { mutableIntStateOf(0) }
-        var channelsLoading by remember { mutableStateOf(false) }
-        LaunchedEffect(filter) {
-            channels = emptyList()
-            channelTotal = 0
-            if (filter == FavouriteFilter) return@LaunchedEffect
-            channelsLoading = true
-            runCatching { api.getIptvChannels(category = filter, limit = PAGE_SIZE) }.onSuccess {
-                channels = it.channels
-                channelTotal = it.total
-            }
-            channelsLoading = false
-        }
-        fun loadMore() {
-            if (filter == FavouriteFilter || channelsLoading || channels.size >= channelTotal) return
-            scope.launch {
-                channelsLoading = true
-                runCatching { api.getIptvChannels(category = filter, limit = PAGE_SIZE, offset = channels.size) }.onSuccess {
-                    channels = channels + it.channels
-                    channelTotal = it.total
-                }
-                channelsLoading = false
-            }
-        }
-
-        val rows = if (filter == FavouriteFilter) data.favourites else channels.map { channel ->
-            data.favouriteIds[channel.id]?.let { channel.copy(isFavourite = true, favouriteId = it) } ?: channel
-        }
-        val allCount = maxOf(data.groups.sumOf { it.channelCount }.toInt(), channelTotal)
-
-        var wantEntryFocus by remember { mutableStateOf(false) }
-        LaunchedEffect(tabIdx) { wantEntryFocus = true }
-        val entryKey = rows.firstOrNull()?.let { iptvRowKey(it.id) }.takeIf { tabIdx == IptvTab.Guide.ordinal }
-        LaunchedEffect(entryKey, wantEntryFocus) {
-            if (entryKey == null) return@LaunchedEffect
-            if (!wantEntryFocus && focusScope.save() != null) return@LaunchedEffect
-            // The rows are lazy and register when they are measured, a frame after the list
-            // they belong to is composed; asked any sooner, entry falls through to the tabs.
-            withFrameNanos { }
-            focusScope.focusFirst()
-            wantEntryFocus = false
-        }
-
-        val toggleFavourite: (IptvChannel) -> Unit = { channel ->
-            scope.launch {
-                runCatching {
-                    val id = channel.favouriteId
-                    if (channel.isFavourite && id != null) api.removeIptvFavourite(id) else api.addIptvFavourite(channel.id)
-                }
-                headerRetry()
-            }
-        }
-
-        val tabs: @Composable (Modifier) -> Unit = { tabsModifier ->
-            SegmentedFilter(
-                options = IptvTabLabels,
-                selectedIndex = tabIdx,
-                accent = accent,
-                fillWidth = compact,
-                modifier = tabsModifier,
-                onSelected = { tabIdx = it },
+    val (homeState, refreshHome) = rememberIptvHome(api)
+    AsyncContent(homeState, skeleton = { ListSkeleton() }, onRetry = refreshHome, modifier = modifier) { home ->
+        val clock = rememberGuideClock(active = isActive)
+        val follows = rememberFollows(api)
+        val data = remember(api) { IptvData(api) }
+        LaunchedEffect(data) { data.run() }
+        val events = rememberIptvEvents(api, isActive)
+        val airings = rememberFollowAirings(api)
+        val watch by rememberUpdatedState(onWatch)
+        val open by rememberUpdatedState(onChannelClick)
+        var picked by remember { mutableStateOf<IptvPick?>(null) }
+        var managingFollows by remember { mutableStateOf(false) }
+        val actions = remember(api) {
+            IptvActions(
+                onWatch = { watch(it) },
+                onOpenChannel = { open(it) },
+                onToggleFavourite = { channel ->
+                    scope.launch {
+                        runCatching {
+                            if (channel.isFavourite) api.removeIptvFavourite(channel.id) else api.addIptvFavourite(channel.id)
+                        }
+                        refreshHome()
+                    }
+                },
+                onMore = { picked = it },
             )
         }
+        picked?.let { IptvPanel(it, clock.now, follows, actions) { picked = null } }
+        if (managingFollows) FollowsDialog(follows) { managingFollows = false }
 
-        PinnedHeader(
-            header = {
-                Column(
-                    Modifier
-                        .zIndex(1f)
-                        .padding(horizontal = gutter)
-                        .padding(top = if (dense || compact) dimens.s2 else dimens.s4),
-                ) {
-                    if (compact) {
-                        tabs(Modifier.fillMaxWidth())
-                    } else {
-                        BrowseHeader(title = "IPTV", accent = accent, compact = dense, trailing = { tabs(Modifier) }, onSearch = onSearchClick)
+        // The header alone would take the entry focus meant for what comes first below it.
+        if (events == null || airings == null || !follows.loaded) {
+            ListSkeleton()
+            return@AsyncContent
+        }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val tv = formFactor == FormFactor.TV
+            val dense = maxHeight < DenseIptvMaxHeight
+            val dimens = KobappTheme.dimens
+            val gutter = pageGutter()
+            val labelWidth = (maxWidth * 0.2f).coerceIn(112.dp, 200.dp)
+            PinnedHeader(
+                header = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(dimens.s2),
+                        modifier = Modifier.zIndex(1f).padding(horizontal = gutter).padding(top = if (dense || !tv) dimens.s2 else dimens.s4, bottom = dimens.s2),
+                    ) {
+                        if (tv) {
+                            BrowseHeader(
+                                title = "IPTV",
+                                accent = KobappTheme.colors.accIptv,
+                                compact = dense,
+                                onSearch = onSearchClick,
+                                trailing = { KobChip("Following", onClick = { managingFollows = true }, modifier = Modifier.focusKey("following", entryEligible = false)) },
+                            )
+                        } else {
+                            IptvSearchField(data.query, { data.query = it }, Modifier.weight(1f))
+                            PanelIcon(Icons.Outlined.StarBorder, "Manage what you follow", KobappTheme.colors.textMd, "following") { managingFollows = true }
+                        }
                     }
-                }
-            },
-            modifier = Modifier.fillMaxSize().imePaddingUnlessTv(),
-        ) {
-            when (IptvTab.entries[tabIdx]) {
-                IptvTab.Channels -> IptvChannelsDirectoryScreen(
-                    api = api,
-                    formFactor = formFactor,
-                    onChannelClick = { id ->
-                        onChannelClick(IptvChannel(id = id, name = "", iconUrl = null, category = null, language = null, country = null))
-                    },
-                    showHeader = false,
-                )
-                IptvTab.Recordings -> IptvRecordingsScreen(api = api, formFactor = formFactor, showHeader = false)
-                IptvTab.Guide -> IptvGuideList(
-                    rows = rows,
-                    matches = data.watchMatches,
-                    loading = channelsLoading,
-                    hasMore = filter != FavouriteFilter && channels.size < channelTotal,
-                    wide = !compact,
-                    accent = accent,
-                    gutter = gutter,
-                    entryKey = entryKey,
-                    clock = clock,
-                    chips = {
-                        LiveFacetChips(
-                            groupKey = "iptvfacets",
-                            facets = data.groups.map { LiveFacet(it.name, it.name, it.channelCount.toInt()) },
-                            selected = filter,
-                            accent = accent,
-                            leading = listOfNotNull(
-                                ("Favourites ${data.favourites.size}" to FavouriteFilter).takeIf { data.favourites.isNotEmpty() },
-                                "All $allCount" to null,
-                            ),
-                            onSelect = { picked = it; hasPicked = true },
-                        )
-                    },
-                    onLoadMore = ::loadMore,
-                    onWatch = onWatch,
-                    onOpenChannel = onChannelClick,
-                    onToggleFavourite = toggleFavourite,
-                    onMatch = { match ->
-                        val channel = IptvChannel(
-                            id = match.channelId, name = match.channelName, iconUrl = match.channelIconUrl,
-                            category = null, language = null, country = null,
-                        )
-                        if (match.isLive) onWatch(channel) else onChannelClick(channel)
-                    },
-                )
+                },
+                modifier = Modifier.fillMaxSize().imePaddingUnlessTv(),
+            ) {
+                IptvList(home, data, events, airings, clock, follows, actions, if (tv) IptvMetrics.Tv else IptvMetrics.Default, gutter, labelWidth)
             }
         }
-      }
     }
 }
 
-private fun iptvRowKey(channelId: String) = "irow.$channelId"
-
-internal const val IptvGuideListTag = "iptv.guide"
-
 @Composable
-private fun IptvGuideList(
-    rows: List<IptvChannel>,
-    matches: List<IptvWatchMatch>,
-    loading: Boolean,
-    hasMore: Boolean,
-    wide: Boolean,
-    accent: Color,
+private fun IptvList(
+    home: IptvHome,
+    data: IptvData,
+    events: List<IptvEvent>,
+    airings: List<LiveFollowAiring>,
+    clock: GuideClock,
+    follows: Follows,
+    actions: IptvActions,
+    metrics: IptvMetrics,
     gutter: Dp,
-    entryKey: String?,
-    clock: dev.kobbler.app.ui.dashboard.livetv.GuideClock,
-    chips: @Composable () -> Unit,
-    onLoadMore: () -> Unit,
-    onWatch: (IptvChannel) -> Unit,
-    onOpenChannel: (IptvChannel) -> Unit,
-    onToggleFavourite: (IptvChannel) -> Unit,
-    onMatch: (IptvWatchMatch) -> Unit,
+    labelWidth: Dp,
 ) {
-    val colors = KobappTheme.colors
-    val dimens = KobappTheme.dimens
+    val focusScope = LocalFocusScope.current
     val listState = rememberLazyListState()
     val focus = remember { GuideFocus() }
     CenterFocusedRow(listState, focus, topRow = 0)
+    val query = data.query.trim()
+    val searching = query.isNotEmpty()
+    val following = iptvFollowing(events, airings) { follows.isFollowed(ProgrammeTitle(it)) }
+    StayAtTop(listState, following.isEmpty)
+    val shownEvents = if (searching) events.filter { it.matches(query) } else events
+    val favourites = home.favourites.filter { !searching }
+    val leads = if (!following.isEmpty) "following" else if (shownEvents.isNotEmpty()) "events" else "yours"
 
-    val nearEnd by remember {
-        derivedStateOf {
-            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= listState.layoutInfo.totalItemsCount - 5
-        }
+    val nearEnd by remember { derivedStateOf { (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= listState.layoutInfo.totalItemsCount - 6 } }
+    LaunchedEffect(nearEnd, data.channels.items.size) { if (nearEnd) data.channels.more() }
+
+    // Every rail comes from its own request, so what is first on the page is only known once
+    // they are in; after that the viewer's own position wins.
+    var entered by remember { mutableStateOf(false) }
+    val ready = !data.channels.loading || favourites.isNotEmpty() || events.isNotEmpty()
+    LaunchedEffect(ready) {
+        if (!ready || entered) return@LaunchedEffect
+        withFrameNanos { }
+        entered = true
+        if (data.query.isEmpty() && focusScope.save() == null) focusScope.focusFirst()
     }
-    LaunchedEffect(nearEnd, hasMore) { if (nearEnd && hasMore) onLoadMore() }
 
-    PinnedHeader(
-        header = { Box(Modifier.padding(horizontal = gutter).padding(top = dimens.s2, bottom = dimens.s3)) { chips() } },
-        modifier = Modifier.fillMaxSize(),
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(top = LocalTopChromeOverlap.current + listTopFocusRoom(), bottom = KobappTheme.dimens.s7),
+        modifier = Modifier.scrollsUnderTopChrome(listState).fillMaxSize().testTag(IptvListTag),
     ) {
-        if (rows.isEmpty() && matches.isEmpty()) {
-            if (loading) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = accent, modifier = Modifier.size(28.dp))
+        var index = 0
+        fun section(key: String, title: String?, detail: String? = null, content: @Composable () -> Unit) {
+            val at = index++
+            item(key = key) {
+                Column(Modifier.focusKeyGroup(key).onFocusChanged { if (it.hasFocus) focus.lazyIndex = at }) {
+                    if (title != null) IptvHeading(title, detail, gutter)
+                    content()
                 }
-            } else {
-                EmptyState(icon = Icons.Outlined.LiveTv, title = "No channels", subtitle = "No IPTV channels configured")
             }
-            return@PinnedHeader
         }
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.scrollsUnderTopChrome(listState).fillMaxSize().testTag(IptvGuideListTag),
-            contentPadding = PaddingValues(top = LocalTopChromeOverlap.current + listTopFocusRoom(), bottom = dimens.s6),
-            verticalArrangement = Arrangement.spacedBy(if (wide) dimens.s1 else 2.dp),
-        ) {
-            if (matches.isNotEmpty()) {
-                item(key = "matches") {
-                    QuickPlayStrip("Matches", gutter, Modifier.padding(bottom = dimens.s3)) {
-                        items(matches, key = { "${it.watchId}.${it.channelId}.${it.startTime}" }) { match ->
-                            QuickPlayCard(
-                                focusKey = "match.${match.watchId}.${match.channelId}.${match.startTime}",
-                                logo = { size -> ChannelIcon(match.channelIconUrl, match.channelName, accent, size) },
-                                title = match.epgTitle,
-                                channelName = match.channelName,
-                                timing = if (match.isLive) "LIVE" else parseLiveInstant(match.startTime)?.localHhMm(),
-                                upcoming = !match.isLive,
-                                accent = accent,
-                                onClick = { onMatch(match) },
-                            )
-                        }
-                    }
-                }
-            }
-            val offset = if (matches.isNotEmpty()) 1 else 0
-            itemsIndexed(rows, key = { _, it -> it.id }) { index, channel ->
-                ChannelGuideRow(
-                    name = channel.name,
-                    logo = { size -> ChannelIcon(channel.iconUrl, channel.name, accent, size) },
-                    current = channel.nowPlaying?.slot(),
-                    following = listOfNotNull(channel.nextUp?.slot()),
-                    showProgress = true,
-                    clock = clock,
-                    wide = wide,
-                    accent = accent,
-                    groupKey = "ich.${channel.id}",
-                    rowKey = iptvRowKey(channel.id),
-                    preferredEntry = iptvRowKey(channel.id) == entryKey,
-                    emptyLabel = listOfNotNull(channel.category, channel.language?.uppercase()).joinToString(" · ").ifEmpty { "No guide" },
-                    onClick = { onWatch(channel) },
-                    modifier = Modifier
-                        .padding(horizontal = gutter)
-                        .onFocusChanged { if (it.hasFocus) focus.lazyIndex = index + offset },
-                ) {
-                    RowIconButton(
-                        icon = if (channel.isFavourite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
-                        label = "${if (channel.isFavourite) "Remove favourite" else "Add favourite"} ${channel.name}",
-                        focusKey = "favourite",
-                        wide = wide,
-                        onClick = { onToggleFavourite(channel) },
-                        tint = if (channel.isFavourite) accent else colors.textLo,
-                        iconSize = 18.dp,
-                    )
-                    RowIconButton(
-                        icon = Icons.Outlined.CalendarMonth,
-                        label = "${channel.name} schedule",
-                        focusKey = "schedule",
-                        wide = wide,
-                        onClick = { onOpenChannel(channel) },
-                        iconSize = 16.dp,
+        if (searching) {
+            section("follow", null) {
+                Box(Modifier.padding(horizontal = gutter, vertical = 6.dp)) {
+                    val followed = follows.isFollowed(ProgrammeTitle(query))
+                    KobChip(
+                        if (followed) "Following “$query”" else "Follow “$query”",
+                        leading = { Icon(if (followed) Icons.Filled.Star else Icons.Outlined.StarBorder, null, tint = KobappTheme.colors.action, modifier = Modifier.size(15.dp)) },
+                        onClick = { follows.toggle(query, LiveFollow.Contains) },
+                        modifier = Modifier.focusKey("query"),
                     )
                 }
             }
-            if (loading) {
-                item(key = "loading") {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = accent, modifier = Modifier.size(28.dp))
+        }
+        if (!searching && !following.isEmpty) {
+            section("following", "Following", "Your teams and shows, wherever they turn up.") {
+                FollowingRail(following, clock, metrics, follows, actions, gutter)
+            }
+        }
+        if (shownEvents.isNotEmpty()) {
+            section("events", "Live events", "One card per match, however many streams carry it.") {
+                Rail(gutter) {
+                    itemsIndexed(shownEvents, key = { _, event -> event.key }) { index, event ->
+                        EventCard(event, clock, metrics, follows, "event.${event.key}", preferredEntry = index == 0 && leads == "events", onPick = { actions.play(event, clock.now) }, onMore = { actions.onMore(IptvPick.Event(event)) })
                     }
                 }
+            }
+        }
+        if (data.matches.isNotEmpty()) {
+            section("matches", "On the guide") {
+                Rail(gutter) {
+                    items(data.matches, key = { (source, cell) -> "${source.id}.${cell.id}" }) { (source, cell) ->
+                        val channel = remember(source) { source.toChannel() }
+                        ArtCard(
+                            title = cell.title,
+                            detail = "${if (cell.isOn(clock.now)) "on now" else guideTimeLabel(cell.start)}, ${source.name}",
+                            imageUrl = cell.imageUrl, tint = cell.tint, width = metrics.artWidth, height = metrics.cardHeight, named = true,
+                            focusKey = "match.${source.id}.${cell.id}",
+                            followed = follows.isFollowed(cell),
+                            onPick = { actions.play(channel, cell, clock.now) },
+                            onMore = { actions.onMore(IptvPick.Programme(channel, cell)) },
+                        )
+                    }
+                }
+            }
+        }
+        if (favourites.isNotEmpty()) {
+            section("yours", "Your channels") {}
+            val firstFavourite = index
+            itemsIndexed(favourites, key = { _, row -> "fav.${row.channel.id}" }, contentType = { _, _ -> "lane" }) { i, row ->
+                IptvLane(
+                    row, "fav.${row.channel.id}", clock, metrics, labelWidth, follows, actions,
+                    Modifier.padding(start = gutter, bottom = 8.dp).onFocusChanged { if (it.hasFocus) focus.lazyIndex = firstFavourite + i },
+                    preferredEntry = i == 0 && leads == "yours",
+                )
+            }
+            index += favourites.size
+        }
+        if (data.alwaysOn.items.isNotEmpty()) {
+            section("alwayson", "Always on", "Channels that play one show around the clock.") {
+                AlwaysOnWall(data.alwaysOn, metrics, gutter, follows, actions)
+            }
+        }
+        section("all", if (searching) "Channels" else "All channels", if (data.channels.total > 0) "${data.channels.total} with a guide or a name of their own." else null) {
+            Box(Modifier.padding(horizontal = gutter)) {
+                LiveFacetChips(
+                    groupKey = "iptvfacets",
+                    facets = home.groups.map { LiveFacet(it.name, it.name, it.channelCount.toInt()) },
+                    selected = data.group,
+                    accent = KobappTheme.colors.accIptv,
+                    leading = listOf("All groups" to null),
+                    onSelect = { data.group = it },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+        val rows = data.channels.items
+        val first = index
+        itemsIndexed(rows, key = { _, row -> "ch.${row.channel.id}" }, contentType = { _, _ -> "lane" }) { i, row ->
+            val shown = remember(row, home.favouriteIds) { row.withFavourite(home.favouriteIds) }
+            IptvLane(
+                shown, "ch.${row.channel.id}", clock, metrics, labelWidth, follows, actions,
+                Modifier.padding(start = gutter, bottom = 8.dp).onFocusChanged { if (it.hasFocus) focus.lazyIndex = first + i },
+            )
+        }
+        if (data.channels.loading) {
+            item(key = "loading") {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = KobappTheme.colors.accIptv, modifier = Modifier.size(28.dp))
+                }
+            }
+        } else if (rows.isEmpty()) {
+            item(key = "none") {
+                Text(
+                    if (searching) "No channel is called that." else "No channels here. IPTV sources are set up on the server.",
+                    style = KobappTheme.type.bodySm,
+                    color = KobappTheme.colors.textLo,
+                    modifier = Modifier.padding(horizontal = gutter, vertical = 12.dp),
+                )
             }
         }
     }
 }
 
-private fun IptvEpgEntry.slot(): GuideSlot? =
-    title?.takeIf { it.isNotBlank() }?.let { GuideSlot(it, parseLiveInstant(startTime), parseLiveInstant(stopTime)) }
+@Composable
+private fun IptvHeading(title: String, detail: String?, gutter: Dp) {
+    val tv = LocalFormFactor.current == FormFactor.TV
+    Column(Modifier.padding(horizontal = gutter).padding(top = if (tv) 14.dp else 22.dp, bottom = if (tv) 8.dp else 12.dp)) {
+        Text(title, style = KobappTheme.type.h2.copy(fontWeight = FontWeight.Bold), color = KobappTheme.colors.textHi)
+        if (detail != null && !tv) Text(detail, style = KobappTheme.type.bodySm, color = KobappTheme.colors.textLo)
+    }
+}
 
 @Composable
-internal fun ChannelIcon(iconUrl: String?, name: String, accent: Color, size: Dp) {
-    val colors = KobappTheme.colors
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(6.dp))
-            .background(Brush.linearGradient(listOf(lerp(colors.elev2, accent, 0.18f), colors.elev3)))
-            .border(1.dp, colors.lineSoft, RoundedCornerShape(6.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (iconUrl != null) {
-            AsyncImage(
-                model = iconUrl,
-                contentDescription = name,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().padding(4.dp),
+private fun Rail(gutter: Dp, content: LazyListScope.() -> Unit) {
+    val state = rememberLazyListState()
+    FocusEdgeSlack {
+        RailPager(state, gutter, enabled = LocalFormFactor.current == FormFactor.Desktop) {
+            LazyRow(
+                state = state,
+                contentPadding = PaddingValues(horizontal = gutter, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                content = content,
             )
-        } else {
-            Icon(Icons.Outlined.LiveTv, contentDescription = null, tint = accent, modifier = Modifier.size(size * 0.5f))
+        }
+    }
+}
+
+@Composable
+private fun FollowingRail(following: IptvFollowing, clock: GuideClock, metrics: IptvMetrics, follows: Follows, actions: IptvActions, gutter: Dp) {
+    Rail(gutter) {
+        itemsIndexed(following.events, key = { _, event -> "event.${event.key}" }) { index, event ->
+            EventCard(event, clock, metrics, follows, "event.${event.key}", preferredEntry = index == 0, onPick = { actions.play(event, clock.now) }, onMore = { actions.onMore(IptvPick.Event(event)) })
+        }
+        itemsIndexed(following.airings, key = { _, airing -> airing.key }) { index, airing ->
+            val channel = remember(airing) { IptvSource(airing.channelId, airing.channelName) }
+            val starts = remember(airing) { parseLiveInstant(airing.startTime) }
+            val pick = remember(airing) {
+                if (airing.source == LiveFollowAiring.AlwaysOn) {
+                    IptvPick.Marathon(IptvAlwaysOn(airing.title, airing.imageUrl, airing.tint, channels = airing.channels.ifEmpty { listOf(channel) }))
+                } else {
+                    IptvPick.Programme(channel.toChannel(), airing.toFav()?.let { singleCell(it.show) })
+                }
+            }
+            val live = airing.live || (starts != null && starts <= clock.now)
+            ArtCard(
+                title = airing.title,
+                detail = if (pick is IptvPick.Marathon) "always on" else "${if (live) "on now" else guideTimeLabel(starts)}, ${airing.channelName}",
+                imageUrl = airing.imageUrl, tint = airing.tint, width = metrics.artWidth, height = metrics.cardHeight, named = true,
+                focusKey = "airing.${airing.key}",
+                preferredEntry = index == 0 && following.events.isEmpty(),
+                onPick = { if (live) actions.onWatch(channel.toChannel()) else actions.onMore(pick) },
+                onMore = { actions.onMore(pick) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlwaysOnWall(shows: Paged<IptvAlwaysOn>, metrics: IptvMetrics, gutter: Dp, follows: Follows, actions: IptvActions) {
+    val state = rememberLazyGridState()
+    val nearEnd by remember { derivedStateOf { (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= state.layoutInfo.totalItemsCount - 3 * metrics.tileRows } }
+    LaunchedEffect(nearEnd, shows.items.size) { if (nearEnd) shows.more() }
+    val tileHeight = metrics.tileWidth * 9 / 16
+    val rows = minOf(metrics.tileRows, (shows.items.size + 1) / 2).coerceAtLeast(1)
+    val gap = 8.dp
+    FocusEdgeSlack {
+        LazyHorizontalGrid(
+            rows = GridCells.Fixed(rows),
+            state = state,
+            contentPadding = PaddingValues(horizontal = gutter, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalArrangement = Arrangement.spacedBy(gap),
+            modifier = Modifier.fillMaxWidth().height(tileHeight * rows + gap * (rows - 1) + 8.dp).shiftWheelScrolls(state),
+        ) {
+            items(shows.items, key = { it.title }) { show ->
+                ArtCard(
+                    title = show.title, detail = null, imageUrl = show.imageUrl, tint = show.tint,
+                    width = metrics.tileWidth, height = tileHeight, named = false,
+                    focusKey = "show.${show.title}",
+                    followed = follows.isFollowed(remember(show.title) { ProgrammeTitle(show.title) }),
+                    onPick = { actions.play(show) },
+                    onMore = { actions.onMore(IptvPick.Marathon(show)) },
+                )
+            }
         }
     }
 }

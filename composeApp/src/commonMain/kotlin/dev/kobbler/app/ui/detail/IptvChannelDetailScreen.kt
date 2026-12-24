@@ -1,7 +1,5 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.ui.components.KobBackButtonPinned
-import dev.kobbler.app.ui.kobTopInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +12,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,13 +51,16 @@ import coil3.compose.AsyncImage
 import dev.kobbler.app.data.IptvChannel
 import dev.kobbler.app.data.IptvEpgEntry
 import dev.kobbler.app.data.KobblerApi
-import dev.kobbler.app.ui.dashboard.livetv.localHhMm
-import dev.kobbler.app.ui.dashboard.livetv.parseLiveInstant
-import dev.kobbler.app.ui.player.startIptvWatch
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.KobBackButtonPinned
 import dev.kobbler.app.ui.components.StripedBackdrop
+import dev.kobbler.app.ui.dashboard.livetv.localHhMm
+import dev.kobbler.app.ui.dashboard.livetv.parseLiveInstant
+import dev.kobbler.app.ui.dashboard.livetv.toShow
+import dev.kobbler.app.ui.kobTopInset
 import dev.kobbler.app.ui.player.GlobalPlayerState
+import dev.kobbler.app.ui.player.startIptvWatch
 import dev.kobbler.kobplayer.Player
 import kotlin.time.Clock
 import kotlinx.coroutines.launch
@@ -79,12 +79,14 @@ fun IptvChannelDetailScreen(
     val accent = colors.accIptv
     val scope = rememberCoroutineScope()
     var isFavourite by remember(channel) { mutableStateOf(channel.isFavourite) }
-    var favouriteId by remember(channel) { mutableStateOf(channel.favouriteId) }
     val isLoading = gps.isPreparing && gps.mediaId == channel.id
     val gutter = gutterFor(formFactor)
     val isPhone = formFactor == FormFactor.Phone
 
-    val now = channel.nowPlaying
+    val now = remember(epg) {
+        val at = Clock.System.now()
+        epg.firstOrNull { entry -> entry.toShow()?.isOn(at) == true }
+    }
     val upcoming = remember(epg, now) {
         val anchor = now?.id
         if (anchor == null) epg.take(5)
@@ -97,14 +99,8 @@ fun IptvChannelDetailScreen(
     val toggleFavourite: () -> Unit = {
         scope.launch {
             try {
-                if (isFavourite && favouriteId != null) {
-                    api.removeIptvFavourite(favouriteId!!)
-                    isFavourite = false
-                    favouriteId = null
-                } else {
-                    api.addIptvFavourite(channel.id)
-                    isFavourite = true
-                }
+                if (isFavourite) api.removeIptvFavourite(channel.id) else api.addIptvFavourite(channel.id)
+                isFavourite = !isFavourite
             } catch (_: Exception) {}
         }
     }
