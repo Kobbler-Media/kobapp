@@ -9,6 +9,7 @@ internal sealed interface MovieAction {
     data object Play : MovieAction
     data object WatchAgain : MovieAction
     data object FromStart : MovieAction
+    data object DiscMenus : MovieAction
     data object Download : MovieAction
     data object Streams : MovieAction
     data class Want(val wanted: Boolean) : MovieAction
@@ -32,6 +33,7 @@ internal data class MovieActionState(
     val canKeep: Boolean = false,
     val canManageKids: Boolean = false,
     val canReplace: Boolean = false,
+    val hasDiscMenus: Boolean = false,
 )
 
 internal fun movieActions(state: MovieActionState): List<MovieAction> = with(state) {
@@ -48,6 +50,7 @@ internal fun movieActions(state: MovieActionState): List<MovieAction> = with(sta
                 },
             )
             if (resumeAt != null) add(FromStart)
+            if (hasDiscMenus && !offline) add(DiscMenus)
         }
         if (canDownload && (hasFile || canStream) && canPlayVideo && (!offline || downloadStarted)) add(Download)
         if (offline) return@buildList

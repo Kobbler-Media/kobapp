@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.detail.actions
 
 import dev.kobbler.app.data.Movie
+import dev.kobbler.app.ui.detail.actions.MovieAction.DiscMenus
 import dev.kobbler.app.ui.detail.actions.MovieAction.Download
 import dev.kobbler.app.ui.detail.actions.MovieAction.FromStart
 import dev.kobbler.app.ui.detail.actions.MovieAction.Keep
@@ -50,6 +51,8 @@ class MovieActionPlanTest {
             online.copy(movie = movie.copy(filePath = null), canStream = true, canPickStream = true),
             listOf(Play, Download, Streams, Want(wanted = false), SetWatched(true), Watchlist),
         ),
+        Case("a disc plays with its menus too", online.copy(hasDiscMenus = true), listOf(Play, DiscMenus, Download, SetWatched(true), Watchlist)),
+        Case("a downloaded film has left its disc behind", online.copy(hasDiscMenus = true, offline = true, playableOffline = true, downloadStarted = true), listOf(Play, Download)),
         Case("not downloadable offers no download", online.copy(canDownload = false), listOf(Play, SetWatched(true), Watchlist)),
         Case(
             "no video playback offers nothing to play or download",

@@ -25,6 +25,7 @@ import dev.kobbler.app.ui.detail.MovieDetailScreen
 import dev.kobbler.app.ui.detail.streamingAvailability
 import dev.kobbler.app.ui.navigation.Destination
 import dev.kobbler.kobplayer.Player
+import dev.kobbler.kobplayer.playsDiscMenus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -215,7 +216,7 @@ fun InlineMoviePlayer(
         val alreadyLoaded = snapshotFlow {
             val debrid = debridFallback || (movie.filePath == null && api.canStream)
             when {
-                gps.mediaId == movie.id && gps.discExtra == null -> true
+                gps.mediaId == movie.id && gps.discStart == null -> true
                 debrid && (onDisk != null || streamResult?.options?.isNotEmpty() == true) -> false
                 else -> null
             }
@@ -322,7 +323,7 @@ fun InlineMoviePlayer(
                 } else {
                     scope.launch {
                         try {
-                            if (gps.mediaId == movie.id && gps.discExtra == null && !fromStart) {
+                            if (gps.mediaId == movie.id && gps.discStart == null && !fromStart) {
                                 PlaybackTrace.begin("play movie ${movie.title} (prewarmed)")
                                 gps.playUnmuted(player)
                                 gps.isFullscreen = true
@@ -379,6 +380,9 @@ fun InlineMoviePlayer(
             } else null,
             onPlayExtra = if (player != null && supportsVideoPlayback) {
                 { extra -> scope.launch { gps.playExtra(player, api, movie, extra) } }
+            } else null,
+            onPlayDiscMenus = if (player != null && supportsVideoPlayback && playsDiscMenus(playerEngineChoice.active)) {
+                { scope.launch { gps.playDiscMenus(player, api, movie) } }
             } else null,
         )
       }

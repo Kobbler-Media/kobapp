@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.TrackInfo
 import kotlinx.coroutines.flow.first
@@ -144,7 +145,7 @@ internal suspend fun switchAudioAndResume(
             startTimeSec = (seekMs / 1000).toInt().takeIf { it > 0 },
             durationHintMs = durationHintMs(newSession, state.timeline),
             reopenAt = transcodeReopen(api, newSession, state.timeline),
-            discPlaylist = newSession.discPlaylist,
+            disc = newSession.discPlaylist?.let(DiscStart::Title),
         ),
     )
     // Through the player's own resume path, so the switch is checked and repaired like

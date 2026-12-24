@@ -2,6 +2,8 @@ package dev.kobbler.app.ui.player
 
 import dev.kobbler.kobplayer.AspectRatio
 import dev.kobbler.kobplayer.Chapter
+import dev.kobbler.kobplayer.DiscKey
+import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.MediaSource
 import dev.kobbler.kobplayer.NativePlayer
 import dev.kobbler.kobplayer.Player
@@ -92,6 +94,10 @@ class FakePlayer(private val clock: CoroutineScope = CoroutineScope(Dispatchers.
     override val aspectRatio = MutableStateFlow(AspectRatio.FIT)
     override val videoSize = MutableStateFlow(0 to 0)
     override val videoOutputReady = MutableStateFlow(true)
+
+    override val discMenu = MutableStateFlow(DiscMenu.None)
+    override fun sendDiscKey(key: DiscKey) { calls += "disc:$key" }
+    override fun pointDisc(x: Float, y: Float, press: Boolean) { calls += "point:%.2f,%.2f${if (press) ":press" else ""}".format(x, y) }
 
     override fun load(source: MediaSource) {
         loadedSource = source as? MediaSource.Url

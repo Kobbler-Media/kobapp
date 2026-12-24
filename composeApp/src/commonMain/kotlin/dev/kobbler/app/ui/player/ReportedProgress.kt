@@ -5,6 +5,8 @@ import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.localToday
 import kotlinx.datetime.LocalDate
+import dev.kobbler.kobplayer.DiscMenu
+import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
@@ -42,7 +44,9 @@ suspend fun GlobalPlayerState.reportProgress(
     finished: Boolean = false,
     mirror: Boolean = true,
 ) {
-    if (mediaType in NonResumableMediaTypes || discExtra != null) return
+    if (mediaType in NonResumableMediaTypes || discStart is DiscStart.Title) return
+    // A disc that stops says nothing about the film; the saves on the way there do.
+    if (discStart == DiscStart.Menus && (!discPlaysFilm || discMenu == DiscMenu.Showing || finished)) return
     if (editingSkips) return
     // Another device got further and the viewer has not said which one wins yet.
     if (handoff != null) return

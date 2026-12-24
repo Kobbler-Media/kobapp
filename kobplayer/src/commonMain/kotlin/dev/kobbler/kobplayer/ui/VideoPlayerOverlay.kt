@@ -203,6 +203,8 @@ fun VideoPlayerOverlay(
      * modifier goes on its main button, which is how the overlay hands it the D-pad.
      */
     prompt: (@Composable (focus: Modifier, compact: Boolean) -> Unit)? = null,
+    /** Set while a disc plays with its own menus. */
+    disc: DiscControls? = null,
     topEndControls: @Composable RowScope.() -> Unit = {},
 ) {
     val tv = chrome == PlayerChrome.Tv
@@ -234,21 +236,32 @@ fun VideoPlayerOverlay(
     val loadingNow by rememberUpdatedState(loading)
     val sideGesturesNow by rememberUpdatedState(sideGestures)
 
-    val pointer = remember { PointerActivity() }
-    fun pointerMoved(at: Offset?) {
-        if (pointer.counts(at, controls.visible)) controls.show()
-    }
+    val discHolds = disc?.hasInput == true && !controlsVisible && !loading && !overlaid
+    val discNow by rememberUpdatedState(disc.takeIf { discHolds })
+    LaunchedEffect(disc?.hasInput) { if (disc?.hasInput == true && !paused) controls.hide() }
 
-    // A stream that never finishes opening keeps every control away, and with them the
-    // only way out on a touch screen: a tap brings back the bar with the back arrow alone.
-    var loadingExitVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(loadingExitVisible, controls.interactions) {
-        if (loadingExitVisible) {
+    // A stream that never finishes opening keeps every control away, and so does a disc's menu,
+    // and with them the only way out on a touch screen: a tap brings back the bar with the back arrow.
+    var exitVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(exitVisible, controls.interactions) {
+        if (exitVisible) {
             delay(4000)
-            loadingExitVisible = false
+            exitVisible = false
         }
     }
-    if (!loading) loadingExitVisible = false
+    if (!loading && !discHolds) exitVisible = false
+    fun showExit() {
+        exitVisible = true
+        controls.interactions++
+    }
+
+    val pointer = remember { PointerActivity() }
+    fun pointerMoved(at: Offset?) {
+        val counts = pointer.counts(at, controls.visible)
+        val holder = discNow ?: return if (counts) controls.show() else Unit
+        root[0]?.takeIf { it.isAttached && at != null }?.let { holder.onPoint(at!!, it.size, false) }
+        if (counts) showExit()
+    }
 
     // Held up while a menu is open and while the host has a layer over the player: timing out
     // under one disposes the control it was opened from, and closing it then restored focus to
@@ -406,6 +419,11 @@ fun VideoPlayerOverlay(
             if (controls.menu != null) controls.closeMenu() else onBackKey()
             return@onKeyEvent true
         }
+        val forDisc = discNow?.let { discKey(event.key)?.to(it) }
+        if (forDisc != null) {
+            forDisc.second.onKey(forDisc.first)
+            return@onKeyEvent true
+        }
         controls.show()
         // Arrows only seek while the surface itself holds focus. Consuming them
         // unconditionally here would swallow every D-pad move a control below
@@ -442,7 +460,7 @@ fun VideoPlayerOverlay(
                 detectTapGestures(
                     onTap = { at ->
                         if (loadingNow) {
-                            loadingExitVisible = !loadingExitVisible
+                            exitVisible = !exitVisible
                             controls.interactions++
                             return@detectTapGestures
                         }
@@ -511,6 +529,15 @@ fun VideoPlayerOverlay(
                         },
                         onCancel = { dragged = null; scrub = null; detent.release() },
                     )
+                },
+            )
+            // Inside the player's own gestures, so a press on a disc's menu never reaches them.
+            .then(
+                if (!discHolds) Modifier else Modifier.pointerInput(Unit) {
+                    detectTapGestures { at ->
+                        discNow?.onPoint(at, size, true)
+                        showExit()
+                    }
                 },
             ),
     ) {
@@ -675,13 +702,16 @@ fun VideoPlayerOverlay(
         BrandingOverlay(visible = !pictureShown, logoUrl = logoUrl, title = title, status = startStatus, colors = colors)
 
         AnimatedVisibility(
-            visible = loading && loadingExitVisible,
+            visible = (loading || discHolds) && exitVisible,
             enter = fadeIn(tween(150)),
             exit = fadeOut(tween(200)),
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (!tv) TopRow(colors, onBack, touch, focusDecoration, Modifier.align(Alignment.TopCenter), middle = { Spacer(Modifier.weight(1f)) }) { topEndControls() }
+                if (!tv) TopRow(colors, onBack, touch, focusDecoration, Modifier.align(Alignment.TopCenter), middle = { Spacer(Modifier.weight(1f)) }) {
+                    if (discHolds) RoundButton("Player controls", Icons.Outlined.Tune, { controls.show() }, colors, 48.dp, 24.dp, focusDecoration("playercontrols"), named = true)
+                    topEndControls()
+                }
             }
         }
 

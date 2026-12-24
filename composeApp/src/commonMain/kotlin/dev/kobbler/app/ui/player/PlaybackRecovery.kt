@@ -7,6 +7,7 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.SessionFeed
 import dev.kobbler.app.data.SessionStatus
 import dev.kobbler.app.data.SessionStatusDto
+import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.PlayerState
 import kotlinx.coroutines.CancellationException
@@ -258,6 +259,7 @@ suspend fun GlobalPlayerState.watchPlayback(player: Player, api: KobblerApi) = c
         }
     }
     launch { player.pictureShown.collect { if (it && mediaType == CatchupType) live.catchup?.shown = true } }
+    launch { watchDiscForFilm(player) }
     launch { learnBuffering(player, api) }
     launch { reportStalls(player, api) }
     launch { reportGlitches(player, api) }
@@ -520,7 +522,7 @@ private suspend fun GlobalPlayerState.reopenVod(
     // from zero has nothing to seek into.
     val rebaseTo = resumeRequestSeconds(resumeSec)
     val session = when (type) {
-        "movie" -> api.getMovieStreamSession(id, rebaseTo, rememberedAudioTitle(playbackTitleKey), heardAudio(id), discExtra)
+        "movie" -> api.getMovieStreamSession(id, rebaseTo, rememberedAudioTitle(playbackTitleKey), heardAudio(id), (discStart as? DiscStart.Title)?.playlist)
         else -> api.getEpisodeStreamSession(id, rebaseTo, rememberedAudioTitle(playbackTitleKey), heardAudio(id))
     } ?: return false
     if (mediaId != id) {
@@ -547,7 +549,7 @@ internal suspend fun GlobalPlayerState.loadInPlace(
     destination = detailDestination,
     seekToSec = resumeSeekSeconds(resumeSec, session.serverStartSeconds),
     session = session,
-    discExtra = discExtra,
+    discStart = discStart,
 )
 
 /**

@@ -16,6 +16,7 @@ import dev.kobbler.app.ui.components.remainingLabel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Album
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -44,6 +45,7 @@ import dev.kobbler.app.platform.deviceRegion
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.player.KeepAction
+import dev.kobbler.app.ui.player.isDiscImage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -61,6 +63,7 @@ fun MovieDetailScreen(
     streaming: StreamingAvailability = StreamingAvailability.Hidden,
     keep: KeepAction? = null,
     onPlayExtra: ((MovieExtra) -> Unit)? = null,
+    onPlayDiscMenus: (() -> Unit)? = null,
 ) {
     val accent = KobappTheme.colors.accMovies
     val extras by produceState(emptyList<MovieExtra>(), movie.id, movie.filePath) {
@@ -94,6 +97,7 @@ fun MovieDetailScreen(
                 movie = movie, api = api, accent = accent,
                 onPlay = onPlay, onStream = onStream, onStreamPick = onStreamPick,
                 onWatchedChanged = onWatchedChanged,
+                onPlayDiscMenus = onPlayDiscMenus,
                 keep = keep,
                 toast = toast,
                 wide = wide,
@@ -113,6 +117,7 @@ private fun ActionRow(
     onStream: ((fromStart: Boolean) -> Unit)?,
     onStreamPick: (() -> Unit)?,
     onWatchedChanged: (Boolean) -> Unit,
+    onPlayDiscMenus: (() -> Unit)?,
     keep: KeepAction?,
     toast: ToastState,
     wide: Boolean,
@@ -145,6 +150,7 @@ private fun ActionRow(
             canKeep = keep != null,
             canManageKids = kids != null,
             canReplace = replace != null,
+            hasDiscMenus = onPlayDiscMenus != null && movie.isDiscImage,
         ),
     )
     val actions = plan.map { action ->
@@ -157,6 +163,7 @@ private fun ActionRow(
             MovieAction.Play -> RowAction("play", "Play", Icons.Outlined.PlayArrow, { play(true) })
             MovieAction.WatchAgain -> RowAction("play", "Watch again", Icons.Outlined.Replay, { play(true) })
             MovieAction.FromStart -> RowAction("fromStart", "From start", Icons.Outlined.Replay, { play(true) })
+            MovieAction.DiscMenus -> RowAction("discMenus", "Disc menu", Icons.Outlined.Album, { onPlayDiscMenus?.invoke() })
             MovieAction.Download -> offlineRowAction(download, accent, { engine?.downloadMovie(movie) }, label = "Download", key = "download")
             MovieAction.Streams -> RowAction("streams", "Streams", Icons.Outlined.Tune, { onStreamPick?.invoke() })
             is MovieAction.Want -> RowAction(

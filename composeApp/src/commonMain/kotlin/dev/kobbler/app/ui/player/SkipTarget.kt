@@ -50,7 +50,7 @@ internal fun GlobalPlayerState.skipTarget(api: KobblerApi): SkipTarget? {
     recordingId?.let { return SkipTarget.OfRecording(api, it) }
     val file = fileId ?: return null
     return when (mediaType) {
-        "movie" -> if (discExtra == null) SkipTarget.OfFile(api, movie = true, file, skipSegments) else null
+        "movie" -> if (discStart == null) SkipTarget.OfFile(api, movie = true, file, skipSegments) else null
         "episode" -> SkipTarget.OfFile(api, movie = false, file, skipSegments)
         else -> null
     }

@@ -5,6 +5,7 @@ import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.MovieExtra
 import dev.kobbler.app.ui.detail.extraKindLabel
 import dev.kobbler.app.ui.navigation.Destination
+import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Player
 
 /** Plays a title from the movie's disc besides its film, from the top and without touching the film's place. */
@@ -23,7 +24,7 @@ internal suspend fun GlobalPlayerState.playExtra(player: Player, api: KobblerApi
             newPosterUrl = movie.posterUrl, newLogoUrl = null,
             destination = Destination.MovieDetail(movie.id),
             session = session,
-            discExtra = extra.discPlaylist,
+            discStart = DiscStart.Title(extra.discPlaylist),
         )
         playUnmuted(player)
     } catch (e: Exception) {

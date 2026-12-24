@@ -12,6 +12,7 @@ import dev.kobbler.app.data.CastSkip
 import dev.kobbler.app.data.CastTracks
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.TvShow
+import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Loudness
 import dev.kobbler.app.ui.navigation.Destination
@@ -178,9 +179,12 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
     var recordingId by mutableStateOf<String?>(null)
     /** The playhead is being moved about to set skip points, which is not watching. */
     var editingSkips by mutableStateOf(false)
-    // A playlist on the movie's disc other than its film. It is the same movie id, but none
-    // of the film's progress, download or resume belongs to it.
-    var discExtra by mutableStateOf<Int?>(null)
+    // What plays from the movie's disc when that is not simply its film: an extra, or the whole disc
+    // from its menus. It is the same movie id, but none of the film's download or resume belongs to it.
+    var discStart by mutableStateOf<DiscStart?>(null)
+    /** The disc has got to the film itself, by way of its menus. */
+    var discPlaysFilm by mutableStateOf(false)
+    var discMenu by mutableStateOf(DiscMenu.None)
     var trackLoudness by mutableStateOf<Map<Int, Loudness>>(emptyMap())
     // Source video dimensions reported by the server. Drive aspect-ratio bucket
     // lookup before the player reports videoSize. Null until session is loaded
@@ -501,9 +505,15 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         destination: Destination?,
         seekToSec: Int = 0,
         session: dev.kobbler.app.data.KobblerApi.StreamSession? = null,
-        discExtra: Int? = null,
+        discStart: DiscStart? = null,
     ) {
-        val sameTitle = id == mediaId && discExtra == this.discExtra
+        if (discStart == DiscStart.Menus && session?.discPlaylist != null) {
+            return load(
+                player, api, type, id, streamUrl, newSessionId, newTitle, newSubtitle, newPosterUrl, newLogoUrl,
+                destination, seekToSec = 0, session = session.asWholeDisc(), discStart = discStart,
+            )
+        }
+        val sameTitle = id == mediaId && discStart == this.discStart
         // Handed back, not waited on. The server kills the session's transcodes and reaps
         // them before it answers, and none of that is an input to opening the next stream
         // — awaiting it put a variable, sometimes long, stall in front of every switch.
@@ -555,7 +565,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         thumbnailsUrl = session?.thumbnailsUrl
         fileId = session?.fileId
         recordingId = null
-        this.discExtra = discExtra
+        this.discStart = discStart
+        discPlaysFilm = false
         trackLoudness = session?.audioTracks.orEmpty().loudnessByStream()
         videoWidth = session?.videoWidth
         videoHeight = session?.videoHeight
@@ -633,7 +644,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
                     live = type in LiveMediaTypes,
                     durationHintMs = session?.let { durationHintMs(it, timeline) },
                     reopenAt = session?.let { transcodeReopen(api, it, timeline) },
-                    disc = session?.discPlaylist?.let(DiscStart::Title),
+                    disc = if (discStart == DiscStart.Menus) discStart else session?.discPlaylist?.let(DiscStart::Title),
                 ),
             )
             // Pause immediately — prefetch only, don't start playback.
@@ -757,7 +768,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         fileId = null
         recordingId = null
         editingSkips = false
-        discExtra = null
+        discStart = null
+        discPlaysFilm = false
         trackLoudness = emptyMap()
         videoWidth = null
         videoHeight = null

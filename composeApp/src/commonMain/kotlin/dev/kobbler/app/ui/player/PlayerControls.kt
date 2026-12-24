@@ -11,6 +11,7 @@ import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobplayer.TrackInfo
 import dev.kobbler.kobplayer.ui.BarRange
+import dev.kobbler.kobplayer.ui.DiscControls
 import dev.kobbler.kobplayer.ui.LiveStanding
 import dev.kobbler.kobplayer.ui.MenuToggle
 import dev.kobbler.kobplayer.ui.MoreItem
@@ -112,6 +113,7 @@ fun PlayerOverlay(
     overlaid: Boolean = false,
     veiled: Boolean = false,
     prompt: (@Composable (focus: Modifier, compact: Boolean) -> Unit)? = null,
+    disc: DiscControls? = null,
     topEndControls: @Composable RowScope.() -> Unit = {},
 ) {
     val chrome = LocalFormFactor.current.playerChrome()
@@ -139,6 +141,7 @@ fun PlayerOverlay(
         onSeekPastEnd = onSeekPastEnd.takeUnless { touch },
         focusDecoration = { key -> if (touch) Modifier else Modifier.focusKey(key) },
         prompt = prompt,
+        disc = disc,
         topEndControls = topEndControls,
     )
 }

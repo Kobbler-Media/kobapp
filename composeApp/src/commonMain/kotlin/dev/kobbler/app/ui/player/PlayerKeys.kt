@@ -9,6 +9,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import dev.kobbler.kobplayer.DiscKey
 import dev.kobbler.kobplayer.ui.PlayerControlsState
 import dev.kobbler.kobplayer.ui.PlayerMenu
 
@@ -29,6 +30,7 @@ internal class PlayerShortcuts(
     val onFullscreen: (() -> Unit)? = null,
     val onPlayPause: () -> Unit = {},
     val onStepBy: (Long) -> Unit = {},
+    val onDiscMenu: ((DiscKey) -> Unit)? = null,
 )
 
 /** The keys that mean the same whatever has focus. Arrows and OK belong to what is under them. */
@@ -56,6 +58,8 @@ internal fun PlayerShortcuts.handle(event: KeyEvent, controls: PlayerControlsSta
         event.key == Key.R -> run(onRecord)
         event.key == Key.M -> run(onMute)
         event.key == Key.F -> run(onFullscreen)
+        event.key == Key.Menu || event.key == Key.D -> run(onDiscMenu?.let { { it(DiscKey.PopupMenu) } })
+        event.key == Key.MediaTopMenu || event.key == Key.T -> run(onDiscMenu?.let { { it(DiscKey.TopMenu) } })
         event.key == Key.K -> run(onPlayPause)
         event.key == Key.J -> run { onStepBy(-VIDEO_SKIP_MS) }
         event.key == Key.L -> run { onStepBy(VIDEO_SKIP_MS) }

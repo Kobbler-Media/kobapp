@@ -42,10 +42,14 @@ import dev.kobbler.kobfocus.LocalFocusScope
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
+import dev.kobbler.kobplayer.DiscKey
+import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.PlayerState
 import dev.kobbler.kobplayer.VideoSurface
 import dev.kobbler.kobplayer.mapState
+import dev.kobbler.kobplayer.pointDiscAt
+import dev.kobbler.kobplayer.ui.DiscControls
 import dev.kobbler.kobplayer.ui.MenuToggle
 import dev.kobbler.kobplayer.ui.OverlayChapter
 import dev.kobbler.kobplayer.ui.PlayerControlsState
@@ -149,6 +153,12 @@ fun FullscreenVideoPlayer(
     val tracks = rememberPlayerTracks(state, player, api)
     val shaping = rememberPictureShaping(state, player)
 
+    val discMenu by player.discMenu.collectAsState()
+    val disc = if (discMenu == DiscMenu.None) null else DiscControls(
+        menu = discMenu, hasLength = durationMs > 0, onKey = player::sendDiscKey,
+        onPoint = { at, picture, press -> player.pointDiscAt(at.x, at.y, picture.width, picture.height, crop = null, press) },
+    )
+
     val live = if (isLive) rememberLiveView(state, player, api, position, durationMs, seekTo) else null
     if (isLive) {
         LiveScheduleFeed(state, api)
@@ -199,8 +209,13 @@ fun FullscreenVideoPlayer(
         if (pos > 5000) state.teardownScope.launch { state.reportProgress(api, mediaType, mediaId, pos) }
         onBack()
     }
+    val popupOverFilm = discMenu == DiscMenu.Showing && state.discPlaysFilm
     val backKey = {
-        if (prompt.showing != null && !controls.visible) prompt.dismiss() else saveAndBack()
+        when {
+            popupOverFilm -> player.sendDiscKey(DiscKey.PopupMenu)
+            prompt.showing != null && !controls.visible -> prompt.dismiss()
+            else -> saveAndBack()
+        }
     }
 
     // Every layer the app draws over the player. Each owns the D-pad while it is up, so
@@ -215,10 +230,11 @@ fun FullscreenVideoPlayer(
     val focusScope = LocalFocusScope.current
     LaunchedEffect(pane) { if (pane != null && pane != PlayerPane.FindSubtitles) focusScope.focusFirst() }
 
-    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || (prompt.showing != null && !controls.visible))) {
+    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || popupOverFilm || (prompt.showing != null && !controls.visible))) {
         when {
             dial.open -> dial.close()
             controls.menu != null -> controls.closeMenu()
+            popupOverFilm -> player.sendDiscKey(DiscKey.PopupMenu)
             else -> prompt.dismiss()
         }
     }
@@ -246,6 +262,7 @@ fun FullscreenVideoPlayer(
         onMute = { volume?.onMute() },
         onFullscreen = onToggleFullscreen,
         onPlayPause = { state.togglePlayback(player, api, scope); controls.show() },
+        onDiscMenu = disc?.let { { key -> controls.hide(); player.sendDiscKey(key) } },
         onStepBy = { by -> seekTo((position.value + by).coerceAtLeast(0)); controls.show() },
     )
 
@@ -274,13 +291,14 @@ fun FullscreenVideoPlayer(
                     title = live?.title ?: state.title,
                     logoUrl = state.logoUrl,
                     subtitle = if (live != null) live.subtitle else state.subtitle,
-                    aside = if (live != null) live.aside else endsAt(position, durationMs, speed),
+                    aside = if (live != null) live.aside else endsAt(position, if (disc?.hasInput == true) 0 else durationMs, speed),
                     heading = live?.heading,
                     notice = live?.notice,
                     isPlaying = isPlaying,
                     paused = playerState == PlayerState.PAUSED,
                     position = live?.position ?: position,
-                    durationMs = live?.durationMs ?: durationMs,
+                    // Behind a menu runs its loop, not something to seek in.
+                    durationMs = live?.durationMs ?: if (disc?.hasInput == true) 0 else durationMs,
                     range = live?.range,
                     live = live?.standing,
                     onPlayPause = { state.togglePlayback(player, api, scope) },
@@ -306,7 +324,7 @@ fun FullscreenVideoPlayer(
                     regions = remember(durationMs, skipSegments, accent) { segmentRegions(skipSegments, durationMs, accent) },
                     chapters = remember(state.chapters) { state.chapters.map { OverlayChapter(it.title?.takeIf(String::isNotBlank) ?: "Chapter ${it.index + 1}", (it.startSeconds * 1000).toLong()) } },
                     actions = playerActions(
-                        state = state, live = live, record = record, previous = previous, canPickEpisode = canPickEpisode,
+                        state = state, onDiscMenu = shortcuts.onDiscMenu, live = live, record = record, previous = previous, canPickEpisode = canPickEpisode,
                         onLast = { previous?.let(changeTo) }, onChannels = openChannels,
                         onEpisodes = { pane = PlayerPane.Episodes }, onLive = { backToLive(player, state, api) }, onStreams = { pane = PlayerPane.Streams },
                     ),
@@ -329,11 +347,12 @@ fun FullscreenVideoPlayer(
                     overlaid = overlaid,
                     veiled = pane != null || editing,
                     prompt = cornerPrompt(state, prompt, next, chrome, cues, seekTo, onSkip = skipTo, onNext = { scope.launch { finishTitle() } }, onPlay = { player.play() }),
+                    disc = disc,
                     topEndControls = {
                         if (formFactor != FormFactor.TV) MiniPlayerButton { state.isMiniPlayer = true; state.isFullscreen = false }
                         // A TV is a cast target, not a sender, and live has no receiver-side
                         // story — the channel is this device's tuner.
-                        if (formFactor != FormFactor.TV && !isLive && mediaType != CatchupType) PlayOnButton(Modifier.focusKey("ctrl.cast"), colors.textHi, onOpenChange = { playOnOpen = it })
+                        if (formFactor != FormFactor.TV && !isLive && disc == null && mediaType != CatchupType) PlayOnButton(Modifier.focusKey("ctrl.cast"), colors.textHi, onOpenChange = { playOnOpen = it })
                     },
                 )
                 if (!overlaid) LiveNotes(state, live?.title.orEmpty(), formFactor, controls.visible)

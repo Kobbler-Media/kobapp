@@ -4,6 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.SkipNext
@@ -18,6 +20,7 @@ import dev.kobbler.app.data.KeepState
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.SkipSegment
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.kobplayer.DiscKey
 import dev.kobbler.kobplayer.ui.MoreItem
 import dev.kobbler.kobplayer.ui.PlayerAction
 import dev.kobbler.kobplayer.ui.PlayerChrome
@@ -25,6 +28,7 @@ import dev.kobbler.kobplayer.ui.PlayerChrome
 @Composable
 internal fun playerActions(
     state: GlobalPlayerState,
+    onDiscMenu: ((DiscKey) -> Unit)?,
     live: LiveView?,
     record: RecordControl?,
     previous: PlayerChannel?,
@@ -49,6 +53,10 @@ internal fun playerActions(
         add(PlayerAction("channels", "Channels", Icons.AutoMirrored.Outlined.List, onChannels, wordOnPhone = true))
         if (state.mediaType == "iptv" && state.live.streamCount > 1) add(PlayerAction("streams", "Switch stream", Icons.Outlined.SwapHoriz, onStreams, trailing = true))
         return@buildList
+    }
+    if (onDiscMenu != null) {
+        add(PlayerAction("popupmenu", "Pop-up menu", Icons.Outlined.Album, { onDiscMenu(DiscKey.PopupMenu) }, wordOnPhone = true))
+        add(PlayerAction("topmenu", "Top menu", Icons.Outlined.Home, { onDiscMenu(DiscKey.TopMenu) }, wordOnPhone = true))
     }
     if (state.mediaType == CatchupType) add(PlayerAction("live", "Back to live", Icons.Outlined.LiveTv, onLive, wordOnPhone = true))
     state.onSkipNext?.let { add(PlayerAction("next", "Next episode", Icons.Outlined.SkipNext, it, wordOnPhone = true)) }

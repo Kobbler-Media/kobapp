@@ -2,9 +2,12 @@ package dev.kobbler.app.ui.player
 
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.Movie
+import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.PlayerState
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -27,7 +30,7 @@ class DiscPlaybackTest {
         mediaType = "movie"
         mediaId = "mov-1"
         sessionId = "dead-1"
-        discExtra = 250
+        discStart = DiscStart.Title(250)
     }
 
     @Test
@@ -59,8 +62,54 @@ class DiscPlaybackTest {
 
             val sent = Json.parseToJsonElement(stub.requestBodies.getValue(sessions)).jsonObject
             assertEquals(JsonPrimitive(250), sent["disc_playlist"])
-            assertEquals(250, gps.discExtra)
+            assertEquals(DiscStart.Title(250), gps.discStart)
         }
+    }
+
+    @Test
+    fun `the disc's menus open on the whole image, from its start`() = runTest {
+        val disc = mapOf(sessions to { _: HttpExchange ->
+            """{"session_id":"s1","direct_url":"http://127.0.0.1:1/direct","method":"direct_play","duration_seconds":5400,"disc":{"format":"bluray","playlist":800},"chapters":[{"index":0,"start_seconds":0,"end_seconds":60}]}"""
+        })
+        StubServer(disc).use { stub ->
+            val gps = GlobalPlayerState()
+            val player = FakePlayer().apply { durationMs.value = 60_000 }
+            gps.playDiscMenus(player, KobblerApi(HttpClient(), stub.url, "token"), Movie(id = "mov-1", title = "T", year = 2020, posterUrl = ""))
+            assertEquals(DiscStart.Menus, player.loadedSource?.disc)
+            assertEquals(null, player.loadedSource?.startTimeSec)
+            assertEquals(emptyList(), gps.chapters)
+        }
+    }
+
+    @Test
+    fun `a disc from its menus saves a place only in the film`() = runTest {
+        val progress = "/api/v1/admin/movies/mov-1/watch-state/position"
+        fun saved(film: Boolean, menu: DiscMenu, finished: Boolean = false) = StubServer(mapOf(progress to { _: HttpExchange -> "{}" })).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "token")
+            val gps = GlobalPlayerState().apply { discStart = DiscStart.Menus; discPlaysFilm = film; discMenu = menu }
+            runBlocking { gps.reportProgress(api, "movie", "mov-1", 600_000, finished) }
+            progress in stub.requestBodies
+        }
+        assertTrue(saved(film = true, DiscMenu.Hidden))
+        assertFalse(saved(film = false, DiscMenu.Hidden))
+        assertFalse(saved(film = true, DiscMenu.Showing))
+        assertFalse(saved(film = true, DiscMenu.Hidden, finished = true))
+    }
+
+    @Test
+    fun `the film is told from a menu by its length`() = runTest {
+        val gps = GlobalPlayerState().apply {
+            discStart = DiscStart.Menus
+            streamSession = KobblerApi.StreamSession(url = "u", sessionId = "s", durationSeconds = 5_400.0)
+        }
+        val player = FakePlayer()
+        val watch = launch { gps.watchDiscForFilm(player) }
+        for ((lengthMs, film) in listOf(30_000L to false, 5_400_900L to true, 0L to false)) {
+            player.durationMs.value = lengthMs
+            testScheduler.runCurrent()
+            assertEquals(film, gps.discPlaysFilm, "$lengthMs")
+        }
+        watch.cancel()
     }
 
     @Test
