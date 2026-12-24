@@ -8,11 +8,49 @@ import kotlin.test.assertEquals
 
 class TrackLabelsTest {
 
+    private val release = "Some.Film.2005.720p.BluRay.DTS.x264-GROUP"
+
     @Test
-    fun `untagged audio tracks are numbered from one, not by stream index`() {
-        val tracks = listOf(AudioTrackDto(streamIndex = 1, codec = "eac3", channels = 6), AudioTrackDto(streamIndex = 2, codec = "eac3", channels = 6))
-        assertEquals(listOf("Track 1 (eac3) 5.1", "Track 2 (eac3) 5.1"), tracks.audioTrackInfos().map { it.label })
-        assertEquals(listOf("1", "2"), tracks.audioTrackInfos().map { it.id })
+    fun `untagged audio tracks go by what they are, and then by number`() {
+        val tracks = listOf(
+            AudioTrackDto(streamIndex = 1, codec = "dts", channels = 6), AudioTrackDto(streamIndex = 2, codec = "dts", channels = 6),
+            AudioTrackDto(streamIndex = 3, codec = "aac", title = release), AudioTrackDto(streamIndex = 4),
+        )
+        assertEquals(listOf("DTS 5.1", "DTS 5.1 2", "AAC Stereo", "Stereo"), tracks.audioTrackInfos().map { it.label })
+        assertEquals(listOf("1", "2", "3", "4"), tracks.audioTrackInfos().map { it.id })
+        assertEquals("Track 1", listOf(AudioTrackDto(streamIndex = 7, channels = 0)).audioTrackInfos().single().label)
+    }
+
+    @Test
+    fun `a release's file name is not the name of a track`() {
+        fun audio(title: String) = listOf(AudioTrackDto(streamIndex = 1, codec = "dts", channels = 6, language = "eng", languageName = "English", title = title)).audioTrackInfos().single().label
+        for (title in listOf(release, "some_film_2005_dvd", "My Film 1080p WEB x265", "Film (2160p HEVC)", "Film 720p WEBRip")) assertEquals("English (dts) 5.1", audio(title), title)
+        for (title in listOf("DTS-HD MA 5.1", "Commentary 1080p", "Director's cut, x264", "Mr. and Mrs. Smith Jr.")) assertEquals("$title (dts) 5.1", audio(title), title)
+    }
+
+    @Test
+    fun `tracks that would read the same are numbered`() {
+        fun english(id: String, forced: Boolean = false) = PlaybackSubtitleTrackDto(trackId = id, language = "eng", languageName = "English", title = release, isForced = forced)
+        assertEquals(listOf("English", "English · forced", "English 2", "English 3"), listOf(english("a"), english("b", forced = true), english("c"), english("d")).subtitleTrackInfos().map { it.label })
+        val audio = listOf(1, 2).map { AudioTrackDto(streamIndex = it, codec = "ac3", channels = 6, language = "eng", languageName = "English") }
+        assertEquals(listOf("English (ac3) 5.1", "English 2 (ac3) 5.1"), audio.audioTrackInfos().map { it.label })
+    }
+
+    @Test
+    fun `the player's own sound tracks take the server's names when there are as many`() {
+        val own = listOf(TrackInfo("a1", release), TrackInfo("a2", release))
+        val server = listOf(
+            AudioTrackDto(streamIndex = 2, codec = "ac3", channels = 2, language = "fra", languageName = "French"),
+            AudioTrackDto(streamIndex = 1, codec = "dts", channels = 6, language = "eng", languageName = "English", title = release),
+        )
+        assertEquals(listOf("a1" to "English (dts) 5.1", "a2" to "French (ac3) Stereo"), own.audioLabelledBy(server).map { it.id to it.label })
+        assertEquals(listOf("Track 1", "Track 2"), own.audioLabelledBy(server.take(1)).map { it.label })
+    }
+
+    @Test
+    fun `the player's own names lose the release too when the server has none to give`() {
+        val own = listOf(TrackInfo("t1", "$release - [English]"), TrackInfo("t2", "$release · eng", language = "eng"), TrackInfo("t3", release), TrackInfo("t4", "Commentary"))
+        assertEquals(listOf("English", "ENG", "Track 3", "Commentary"), own.labelledBy(emptyList()).map { it.label })
     }
 
     @Test

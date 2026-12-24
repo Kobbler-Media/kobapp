@@ -39,10 +39,10 @@ internal fun rememberPlayerTracks(state: GlobalPlayerState, player: Player, api:
     val useServerAudio = state.serverAudioTracks.size > 1
     val audioTracks: List<TrackInfo> = if (useServerAudio) {
         state.serverAudioTracks.audioTrackInfos()
-    } else vlcAudioTracks
+    } else vlcAudioTracks.audioLabelledBy(state.serverAudioTracks)
     val selectedAudioTrack: TrackInfo? = if (useServerAudio) {
         state.selectedServerAudioIndex?.let { idx -> audioTracks.find { it.id == idx.toString() } }
-    } else vlcSelectedAudioTrack
+    } else vlcSelectedAudioTrack?.let { selected -> audioTracks.firstOrNull { it.id == selected.id } ?: selected }
     val isDirectPlayAudio = useServerAudio
         && vlcAudioTracks.size == state.serverAudioTracks.size
         && vlcAudioTracks.isNotEmpty()

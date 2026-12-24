@@ -4,17 +4,39 @@ import dev.kobbler.app.data.AudioTrackDto
 import dev.kobbler.app.data.PlaybackSubtitleTrackDto
 import dev.kobbler.kobplayer.TrackInfo
 
-internal fun List<AudioTrackDto>.audioTrackInfos(): List<TrackInfo> = mapIndexed { i, track ->
-    val label = buildString {
-        append(track.title?.takeIf { it.isNotBlank() } ?: spokenName(track.languageName, track.language) ?: "Track ${i + 1}")
-        if (track.codec.isNotBlank()) append(" (${track.codec})")
-        when (track.channels) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null }?.let { append(" $it") }
+private data class TrackLabel(val name: String, val detail: String = "")
+
+/** Tracks that would read the same are numbered. */
+private fun List<TrackLabel>.numbered(): List<String> {
+    val seen = mutableMapOf<TrackLabel, Int>()
+    return map { label ->
+        val nth = (seen[label] ?: 0) + 1
+        seen[label] = nth
+        if (nth > 1) "${label.name} $nth${label.detail}" else label.name + label.detail
     }
-    TrackInfo(id = track.streamIndex.toString(), label = label, language = track.language)
 }
 
-internal fun List<PlaybackSubtitleTrackDto>.subtitleTrackInfos(): List<TrackInfo> = mapIndexed { i, track ->
-    TrackInfo(id = track.trackId ?: "", label = track.label(i), language = track.language)
+internal fun List<AudioTrackDto>.audioTrackInfos(): List<TrackInfo> {
+    val labels = mapIndexed { i, track -> track.label(i) }.numbered()
+    return zip(labels) { track, label -> TrackInfo(id = track.streamIndex.toString(), label = label, language = track.language) }
+}
+
+private fun AudioTrackDto.label(position: Int): TrackLabel {
+    val layout = when (channels) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null }
+    val name = givenName(title) ?: spokenName(languageName, language)
+    if (name == null) return TrackLabel(listOfNotNull(codec.uppercase().ifBlank { null }, layout).joinToString(" ").ifEmpty { "Track ${position + 1}" })
+    return TrackLabel(name, listOfNotNull(codec.ifBlank { null }?.let { "($it)" }, layout).joinToString("") { " $it" })
+}
+
+internal fun List<PlaybackSubtitleTrackDto>.subtitleTrackInfos(): List<TrackInfo> {
+    val labels = mapIndexed { i, track -> track.label(i) }.numbered()
+    return zip(labels) { track, label -> TrackInfo(id = track.trackId ?: "", label = label, language = track.language) }
+}
+
+/** The player's own sound tracks under the server's names, on the same terms as [labelledBy]. */
+internal fun List<TrackInfo>.audioLabelledBy(server: List<AudioTrackDto>): List<TrackInfo> {
+    if (server.size != size) return withoutReleaseNames()
+    return zip(server.sortedBy { it.streamIndex }.audioTrackInfos()) { own, named -> own.copy(label = named.label, language = named.language ?: own.language) }
 }
 
 /**
@@ -23,8 +45,20 @@ internal fun List<PlaybackSubtitleTrackDto>.subtitleTrackInfos(): List<TrackInfo
  * when the counts agree is that worth trusting.
  */
 internal fun List<TrackInfo>.labelledBy(server: List<PlaybackSubtitleTrackDto>): List<TrackInfo> {
-    val ordered = alignedWith(server) ?: return this
-    return zip(ordered).mapIndexed { i, (own, dto) -> own.copy(label = dto.label(i), language = dto.language ?: own.language) }
+    val ordered = alignedWith(server) ?: return withoutReleaseNames()
+    return zip(ordered.subtitleTrackInfos()) { own, named -> own.copy(label = named.label, language = named.language ?: own.language) }
+}
+
+// VLC writes "title - [language]", mpv "title · code".
+private val TitleEnd = Regex(""" - \[| · """)
+private val OwnLanguage = Regex("""\[([^]]+)]\s*$""")
+
+private fun List<TrackInfo>.withoutReleaseNames(): List<TrackInfo> {
+    val labels = mapIndexed { i, own ->
+        if (!isReleaseName(own.label.split(TitleEnd).first())) TrackLabel(own.label)
+        else TrackLabel(OwnLanguage.find(own.label)?.groupValues?.get(1) ?: spokenName(null, own.language) ?: "Track ${i + 1}")
+    }.numbered()
+    return zip(labels) { own, label -> own.copy(label = label) }
 }
 
 /**
@@ -55,19 +89,28 @@ private fun List<TrackInfo>.alignedWith(server: List<PlaybackSubtitleTrackDto>) 
 // What muxers write when they have nothing to say: "Track 3", "Subtitle 2", "SubRip".
 private val GenericTitle = Regex("""(?i)\s*((track|subtitles?|subs?|stream|text)\s*#?\s*[\d:]*|subrip|srt|ass|ssa|pgs|vobsub|webvtt|mov_text)\s*""")
 
-private fun PlaybackSubtitleTrackDto.label(position: Int) = buildString {
+private val Resolution = Regex("""(?i)\b(480|720|1080|2160)[pi]\b""")
+private val ReleaseWord = Regex("""(?i)\b(blu-?ray|web|web-?rip|web-?dl|hdtv|[xh]\.?26[45]|hevc)\b""")
+
+/** Some files carry their release's file name as the title of every track. */
+private fun isReleaseName(title: String): Boolean =
+    (title.none { it.isWhitespace() } && title.count { it == '.' || it == '_' } >= 3) || (Resolution.containsMatchIn(title) && ReleaseWord.containsMatchIn(title))
+
+private fun givenName(title: String?): String? = title?.takeIf { it.isNotBlank() && !isReleaseName(it) }
+
+private fun PlaybackSubtitleTrackDto.label(position: Int): TrackLabel {
     val lang = language?.takeIf { it.isNotBlank() }
     val langName = spokenName(languageName, lang)
-    val named = title?.takeIf { it.isNotBlank() && !(GenericTitle.matches(it) && lang != null) }
+    val given = givenName(title)
+    val named = given?.takeIf { !(GenericTitle.matches(it) && lang != null) }
     // "European" and "Latin American" are two Spanish tracks, not two languages.
     val namesLanguage = named != null && named.split(Regex("[^\\p{L}]+")).any { sameLanguage(it, lang) }
-    when {
-        named != null && langName != null && !namesLanguage -> append("$langName · $named")
-        else -> append(named ?: langName ?: title?.takeIf { it.isNotBlank() } ?: "Track ${position + 1}")
-    }
-    if (isForced) append(" · forced")
-    if (isHearingImpaired && named?.contains("SDH", ignoreCase = true) != true) append(" · SDH")
-    if (isDefault) append(" · default")
+    val name = if (named != null && langName != null && !namesLanguage) "$langName · $named" else named ?: langName ?: given ?: "Track ${position + 1}"
+    return TrackLabel(name, buildString {
+        if (isForced) append(" · forced")
+        if (isHearingImpaired && named?.contains("SDH", ignoreCase = true) != true) append(" · SDH")
+        if (isDefault) append(" · default")
+    })
 }
 
 // The server names the languages it recognises; any other code is shown as the code.
