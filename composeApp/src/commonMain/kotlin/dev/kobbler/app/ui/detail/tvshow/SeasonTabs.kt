@@ -48,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.Season
+import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.FocusEdgeSlack
@@ -103,6 +104,9 @@ fun SeasonTabs(
     val density = LocalDensity.current
     val menuWidth = with(density) { menuWidthPx.toDp() }
     var selectedSpan by remember { mutableStateOf<IntRange?>(null) }
+    val shelves = remember(seasons) { localToday().let { today -> seasons.map { it.shelf(today) } } }
+    // Every tab saying "none" says nothing.
+    val marked = shelves.any { it.have > 0 }
     // A remote reveals the tab it focuses; a click or a page opened mid-show selects one
     // that may sit past the end of the strip, or under the menu.
     if (!focusSelects) {
@@ -193,11 +197,14 @@ fun SeasonTabs(
                             // Weight is fixed across states on purpose: selection follows focus on
                             // TV, and a bolder active label re-measures the row and shunts every
                             // tab after it sideways on each keypress. Colour and rule carry it.
-                            Text(
-                                "Season ${season.number}",
-                                style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.Medium),
-                                color = if (active) colors.textHi else colors.textLo,
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    "Season ${season.number}",
+                                    style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.Medium),
+                                    color = if (active) colors.textHi else colors.textLo,
+                                )
+                                shelves[idx].takeIf { marked && it.aired > 0 }?.let { ShelfMark(it) }
+                            }
                             Spacer(Modifier.height(LabelToRule))
                             Box(
                                 Modifier
