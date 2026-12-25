@@ -23,8 +23,6 @@ import libvlc.libvlc_new
 import libvlc.libvlc_release
 import platform.UIKit.UIColor
 import platform.UIKit.UIView
-import platform.UIKit.UIViewAutoresizingFlexibleHeight
-import platform.UIKit.UIViewAutoresizingFlexibleWidth
 import kotlin.coroutines.CoroutineContext
 
 /** libVLC 4 through its C API, drawing into a UIView of ours. */
@@ -117,11 +115,7 @@ internal class IosPlayer(
     }
 
     // One view per player: a stuck one's picture stays in its own, which goes when the player is replaced.
-    private fun drawableIn(container: UIView) = UIView(frame = container.bounds).apply {
-        autoresizingMask = UIViewAutoresizingFlexibleWidth or UIViewAutoresizingFlexibleHeight
-        userInteractionEnabled = false
-        container.addSubview(this)
-    }
+    private fun drawableIn(container: UIView) = VlcDrawable(container.bounds).also(container::addSubview)
 
     override suspend fun adoptFreshPlayer(stuck: IosVlcBinding) {
         withContext(Dispatchers.Main) {
