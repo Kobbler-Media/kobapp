@@ -41,7 +41,7 @@ private fun rememberLibraryCardActions(
     return remember(kind, id, api, play != null, streams, markWatched != null) {
         listOfNotNull(
             play?.let { CardAction(playLabel(started = false, streams), it, playIcon(streams)) },
-            CardAction("Add to my list", { scope.launch { runCatching { api.addToWatchlist(kind, id) } } }, Icons.AutoMirrored.Outlined.PlaylistAdd),
+            CardAction("Add to watchlist", { scope.launch { runCatching { api.addToWatchlist(kind, id) } } }, Icons.AutoMirrored.Outlined.PlaylistAdd),
             markWatched?.let { mark -> CardAction("Mark watched", { scope.launch { runCatching { mark() } } }, Icons.Outlined.Visibility) },
         )
     }

@@ -1089,6 +1089,31 @@ data class ShowListDto(
 )
 
 @Serializable
+private data class WatchlistEntryDto(
+    @SerialName("media_type") val mediaType: String,
+    @SerialName("media_id") val mediaId: String,
+    val title: String,
+    val subtitle: String? = null,
+    @SerialName("image_url") val imageUrl: String? = null,
+    val link: String,
+    @SerialName("added_at") val addedAt: String,
+) {
+    fun toModel(base: String): WatchlistEntry {
+        val type = when {
+            mediaType == "movie" -> MediaType.Movie
+            link.startsWith("/sports/") -> MediaType.SportsEvent
+            else -> MediaType.TvShow
+        }
+        val kind = when (type) {
+            MediaType.Movie -> "Movie"
+            MediaType.SportsEvent -> "Sports league"
+            else -> "TV show"
+        }
+        return WatchlistEntry(type, mediaId, title, subtitle ?: kind, resolveUrl(base, imageUrl), link, addedAt)
+    }
+}
+
+@Serializable
 private data class UpcomingResponse(val items: List<UpcomingItemDto> = emptyList())
 
 @Serializable
@@ -2626,7 +2651,7 @@ class KobblerApi(
 
 
     private fun invalidateMovies() {
-        DataCache.invalidate("home", "dashboard", "movies", "wanted")
+        DataCache.invalidate("home", "dashboard", "movies", "wanted", "watchlist")
         DataCache.invalidatePrefix("movie-")
         DataCache.invalidatePrefix("movies:")
     }
@@ -2640,7 +2665,7 @@ class KobblerApi(
     }
 
     private fun invalidateTvShows() {
-        DataCache.invalidate("home", "dashboard", "tvshows", "sports", "wanted")
+        DataCache.invalidate("home", "dashboard", "tvshows", "sports", "wanted", "watchlist")
         DataCache.invalidatePrefix("show-")
         DataCache.invalidatePrefix("tvshows:")
     }
@@ -2692,6 +2717,12 @@ class KobblerApi(
         post("/api/v1/admin/tv/shows/$showId/want-all-missing", "{}")
         invalidateTvShows()
     }
+
+    /** The caller's own "want to watch" list, newest addition first. */
+    suspend fun getWatchlist(): List<WatchlistEntry> =
+        decodeMap<List<WatchlistEntryDto>, List<WatchlistEntry>>(get("/api/v1/admin/watchlist")) { list ->
+            list.map { it.toModel(apiUrl) }.sortedByDescending { it.addedAt }
+        }
 
     /** Add a show or movie to the caller's own "want to watch" list. */
     suspend fun addToWatchlist(mediaType: String, mediaId: String) {

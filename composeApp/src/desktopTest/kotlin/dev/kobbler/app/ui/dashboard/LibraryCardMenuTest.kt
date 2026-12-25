@@ -88,10 +88,10 @@ class LibraryCardMenuTest {
     }
 
     @Test
-    fun `add to my list`() {
+    fun `add to the watchlist`() {
         for (shows in listOf(false, true)) browse(shows) { rig ->
             hold()
-            pick(rig, "Add to my list", "/api/v1/admin/watchlist")
+            pick(rig, "Add to watchlist", "/api/v1/admin/watchlist")
             val body = rig.stub.requestBodies.getValue("/api/v1/admin/watchlist")
             assertTrue(""""media_type":"${if (shows) "show" else "movie"}"""" in body, body)
         }

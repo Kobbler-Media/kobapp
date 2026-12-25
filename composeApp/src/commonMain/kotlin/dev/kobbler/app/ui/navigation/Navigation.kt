@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
@@ -73,6 +74,7 @@ import dev.kobbler.app.ui.player.PersistentVideoSurface
 import dev.kobbler.app.ui.dashboard.BooksScreen
 import dev.kobbler.app.ui.dashboard.MoviesScreen
 import dev.kobbler.app.ui.dashboard.TvShowsScreen
+import dev.kobbler.app.ui.dashboard.WatchlistScreen
 import dev.kobbler.app.ui.detail.AuthorDetailScreen
 import dev.kobbler.app.ui.detail.BookDetailScreen
 import dev.kobbler.app.ui.detail.DiscoverDetailScreen
@@ -100,6 +102,7 @@ sealed interface Destination {
         data object Audiobooks : Tab("Audiobooks", Icons.Outlined.Headphones, KobappColorsDefault.accAudio)
         data object LiveTv : Tab("Live TV", Icons.Outlined.Tv, KobappColorsDefault.accLive)
         data object Iptv : Tab("IPTV", Icons.Outlined.LiveTv, KobappColorsDefault.accIptv)
+        data object Watchlist : Tab("Watchlist", Icons.AutoMirrored.Outlined.PlaylistAddCheck, KobappColorsDefault.accHome)
         data object Downloads : Tab("Downloads", Icons.Outlined.Download, KobappColorsDefault.accMovies)
         data object Offline : Tab("Offline", Icons.Outlined.DownloadForOffline, KobappColorsDefault.ok)
         data object Calendar : Tab("Calendar", Icons.Outlined.CalendarMonth, KobappColorsDefault.accCal)
@@ -426,6 +429,7 @@ internal val Destination.Tab.section: Section get() = when (this) {
     Destination.Tab.Audiobooks -> Section.Audio
     Destination.Tab.LiveTv -> Section.LiveTv
     Destination.Tab.Iptv -> Section.Iptv
+    Destination.Tab.Watchlist -> Section.Watchlist
     Destination.Tab.Downloads -> Section.Downloads
     Destination.Tab.Offline -> Section.Offline
     Destination.Tab.Calendar -> Section.Calendar
@@ -442,6 +446,7 @@ internal fun tabForSection(section: Section): Destination.Tab = when (section) {
     Section.Audio -> Destination.Tab.Audiobooks
     Section.LiveTv -> Destination.Tab.LiveTv
     Section.Iptv -> Destination.Tab.Iptv
+    Section.Watchlist -> Destination.Tab.Watchlist
     Section.Downloads -> Destination.Tab.Downloads
     Section.Offline -> Destination.Tab.Offline
     Section.Calendar -> Destination.Tab.Calendar
@@ -1197,6 +1202,18 @@ private fun SingleTabContent(
                     onRecordingClick = { recordingId -> nav.navigate(Destination.LiveRecordingDetail(recordingId)) },
                     onSeriesRulesClick = { nav.navigate(Destination.LiveSeriesRuleDetail(null)) },
                     onSeriesRule = if (api.canWant) { guideId -> nav.navigate(Destination.LiveSeriesRuleDetail(null, guideId)) } else null,
+                    onSearchClick = sectionSearch,
+                )
+            }
+        }
+        is Destination.Tab.Watchlist -> {
+            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+                WatchlistScreen(
+                    api = api,
+                    modifier = modifier,
+                    formFactor = formFactor,
+                    onOpenLink = { link -> linkDestination(link)?.let(nav::navigate) },
+                    onContinueClick = { item -> navigateContinueItem(nav, gps, item) },
                     onSearchClick = sectionSearch,
                 )
             }

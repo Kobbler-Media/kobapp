@@ -708,6 +708,17 @@ data class HomeData(
     val upcoming: List<UpcomingItem> = emptyList(),
 )
 
+@Immutable
+data class WatchlistEntry(
+    val mediaType: MediaType,
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val imageUrl: String,
+    val link: String,
+    val addedAt: String,
+)
+
 /** What joins Up Next once it comes out. */
 @Immutable
 data class UpcomingItem(

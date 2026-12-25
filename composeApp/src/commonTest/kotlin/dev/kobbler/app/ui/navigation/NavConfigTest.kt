@@ -32,7 +32,7 @@ class NavConfigTest {
     @Test
     fun theMenuFollowsItsOrderAndLeavesOutWhatThisAppHasNoPageFor() {
         assertEquals(
-            listOf(Tab.Home, Tab.Books, Tab.Movies),
+            listOf(Tab.Home, Tab.Books, Tab.Watchlist, Tab.Movies),
             config(menu("books", "watchlist", "something-new", "movies")).menuTabs,
         )
     }

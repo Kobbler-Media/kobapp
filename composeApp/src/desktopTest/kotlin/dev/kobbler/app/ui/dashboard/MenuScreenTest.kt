@@ -54,7 +54,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class MenuScreenTest {
 
-    private val start = listOf("movies", "watchlist", "tv", "books").map { MenuEntry(it) }
+    private val start = listOf("movies", "web-only", "tv", "books").map { MenuEntry(it) }
 
     private var sent: List<String>? = null
 
@@ -125,7 +125,7 @@ class MenuScreenTest {
             press(listOf(Key.DirectionCenter, Key.DirectionDown, Key.DirectionDown))
             assertEquals(start, auth.menu, "saved before it was dropped")
             press(listOf(drop))
-            awaitOrder(auth, "tv", "watchlist", "books", "movies")
+            awaitOrder(auth, "tv", "web-only", "books", "movies")
             assertTrue(onAllNodesWithText("Back to default").fetchSemanticsNodes().isNotEmpty(), "dropping left the page")
         }
     }
@@ -139,7 +139,7 @@ class MenuScreenTest {
             repeat(20) { moveBy(Offset(0f, -step / 8)) }
             release()
         }
-        awaitOrder(auth, "books", "watchlist", "movies", "tv")
+        awaitOrder(auth, "books", "web-only", "movies", "tv")
     }
 
     @Test

@@ -44,7 +44,7 @@ internal fun DiscoverActions(
         }
         if (wantable) add(RowAction("want", wantLabel, Icons.Outlined.BookmarkBorder, onWant, enabled = !wantLoading))
         if (onAddToList != null && detail.libraryStatus == LibraryStatus.NotInLibrary) {
-            val label = if (listLoading) "Adding…" else "Add to my list"
+            val label = if (listLoading) "Adding…" else "Add to watchlist"
             add(RowAction("watchlist", label, Icons.AutoMirrored.Outlined.PlaylistAdd, onAddToList, enabled = !listLoading && !wantLoading))
         }
         refusals.forEachIndexed { i, (label, refuse) ->

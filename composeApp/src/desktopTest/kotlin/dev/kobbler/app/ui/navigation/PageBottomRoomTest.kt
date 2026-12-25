@@ -33,6 +33,7 @@ import dev.kobbler.app.ui.dashboard.TvShowsScreen
 import dev.kobbler.app.ui.dashboard.WantedScreen
 import dev.kobbler.app.ui.dashboard.WantedTab
 import dev.kobbler.app.ui.dashboard.WatchHistoryScreen
+import dev.kobbler.app.ui.dashboard.WatchlistScreen
 import dev.kobbler.app.ui.player.StubServer
 import dev.kobbler.kobfocus.FocusScopeHost
 import io.ktor.client.HttpClient
@@ -51,6 +52,7 @@ class PageBottomRoomTest {
         Case("movies", "Film 1") { api -> MoviesScreen(api = api, formFactor = tv, onMovieClick = {}) },
         Case("tv", "Show 1") { api -> TvShowsScreen(api = api, formFactor = tv, onShowClick = {}) },
         Case("books", "Book 1") { api -> BooksScreen(api = api, audiobooksOnly = false, formFactor = tv, onBookClick = {}, onAuthorClick = {}, onSeriesClick = {}) },
+        Case("watchlist", "Listed 1") { api -> WatchlistScreen(api = api, formFactor = tv) },
         Case("wanted", "Want 1") { api -> WantedScreen(api = api, formFactor = tv, initialTab = WantedTab.Wanted) },
         Case("downloads", "Download 1") { api -> WantedScreen(api = api, formFactor = tv) },
         Case("activity", "Watched 1") { api -> ActivityPage(api = api, formFactor = tv) },
