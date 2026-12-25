@@ -19,11 +19,11 @@ import dev.kobbler.app.offline.JvmOfflineFs
 import dev.kobbler.app.offline.OfflineEngine
 import dev.kobbler.app.offline.OfflineStore
 import dev.kobbler.app.offline.Reachability
+import dev.kobbler.app.offline.stopAndDelete
 import dev.kobbler.app.ui.offline.LocalOfflineEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import java.nio.file.Files
 
 /** The accent pill is the page's lead action; the rest follow it or wait in More. */
@@ -54,8 +54,7 @@ class BookActionsTest {
 
     @AfterTest
     fun tearDown() {
-        scope.cancel()
-        root.deleteRecursively()
+        scope.stopAndDelete(root)
     }
 
     @Test

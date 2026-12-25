@@ -3,7 +3,6 @@ package dev.kobbler.app.offline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import java.net.HttpURLConnection
 import java.net.URI
@@ -36,8 +35,7 @@ class OfflineProxyTest {
     @AfterTest
     fun tearDown() {
         upstream.close()
-        scope.cancel()
-        root.deleteRecursively()
+        scope.stopAndDelete(root)
     }
 
     private fun get(range: String?): Pair<Int, ByteArray> {

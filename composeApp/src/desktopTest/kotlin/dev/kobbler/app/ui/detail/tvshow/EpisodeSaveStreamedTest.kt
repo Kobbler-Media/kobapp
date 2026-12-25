@@ -16,6 +16,7 @@ import dev.kobbler.app.offline.JvmOfflineFs
 import dev.kobbler.app.offline.OfflineEngine
 import dev.kobbler.app.offline.OfflineStore
 import dev.kobbler.app.offline.Reachability
+import dev.kobbler.app.offline.stopAndDelete
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
@@ -25,7 +26,6 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
@@ -43,8 +43,7 @@ class EpisodeSaveStreamedTest {
 
     @AfterTest
     fun tearDown() {
-        scope.cancel()
-        root.deleteRecursively()
+        scope.stopAndDelete(root)
     }
 
     private fun row(episode: Episode, test: androidx.compose.ui.test.ComposeUiTest.() -> Unit) = runUiTest {

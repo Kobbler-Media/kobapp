@@ -27,11 +27,11 @@ import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.offline.OfflineStore
 import dev.kobbler.app.offline.Reachability
+import dev.kobbler.app.offline.stopAndDelete
 import dev.kobbler.app.ui.offline.LocalOfflineEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import java.nio.file.Files
 import kotlin.test.assertTrue
 
@@ -118,8 +118,7 @@ class ShowActionsTest {
                     onAllNodesWithText(tag, substring = true, useUnmergedTree = true).fetchSemanticsNodes().let { assertTrue(it.isNotEmpty(), "$downloaded $tag") }
                 }
             } finally {
-                scope.cancel()
-                root.deleteRecursively()
+                scope.stopAndDelete(root)
             }
         }
     }
