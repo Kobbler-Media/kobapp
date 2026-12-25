@@ -23,6 +23,7 @@ import dev.kobbler.app.ui.reader.pack.PackChapter
 import dev.kobbler.app.ui.reader.pack.PackJson
 import dev.kobbler.app.ui.reader.pack.Position
 import io.ktor.utils.io.*
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -390,6 +391,7 @@ data class PositionSaved(val watched: Boolean? = null)
 data class PositionResponse(
     @SerialName("position_seconds") val positionSeconds: Int? = null,
     val watched: Boolean = false,
+    val rating: Double? = null,
 ) {
     // A finished title keeps the position it was finished at, which is in its credits.
     val resumeSeconds: Int get() = if (watched) 0 else positionSeconds ?: 0
@@ -2046,7 +2048,16 @@ internal fun MovieDetailDto.toMovie(base: String): Movie = Movie(
     inWatchlist = inWatchlist,
     releaseDate = parseIsoDate(releaseDate),
     releaseDates = releaseDates?.toModel(),
+    originalTitle = originalTitle?.takeIf { it.isNotBlank() && it != title },
 )
+
+private fun showStatusLabel(status: String?): String? = when (status?.lowercase()) {
+    "continuing", "returning series" -> "Returning"
+    "ended" -> "Ended"
+    "canceled", "cancelled" -> "Canceled"
+    "upcoming", "planned", "in production" -> "Upcoming"
+    else -> null
+}
 
 private fun List<CrewDto>.creditsFor(vararg jobs: String): List<String> =
     filter { it.job in jobs }.map { it.personName }.distinct()
@@ -2111,6 +2122,11 @@ internal fun ShowDetailDto.toTvShow(base: String): TvShow {
         autoWantMode = autoWantMode,
         inWatchlist = inWatchlist,
         nextAiring = nextAiring,
+        creators = crew.filter { it.job == "Creator" }.map { it.personName }.distinct(),
+        firstAired = parseIsoDate(firstAired),
+        status = showStatusLabel(status),
+        episodeLength = formatRuntime(runtime),
+        originalTitle = originalTitle?.takeIf { it.isNotBlank() && it != title },
         isSport = contentCategory == "sport",
     )
 }
@@ -2643,8 +2659,11 @@ class KobblerApi(
 
     /** Resolve an episode ID to its show ID (episode → season → show). */
     suspend fun getShowIdForEpisode(episodeId: String): String {
-        val seasonId = decode<EpisodeDto>(get("/api/v1/admin/tv/episodes/$episodeId")).seasonId
-            ?: throw Exception("Episode $episodeId has no season_id")
+        return getShowIdForSeason(decode<EpisodeDto>(get("/api/v1/admin/tv/episodes/$episodeId")).seasonId)
+    }
+
+    private suspend fun getShowIdForSeason(seasonId: String?): String {
+        if (seasonId == null) throw Exception("Episode has no season_id")
         return decode<SeasonDto>(get("/api/v1/admin/tv/seasons/$seasonId")).showId
             ?: throw Exception("Season $seasonId has no show_id")
     }
@@ -2812,6 +2831,39 @@ class KobblerApi(
         quiet<PlaybackHandoffResponse?>(null) {
             decode<PlaybackHandoffResponse>(get("/api/v1/admin/playback/handoff?media_type=$mediaType&media_id=$mediaId"))
         }
+
+    /** The signed-in person's own stars, 1 to 5; null when they have given none. */
+    suspend fun getMyRating(kind: RatedKind, id: String): Int? =
+        decode<MyRatingDto?>(get(kind.ratingPath(id)))?.rating?.roundToInt()
+
+    suspend fun setMyRating(kind: RatedKind, id: String, stars: Int?) {
+        val path = kind.ratingPath(id)
+        if (kind == RatedKind.Show && stars == null) delete(path) else put(path, """{"rating":$stars}""")
+    }
+
+    private fun RatedKind.ratingPath(id: String) = when (this) {
+        RatedKind.Movie -> "/api/v1/admin/movies/$id/watch-state"
+        RatedKind.Show -> "/api/v1/admin/tv/shows/$id/rating"
+        RatedKind.Episode -> "/api/v1/admin/tv/episodes/$id/watch-state"
+    }
+
+    /** One episode's own page: its show, its community score and who made it. */
+    suspend fun getEpisodePage(episodeId: String): EpisodePage = coroutineScope {
+        val credits = async { quiet(EpisodeCreditsDto()) { decode<EpisodeCreditsDto>(get("/api/v1/admin/tv/episodes/$episodeId/cast")) } }
+        val own = get("/api/v1/admin/tv/episodes/$episodeId")
+        val show = getShow(getShowIdForSeason(decode<EpisodeDto>(own).seasonId))
+        val (seasonIdx, episodeIdx) = show.seasons.indexOfEpisode(episodeId) ?: throw Exception("This episode is not in ${show.title}")
+        val made = credits.await()
+        EpisodePage(
+            show = show,
+            seasonIdx = seasonIdx,
+            episodeIdx = episodeIdx,
+            rating = decode<MyRatingDto>(own).rating?.toFloat()?.takeIf { it > 0f },
+            cast = (made.regulars + made.guests).map { CastMember(it.name, it.character, resolveUrlOrNull(apiUrl, it.imageUrl), it.personId) },
+            directors = made.crew.filter { it.job == "Director" }.map { it.name }.distinct(),
+            writers = made.crew.filter { it.department == "Writing" }.map { it.name }.distinct().take(3),
+        )
+    }
 
     suspend fun setMovieWatched(movieId: String, watched: Boolean) {
         put("/api/v1/admin/movies/$movieId/watch-state", watchStateBody(watched))

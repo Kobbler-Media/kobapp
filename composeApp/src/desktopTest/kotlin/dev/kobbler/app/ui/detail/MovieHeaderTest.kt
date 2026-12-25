@@ -62,9 +62,8 @@ class MovieHeaderTest {
     }
 
     @Test
-    fun `beside a poster, the row has room for everything`() = movie(FormFactor.Desktop, 1280, 900) {
-        onAllNodesWithContentDescription("More").assertCountEquals(0)
+    fun `beside a poster, the row keeps the watched toggle and More has the rest`() = movie(FormFactor.Desktop, 1280, 900) {
         onNodeWithContentDescription("Mark watched").assertExists()
-        onNodeWithContentDescription("Add to watchlist").assertExists()
+        assertOfferedOnce("Add to watchlist", "Rate")
     }
 }

@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
@@ -66,7 +67,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
-import dev.kobbler.app.data.BulkEpisodeAction
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LibraryMedia
@@ -82,7 +82,6 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
-import dev.kobbler.app.ui.detail.bulkDone
 import dev.kobbler.app.ui.detail.isWantedNow
 import dev.kobbler.app.ui.detail.isWatchedNow
 import dev.kobbler.app.ui.detail.line
@@ -110,6 +109,7 @@ fun LazyListScope.episodeList(
     isUpcoming: ((Episode) -> Boolean)? = null,
     onDownload: ((Episode) -> Unit)? = null,
     toast: ToastState? = null,
+    onEpisodeDetails: ((String) -> Unit)? = null,
 ) {
     if (season == null) return
     // Above the first row is the tab strip, and a geometric search up out of the list
@@ -155,17 +155,14 @@ fun LazyListScope.episodeList(
             offline = rememberOfflineItem(OfflineKind.Episode, ep.id),
             copy = ep.fileCopy?.takeIf { api?.canWant == true }?.let { "Copy: ${it.line()}" },
             replace = toast?.let { rememberReplaceFile(LibraryMedia.Episode, ep.id.takeIf { ep.filePath != null && online }, api, it) },
+            onDetails = if (onEpisodeDetails != null && ep.id != null && online) { { onEpisodeDetails(ep.id) } } else null,
             onDownload = if (onDownload != null && ep.id != null && (canPlayLocal || savesStream)) { { onDownload(ep) } } else null,
             onToggleWant = if (api?.canWant == true && ep.id != null && ep.filePath == null) {
                 { want ->
                     // Optimistic like the watched toggle: the round-trip enqueues a
                     // search, so the row is the only thing that can answer the tap.
                     wantOverrides[ep.id] = want
-                    runCatching {
-                        if (want) return@runCatching api.wantEpisode(ep.id)
-                        val result = api.bulkEpisodes(listOf(ep.id), BulkEpisodeAction.Unwant)
-                        if (result.autoWantDisabled) toast?.show(bulkDone(BulkEpisodeAction.Unwant, result))
-                    }
+                    runCatching { api.setEpisodeWanted(ep.id, want, toast) }
                         .onFailure { wantOverrides[ep.id] = !want }
                 }
             } else null,
@@ -207,6 +204,7 @@ private fun EpisodeRow(
     offline: OfflineItem?,
     copy: String?,
     replace: ReplaceFileState?,
+    onDetails: (() -> Unit)?,
     onDownload: (() -> Unit)?,
     onClick: () -> Unit,
     onStreamPick: (() -> Unit)?,
@@ -217,6 +215,7 @@ private fun EpisodeRow(
 ) {
     val colors = KobappTheme.colors
     val hasPlayback = canPlayLocal || canStream
+    val onOpen = if (hasPlayback) onClick else onDetails
     val scope = rememberCoroutineScope()
     val rowBg = if (isCurrent) accent.copy(alpha = 0.08f) else Color.Transparent
     val focusState = rememberTvFocusState()
@@ -224,6 +223,7 @@ private fun EpisodeRow(
     var showMenu by remember { mutableStateOf(false) }
     val menuAnchor = remember { FocusRequester() }
     val menuActions = buildList {
+        if (onDetails != null) add(CardAction("Episode details", onDetails, Icons.Outlined.Info))
         if (onToggleWatched != null) {
             add(CardAction(if (watched) "Mark unwatched" else "Mark watched", { scope.launch { runCatching { onToggleWatched(!watched) } } }, if (watched) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility))
         }
@@ -246,13 +246,13 @@ private fun EpisodeRow(
     // them. Three sibling targets under a non-focusable group is what makes RIGHT step
     // body -> stream options -> watched. See EpisodeRowFocusTest.
     val body = Modifier
-        .then(if (hasPlayback) Modifier.focusKey("play") else Modifier)
+        .then(if (onOpen != null) Modifier.focusKey(if (hasPlayback) "play" else "details") else Modifier)
         .tvFocusGlow(focusState, cornerRadiusDp = 8f, scale = 1.01f)
         .clip(RoundedCornerShape(8.dp))
-        .let { if (hasPlayback) it.pointerHoverIcon(PointerIcon.Hand) else it }
+        .let { if (onOpen != null) it.pointerHoverIcon(PointerIcon.Hand) else it }
         .then(
-            if (hasPlayback) {
-                Modifier.focusRequester(menuAnchor).tvClickable(focusState, if (menuActions.isNotEmpty()) { { showMenu = true } } else null, onClick)
+            if (onOpen != null) {
+                Modifier.focusRequester(menuAnchor).tvClickable(focusState, if (menuActions.isNotEmpty()) { { showMenu = true } } else null, onOpen)
             } else {
                 Modifier
             },
@@ -345,8 +345,6 @@ private fun EpisodeRow(
                         color = if (isCurrent) accent else colors.textXlo,
                     )
                 }
-
-                actions()
             }
 
             if (synopsis != null) {
@@ -359,6 +357,8 @@ private fun EpisodeRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            // On a line of their own: four of them beside the title left it a word wide.
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
         }
         return
     }
@@ -490,11 +490,12 @@ internal fun IconBtn(
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    preferredEntry: Boolean = false,
 ) {
     Box(
         modifier = modifier
             .size(36.dp)
-            .focusKey(focusKey)
+            .focusKey(focusKey, preferredEntry = preferredEntry)
             .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f)
             .clip(CircleShape)
             .pointerHoverIcon(PointerIcon.Hand)

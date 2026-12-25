@@ -17,7 +17,8 @@ import dev.kobbler.app.theme.KobappTheme
  * picture is cropped to the screen's shape — not to a short band showing only the top of
  * the art. Without a backdrop the poster stands in, softened.
  *
- * [textFrom] is how far down the page's text needs the picture held back.
+ * [textFrom] is how far down the page's text needs the picture held back, and [base] the colour
+ * it is held back with.
  *
  * [spotlight] is read here and nowhere above, so a change of focus recomposes this layer
  * and not every row on the page. The scrims are one draw pass: each full-screen layer
@@ -32,21 +33,21 @@ fun SpotlightBackdrop(
     scrims: Boolean = true,
     sideScrimReach: Float = 0.6f,
     textFrom: Float = 0.60f,
+    base: Color = KobappTheme.colors.bg,
 ) {
-    val colors = KobappTheme.colors
     val spot = spotlight()
     val backdrop = spot?.backdropUrl?.takeIf { it.isNotBlank() }
     val poster = spot?.posterUrl?.takeIf { it.isNotBlank() }
-    val bottomScrim = remember(colors.bg, textFrom) {
+    val bottomScrim = remember(base, textFrom) {
         Brush.verticalGradient(
             0f to Color.Transparent,
             textFrom / 2 to Color.Transparent,
-            textFrom to colors.bg.copy(alpha = 0.72f),
-            1f to colors.bg.copy(alpha = 0.94f),
+            textFrom to base.copy(alpha = 0.72f),
+            1f to base.copy(alpha = 0.94f),
         )
     }
-    val sideScrim = remember(colors.bg, sideScrimReach) {
-        Brush.horizontalGradient(0f to colors.bg.copy(alpha = 0.88f), sideScrimReach to Color.Transparent)
+    val sideScrim = remember(base, sideScrimReach) {
+        Brush.horizontalGradient(0f to base.copy(alpha = 0.88f), sideScrimReach to Color.Transparent)
     }
     Box(
         modifier

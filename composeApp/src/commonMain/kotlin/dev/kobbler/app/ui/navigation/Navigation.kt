@@ -7,6 +7,7 @@ import dev.kobbler.app.ui.components.ComicSkeleton
 import dev.kobbler.app.ui.components.ReaderSkeleton
 import dev.kobbler.app.ui.components.PlayerSkeleton
 import dev.kobbler.app.ui.components.ChannelSkeleton
+import dev.kobbler.app.ui.detail.tvshow.EpisodeDetailScreen
 import dev.kobbler.app.ui.detail.refreshesForProgress
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.detail.DetailSkeleton
@@ -122,6 +123,7 @@ sealed interface Destination {
         val isEpisodeId: Boolean = false,
         val seasonId: String? = null,
     ) : Destination
+    data class EpisodeDetail(val episodeId: String) : Destination
     data class BookDetail(val bookId: String) : Destination
     data class AuthorDetail(val authorId: String) : Destination
     data class SeriesDetail(val seriesId: String) : Destination
@@ -617,7 +619,7 @@ internal fun DesktopScaffold(
 
     val current = nav.current
     val isDetailScreen = remember(current) {
-        current is Destination.MovieDetail || current is Destination.TvShowDetail || current is Destination.BookDetail ||
+        current is Destination.MovieDetail || current is Destination.TvShowDetail || current is Destination.EpisodeDetail || current is Destination.BookDetail ||
             current is Destination.AuthorDetail || current is Destination.SeriesDetail || current is Destination.DiscoverItemDetail ||
             current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu || current is Destination.NewReleases ||
             current is Destination.LiveChannelDetail || current is Destination.LiveRecordingDetail ||
@@ -1357,6 +1359,45 @@ private fun DetailContent(
                     initialSeasonId = dest.seasonId,
                     onBack = { nav.goBack() },
                     onPersonClick = { personId -> nav.navigate(Destination.PersonDetail(personId)) },
+                    onEpisodeDetails = { nav.navigate(Destination.EpisodeDetail(it)) },
+                )
+            }
+        }
+        is Destination.EpisodeDetail -> {
+            // Under the shows' prefix, so whatever makes a show stale makes this stale too.
+            val cacheKey = "show-episode-${dest.episodeId}"
+            val (state, retry) = rememberCached(cacheKey, dest.episodeId) { api.getEpisodePage(dest.episodeId) }
+            RefreshOnEvents(
+                api = api,
+                key = cacheKey,
+                matches = {
+                    it.kind == "tv_show_updated" ||
+                        it.kind == "tv_season_updated" ||
+                        it.kind == "tv_episode_updated" ||
+                        refreshesForProgress(it, (state as? Async.Ready)?.value?.show?.id)
+                },
+                onRefresh = retry,
+            )
+            AsyncContent(state, skeleton = { DetailSkeleton() }, onRetry = retry, onBack = { nav.goBack() }, modifier = modifier) { page ->
+                EpisodeDetailScreen(
+                    page = page,
+                    api = api,
+                    formFactor = formFactor,
+                    onBack = { nav.goBack() },
+                    onPlay = {
+                        gps.beginPreparing(
+                            id = dest.episodeId,
+                            newTitle = page.show.title,
+                            newSubtitle = "S${page.season.number} E${page.episode.number} • ${page.episode.title}",
+                            newPosterUrl = page.show.posterUrl,
+                            newLogoUrl = page.show.logoUrl,
+                            stream = false,
+                        )
+                        nav.navigate(Destination.TvShowDetail(dest.episodeId, autoPlay = true, isEpisodeId = true))
+                    },
+                    onOpenShow = { nav.navigate(Destination.TvShowDetail(dest.episodeId, isEpisodeId = true)) },
+                    onOpenEpisode = { nav.replace(dest, Destination.EpisodeDetail(it)) },
+                    onPersonClick = { nav.navigate(Destination.PersonDetail(it)) },
                 )
             }
         }

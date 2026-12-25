@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.SpotlightBackdrop
+import dev.kobbler.app.ui.components.rememberPageTint
 
 // The title and synopsis sit straight on the picture from the first frame, unlike Home
 // whose opening stretch is bare backdrop, so some dim is there before any scroll.
@@ -57,5 +58,6 @@ fun DetailBackdrop(spotlight: Spotlight, accent: Color, scroll: PageScroll, hero
         // Home's does: the shade has to reach under the meta line and the synopsis.
         sideScrimReach = if (hero && !phone) 0.85f else 0.95f,
         textFrom = if (hero && phone) 0.34f else 0.60f,
+        base = rememberPageTint(spotlight.backdropUrl ?: spotlight.posterUrl),
     )
 }

@@ -60,6 +60,9 @@ internal fun MovieDetailLayout(
     aside: (@Composable () -> Unit)? = null,
     extras: (@Composable (gutter: Dp) -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
+    heading: String? = null,
+    crumb: String = movieCrumb(movie),
+    meta: @Composable () -> Unit = { MovieMeta(movie) },
 ) {
     val colors = KobappTheme.colors
     val gutter = gutterFor(formFactor)
@@ -81,12 +84,16 @@ internal fun MovieDetailLayout(
                         if (!hero) DetailPoster(movie.posterUrl, accent, Modifier.width(120.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             DetailTitle(movie.title, movie.year, movie.logoUrl)
+                            if (heading != null) {
+                                Spacer(Modifier.height(6.dp))
+                                Heading(heading)
+                            }
                             if (movie.tagline != null) {
                                 Spacer(Modifier.height(6.dp))
                                 Tagline(movie.tagline)
                             }
                             Spacer(Modifier.height(10.dp))
-                            MovieMeta(movie)
+                            meta()
                         }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -100,7 +107,7 @@ internal fun MovieDetailLayout(
                         ExpandableText(movie.synopsis)
                     }
                     Spacer(Modifier.height(16.dp))
-                    CreditLines(movie, formFactor)
+                    FactLines(movieFacts(movie), formFactor)
                 }
             } else {
                 Spacer(Modifier.height(kobTopInset + detailWideTop(formFactor) + if (hero && !isPhone) heroTop(formFactor) else 0.dp))
@@ -122,12 +129,16 @@ internal fun MovieDetailLayout(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         DetailTitle(movie.title, movie.year, movie.logoUrl)
+                        if (heading != null) {
+                            Spacer(Modifier.height(12.dp))
+                            Heading(heading)
+                        }
                         if (movie.tagline != null) {
                             Spacer(Modifier.height(10.dp))
                             Tagline(movie.tagline)
                         }
                         Spacer(Modifier.height(16.dp))
-                        MovieMeta(movie)
+                        meta()
                         if (movie.synopsis != null) {
                             Spacer(Modifier.height(26.dp))
                             // Capped where the page is not: a synopsis set across a 1600dp
@@ -146,7 +157,7 @@ internal fun MovieDetailLayout(
                             Column(Modifier.widthIn(max = 420.dp)) { aside() }
                         }
                         Spacer(Modifier.height(24.dp))
-                        CreditLines(movie, formFactor)
+                        FactLines(movieFacts(movie), formFactor)
                     }
                     if (aside != null && !asideInline) {
                         Column(
@@ -178,7 +189,7 @@ internal fun MovieDetailLayout(
 
         TopBar(
             scroll = pageScroll,
-            movie = movie,
+            crumb = crumb,
             formFactor = formFactor,
             gutter = gutter,
             accent = accent,
@@ -188,6 +199,14 @@ internal fun MovieDetailLayout(
 
         overlay()
     }
+}
+
+private fun movieCrumb(movie: Movie): String =
+    listOfNotNull("Movies", movie.genres.firstOrNull(), movie.year.takeIf { it != 0 }?.toString()).joinToString(" · ")
+
+@Composable
+private fun Heading(text: String) {
+    Text(text, style = KobappTheme.type.h2, color = KobappTheme.colors.textHi)
 }
 
 @Composable
@@ -213,27 +232,6 @@ private fun MovieMeta(movie: Movie) {
 }
 
 @Composable
-private fun CreditLines(movie: Movie, formFactor: FormFactor) {
-    if (movie.directors.isEmpty() && movie.writers.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (movie.directors.isNotEmpty()) {
-            InfoLine(
-                if (movie.directors.size > 1) "Directors" else "Director",
-                movie.directors.joinToString(", "),
-                formFactor,
-            )
-        }
-        if (movie.writers.isNotEmpty()) {
-            InfoLine(
-                if (movie.writers.size > 1) "Writers" else "Writer",
-                movie.writers.joinToString(", "),
-                formFactor,
-            )
-        }
-    }
-}
-
-@Composable
 private fun CastSection(
     movie: Movie,
     accent: Color,
@@ -250,7 +248,7 @@ private fun CastSection(
 
 @Composable
 private fun TopBar(
-    movie: Movie,
+    crumb: String,
     scroll: ScrollState,
     formFactor: FormFactor,
     gutter: Dp,
@@ -275,11 +273,6 @@ private fun TopBar(
         }
 
         if (formFactor != FormFactor.Phone) {
-            val crumb = buildString {
-                append("Movies")
-                if (movie.genres.isNotEmpty()) append(" · ${movie.genres.first()}")
-                if (movie.year != 0) append(" · ${movie.year}")
-            }
             Text(
                 crumb.uppercase(),
                 style = KobappTheme.type.bodySm.copy(letterSpacing = 0.12.em),

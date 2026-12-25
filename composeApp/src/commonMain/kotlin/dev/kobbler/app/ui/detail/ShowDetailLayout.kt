@@ -130,6 +130,12 @@ internal fun ShowDetailLayout(
                         CastRow(show.cast, onPersonClick = onPersonClick)
                     }
                 }
+                val facts = showFacts(show)
+                if (facts.isNotEmpty()) {
+                    item(key = FactsKey, contentType = FactsKey) {
+                        Column(Modifier.padding(top = if (stacked) 26.dp else 36.dp)) { FactLines(facts, formFactor) }
+                    }
+                }
             }
         }
 
@@ -156,6 +162,7 @@ internal fun ShowDetailLayout(
 
 private const val HeadKey = "head"
 private const val CastKey = "cast"
+private const val FactsKey = "facts"
 
 /**
  * Scrolls a remembered episode row into composition so a restore can land on it. Assumes

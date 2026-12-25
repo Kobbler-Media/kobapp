@@ -46,6 +46,7 @@ fun InlineTvPlayer(
     initialSeasonId: String? = null,
     onBack: () -> Unit,
     onPersonClick: ((String) -> Unit)? = null,
+    onEpisodeDetails: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     // Cleared once the player has it: the player closes the session it plays on the way out.
@@ -417,6 +418,7 @@ fun InlineTvPlayer(
                 }
             },
             onPersonClick = onPersonClick,
+            onEpisodeDetails = onEpisodeDetails,
             keep = rememberKeepAction(api, gps, "episode", streamedEpisodeIds),
             onStreamEpisode = if (api.canStream && supportsVideoPlayback) { sIdx, eIdx ->
                 autoPlayDebridEpisode(sIdx, eIdx)

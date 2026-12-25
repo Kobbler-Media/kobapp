@@ -48,6 +48,8 @@ data class Movie(
     val inWatchlist: Boolean = false,
     val releaseDate: LocalDate? = null,
     val releaseDates: ReleaseDates? = null,
+    /** Null when it is the title already shown. */
+    val originalTitle: String? = null,
 ) {
     val isWanted: Boolean get() = isWantedStatus(wantStatus)
 
@@ -108,6 +110,12 @@ data class TvShow(
     val autoWantMode: String = "none",
     val inWatchlist: Boolean = false,
     val nextAiring: String? = null,
+    val creators: List<String> = emptyList(),
+    val firstAired: LocalDate? = null,
+    /** Null when the server's word for it says nothing to a viewer. */
+    val status: String? = null,
+    val episodeLength: String? = null,
+    val originalTitle: String? = null,
     val isSport: Boolean = false,
     /** On a Recently Added rail: the episode that put the show there has been watched; elsewhere: every library episode has. */
     val isWatched: Boolean = false,

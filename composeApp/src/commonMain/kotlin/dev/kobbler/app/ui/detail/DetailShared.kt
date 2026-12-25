@@ -308,7 +308,7 @@ fun InfoLine(label: String, value: String, formFactor: FormFactor) {
             label.uppercase(),
             style = KobappTheme.type.label.copy(letterSpacing = 0.12.em),
             color = colors.textLo,
-            modifier = Modifier.width(if (formFactor == FormFactor.TV) 116.dp else 88.dp),
+            modifier = Modifier.width(if (formFactor == FormFactor.TV) 136.dp else 116.dp),
         )
         Text(value, style = KobappTheme.type.bodySm, color = colors.textMd)
     }

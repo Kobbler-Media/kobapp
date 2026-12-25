@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.ContinueEpisode
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.RatedKind
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.offline.OfflineKind
@@ -78,6 +79,7 @@ internal fun ShowActions(
     var confirmRewatch by remember { mutableStateOf(false) }
     var wantMode by remember(show.autoWantMode) { mutableStateOf(show.autoWantMode) }
     val kids = rememberShowKidsAccess(show, api, toast)
+    val rating = rememberMyRating(RatedKind.Show, show.id, api, toast)
     val engine = LocalOfflineEngine.current
     val canStream = api?.canStream == true && supportsVideoPlayback
     val downloads = rememberShowDownloads(show, canStream)
@@ -201,7 +203,9 @@ internal fun ShowActions(
             ShowAction.Keep -> keepAction(keep!!)
             ShowAction.Kids -> kidsAction(kids!!)
         }
-    }
+    } + listOfNotNull(rating?.let(::rateAction))
+
+    if (rating != null) MyRatingDialog(rating, show.title, accent)
 
     if (kids != null) KidsAccessDialog(kids, accent)
 

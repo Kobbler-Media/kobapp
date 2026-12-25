@@ -37,6 +37,7 @@ import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.MovieExtra
+import dev.kobbler.app.data.RatedKind
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.produceState
@@ -122,6 +123,7 @@ private fun ActionRow(
     val colors = KobappTheme.colors
     val kids = rememberMovieKidsAccess(movie, api, toast)
     val replace = rememberReplaceFile(LibraryMedia.Movie, movie.id, api, toast)
+    val rating = rememberMyRating(RatedKind.Movie, movie.id, api, toast)
     val play: (Boolean) -> Unit = if (movie.filePath != null) onPlay else (onStream ?: onPlay)
     val total = movie.runtimeMinutes?.times(60)
     var inList by remember(movie.inWatchlist) { mutableStateOf(movie.inWatchlist) }
@@ -198,7 +200,8 @@ private fun ActionRow(
             MovieAction.Kids -> kidsAction(kids!!)
             MovieAction.Replace -> replaceFileAction(replace!!)
         }
-    }
+    } + listOfNotNull(rating?.let(::rateAction))
+    if (rating != null) MyRatingDialog(rating, movie.title, accent)
     if (kids != null) KidsAccessDialog(kids, accent)
     if (replace != null) ReplaceFileDialogs(replace, accent)
     DetailActionRow(actions = actions, accent = accent, wide = wide, modifier = modifier)
