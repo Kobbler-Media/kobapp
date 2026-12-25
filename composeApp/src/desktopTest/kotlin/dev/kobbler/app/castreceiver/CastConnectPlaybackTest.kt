@@ -154,7 +154,8 @@ class CastConnectPlaybackTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { sender.collecting }
             sender.device.value = CastDevice("Living Room TV")
 
-            waitUntil(timeoutMillis = UiTimeoutMs) { tv.gps.mediaId == "movie-1" }
+            waitUntil(timeoutMillis = UiTimeoutMs) { tv.player.loadedSource != null }
+            assertEquals("movie-1", tv.gps.mediaId)
             assertEquals(1_380, tv.player.loadedSource?.startTimeSec)
             val tvCreate = server.seen.last { it.path == "/api/v1/admin/playback/sessions" }
             assertEquals("cast-tok", tvCreate.token, "the TV did not use the token the phone handed it")
