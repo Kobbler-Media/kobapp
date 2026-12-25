@@ -30,7 +30,8 @@ class DesktopDiscMenuTest {
     }
 
     private fun DesktopPlayer.awaitYellow(what: String, x: Int, y: Int) =
-        assertNotNull(awaitFrame(video!!) { it.isYellow(x, y) }, "$what: not lit at $x,$y")
+        // VLC reads ahead of a quiet disc, and draws what the disc drew only at its next read.
+        assertNotNull(awaitFrame(video!!, timeoutMs = 30_000) { it.isYellow(x, y) }, "$what: not lit at $x,$y")
 
     @Test
     fun `BD-J graphics show and a key moves the highlight`() = withDisc("bdj-awt") { player ->

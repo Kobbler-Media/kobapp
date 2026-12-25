@@ -64,8 +64,8 @@ internal suspend fun <T> StateFlow<T>.await(what: String, predicate: (T) -> Bool
     runCatching { withTimeout(10_000) { first(predicate) } }.getOrElse { error("$what; last $value") }
 
 /** The sink's newest frame as the UI would paint it, once one passes [accept]. */
-internal fun awaitFrame(sink: DesktopVideo, host: TestGlHost = TestGl, accept: (Bitmap) -> Boolean = { true }): Bitmap? {
-    val deadline = System.nanoTime() + 10_000_000_000
+internal fun awaitFrame(sink: DesktopVideo, host: TestGlHost = TestGl, timeoutMs: Long = 10_000, accept: (Bitmap) -> Boolean = { true }): Bitmap? {
+    val deadline = System.nanoTime() + timeoutMs * 1_000_000
     while (System.nanoTime() < deadline) {
         host.paint(sink)?.takeIf(accept)?.let { return it }
         Thread.sleep(20)
