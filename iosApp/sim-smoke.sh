@@ -9,10 +9,11 @@ SETTLE=${SETTLE:-30}
 BUNDLE=dev.kobbler.app
 mkdir -p "$OUT"
 
+# simctl takes no screenshot of the two-screen iPhone Duo unless told which screen.
 udid=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 devices = json.load(sys.stdin)["devices"]
-phones = [d for rt, ds in devices.items() if "iOS" in rt for d in ds if d["name"].startswith("iPhone")]
+phones = [d for rt, ds in devices.items() if "iOS" in rt for d in ds if d["name"].startswith("iPhone") and d["name"] != "iPhone Duo"]
 print(phones[-1]["udid"])')
 
 xcodebuild -project iosApp.xcodeproj -scheme iosApp -configuration Debug \
