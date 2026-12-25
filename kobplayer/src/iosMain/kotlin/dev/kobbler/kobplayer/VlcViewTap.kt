@@ -9,6 +9,7 @@ import kotlinx.cinterop.ExportObjCClass
 import platform.CoreGraphics.CGPoint
 import platform.CoreGraphics.CGPointMake
 import platform.Foundation.NSSelectorFromString
+import platform.Foundation.performSelectorOnMainThread
 import platform.UIKit.UIGestureRecognizerState
 import platform.UIKit.UIGestureRecognizerStateEnded
 import platform.UIKit.UITapGestureRecognizer
@@ -27,5 +28,6 @@ private class TapAt(private val x: Double, private val y: Double) : UITapGesture
 /** Main thread. */
 internal fun tapVlcView(drawable: UIView, x: Double, y: Double) {
     val vlc = drawable.subviews.firstOrNull { (it as UIView).respondsToSelector(vlcTap) } as? UIView ?: return
-    vlc.performSelector(vlcTap, withObject = TapAt(x, y))
+    // Plain performSelector hands back an object, and this method has none to return.
+    vlc.performSelectorOnMainThread(vlcTap, withObject = TapAt(x, y), waitUntilDone = true)
 }
