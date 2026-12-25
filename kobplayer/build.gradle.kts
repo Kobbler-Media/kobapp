@@ -164,6 +164,8 @@ if (hostIsMac) {
     tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
         standalone = false
         device = "booted"
+        // simctl hands the test whatever carries this prefix.
+        providers.gradleProperty("kobplayer.menuDiscs").orNull?.let { environment("SIMCTL_CHILD_KOBPLAYER_MENU_DISCS", it) }
     }
     val published = mapOf("libvlc" to (libs.libvlc.ios to "kobvlc.ios"), "libmpv" to (libs.libmpv.ios to "kobmpv.ios"))
     val unpackIosLibraries = iosLibraries.map { lib ->

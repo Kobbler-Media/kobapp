@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import platform.Foundation.NSDate
 import platform.Foundation.NSDefaultRunLoopMode
+import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSRunLoop
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.dateWithTimeIntervalSinceNow
@@ -40,6 +41,35 @@ class IosPlaybackTest {
 
     @Test
     fun vlcPlaysPausesAndSeeks() = playsPausesAndSeeks { IosPlayer(it, PlayerConfig(audioOnly = true)) }
+
+    @Test
+    fun onlyVlcSaysItOpensDiscs() {
+        assertEquals(listOf("bluray"), deviceDiscFormats(PlayerEngine.Vlc))
+        assertEquals(emptyList(), deviceDiscFormats(PlayerEngine.Mpv))
+    }
+
+    @Test
+    fun aDiscRunsItsOwnMenus() {
+        val discs = NSProcessInfo.processInfo.environment["KOBPLAYER_MENU_DISCS"] ?: return println("no menu discs")
+        offMain { step ->
+            val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+            val player = IosPlayer(scope.coroutineContext, PlayerConfig(audioOnly = true))
+            try {
+                step("loading")
+                player.load(MediaSource.Url("file://$discs/hdmv-popup.iso", disc = DiscStart.Menus))
+                player.playsPast(500)
+                step("opening the popup")
+                player.sendDiscKey(DiscKey.PopupMenu)
+                player.discMenu.first { it == DiscMenu.Showing }
+                step("closing the popup")
+                player.sendDiscKey(DiscKey.PopupMenu)
+                player.discMenu.first { it == DiscMenu.Hidden }
+            } finally {
+                player.release()
+                scope.cancel()
+            }
+        }
+    }
 
     private fun playsPausesAndSeeks(build: (CoroutineContext) -> Player) = offMain { step ->
         val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())

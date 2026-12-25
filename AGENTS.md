@@ -102,8 +102,8 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
   (`VERBOSE`: mpv's debug level).
 - Blu-ray images play raw, as on VLC: mpv loads `bd://mpls/<playlist>/<image URL>#playlist=<playlist>`
   (`mpvTarget`), and kobmpv's libbluray hooks read the image over HTTP, listing only that playlist. They are installed once per process:
-  `Mpv.installDiscIo` on Android, `libkobmpv-bd.so` from `LibMpv` on desktop. iOS reports no
-  disc formats.
+  `Mpv.installDiscIo` on Android, `libkobmpv-bd.so` from `LibMpv` on desktop. kobmpv has
+  none for iOS, where only VLC opens discs.
 - Android output matches VLC's: MediaCodec pictures go straight to the screen (`vo=mediacodec_embed`),
   so the device switches display rate and HDR for them and the GPU does no work. Subtitles the
   player draws go onto `VideoFrameLayout`'s subtitle surface above, as libVLC's do
@@ -125,8 +125,9 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
   current title as a menu exactly while one shows, and `Player.discMenu` reads that.
 - A menu has no clock worth trusting: `VlcPlayer` ignores times outside a known length, and the
   app saves a place only once the film itself, told by its length, has run a while (`watchDiscForFilm`).
-- `-Pkobplayer.menuDiscs=<dir>` points `DesktopDiscMenuTest` at bodyjar's test discs
-  (`hdmv-pages.iso` …), with `-Pkobvlc.linux` naming a libvlc that has the engine; it skips without them.
+- `-Pkobplayer.menuDiscs=<dir>` points `DesktopDiscMenuTest` and `IosPlaybackTest` at bodyjar's test
+  discs (`hdmv-pages.iso` …), with `-Pkobvlc.linux` or `-Pkobvlc.ios` naming a libvlc that has the
+  engine; they skip without them.
 
 ## Desktop libVLC
 
