@@ -4352,7 +4352,7 @@ class KobblerApi(
                 readNext = resp.readNext.map { it.toContinueItem(apiUrl) },
                 shelves = shelves,
                 upcoming = comingUp,
-                recentlyAdded = if (shelves.isEmpty()) resp.recentlyAdded.map { it.toRecentlyAddedItem(apiUrl) } else emptyList(),
+                recentlyAdded = if (shelves.isEmpty()) resp.recentlyAdded.map { it.toRecentlyAddedItem(apiUrl) }.groupedDrops() else emptyList(),
                 stremioContinue = resp.stremioContinue.map { it.toStremioContinueItem(apiUrl) },
                 forYou = resp.forYou.map { it.toForYouItem(apiUrl) },
                 sections = resp.sections

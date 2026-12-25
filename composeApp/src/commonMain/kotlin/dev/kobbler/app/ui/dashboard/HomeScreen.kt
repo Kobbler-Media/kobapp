@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import dev.kobbler.app.data.*
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.AsyncContent
 import dev.kobbler.app.ui.components.DataCache
@@ -39,7 +40,7 @@ internal fun HomeScreen(
     onDiscoverItemClick: (DiscoverItem) -> Unit = {},
     onLiveClick: (LiveCard) -> Unit = {},
     onUpcomingClick: (UpcomingItem) -> Unit = {},
-    onCalendarClick: () -> Unit = {},
+    onOpenSection: (Section) -> Unit = {},
     onNewReleasesClick: () -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
@@ -81,7 +82,7 @@ internal fun HomeScreen(
                     onDiscoverItemClick = onDiscoverItemClick,
                     onLiveClick = onLiveClick,
                     onUpcomingClick = onUpcomingClick,
-                    onCalendarClick = onCalendarClick,
+                    onOpenSection = onOpenSection,
                     onNewReleasesClick = onNewReleasesClick,
                     menu = menu,
                     live = live.orEmpty(),
@@ -113,7 +114,7 @@ internal fun HomeScreen(
                             onDiscoverItemClick = onDiscoverItemClick,
                             onLiveClick = onLiveClick,
                             onUpcomingClick = onUpcomingClick,
-                            onCalendarClick = onCalendarClick,
+                            onOpenSection = onOpenSection,
                             onNewReleasesClick = onNewReleasesClick,
                             menu = menu,
                             live = live.orEmpty(),

@@ -49,6 +49,7 @@ import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.CenterFocusedItem
 import dev.kobbler.app.ui.components.FocusEdgeSlack
@@ -87,7 +88,7 @@ internal fun HomeWide(
     onContinueDetails: (ContinueItem) -> Unit = {},
     onLiveClick: (LiveCard) -> Unit = {},
     onUpcomingClick: (UpcomingItem) -> Unit = {},
-    onCalendarClick: () -> Unit = {},
+    onOpenSection: (Section) -> Unit = {},
     onNewReleasesClick: () -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
@@ -219,7 +220,7 @@ internal fun HomeWide(
                                 onDiscoverItemClick = onDiscoverItemClick,
                                 onLiveClick = onLiveClick,
                                 onUpcomingClick = onUpcomingClick,
-                                onCalendarClick = onCalendarClick,
+                                onOpenSection = onOpenSection,
                                 onNewReleasesClick = onNewReleasesClick,
                             )
                         }

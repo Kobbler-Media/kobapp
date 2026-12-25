@@ -23,6 +23,7 @@ import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappDimens
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalKobappDimens
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.dashboard.home.comingLabel
 import dev.kobbler.app.ui.navigation.wideDimens
@@ -50,6 +51,7 @@ class HomeUpcomingRowTest {
     private class Opened {
         var item: UpcomingItem? = null
         var calendar = 0
+        val sections = mutableListOf<Section>()
         val dismissals = AtomicInteger()
     }
 
@@ -79,7 +81,7 @@ class HomeUpcomingRowTest {
                             formFactor = formFactor,
                             menu = menu,
                             onUpcomingClick = { opened.item = it },
-                            onCalendarClick = { opened.calendar++ },
+                            onOpenSection = { opened.sections += it; if (it == Section.Calendar) opened.calendar++ },
                         )
                     }
                 }
@@ -122,6 +124,18 @@ class HomeUpcomingRowTest {
     fun `home shows without the strip when nothing is coming or the server cannot say`() {
         for (answer in listOf<((HttpExchange) -> String)?>(null, { _ -> """{"items":[]}""" })) home(FormFactor.TV, upcoming = answer) {
             assertTrue(shown("Recent 1") && !shown("Coming up"))
+        }
+    }
+
+    @Test
+    fun `recently added ends in the pages that have all of what is in it`() {
+        for (formFactor in FormFactor.entries) home(formFactor) { opened ->
+            onNodeWithText("All movies").performClick()
+            assertEquals(listOf(Section.Movies), opened.sections, "$formFactor")
+            assertTrue(!shown("All shows"), "$formFactor: no show was added")
+        }
+        home(FormFactor.Desktop, menu = defaultMenu(isKids = false).withHidden("movies", true)) {
+            assertTrue(shown("Recent 1") && !shown("All movies"))
         }
     }
 

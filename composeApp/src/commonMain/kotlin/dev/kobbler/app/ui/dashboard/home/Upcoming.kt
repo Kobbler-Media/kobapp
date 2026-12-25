@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,7 +51,7 @@ import kotlinx.datetime.number
 
 const val UpcomingCardTag = "upcoming-card"
 
-private val CardHeight = 96.dp
+internal val UpcomingCardHeight = 96.dp
 private val ThumbWidth = 64.dp
 
 // A TV's wide card has no room left for an episode name once the poster is beside it.
@@ -103,7 +102,7 @@ internal fun UpcomingCard(
         modifier
             .testTag(UpcomingCardTag)
             .width(KobappTheme.dimens.wideCardWidth * if (LocalFormFactor.current == FormFactor.TV) TvWiden else 1f)
-            .height(CardHeight)
+            .height(UpcomingCardHeight)
             .focusRequester(menuAnchor)
             .pointerHoverIcon(PointerIcon.Hand)
             .tvClickable(focus, { showMenu = true }) { onClick(item) }
@@ -131,7 +130,3 @@ internal fun UpcomingCard(
         }
     }
 }
-
-@Composable
-internal fun CalendarCard(onClick: () -> Unit, modifier: Modifier = Modifier) =
-    RowEndCard("Calendar", Icons.Outlined.CalendarMonth, KobappTheme.colors.accCal, CardHeight, onClick, modifier)

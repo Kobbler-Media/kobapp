@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.Spotlight
@@ -45,7 +47,7 @@ internal fun HomePhoneRow(
     onDiscoverItemClick: (DiscoverItem) -> Unit,
     onLiveClick: (LiveCard) -> Unit,
     onUpcomingClick: (UpcomingItem) -> Unit,
-    onCalendarClick: () -> Unit,
+    onOpenSection: (Section) -> Unit,
     onNewReleasesClick: () -> Unit,
 ) {
     val colors = KobappTheme.colors
@@ -68,11 +70,20 @@ internal fun HomePhoneRow(
         }
         is HomeRow.Upcoming -> PhoneRail(
             row.title, row.queue.items, spotlight, { it.spotlight() }, UpNextCardGap,
-            end = if (row.calendar) { { CalendarCard(onCalendarClick) } } else null,
+            end = if (row.calendar) { { SectionCard(Section.Calendar, onOpenSection) } } else null,
         ) { item ->
             UpcomingCard(item, api, row.queue.hide, onUpcomingClick, Modifier.showingBadge(spotlight, item.spotlight()))
         }
-        is HomeRow.Posters -> PhoneRail(row.title, row.items, spotlight, { it.spotlight() }) { item ->
+        is HomeRow.Posters -> PhoneRail(
+            row.title, row.items, spotlight, { it.spotlight() },
+            end = if (row.ends.isEmpty()) null else {
+                {
+                    Row(horizontalArrangement = Arrangement.spacedBy(PhoneRailGap)) {
+                        row.ends.forEach { SectionCard(it, onOpenSection) }
+                    }
+                }
+            },
+        ) { item ->
             PosterCard(
                 title = item.title,
                 imageUrl = item.imageUrl,

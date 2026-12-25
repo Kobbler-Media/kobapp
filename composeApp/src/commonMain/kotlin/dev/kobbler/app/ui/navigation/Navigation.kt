@@ -1115,7 +1115,7 @@ private fun SingleTabContent(
                 onDiscoverItemClick = { item -> nav.navigate(discoverItemDestination(item)) },
                 onLiveClick = { card -> openLiveCard(card, nav, player, gps, api, playerScope) },
                 onUpcomingClick = { item -> linkDestination(item.link)?.let(nav::navigate) },
-                onCalendarClick = { nav.navigate(Destination.Tab.Calendar) },
+                onOpenSection = { nav.navigate(tabForSection(it)) },
                 onNewReleasesClick = nav::openNewReleases,
                 onRecentClick = { item ->
                     val linked = item.link?.let(::linkDestination)

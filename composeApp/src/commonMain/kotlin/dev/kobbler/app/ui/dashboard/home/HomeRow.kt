@@ -12,6 +12,7 @@ import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.StremioContinueItem
 import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.shows
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.spotlight
 
@@ -33,7 +34,7 @@ internal sealed interface HomeRow {
         override val spotlights get() = queue.items.map { it.spotlight() }
     }
 
-    data class Posters(override val key: String, override val title: String, val items: List<RecentlyAddedItem>) : HomeRow {
+    data class Posters(override val key: String, override val title: String, val items: List<RecentlyAddedItem>, val ends: List<Section> = emptyList()) : HomeRow {
         override val spotlights get() = items.map { it.spotlight() }
     }
 
@@ -100,7 +101,7 @@ internal fun homeRows(
         data.shelves.filter { it.block == block }.forEach { add(HomeRow.Posters(it.key, it.title, it.items)) }
         when (block) {
             HomeBlock.Watching -> {
-                if (data.recentlyAdded.isNotEmpty()) add(HomeRow.Posters(RecentRowKey, "Recently Added", data.recentlyAdded))
+                if (data.recentlyAdded.isNotEmpty()) add(HomeRow.Posters(RecentRowKey, "Recently Added", data.recentlyAdded, recentEnds(data.recentlyAdded, menu)))
                 if (upcoming.items.isNotEmpty()) add(HomeRow.Upcoming(upcoming, calendar = menu.shows("calendar")))
                 if (data.stremioContinue.isNotEmpty()) add(HomeRow.Stremio(data.stremioContinue))
                 if (data.forYou.isNotEmpty()) add(HomeRow.ForYou(data.forYou))
@@ -112,6 +113,12 @@ internal fun homeRows(
     }
     return HomeBlock.entries.sortedBy { it.placeIn(menu) }.flatMap(::rowsOf)
 }
+
+/** Films and shows have a page each, so a row with both ends in two cards. */
+private fun recentEnds(items: List<RecentlyAddedItem>, menu: List<MenuEntry>): List<Section> = listOfNotNull(
+    Section.Movies.takeIf { menu.shows("movies") && items.any { it.itemType == "movie" } },
+    Section.Tv.takeIf { menu.shows("tv") && items.any { it.itemType == "episode" } },
+)
 
 private val Folders = arrayOf("movies", "tv", "sports", "books", "audiobooks")
 

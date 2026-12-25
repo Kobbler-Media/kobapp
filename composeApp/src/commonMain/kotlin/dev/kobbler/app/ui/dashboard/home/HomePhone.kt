@@ -57,6 +57,7 @@ import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.ui.components.WideCard
 import dev.kobbler.app.ui.components.SpotlightBackdrop
 import dev.kobbler.app.ui.components.SpotlightOnRowScroll
@@ -80,7 +81,7 @@ internal fun HomePhone(
     onDiscoverItemClick: (DiscoverItem) -> Unit,
     onLiveClick: (LiveCard) -> Unit = {},
     onUpcomingClick: (UpcomingItem) -> Unit = {},
-    onCalendarClick: () -> Unit = {},
+    onOpenSection: (Section) -> Unit = {},
     onNewReleasesClick: () -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
@@ -198,7 +199,7 @@ internal fun HomePhone(
 
             rows.forEach { row ->
                 item(key = row.key) {
-                    HomePhoneRow(row, api, spotlight, onContinueClick, onRecentClick, onDiscoverItemClick, onLiveClick, onUpcomingClick, onCalendarClick, onNewReleasesClick)
+                    HomePhoneRow(row, api, spotlight, onContinueClick, onRecentClick, onDiscoverItemClick, onLiveClick, onUpcomingClick, onOpenSection, onNewReleasesClick)
                 }
             }
         }
