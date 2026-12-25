@@ -14,8 +14,12 @@ class StubServer(
 ) : AutoCloseable {
     // Written from the server's pool, one thread per request in flight.
     val requestBodies: MutableMap<String, String> = ConcurrentHashMap()
+
+    /** Hangs up on every request, as a server that cannot be reached does. */
+    @Volatile var down = false
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/") { exchange ->
+            if (down) return@createContext exchange.close()
             val path = exchange.requestURI.path
             val request = exchange.requestBody.readBytes().decodeToString()
             requestBodies[path] = request
