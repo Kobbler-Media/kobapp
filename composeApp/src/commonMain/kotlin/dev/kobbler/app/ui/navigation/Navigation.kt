@@ -57,6 +57,8 @@ import dev.kobbler.app.ui.components.LocalTvFocusDecor
 import dev.kobbler.app.ui.components.LocalCoveredByPlayer
 import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.dashboard.home.forYouRefusals
+import dev.kobbler.app.ui.dashboard.NewReleasesBrowse
+import dev.kobbler.app.ui.dashboard.NewReleasesScreen
 import dev.kobbler.app.ui.components.hiddenWhenCovered
 import dev.kobbler.app.ui.player.rememberPlayerCoversScreen
 import dev.kobbler.app.ui.components.AsyncContent
@@ -108,6 +110,7 @@ sealed interface Destination {
     data object Profile : Destination
     data object WatchHistory : Destination
     data object Menu : Destination
+    data object NewReleases : Destination
 
     data class MovieDetail(val movieId: String, val autoPlay: Boolean = false) : Destination
     data class TvShowDetail(
@@ -144,12 +147,19 @@ class NavigationState {
     val searchQuery = TextFieldState()
     var searchScope by mutableStateOf(SearchScope.All)
     val searchSession = SearchSession()
+    var newReleases = NewReleasesBrowse()
+        private set
     private var searchResultDepth = -1
 
     fun openSearch(from: Destination.Tab = currentTab) {
         searchScope = SearchScope.forTab(from)
         searchSession.reset()
         searchOpen = true
+    }
+
+    fun openNewReleases() {
+        newReleases = NewReleasesBrowse()
+        navigate(Destination.NewReleases)
     }
 
     fun navigate(dest: Destination) {
@@ -604,7 +614,7 @@ internal fun DesktopScaffold(
     val isDetailScreen = remember(current) {
         current is Destination.MovieDetail || current is Destination.TvShowDetail || current is Destination.BookDetail ||
             current is Destination.AuthorDetail || current is Destination.SeriesDetail || current is Destination.DiscoverItemDetail ||
-            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu ||
+            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu || current is Destination.NewReleases ||
             current is Destination.LiveChannelDetail || current is Destination.LiveRecordingDetail ||
             current is Destination.LiveSeriesRuleDetail
     }
@@ -1101,6 +1111,7 @@ private fun SingleTabContent(
                 onLiveClick = { card -> openLiveCard(card, nav, player, gps, api, playerScope) },
                 onUpcomingClick = { item -> linkDestination(item.link)?.let(nav::navigate) },
                 onCalendarClick = { nav.navigate(Destination.Tab.Calendar) },
+                onNewReleasesClick = nav::openNewReleases,
                 onRecentClick = { item ->
                     val linked = item.link?.let(::linkDestination)
                     when {
@@ -1503,6 +1514,17 @@ private fun DetailContent(
                 onBack = { nav.goBack() },
                 modifier = modifier,
                 formFactor = formFactor,
+            )
+        }
+        is Destination.NewReleases -> {
+            NewReleasesScreen(
+                browse = nav.newReleases,
+                api = api,
+                onBack = { nav.goBack() },
+                onItemClick = { item -> nav.navigate(discoverItemDestination(item)) },
+                modifier = modifier,
+                formFactor = formFactor,
+                menu = LocalAuthState.current.menu,
             )
         }
         is Destination.Menu -> {

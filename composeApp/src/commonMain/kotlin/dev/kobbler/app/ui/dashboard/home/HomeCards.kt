@@ -7,7 +7,21 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.WideCard
+import dev.kobbler.app.data.localToday
+import dev.kobbler.app.ui.detail.tvshow.monthDay
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.datetime.LocalDate
+
+internal fun releasedLabel(date: LocalDate, today: LocalDate): String = when {
+    date == today -> "Today"
+    today.toEpochDays() - date.toEpochDays() == 1L -> "Yesterday"
+    date.year == today.year -> monthDay(date)
+    else -> "${monthDay(date)}, ${date.year}"
+}
+
+private fun released(date: LocalDate, rating: Float?): String =
+    listOfNotNull(releasedLabel(date, localToday()), rating?.takeIf { it > 0 }?.let { "${(it * 10).roundToInt() / 10.0}" }).joinToString(" · ")
 
 @Composable
 internal fun DiscoverPoster(
@@ -24,7 +38,7 @@ internal fun DiscoverPoster(
         imageUrl = item.posterUrl,
         subtitle = when (item.mediaType) {
             "book" -> item.authors.firstOrNull() ?: ""
-            else -> item.year?.toString() ?: ""
+            else -> item.releaseDate?.let { released(it, item.rating) } ?: item.year?.toString() ?: ""
         },
         accentColor = KobappTheme.colors.accentForSection(sectionKey),
         statusBadge = card.status,

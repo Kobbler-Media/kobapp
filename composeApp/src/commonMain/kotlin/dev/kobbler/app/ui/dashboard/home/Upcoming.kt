@@ -9,12 +9,10 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -135,22 +133,5 @@ internal fun UpcomingCard(
 }
 
 @Composable
-internal fun CalendarCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = KobappTheme.colors
-    val focus = rememberTvFocusState()
-    Column(
-        modifier
-            .width(120.dp)
-            .height(CardHeight)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .tvClickable(focus, null, onClick)
-            .tvFocusGlow(focus, 10f, TvFocusScale.Standard, colors.accCal)
-            .clip(KobappTheme.shapes.card)
-            .background(colors.bg.copy(alpha = 0.62f)),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
-    ) {
-        Icon(Icons.Outlined.CalendarMonth, contentDescription = null, tint = colors.accCal, modifier = Modifier.size(24.dp))
-        Text("Calendar", style = KobappTheme.type.bodySm, color = colors.textHi)
-    }
-}
+internal fun CalendarCard(onClick: () -> Unit, modifier: Modifier = Modifier) =
+    RowEndCard("Calendar", Icons.Outlined.CalendarMonth, KobappTheme.colors.accCal, CardHeight, onClick, modifier)

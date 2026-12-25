@@ -33,6 +33,7 @@ internal object TabPageStubs {
         "/api/v1/admin/movies" to { _ -> list(30, ""","total_count":30""") { """{"id":"f$it","title":"Film $it","year":2020}""" } },
         "/api/v1/admin/tv/shows" to { _ -> list(30, ""","total_count":30""") { """{"id":"s$it","title":"Show $it","year":2020}""" } },
         "/api/v1/admin/dashboard" to { _ -> "{}" },
+        "/api/v1/admin/discover/new" to { _ -> list(30) { """{"provider":"tmdb","provider_id":"$it","media_type":"movie","title":"Fresh $it"}""" } },
         "/api/v1/library/books" to { _ -> list(30, ""","total_count":30""") { """{"id":"b$it","title":"Book $it","authors":[]}""" } },
         "/api/v1/admin/watch-history" to { _ -> list(30, ""","total":30""") { """{"media_type":"movie","tmdb_id":$it,"title":"Seen $it","sources":["local"]}""" } },
         "/api/v1/admin/wanted/items" to { _ -> list(30) { """{"kind":"book","id":"w$it","title":"Want $it","want_status":"wanted","has_file":false}""" } },

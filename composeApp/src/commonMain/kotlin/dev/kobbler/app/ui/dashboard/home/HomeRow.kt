@@ -7,6 +7,7 @@ import dev.kobbler.app.data.HomeBlock
 import dev.kobbler.app.data.HomeData
 import dev.kobbler.app.data.MediaType
 import dev.kobbler.app.data.MenuEntry
+import dev.kobbler.app.data.NewReleasesSection
 import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.StremioContinueItem
 import dev.kobbler.app.data.UpNextItem
@@ -50,6 +51,7 @@ internal sealed interface HomeRow {
 
     data class Discover(override val key: String, val section: DiscoverSection) : HomeRow {
         override val title = section.title
+        val seeAll get() = section.sectionKey == NewReleasesSection
         override val spotlights get() = section.items.map { it.spotlight() }
     }
 

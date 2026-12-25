@@ -1823,6 +1823,7 @@ data class DiscoverItemDto(
     @SerialName("media_type") val mediaType: String,
     val title: String,
     val year: Int? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
     val description: String? = null,
     @SerialName("poster_url") val posterUrl: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
@@ -2205,6 +2206,7 @@ private fun DiscoverItemDto.toDiscoverItem(base: String): DiscoverItem = Discove
     libraryId = libraryId,
     wantStatus = wantStatus,
     isInLibrary = isInLibrary ?: false,
+    releaseDate = parseIsoDate(releaseDate),
 )
 
 private fun kotlinx.serialization.json.JsonObject.toStremioContinueItem(base: String): StremioContinueItem {
@@ -4336,6 +4338,13 @@ class KobblerApi(
             )
         }
     }
+
+    suspend fun getNewReleases(filter: ReleaseFilter, cursor: String? = null): NewReleasesPage =
+        decodeMap<NewReleasesDto, NewReleasesPage>(get("/api/v1/admin/discover/new?${filter.query(cursor)}")) { page ->
+            NewReleasesPage(page.items.map { it.toDiscoverItem(apiUrl) }, page.nextCursor)
+        }
+
+    suspend fun getNewReleaseChoices(): ReleaseChoices = decode(get("/api/v1/admin/discover/new/filters"))
 
     suspend fun getWatchNext(): List<InProgressItem> =
         decodeMap<WatchNextResponseDto, List<InProgressItem>>(get("/api/v1/admin/discover")) { it.watchNext }

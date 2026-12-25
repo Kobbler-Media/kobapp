@@ -87,6 +87,7 @@ internal fun HomeWide(
     onLiveClick: (LiveCard) -> Unit = {},
     onUpcomingClick: (UpcomingItem) -> Unit = {},
     onCalendarClick: () -> Unit = {},
+    onNewReleasesClick: () -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
     topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
@@ -218,6 +219,7 @@ internal fun HomeWide(
                                 onLiveClick = onLiveClick,
                                 onUpcomingClick = onUpcomingClick,
                                 onCalendarClick = onCalendarClick,
+                                onNewReleasesClick = onNewReleasesClick,
                             )
                         }
                     }

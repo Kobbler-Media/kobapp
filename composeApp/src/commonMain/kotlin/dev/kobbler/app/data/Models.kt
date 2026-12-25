@@ -675,6 +675,8 @@ data class DiscoverItem(
     val libraryId: String?,
     val wantStatus: String?,
     val isInLibrary: Boolean,
+    /** Known for New Releases only. */
+    val releaseDate: LocalDate? = null,
 ) {
     val libraryStatus: LibraryStatus get() = when {
         isInLibrary -> LibraryStatus.InLibrary

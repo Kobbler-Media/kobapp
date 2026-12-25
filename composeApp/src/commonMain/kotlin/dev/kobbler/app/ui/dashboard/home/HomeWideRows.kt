@@ -57,6 +57,7 @@ internal fun HomeWideRow(
     onLiveClick: (LiveCard) -> Unit,
     onUpcomingClick: (UpcomingItem) -> Unit,
     onCalendarClick: () -> Unit,
+    onNewReleasesClick: () -> Unit,
 ) {
     val colors = KobappTheme.colors
     val rail = rememberRailFocus()
@@ -121,15 +122,18 @@ internal fun HomeWideRow(
                     modifier = Modifier.card(c) { entry.item.spotlight() },
                 )
             }
-            is HomeRow.Discover -> itemsIndexed(row.section.items) { c, item ->
-                DiscoverPoster(
-                    item = item,
-                    sectionKey = row.section.sectionKey,
-                    api = api,
-                    wantScope = wantScope,
-                    onClick = onDiscoverItemClick,
-                    modifier = Modifier.card(c) { item.spotlight() },
-                )
+            is HomeRow.Discover -> {
+                itemsIndexed(row.section.items) { c, item ->
+                    DiscoverPoster(
+                        item = item,
+                        sectionKey = row.section.sectionKey,
+                        api = api,
+                        wantScope = wantScope,
+                        onClick = onDiscoverItemClick,
+                        modifier = Modifier.card(c) { item.spotlight() },
+                    )
+                }
+                if (row.seeAll) item { SeeAllCard(onNewReleasesClick, Modifier.card(row.section.items.size) { Spotlight() }) }
             }
             is HomeRow.Live -> itemsIndexed(row.items) { c, item ->
                 LiveCardView(item, onLiveClick, Modifier.card(c) { item.spotlight() })

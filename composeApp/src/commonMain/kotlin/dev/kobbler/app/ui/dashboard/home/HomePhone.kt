@@ -79,6 +79,7 @@ internal fun HomePhone(
     onLiveClick: (LiveCard) -> Unit = {},
     onUpcomingClick: (UpcomingItem) -> Unit = {},
     onCalendarClick: () -> Unit = {},
+    onNewReleasesClick: () -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
 ) {
@@ -194,7 +195,7 @@ internal fun HomePhone(
 
             rows.forEach { row ->
                 item(key = row.key) {
-                    HomePhoneRow(row, api, spotlight, onContinueClick, onRecentClick, onDiscoverItemClick, onLiveClick, onUpcomingClick, onCalendarClick)
+                    HomePhoneRow(row, api, spotlight, onContinueClick, onRecentClick, onDiscoverItemClick, onLiveClick, onUpcomingClick, onCalendarClick, onNewReleasesClick)
                 }
             }
         }

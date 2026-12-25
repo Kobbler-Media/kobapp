@@ -45,6 +45,7 @@ internal fun HomePhoneRow(
     onLiveClick: (LiveCard) -> Unit,
     onUpcomingClick: (UpcomingItem) -> Unit,
     onCalendarClick: () -> Unit,
+    onNewReleasesClick: () -> Unit,
 ) {
     val colors = KobappTheme.colors
     val wantScope = rememberCoroutineScope()
@@ -96,7 +97,10 @@ internal fun HomePhoneRow(
                 modifier = Modifier.showingBadge(spotlight, entry.item.spotlight()),
             )
         }
-        is HomeRow.Discover -> PhoneRail(row.title, row.section.items, spotlight, { it.spotlight() }) { item ->
+        is HomeRow.Discover -> PhoneRail(
+            row.title, row.section.items, spotlight, { it.spotlight() },
+            end = if (row.seeAll) { { SeeAllCard(onNewReleasesClick) } } else null,
+        ) { item ->
             DiscoverPoster(
                 item = item,
                 sectionKey = row.section.sectionKey,
