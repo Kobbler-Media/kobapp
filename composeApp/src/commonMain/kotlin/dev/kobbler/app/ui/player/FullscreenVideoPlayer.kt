@@ -56,8 +56,11 @@ import dev.kobbler.kobplayer.ui.PlayerControlsState
 import dev.kobbler.kobplayer.ui.RoundButton
 import dev.kobbler.kobplayer.ui.SubtitleTiming
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+
+private const val OneBackPressMs = 1_000L
 
 @Composable
 fun FullscreenVideoPlayer(
@@ -209,9 +212,22 @@ fun FullscreenVideoPlayer(
         onBack()
     }
     val popupOverFilm = discMenu == DiscMenu.Showing && state.discPlaysFilm
+    var closingPopup by remember { mutableStateOf(false) }
+    val closePopup: () -> Unit = {
+        if (!closingPopup) {
+            closingPopup = true
+            player.sendDiscKey(DiscKey.PopupMenu)
+            // Android 16 sends one press twice, as a key and as a back gesture. The second must
+            // neither open the pop-up again nor, once it has closed, leave the player.
+            scope.launch {
+                delay(OneBackPressMs)
+                closingPopup = false
+            }
+        }
+    }
     val backKey = {
         when {
-            popupOverFilm -> player.sendDiscKey(DiscKey.PopupMenu)
+            popupOverFilm || closingPopup -> closePopup()
             prompt.showing != null && !controls.visible -> prompt.dismiss()
             else -> saveAndBack()
         }
@@ -229,11 +245,11 @@ fun FullscreenVideoPlayer(
     val focusScope = LocalFocusScope.current
     LaunchedEffect(pane) { if (pane != null && pane != PlayerPane.FindSubtitles) focusScope.focusFirst() }
 
-    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || popupOverFilm || (prompt.showing != null && !controls.visible))) {
+    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || popupOverFilm || closingPopup || (prompt.showing != null && !controls.visible))) {
         when {
             dial.open -> dial.close()
             controls.menu != null -> controls.closeMenu()
-            popupOverFilm -> player.sendDiscKey(DiscKey.PopupMenu)
+            popupOverFilm || closingPopup -> closePopup()
             else -> prompt.dismiss()
         }
     }

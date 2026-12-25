@@ -125,14 +125,14 @@ internal fun scenePlayer(scene: Scene) = FakePlayer().apply {
 }
 
 @Composable
-internal fun ScenePlayer(scene: Scene, state: GlobalPlayerState, url: String, formFactor: FormFactor, player: FakePlayer = scenePlayer(scene), onFinished: (() -> Unit)? = null, canWant: Boolean = true, surface: @Composable (Modifier) -> Unit = {}) {
+internal fun ScenePlayer(scene: Scene, state: GlobalPlayerState, url: String, formFactor: FormFactor, player: FakePlayer = scenePlayer(scene), onFinished: (() -> Unit)? = null, canWant: Boolean = true, onBack: () -> Unit = {}, surface: @Composable (Modifier) -> Unit = {}) {
     val focusSeen = remember { FocusVisibility(visible = formFactor != FormFactor.Phone) }
     KobappTheme(formFactor = formFactor) {
         CompositionLocalProvider(LocalFocusVisibility provides focusSeen) { FocusScopeHost(id = "test", store = FocusScopeStore()) {
             surface(Modifier.fillMaxSize())
             FullscreenVideoPlayer(
                 player = player, state = state, api = KobblerApi(HttpClient(), url, "token", canWant = canWant), formFactor = formFactor,
-                onBack = {}, onFinished = onFinished, isFullscreen = true, onToggleFullscreen = {}, videoSurface = {}, onOpenGuide = {},
+                onBack = onBack, onFinished = onFinished, isFullscreen = true, onToggleFullscreen = {}, videoSurface = {}, onOpenGuide = {},
             )
         } }
     }

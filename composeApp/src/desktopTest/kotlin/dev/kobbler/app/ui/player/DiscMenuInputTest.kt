@@ -30,7 +30,7 @@ class DiscMenuInputTest {
     private val asDiscKeys = listOf("disc:Up", "disc:Down", "disc:Left", "disc:Right", "disc:Select")
     private val everywhere = listOf(FormFactor.TV, FormFactor.Desktop, FormFactor.Phone)
 
-    private fun playing(formFactor: FormFactor, menu: DiscMenu, lengthMs: Long = 3_240_000, film: Boolean = false, check: ComposeUiTest.(FakePlayer) -> Unit) =
+    private fun playing(formFactor: FormFactor, menu: DiscMenu, lengthMs: Long = 3_240_000, film: Boolean = false, onBack: () -> Unit = {}, check: ComposeUiTest.(FakePlayer) -> Unit) =
         StubServer(SceneRoutes).use { stub ->
             runUiTest(width = 960, height = 600) {
                 val player = scenePlayer(Scene.Film).apply {
@@ -43,7 +43,7 @@ class DiscMenuInputTest {
                     discPlaysFilm = film
                     skipSegments = emptyList()
                 }
-                setContent { ScenePlayer(Scene.Film, state, stub.url, formFactor, player) }
+                setContent { ScenePlayer(Scene.Film, state, stub.url, formFactor, player, onBack = onBack) }
                 mainClock.advanceTimeBy(6_000)
                 waitForIdle()
                 player.calls.clear()
@@ -97,6 +97,22 @@ class DiscMenuInputTest {
         player.calls.clear()
         press(listOf(Key.DirectionLeft))
         assertEquals(emptyList(), player.discCalls())
+    }
+
+    // Android 16 sends one press both as a key and as a back gesture.
+    @Test
+    fun `one back press that arrives twice closes a popup and no more`() = listOf(false, true).forEach { closesFirst ->
+        var left = 0
+        playing(FormFactor.TV, DiscMenu.Showing, film = true, onBack = { left++ }) { player ->
+            press(listOf(Key.Escape))
+            if (closesFirst) player.discMenu.value = DiscMenu.Hidden
+            press(listOf(Key.Escape))
+            assertEquals(listOf("disc:PopupMenu"), player.discCalls())
+            assertEquals(0, left)
+            mainClock.advanceTimeBy(2_000)
+            press(listOf(Key.Escape))
+            assertEquals(if (closesFirst) 1 else 0, left)
+        }
     }
 
     @Test
