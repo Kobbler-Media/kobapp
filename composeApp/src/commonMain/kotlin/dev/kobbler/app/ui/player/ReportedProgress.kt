@@ -4,6 +4,8 @@ import dev.kobbler.app.data.ContinueEpisode
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.localToday
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
@@ -75,6 +77,13 @@ suspend fun GlobalPlayerState.reportProgress(
             reportedPositions[mediaId] = WatchedPoint(seconds, finished || watched)
         }
     }
+}
+
+/** For a viewer on the way out, whose playback is stopped as soon as this returns. */
+internal fun GlobalPlayerState.reportOnExit(api: KobblerApi, mediaType: String, mediaId: String, posMs: Long) {
+    if (posMs <= 5000) return
+    // Undispatched, to be judged by what is playing now, not by what is left once it has stopped.
+    teardownScope.launch(start = CoroutineStart.UNDISPATCHED) { reportProgress(api, mediaType, mediaId, posMs) }
 }
 
 /** Marking a title watched or not clears its saved position server-side; mirror that here. */

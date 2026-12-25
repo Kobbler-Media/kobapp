@@ -12,7 +12,6 @@ import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -68,10 +67,7 @@ internal fun PlayerSessionEffects(
             onSkipForward = { seekPlayerTo((player.currentMs.value + VIDEO_SKIP_MS).coerceAtMost(player.durationMs.value)) },
             onSkipBack = { seekPlayerTo((player.currentMs.value - VIDEO_SKIP_MS).coerceAtLeast(0)) },
             onStop = {
-                val pos = state.timeline.toAbsoluteMs(player.currentMs.value)
-                if (pos > 5000) {
-                    controlScope.launch { state.reportProgress(api, mediaType, mediaId, pos) }
-                }
+                state.reportOnExit(api, mediaType, mediaId, state.timeline.toAbsoluteMs(player.currentMs.value))
                 state.stop(player, api, controlScope)
             },
             timeline = PlaybackTimeline(

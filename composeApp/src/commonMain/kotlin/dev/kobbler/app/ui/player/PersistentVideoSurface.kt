@@ -152,7 +152,7 @@ fun PersistentVideoSurface(
             val pos = state.timeline.toAbsoluteMs(player.currentMs.value)
             // A finished title has already saved itself as finished; a part-way save
             // over the top would put it back in progress at its credits.
-            if (pos > 0 && player.state.value != dev.kobbler.kobplayer.PlayerState.FINISHED) {
+            if (state.mediaId == activeMediaId && pos > 0 && player.state.value != dev.kobbler.kobplayer.PlayerState.FINISHED) {
                 state.reportProgress(api, activeMediaType, activeMediaId, pos, mirror = mirror)
             }
         }

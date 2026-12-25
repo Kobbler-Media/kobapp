@@ -7,9 +7,13 @@ import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.PlayerState
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -94,6 +98,26 @@ class DiscPlaybackTest {
         assertFalse(saved(film = false, DiscMenu.Hidden))
         assertFalse(saved(film = true, DiscMenu.Showing))
         assertFalse(saved(film = true, DiscMenu.Hidden, finished = true))
+    }
+
+    @Test
+    fun `leaving a disc's menu saves no place, though the player forgets the disc at once`() = runTest {
+        val progress = "/api/v1/admin/movies/mov-1/watch-state/position"
+        fun saved(start: DiscStart?) = StubServer(mapOf(progress to { _: HttpExchange -> "{}" })).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "token")
+            val gps = GlobalPlayerState().apply { mediaType = "movie"; mediaId = "mov-1"; discStart = start }
+            runBlocking {
+                withContext(Dispatchers.Main) {
+                    gps.reportOnExit(api, "movie", "mov-1", 8_000)
+                    gps.stop(FakePlayer(), api, gps.teardownScope)
+                }
+                gps.teardownScope.coroutineContext.job.children.toList().joinAll()
+            }
+            progress in stub.requestBodies
+        }
+        assertTrue(saved(start = null))
+        assertFalse(saved(DiscStart.Menus))
+        assertFalse(saved(DiscStart.Title(250)))
     }
 
     @Test

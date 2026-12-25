@@ -205,8 +205,7 @@ fun FullscreenVideoPlayer(
     val openChannels = { pane = PlayerPane.Channels }
 
     val saveAndBack = {
-        val pos = timeline.toAbsoluteMs(player.currentMs.value)
-        if (pos > 5000) state.teardownScope.launch { state.reportProgress(api, mediaType, mediaId, pos) }
+        state.reportOnExit(api, mediaType, mediaId, timeline.toAbsoluteMs(player.currentMs.value))
         onBack()
     }
     val popupOverFilm = discMenu == DiscMenu.Showing && state.discPlaysFilm
