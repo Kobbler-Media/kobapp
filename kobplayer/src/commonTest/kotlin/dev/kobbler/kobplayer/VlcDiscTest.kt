@@ -24,6 +24,13 @@ class VlcDiscTest {
     }
 
     @Test
+    fun aDiscWithItsMenusBuffersEnoughForTheFilmsSound() {
+        val options = vlcMediaOptions(MediaSource.Url("https://x/direct", networkCacheMs = 200, disc = DiscStart.Menus), PlayerConfig())
+
+        assertTrue("disc-caching=1500" in options, "$options")
+    }
+
+    @Test
     fun aFileIsNoDisc() {
         val options = vlcMediaOptions(MediaSource.Url("https://x/y.mkv"), PlayerConfig())
 

@@ -66,7 +66,12 @@ internal fun vlcMediaOptions(source: MediaSource.Url, config: PlayerConfig): Lis
                 add("no-bluray-menu")
                 add("bluray-playlist=${disc.playlist}")
             }
-            DiscStart.Menus -> add("bluray-menu")
+            DiscStart.Menus -> {
+                add("bluray-menu")
+                // VLC reads a disc with menus in small steps, and at its usual 300 ms a film's lossless
+                // sound comes too late to be heard.
+                add("disc-caching=1500")
+            }
         }
         if (config.audioOnly) add("no-video")
         headers["referer"]?.let { add("http-referrer=$it") }
