@@ -40,7 +40,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
@@ -84,6 +84,7 @@ import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.detail.isWantedNow
 import dev.kobbler.app.ui.detail.isWatchedNow
 import dev.kobbler.app.ui.detail.line
+import dev.kobbler.app.ui.components.StreamBadge
 import dev.kobbler.app.ui.components.StripedArt
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvAutoGlow
@@ -153,13 +154,13 @@ fun LazyListScope.episodeList(
             copy = ep.fileCopy?.takeIf { api?.canWant == true }?.let { "Copy: ${it.line()}" },
             replace = toast?.let { rememberReplaceFile(LibraryMedia.Episode, ep.id.takeIf { ep.filePath != null && online }, api, it) },
             onDownload = if (onDownload != null && ep.id != null && (canPlayLocal || savesStream)) { { onDownload(ep) } } else null,
-            onWant = if (api != null && ep.id != null && ep.canBeWanted(api.canWant) && !ep.isWantedNow(wantOverrides)) {
-                {
+            onToggleWant = if (api?.canWant == true && ep.id != null && ep.filePath == null) {
+                { want ->
                     // Optimistic like the watched toggle: the round-trip enqueues a
                     // search, so the row is the only thing that can answer the tap.
-                    wantOverrides[ep.id] = true
-                    runCatching { api.wantEpisode(ep.id) }
-                        .onFailure { wantOverrides.remove(ep.id) }
+                    wantOverrides[ep.id] = want
+                    runCatching { if (want) api.wantEpisode(ep.id) else api.unwantEpisode(ep.id) }
+                        .onFailure { wantOverrides[ep.id] = !want }
                 }
             } else null,
             onToggleWatched = if (api != null && ep.id != null) {
@@ -203,7 +204,7 @@ private fun EpisodeRow(
     onDownload: (() -> Unit)?,
     onClick: () -> Unit,
     onStreamPick: (() -> Unit)?,
-    onWant: (suspend () -> Unit)?,
+    onToggleWant: (suspend (Boolean) -> Unit)?,
     onToggleWatched: (suspend (Boolean) -> Unit)?,
     onMarkEarlierWatched: (suspend () -> Unit)?,
     modifier: Modifier = Modifier,
@@ -254,13 +255,13 @@ private fun EpisodeRow(
     val actions: @Composable () -> Unit = {
         // Asking for the file comes before choosing a stream to watch instead of it, and
         // both come before the watched flag — acquire, then play, then record.
-        if (onWant != null) {
+        if (onToggleWant != null) {
             IconBtn(
-                icon = Icons.Outlined.Download,
-                description = "Want episode",
+                icon = if (wanted) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                description = if (wanted) "Stop wanting episode" else "Want episode",
                 focusKey = "want",
-                tint = colors.textLo,
-                onClick = { scope.launch { runCatching { onWant() } } },
+                tint = if (wanted) colors.warn else colors.textLo,
+                onClick = { scope.launch { runCatching { onToggleWant(!wanted) } } },
             )
         } else if (wanted) {
             // A marker, not a control — pressing it would do nothing, so it must not
@@ -298,6 +299,8 @@ private fun EpisodeRow(
         }
     }
 
+    val savedHere = offline?.state == OfflineState.Complete
+    val streams = canStream && !canPlayLocal && !airsSoon && !savedHere
     val synopsis = episode.synopsis?.takeIf { !airsSoon }
     val today = remember { localToday() }
     val airLabel = episode.airDate?.let { airDateLabel(it, today) }
@@ -315,7 +318,7 @@ private fun EpisodeRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                EpisodeThumbnail(episode = episode, accent = accent, artTone = artTone, watched = watched, airsSoon = airsSoon, offline = offline?.state == OfflineState.Complete, width = 104.dp)
+                EpisodeThumbnail(episode = episode, accent = accent, artTone = artTone, watched = watched, airsSoon = airsSoon, offline = savedHere, streams = streams, width = 104.dp)
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -374,7 +377,7 @@ private fun EpisodeRow(
                 modifier = Modifier.width(36.dp),
             )
 
-            EpisodeThumbnail(episode = episode, accent = accent, artTone = artTone, watched = watched, airsSoon = airsSoon, offline = offline?.state == OfflineState.Complete)
+            EpisodeThumbnail(episode = episode, accent = accent, artTone = artTone, watched = watched, airsSoon = airsSoon, offline = savedHere, streams = streams)
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -421,6 +424,7 @@ internal fun EpisodeThumbnail(
     watched: Boolean,
     airsSoon: Boolean,
     offline: Boolean,
+    streams: Boolean,
     width: Dp = 150.dp,
 ) {
     val colors = KobappTheme.colors
@@ -433,6 +437,7 @@ internal fun EpisodeThumbnail(
     ) {
         StripedArt(episode.thumbnailUrl, accent, Modifier.fillMaxSize(), tone = artTone)
         if (offline) OfflineBadge(Modifier.align(Alignment.TopStart).padding(4.dp), label = null)
+        if (streams) StreamBadge(Modifier.align(Alignment.TopStart).padding(4.dp))
         val progress = episode.watchProgress
         if (progress != null && progress > 0f && progress < 1f) {
             Box(

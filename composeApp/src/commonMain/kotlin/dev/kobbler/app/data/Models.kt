@@ -18,6 +18,7 @@ data class ContinueItem(
     val link: String? = null,
     val started: Boolean = false,
     val remainingSeconds: Int? = null,
+    val inLibrary: Boolean = true,
 )
 
 @Immutable

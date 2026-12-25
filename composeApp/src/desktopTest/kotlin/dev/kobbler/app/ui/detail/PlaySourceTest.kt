@@ -1,0 +1,110 @@
+package dev.kobbler.app.ui.detail
+
+import androidx.compose.ui.test.DesktopComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
+import dev.kobbler.app.UiTimeoutMs
+import dev.kobbler.app.data.ContinueEpisode
+import dev.kobbler.app.data.Episode
+import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.Movie
+import dev.kobbler.app.data.Season
+import dev.kobbler.app.data.TvShow
+import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runUiTest
+import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.player.StubServer
+import io.ktor.client.HttpClient
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+/** The main button says whether the picture comes from the library or the internet. */
+@OptIn(ExperimentalTestApi::class)
+class PlaySourceTest {
+
+    private val labels = listOf("Play", "Resume", "Stream", "Resume stream", "Watch again", "Stream again")
+
+    private fun DesktopComposeUiTest.offered() = labels.filter { onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+
+    @Test
+    fun `a movie says where it plays from`() {
+        val film = Movie(id = "m1", title = "Film", year = 2020, posterUrl = "", runtimeMinutes = 100)
+        for ((movie, expected) in listOf(
+            film.copy(filePath = "/f.mkv") to "Play",
+            film.copy(filePath = "/f.mkv", watchPositionSeconds = 1_200) to "Resume",
+            film.copy(filePath = "/f.mkv", isWatched = true) to "Watch again",
+            film to "Stream",
+            film.copy(watchPositionSeconds = 1_200) to "Resume stream",
+            film.copy(isWatched = true) to "Stream again",
+        )) runUiTest(width = 1280, height = 900) {
+            setContent {
+                KobappTheme(formFactor = FormFactor.Desktop) {
+                    MovieDetailScreen(
+                        movie = movie, api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token"), formFactor = FormFactor.Desktop,
+                        onBack = {}, onPlay = {}, onStream = {}, onWatchedChanged = {},
+                    )
+                }
+            }
+            waitForIdle()
+            assertEquals(listOf(expected), offered())
+        }
+    }
+
+    private fun show(vararg episodes: Episode, position: Int = 0) = TvShow(
+        id = "s1", title = "Show", year = 2020, posterUrl = "", seasons = listOf(Season(1, episodes.toList())),
+        continueEpisode = ContinueEpisode(0, 0, episodes.first().id!!, position),
+    )
+
+    private fun showPage(show: TvShow, test: DesktopComposeUiTest.(List<String>) -> Unit) = runUiTest(width = 1280, height = 900) {
+        val wants = CopyOnWriteArrayList<String>()
+        StubServer(mapOf("/api/v1/admin/tv/episodes/e1/want" to { ex -> wants += ex.requestMethod; "{}" })).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "token").also { it.canStream = true }
+            setContent {
+                KobappTheme(formFactor = FormFactor.Desktop) {
+                    TvShowDetailScreen(
+                        show = show, formFactor = FormFactor.Desktop, onBack = {}, onPlayEpisode = { _, _, _ -> },
+                        onStreamEpisode = { _, _ -> }, api = api,
+                    )
+                }
+            }
+            waitForIdle()
+            test(wants)
+        }
+    }
+
+    @Test
+    fun `a show says where its next episode plays from, and rows mark the ones that stream`() {
+        val here = Episode(id = "e1", number = 1, title = "One", filePath = "/e1.mkv", runtimeMinutes = 50)
+        val away = here.copy(filePath = null)
+        for ((page, expected) in listOf(
+            show(here) to "Play",
+            show(here, position = 600) to "Resume",
+            show(away) to "Stream",
+            show(away, position = 600) to "Resume stream",
+        )) showPage(page) {
+            assertEquals(listOf(expected), offered())
+            val marks = onAllNodesWithContentDescription("Streams from the internet", useUnmergedTree = true).fetchSemanticsNodes().size
+            assertEquals(if (page.seasons[0].episodes[0].filePath == null) 1 else 0, marks, expected)
+        }
+    }
+
+    @Test
+    fun `the bookmark on a row wants the episode and stops wanting it`() {
+        val away = Episode(id = "e1", number = 1, title = "One")
+        showPage(show(away)) { wants ->
+            onNodeWithContentDescription("Want episode").performClick()
+            waitUntil("wanted", UiTimeoutMs) { wants == listOf("POST") }
+            onNodeWithContentDescription("Stop wanting episode").performClick()
+            waitUntil("no longer wanted", UiTimeoutMs) { wants == listOf("POST", "DELETE") }
+            onNodeWithContentDescription("Want episode").assertExists()
+        }
+        showPage(show(away.copy(wantStatus = "wanted"))) { wants ->
+            onNodeWithContentDescription("Stop wanting episode").performClick()
+            waitUntil("no longer wanted", UiTimeoutMs) { wants == listOf("DELETE") }
+        }
+    }
+}

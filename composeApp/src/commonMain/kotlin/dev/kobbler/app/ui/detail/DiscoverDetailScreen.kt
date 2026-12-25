@@ -177,7 +177,7 @@ fun DiscoverDetailScreen(
                 onBack = onBack,
                 onPersonClick = null,
                 actions = { wide, anchor ->
-                    val stream = if (canStreamMedia) DiscoverStreamAction("Play", null, { streams.play(null) }, { streams.pick(null) }) else null
+                    val stream = if (canStreamMedia) DiscoverStreamAction("Stream", null, { streams.play(null) }, { streams.pick(null) }) else null
                     actions(wide, anchor, null, stream)
                 },
                 topBarStatus = { DiscoverStatus(currentDetail.libraryStatus) },

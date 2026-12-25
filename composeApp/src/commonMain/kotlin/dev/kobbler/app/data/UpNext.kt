@@ -8,7 +8,8 @@ enum class UpNextReason {
 
 @Immutable
 data class UpNextItem(
-    val ctaLabel: String,
+    val started: Boolean,
+    val inLibrary: Boolean,
     val title: String,
     val subtitle: String?,
     val mediaType: MediaType,
@@ -22,23 +23,17 @@ data class UpNextItem(
     val source: ContinueItem? = null,
 )
 
-fun ContinueItem.toUpNextItem(): UpNextItem {
-    val cta = when (mediaType) {
-        MediaType.Audiobook -> "Listen"
-        MediaType.Book -> "Read"
-        else -> if (started) "Resume" else "Play"
-    }
-    return UpNextItem(
-        ctaLabel = cta,
-        title = title,
-        subtitle = subtitle,
-        mediaType = mediaType,
-        mediaId = id,
-        progress = progress.takeIf { it > 0f && it < 1f },
-        mediaArtUrl = imageUrl,
-        backdropUrl = backdropUrl,
-        link = link,
-        remainingSeconds = remainingSeconds,
-        source = this,
-    )
-}
+fun ContinueItem.toUpNextItem() = UpNextItem(
+    started = started,
+    inLibrary = inLibrary,
+    title = title,
+    subtitle = subtitle,
+    mediaType = mediaType,
+    mediaId = id,
+    progress = progress.takeIf { it > 0f && it < 1f },
+    mediaArtUrl = imageUrl,
+    backdropUrl = backdropUrl,
+    link = link,
+    remainingSeconds = remainingSeconds,
+    source = this,
+)

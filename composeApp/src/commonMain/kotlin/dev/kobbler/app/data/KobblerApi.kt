@@ -176,6 +176,7 @@ data class InProgressItem(
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
     @SerialName("logo_url") val logoUrl: String? = null,
+    @SerialName("is_in_library") val inLibrary: Boolean = true,
 )
 
 @Serializable
@@ -2243,6 +2244,7 @@ private fun InProgressItem.toContinueItem(base: String): ContinueItem = Continue
     link = link,
     started = (positionSeconds ?: 0) > 0 || (progressPercent ?: 0.0) > 0.0,
     remainingSeconds = durationSeconds?.let { (it - (positionSeconds ?: 0)).toInt() }?.takeIf { it > 0 },
+    inLibrary = inLibrary,
 )
 
 private fun RecentItem.toRecentlyAddedItem(base: String): RecentlyAddedItem = RecentlyAddedItem(
@@ -2667,6 +2669,11 @@ class KobblerApi(
         invalidateMovies()
     }
 
+    suspend fun unwantMovie(movieId: String) {
+        delete("/api/v1/admin/movies/$movieId/want")
+        invalidateMovies()
+    }
+
     /**
      * Set how much of a show to want. [autoWantMode] is one of the server's
      * `none` / `new_only` / `all` / `fill_gaps`; anything but `none` is applied to every
@@ -2697,6 +2704,11 @@ class KobblerApi(
     /** Want a specific episode. */
     suspend fun wantEpisode(episodeId: String) {
         post("/api/v1/admin/tv/episodes/$episodeId/want", "{}")
+        invalidateTvShows()
+    }
+
+    suspend fun unwantEpisode(episodeId: String) {
+        delete("/api/v1/admin/tv/episodes/$episodeId/want")
         invalidateTvShows()
     }
 

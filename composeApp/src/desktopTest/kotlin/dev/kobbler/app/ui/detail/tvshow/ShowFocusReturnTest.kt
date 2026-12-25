@@ -56,10 +56,12 @@ class ShowFocusReturnTest {
     }
 
     @Test
-    fun `wanting an episode from its row moves focus to the next action`() = streamablePage {
+    fun `wanting an episode from its row keeps focus on the bookmark, which stops wanting it`() = streamablePage {
         toFirstEpisode("Want episode")
         press(Key.Enter)
-        assertFocusSettlesOn("Save episode offline")
+        assertFocusSettlesOn("Stop wanting episode")
+        press(Key.Enter)
+        assertFocusSettlesOn("Want episode")
     }
 
     @Test

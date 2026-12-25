@@ -81,7 +81,7 @@ class DiscoverBackRedirectTest {
                     }
                 }
                 runOnIdle { nav.navigate(discover) }
-                waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Play").fetchSemanticsNodes().isNotEmpty() }
+                waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Stream").fetchSemanticsNodes().isNotEmpty() }
                 test(nav, api)
             }
         }
@@ -95,7 +95,7 @@ class DiscoverBackRedirectTest {
 
     @Test
     fun `streaming from the page swaps it for the library page`() = page { nav, _ ->
-        onAllNodesWithText("Play")[0].performClick()
+        onAllNodesWithText("Stream")[0].performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { nav.current == library }
         backLandsHomeAndStays(nav)
     }
