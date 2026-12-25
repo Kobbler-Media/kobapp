@@ -33,8 +33,12 @@ internal object TabPageStubs {
         "/api/v1/admin/movies" to { _ -> list(30, ""","total_count":30""") { """{"id":"f$it","title":"Film $it","year":2020}""" } },
         "/api/v1/admin/tv/shows" to { _ -> list(30, ""","total_count":30""") { """{"id":"s$it","title":"Show $it","year":2020}""" } },
         "/api/v1/admin/dashboard" to { _ -> "{}" },
+        "/api/v1/admin/discover/new" to { _ -> list(30) { """{"provider":"tmdb","provider_id":"$it","media_type":"movie","title":"Fresh $it"}""" } },
         "/api/v1/library/books" to { _ -> list(30, ""","total_count":30""") { """{"id":"b$it","title":"Book $it","authors":[]}""" } },
         "/api/v1/admin/watch-history" to { _ -> list(30, ""","total":30""") { """{"media_type":"movie","tmdb_id":$it,"title":"Seen $it","sources":["local"]}""" } },
+        "/api/v1/admin/watchlist" to { _ ->
+            (1..30).joinToString(",", "[", "]") { """{"media_type":"movie","media_id":"l$it","title":"Listed $it","link":"/movies/l$it","added_at":"2026-01-${(31 - it).toString().padStart(2, '0')}T00:00:00Z"}""" }
+        },
         "/api/v1/admin/wanted/items" to { _ -> list(30) { """{"kind":"book","id":"w$it","title":"Want $it","want_status":"wanted","has_file":false}""" } },
         "/api/v1/admin/downloads" to { _ -> list(30) { """{"id":"d$it","name":"Download $it","status":"downloading"}""" } },
         "/api/v1/library/activity" to { _ -> list(40) { """{"id":"a$it","event_kind":"watched","title":"Watched $it","created_at":"2026-10-22T10:00:00Z"}""" } },

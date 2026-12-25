@@ -73,7 +73,7 @@ class DiscoverMoviePageTest {
 
     @Test
     fun `on a TV the actions sit on one row with the release strip under them`() = discoverMovie {
-        assertEquals("Play", focusedText())
+        assertEquals("Stream", focusedText())
         actionsInOneRowAboveTheStrip()
     }
 
@@ -83,7 +83,7 @@ class DiscoverMoviePageTest {
     }
 
     private fun DesktopComposeUiTest.actionsInOneRowAboveTheStrip() {
-        val play = bounds("Play")
+        val play = onNodeWithText("Stream").fetchSemanticsNode().boundsInRoot
         // How many fit depends on the system font's width (CI's DejaVu Sans is wider than
         // Noto Sans); what does not fit moves into More, which then sits on the row too.
         val labels = listOf("Stream options", "Want")

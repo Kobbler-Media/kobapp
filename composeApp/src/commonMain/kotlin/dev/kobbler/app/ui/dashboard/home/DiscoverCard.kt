@@ -40,7 +40,7 @@ internal fun rememberDiscoverCard(
                     scope.launch { runCatching { want(api, item) }.onFailure { wanted = false } }
                 }))
             }
-            listAdd(api, item)?.let { add(CardAction("Add to my list", { scope.launch { runCatching { it() } } }, Icons.AutoMirrored.Outlined.PlaylistAdd)) }
+            listAdd(api, item)?.let { add(CardAction("Add to watchlist", { scope.launch { runCatching { it() } } }, Icons.AutoMirrored.Outlined.PlaylistAdd)) }
             addAll(more)
         }
     }

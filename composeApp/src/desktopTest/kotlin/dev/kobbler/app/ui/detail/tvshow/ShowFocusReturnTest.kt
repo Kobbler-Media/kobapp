@@ -25,6 +25,7 @@ class ShowFocusReturnTest {
         },
         "/api/v1/admin/tv/episodes/e3-1/want" to { _ -> "{}" },
         "/api/v1/admin/tv/episodes/e3-2/want" to { _ -> "{}" },
+        "/api/v1/admin/tv/episodes/bulk" to { _ -> """{"episodes_affected":1}""" },
     )
 
     private fun streamablePage(json: String = streamable, test: DesktopComposeUiTest.() -> Unit) =
@@ -56,10 +57,12 @@ class ShowFocusReturnTest {
     }
 
     @Test
-    fun `wanting an episode from its row moves focus to the next action`() = streamablePage {
+    fun `wanting an episode from its row keeps focus on the bookmark, which stops wanting it`() = streamablePage {
         toFirstEpisode("Want episode")
         press(Key.Enter)
-        assertFocusSettlesOn("Save episode offline")
+        assertFocusSettlesOn("Stop wanting episode")
+        press(Key.Enter)
+        assertFocusSettlesOn("Want episode")
     }
 
     @Test

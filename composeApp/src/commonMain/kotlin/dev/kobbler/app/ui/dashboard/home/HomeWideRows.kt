@@ -27,8 +27,10 @@ import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RecentlyAddedItem
+import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.CenterFocusedItem
 import dev.kobbler.app.ui.components.PosterCard
@@ -40,6 +42,7 @@ import dev.kobbler.app.ui.components.pageGutter
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.spotlightOn
 import dev.kobbler.app.ui.offline.continueAvailableOffline
+import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.app.ui.offline.recentAvailableOffline
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -54,6 +57,9 @@ internal fun HomeWideRow(
     onRecentClick: (RecentlyAddedItem) -> Unit,
     onDiscoverItemClick: (DiscoverItem) -> Unit,
     onLiveClick: (LiveCard) -> Unit,
+    onUpcomingClick: (UpcomingItem) -> Unit,
+    onOpenSection: (Section) -> Unit,
+    onNewReleasesClick: () -> Unit,
 ) {
     val colors = KobappTheme.colors
     val rail = rememberRailFocus()
@@ -78,24 +84,36 @@ internal fun HomeWideRow(
                     progress = item.progress ?: 0f,
                     accentColor = colors.accentForMediaType(item.mediaType),
                     offline = continueAvailableOffline(item.mediaType, item.mediaId),
+                    streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
                     onClick = { item.source?.let(onContinueClick) },
                     actions = rememberUpNextActions(item, api, row.queue.hide),
                     modifier = Modifier.card(c) { item.spotlight() },
                 )
             }
-            is HomeRow.Posters -> itemsIndexed(row.items) { c, item ->
-                PosterCard(
-                    title = item.title,
-                    imageUrl = item.imageUrl,
-                    subtitle = item.subtitle,
-                    accentColor = colors.accentForRecentlyAdded(item.itemType),
-                    offline = recentAvailableOffline(item.itemType, item.id),
-                    watched = item.watched,
-                    onClick = { onRecentClick(item) },
-                    modifier = Modifier
-                        .then(if (row.key == RecentRowKey) Modifier.testTag("$RecentCardTag.$c") else Modifier)
-                        .card(c) { item.spotlight() },
-                )
+            is HomeRow.Upcoming -> {
+                itemsIndexed(row.queue.items) { c, item ->
+                    UpcomingCard(item, api, row.queue.hide, onUpcomingClick, Modifier.card(c) { item.spotlight() })
+                }
+                if (row.calendar) item { SectionCard(Section.Calendar, onOpenSection, Modifier.card(row.queue.items.size) { Spotlight() }) }
+            }
+            is HomeRow.Posters -> {
+                itemsIndexed(row.items) { c, item ->
+                    PosterCard(
+                        title = item.title,
+                        imageUrl = item.imageUrl,
+                        subtitle = item.subtitle,
+                        accentColor = colors.accentForRecentlyAdded(item.itemType),
+                        offline = recentAvailableOffline(item.itemType, item.id),
+                        watched = item.watched,
+                        onClick = { onRecentClick(item) },
+                        modifier = Modifier
+                            .then(if (row.key == RecentRowKey) Modifier.testTag("$RecentCardTag.$c") else Modifier)
+                            .card(c) { item.spotlight() },
+                    )
+                }
+                itemsIndexed(row.ends) { i, section ->
+                    SectionCard(section, onOpenSection, Modifier.card(row.items.size + i) { Spotlight() })
+                }
             }
             is HomeRow.Stremio -> itemsIndexed(row.items) { c, entry ->
                 StremioContinueCard(
@@ -112,15 +130,18 @@ internal fun HomeWideRow(
                     modifier = Modifier.card(c) { entry.item.spotlight() },
                 )
             }
-            is HomeRow.Discover -> itemsIndexed(row.section.items) { c, item ->
-                DiscoverPoster(
-                    item = item,
-                    sectionKey = row.section.sectionKey,
-                    api = api,
-                    wantScope = wantScope,
-                    onClick = onDiscoverItemClick,
-                    modifier = Modifier.card(c) { item.spotlight() },
-                )
+            is HomeRow.Discover -> {
+                itemsIndexed(row.section.items) { c, item ->
+                    DiscoverPoster(
+                        item = item,
+                        sectionKey = row.section.sectionKey,
+                        api = api,
+                        wantScope = wantScope,
+                        onClick = onDiscoverItemClick,
+                        modifier = Modifier.card(c) { item.spotlight() },
+                    )
+                }
+                if (row.seeAll) item { SeeAllCard(onNewReleasesClick, Modifier.card(row.section.items.size) { Spotlight() }) }
             }
             is HomeRow.Live -> itemsIndexed(row.items) { c, item ->
                 LiveCardView(item, onLiveClick, Modifier.card(c) { item.spotlight() })

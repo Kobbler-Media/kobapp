@@ -124,6 +124,18 @@ class HomeBillboardTest {
         check(billboard(HomeBillboardProgressTag, "30m left")) { "the time left is not spelled out" }
     }
 
+    @Test
+    fun `the billboard says when an episode or film streams`() {
+        val away = ""","is_in_library":false}"""
+        home(discover(fresh.dropLast(1) + away, following.dropLast(1) + away, following.dropLast(1).replace("e1", "e2") + ""","is_in_library":true}""")) { _, _ ->
+            check(billboard(HomeBillboardPlayTag, "Stream")) { "an unstarted film with no file does not offer Stream" }
+            press(listOf(Key.DirectionRight))
+            check(billboard(HomeBillboardPlayTag, "Resume stream")) { "a started episode with no file does not offer Resume stream" }
+            press(listOf(Key.DirectionRight))
+            check(billboard(HomeBillboardPlayTag, "Resume") && !billboard(HomeBillboardPlayTag, "stream")) { "an episode in the library reads as a stream" }
+        }
+    }
+
     /** Play, Read and Resume, each details label, with and without a progress bar: all occupy the same space. */
     @Test
     fun `stepping between items never moves the billboard`() = home { _, _ ->

@@ -28,7 +28,6 @@ import dev.kobbler.app.ui.dashboard.home.UpNextCardTag
 import dev.kobbler.app.ui.player.StubServer
 import dev.kobbler.app.ui.components.holdOk
 import dev.kobbler.app.ui.components.pressOkInMenu
-import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -57,7 +56,7 @@ class UpNextMenuTest {
     private fun home(formFactor: FormFactor, test: DesktopComposeUiTest.(StubServer) -> Unit) =
         runUiTest(width = if (formFactor == FormFactor.Phone) 412 else 1280, height = 900) {
             StubServer(routes).use { stub ->
-                val api = KobblerApi(HttpClient(), stub.url, "token")
+                val api = KobblerApi(slowDismissals(), stub.url, "token")
                 val homeData = kotlinx.coroutines.runBlocking { api.getDiscover() }
                 setContent {
                     KobappTheme(formFactor = formFactor) {

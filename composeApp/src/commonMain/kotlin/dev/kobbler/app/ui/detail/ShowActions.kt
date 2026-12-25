@@ -3,9 +3,8 @@ package dev.kobbler.app.ui.detail
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay
@@ -21,19 +20,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.ContinueEpisode
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.RatedKind
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.data.localToday
+import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.downloadShow
 import dev.kobbler.app.offline.setAutoDownload
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.playIcon
+import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
 import dev.kobbler.app.ui.detail.actions.EpisodeRef
 import dev.kobbler.app.ui.detail.actions.ShowAction
@@ -44,6 +46,7 @@ import dev.kobbler.app.ui.detail.actions.showActions
 import dev.kobbler.app.ui.detail.tvshow.upcomingLabel
 import dev.kobbler.app.ui.offline.LocalOfflineEngine
 import dev.kobbler.app.ui.offline.episodesPlayableOffline
+import dev.kobbler.app.ui.offline.isAvailableOffline
 import dev.kobbler.app.ui.offline.rememberShowDownloads
 import dev.kobbler.app.ui.player.KeepAction
 import dev.kobbler.kobfocus.focusKey
@@ -76,9 +79,11 @@ internal fun ShowActions(
     var confirmRewatch by remember { mutableStateOf(false) }
     var wantMode by remember(show.autoWantMode) { mutableStateOf(show.autoWantMode) }
     val kids = rememberShowKidsAccess(show, api, toast)
+    val rating = rememberMyRating(RatedKind.Show, show.id, api, toast)
     val engine = LocalOfflineEngine.current
     val canStream = api?.canStream == true && supportsVideoPlayback
     val downloads = rememberShowDownloads(show, canStream)
+    val streams = !isAvailableOffline(OfflineKind.Episode, show.continueEpisode?.episodeId)
 
     val plan = showActions(
         ShowActionState(
@@ -112,10 +117,10 @@ internal fun ShowActions(
         }
     }
 
-    val resumeAction: (String, ImageVector, EpisodeRef, Int) -> RowAction = { key, icon, at, position ->
+    val resumeAction: (String, Boolean, EpisodeRef, Int) -> RowAction = { key, fromInternet, at, position ->
         val total = show.episodeAt(at)?.runtimeMinutes?.times(60)
         RowAction(
-            key = key, label = "Resume", icon = icon, onClick = play(at, false),
+            key = key, label = playLabel(started = true, fromInternet), icon = playIcon(fromInternet), onClick = play(at, false),
             detail = tag(at),
             progress = total?.takeIf { it > 0 }?.let { position.toFloat() / it },
             remaining = total?.let { remainingLabel(it - position) },
@@ -124,13 +129,10 @@ internal fun ShowActions(
 
     val actions = plan.map { action ->
         when (action) {
-            is ShowAction.Resume -> resumeAction("action.resume", Icons.Outlined.PlayArrow, action.at, action.positionSeconds)
-            // The server offers an episode with no file when the show is one being streamed
-            // rather than collected: a debrid search on tap, so it keeps the stream glyph even
-            // when it picks up where the viewer stopped.
+            is ShowAction.Resume -> resumeAction("action.resume", false, action.at, action.positionSeconds)
             is ShowAction.Stream ->
-                if (action.positionSeconds > 0) resumeAction("action.stream", Icons.Outlined.CloudDownload, action.at, action.positionSeconds)
-                else RowAction("action.stream", "Stream", Icons.Outlined.CloudDownload, play(action.at, false), detail = tag(action.at))
+                if (action.positionSeconds > 0) resumeAction("action.stream", streams, action.at, action.positionSeconds)
+                else RowAction("action.stream", playLabel(started = false, streams), playIcon(streams), play(action.at, false), detail = tag(action.at))
             is ShowAction.Play ->
                 RowAction("action.play", "Play", Icons.Outlined.PlayArrow, play(action.at, false), detail = tag(action.at))
             // One tap, no confirm: the button says what it does, and next-up is the first
@@ -156,7 +158,7 @@ internal fun ShowActions(
             is ShowAction.WantEpisode -> RowAction(
                 key = "action.want",
                 label = listOfNotNull("Want", tag(action.at)).joinToString(" "),
-                icon = Icons.Outlined.Download,
+                icon = Icons.Outlined.BookmarkBorder,
                 onClick = {
                     // Optimistic: the request only enqueues a search, so `show` reports the
                     // same thing back and the action would re-offer itself.
@@ -187,7 +189,7 @@ internal fun ShowActions(
                 // Naming the mode is the only way to tell "wanting everything" from "wanting
                 // new ones" once it is already on.
                 label = if (wantMode != "none") "Wanting: ${wantModeLabel(wantMode)}" else "Want",
-                icon = if (wantMode != "none") Icons.Outlined.Check else Icons.Outlined.Download,
+                icon = if (wantMode != "none") Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                 selected = wantMode != "none",
                 onClick = { showWantPicker = true },
             )
@@ -201,7 +203,9 @@ internal fun ShowActions(
             ShowAction.Keep -> keepAction(keep!!)
             ShowAction.Kids -> kidsAction(kids!!)
         }
-    }
+    } + listOfNotNull(rating?.let(::rateAction))
+
+    if (rating != null) MyRatingDialog(rating, show.title, accent)
 
     if (kids != null) KidsAccessDialog(kids, accent)
 

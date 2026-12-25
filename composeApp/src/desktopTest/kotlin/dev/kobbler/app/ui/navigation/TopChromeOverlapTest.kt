@@ -43,6 +43,7 @@ import dev.kobbler.app.ui.dashboard.SettingsScreen
 import dev.kobbler.app.ui.dashboard.TvShowsScreen
 import dev.kobbler.app.ui.dashboard.WantedScreen
 import dev.kobbler.app.ui.dashboard.WantedTab
+import dev.kobbler.app.ui.dashboard.WatchlistScreen
 import dev.kobbler.app.ui.dashboard.home.HomePhone
 import dev.kobbler.app.ui.detail.LiveChannelDetailScreen
 import dev.kobbler.app.ui.detail.LiveRecordingDetailScreen
@@ -84,6 +85,7 @@ class TopChromeOverlapTest {
         Case("books", "Books", "Book 1") { api ->
             BooksScreen(api = api, audiobooksOnly = false, formFactor = FormFactor.Phone, onBookClick = {}, onAuthorClick = {}, onSeriesClick = {})
         },
+        Case("watchlist", "Watchlist") { api -> WatchlistScreen(api = api, formFactor = FormFactor.Phone) },
         Case("wanted", "Wanted", "Want 1") { api -> WantedScreen(api = api, formFactor = FormFactor.Phone, initialTab = WantedTab.Wanted) },
         Case("downloads", "Downloads", "Download 1") { api -> WantedScreen(api = api, formFactor = FormFactor.Phone) },
         Case("activity", "Activity", "Watched 1") { api -> ActivityPage(api = api, formFactor = FormFactor.Phone) },

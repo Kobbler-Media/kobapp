@@ -31,6 +31,7 @@ private fun tabForEntry(id: String): Destination.Tab? = when (id) {
     "iptv" -> Destination.Tab.Iptv
     "audiobooks" -> Destination.Tab.Audiobooks
     "books" -> Destination.Tab.Books
+    "watchlist" -> Destination.Tab.Watchlist
     "offline" -> Destination.Tab.Offline
     "downloads" -> Destination.Tab.Downloads
     "calendar" -> Destination.Tab.Calendar

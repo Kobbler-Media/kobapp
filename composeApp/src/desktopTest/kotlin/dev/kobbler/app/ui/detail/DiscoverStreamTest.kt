@@ -209,7 +209,7 @@ class DiscoverStreamTest {
             assertEquals(97951, search["tmdb_id"]?.jsonPrimitive?.int)
             assertEquals("tt4489382", search["imdb_id"]?.jsonPrimitive?.content)
 
-            onNodeWithText("Play").performClick()
+            onNodeWithText("Stream").performClick()
             waitUntil(timeoutMillis = UiTimeoutMs) { page.viewed.isNotEmpty() }
             onAllNodesWithText("Stream options").assertCountEquals(0)
             assertTrue(stub.body("/api/v1/admin/stream/resolve")["auto_create"] != null)

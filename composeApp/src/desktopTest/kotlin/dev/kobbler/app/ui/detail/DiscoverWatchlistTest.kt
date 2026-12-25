@@ -65,7 +65,7 @@ class DiscoverWatchlistTest {
     fun `adding a discover show to the list opens its library page without wanting it`() = runUiTest {
         StubServer(routes).use { stub ->
             val viewed = showPage(stub, show)
-            performAction("Add to my list")
+            performAction("Add to watchlist")
             waitUntil(timeoutMillis = UiTimeoutMs) { viewed.isNotEmpty() }
 
             assertEquals(listOf("tv" to "show-77"), viewed)
@@ -79,7 +79,7 @@ class DiscoverWatchlistTest {
     fun `a discover movie is offered the list too`() = runUiTest {
         StubServer(routes).use { stub ->
             showPage(stub, show.copy(mediaType = "movie"))
-            assertOfferedOnce("Add to my list")
+            assertOfferedOnce("Add to watchlist")
         }
     }
 
@@ -88,7 +88,7 @@ class DiscoverWatchlistTest {
         StubServer(routes).use { stub ->
             showPage(stub, show.copy(mediaType = "book"))
             openOverflowIfAny()
-            assertFalse(rowHas("Add to my list"))
+            assertFalse(rowHas("Add to watchlist"))
         }
     }
 }

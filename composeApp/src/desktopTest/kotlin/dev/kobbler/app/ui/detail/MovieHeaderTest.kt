@@ -58,13 +58,12 @@ class MovieHeaderTest {
     @Test
     fun `on a phone, what does not fit beside Resume is in More`() = movie(FormFactor.Phone, 412, 900) {
         onNodeWithContentDescription("More").assertExists()
-        assertOfferedOnce("From start", "Mark watched", "Add to my list")
+        assertOfferedOnce("From start", "Mark watched", "Add to watchlist")
     }
 
     @Test
-    fun `beside a poster, the row has room for everything`() = movie(FormFactor.Desktop, 1280, 900) {
-        onAllNodesWithContentDescription("More").assertCountEquals(0)
+    fun `beside a poster, the row keeps the watched toggle and More has the rest`() = movie(FormFactor.Desktop, 1280, 900) {
         onNodeWithContentDescription("Mark watched").assertExists()
-        onNodeWithContentDescription("Add to my list").assertExists()
+        assertOfferedOnce("Add to watchlist", "Rate")
     }
 }

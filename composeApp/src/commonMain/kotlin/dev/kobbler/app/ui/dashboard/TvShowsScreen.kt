@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
 import dev.kobbler.app.ui.offline.continueAvailableOffline
+import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.app.ui.offline.showAvailableOffline
 
 import androidx.compose.foundation.layout.*
@@ -321,6 +322,7 @@ fun TvShowsScreen(
                                     progress = item.progress,
                                     accentColor = accentColor,
                                     offline = continueAvailableOffline(item.mediaType, item.id),
+                                    streams = continueStreams(item.mediaType, item.id, item.inLibrary),
                                     onClick = { onContinueClick(item) },
                                     modifier = Modifier
                                         .spotlightOn(pointer) { item.spotlight() }.showingBadge(swiper, item.spotlight())

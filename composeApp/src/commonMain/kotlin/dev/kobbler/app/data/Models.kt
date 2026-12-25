@@ -18,6 +18,7 @@ data class ContinueItem(
     val link: String? = null,
     val started: Boolean = false,
     val remainingSeconds: Int? = null,
+    val inLibrary: Boolean = true,
 )
 
 @Immutable
@@ -47,6 +48,8 @@ data class Movie(
     val inWatchlist: Boolean = false,
     val releaseDate: LocalDate? = null,
     val releaseDates: ReleaseDates? = null,
+    /** Null when it is the title already shown. */
+    val originalTitle: String? = null,
 ) {
     val isWanted: Boolean get() = isWantedStatus(wantStatus)
 
@@ -107,6 +110,12 @@ data class TvShow(
     val autoWantMode: String = "none",
     val inWatchlist: Boolean = false,
     val nextAiring: String? = null,
+    val creators: List<String> = emptyList(),
+    val firstAired: LocalDate? = null,
+    /** Null when the server's word for it says nothing to a viewer. */
+    val status: String? = null,
+    val episodeLength: String? = null,
+    val originalTitle: String? = null,
     val isSport: Boolean = false,
     /** On a Recently Added rail: the episode that put the show there has been watched; elsewhere: every library episode has. */
     val isWatched: Boolean = false,
@@ -674,6 +683,8 @@ data class DiscoverItem(
     val libraryId: String?,
     val wantStatus: String?,
     val isInLibrary: Boolean,
+    /** Known for New Releases only. */
+    val releaseDate: LocalDate? = null,
 ) {
     val libraryStatus: LibraryStatus get() = when {
         isInLibrary -> LibraryStatus.InLibrary
@@ -702,6 +713,31 @@ data class HomeData(
     val sections: List<DiscoverSection> = emptyList(),
     val readNext: List<ContinueItem> = emptyList(),
     val shelves: List<HomeShelf> = emptyList(),
+    val upcoming: List<UpcomingItem> = emptyList(),
+)
+
+@Immutable
+data class WatchlistEntry(
+    val mediaType: MediaType,
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val imageUrl: String,
+    val link: String,
+    val addedAt: String,
+)
+
+/** What joins Up Next once it comes out. */
+@Immutable
+data class UpcomingItem(
+    val id: String,
+    val mediaType: MediaType,
+    val title: String,
+    val subtitle: String?,
+    val imageUrl: String?,
+    val backdropUrl: String?,
+    val date: LocalDate,
+    val link: String,
 )
 
 @Immutable

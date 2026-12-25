@@ -193,6 +193,7 @@ fun WideCard(
     aspectRatio: Float = 16f / 9f,
     onClick: () -> Unit = {},
     offline: Boolean = false,
+    streams: Boolean = false,
     actions: List<CardAction> = emptyList(),
 ) {
     val dimens = KobappTheme.dimens
@@ -243,6 +244,7 @@ fun WideCard(
                     .background(BottomScrim),
             )
             if (offline) OfflineBadge(Modifier.padding(6.dp).align(Alignment.TopStart), label = null)
+            if (streams) StreamBadge(Modifier.padding(6.dp).align(Alignment.TopEnd))
             Column(Modifier.align(Alignment.BottomStart).padding(dimens.s3)) {
                 MarqueeLine(title, KobappTheme.type.bodySm, Color.White, focus)
                 if (subtitle != null) {
@@ -334,7 +336,7 @@ fun BookCover(
 // Its own restart scope, so focus moving on or off a card recomposes the line that
 // scrolls rather than the whole card.
 @Composable
-private fun MarqueeLine(
+internal fun MarqueeLine(
     text: String,
     style: TextStyle,
     color: Color,

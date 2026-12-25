@@ -1,9 +1,19 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -13,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import coil3.compose.AsyncImage
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
@@ -22,6 +33,31 @@ import dev.kobbler.app.theme.LocalFormFactor
  * that already had to carry runtime, rating and certificate, and on a phone that line ran
  * to two.
  */
+@Composable
+internal fun DetailTitle(title: String, year: Int?, logoUrl: String?) {
+    if (logoUrl.isNullOrBlank()) return DetailTitle(title, year)
+    var failed by remember(logoUrl) { mutableStateOf(false) }
+    if (failed) return DetailTitle(title, null)
+    val (width, height) = when (LocalFormFactor.current) {
+        FormFactor.Phone -> 260.dp to 84.dp
+        FormFactor.TV -> 340.dp to 90.dp
+        FormFactor.Desktop -> 460.dp to 130.dp
+    }
+    // The full height is held from the start, so the page below does not move when the logo lands.
+    AsyncImage(
+        model = logoUrl,
+        contentDescription = title,
+        contentScale = ContentScale.Fit,
+        alignment = Alignment.BottomStart,
+        onError = { failed = true },
+        modifier = Modifier.widthIn(max = width).fillMaxWidth().height(height),
+    )
+}
+
+/** The year, for the facts line of a page whose title is a logo. */
+internal fun logoYear(year: Int, logoUrl: String?, color: Color?): (@Composable () -> Unit)? =
+    metaText(year.takeIf { it != 0 && !logoUrl.isNullOrBlank() }?.toString(), color)
+
 @Composable
 internal fun DetailTitle(title: String, year: Int?) {
     val colors = KobappTheme.colors

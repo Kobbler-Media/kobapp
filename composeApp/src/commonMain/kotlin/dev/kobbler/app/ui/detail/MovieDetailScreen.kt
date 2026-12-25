@@ -12,14 +12,15 @@ import dev.kobbler.app.ui.offline.rememberOfflineItem
 import dev.kobbler.app.ui.offline.rememberOnline
 
 import dev.kobbler.app.ui.components.PrefetchToDisk
+import dev.kobbler.app.ui.components.playIcon
+import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Tune
@@ -37,6 +38,7 @@ import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.MovieExtra
+import dev.kobbler.app.data.RatedKind
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.produceState
@@ -129,19 +131,21 @@ private fun ActionRow(
     val colors = KobappTheme.colors
     val kids = rememberMovieKidsAccess(movie, api, toast)
     val replace = rememberReplaceFile(LibraryMedia.Movie, movie.id, api, toast)
+    val rating = rememberMyRating(RatedKind.Movie, movie.id, api, toast)
     val play: (Boolean) -> Unit = if (movie.filePath != null) onPlay else (onStream ?: onPlay)
     val total = movie.runtimeMinutes?.times(60)
     var inList by remember(movie.inWatchlist) { mutableStateOf(movie.inWatchlist) }
-    var wantedHere by remember(movie.id) { mutableStateOf(false) }
+    var wantedHere by remember(movie.id) { mutableStateOf<Boolean?>(null) }
     // Owned by the row, not the menu: an item closes the menu, disposing its content,
     // before its request finishes.
     val actionScope = rememberCoroutineScope()
     val engine = LocalOfflineEngine.current
     val download = rememberOfflineItem(OfflineKind.Movie, movie.id)
+    val streams = movie.filePath == null && download?.state != OfflineState.Complete
 
     val plan = movieActions(
         MovieActionState(
-            movie = if (wantedHere) movie.copy(wantStatus = "wanted") else movie,
+            movie = wantedHere?.let { movie.copy(wantStatus = if (it) "wanted" else null) } ?: movie,
             canPlayVideo = supportsVideoPlayback,
             canStream = onStream != null,
             canPickStream = onStreamPick != null,
@@ -159,12 +163,12 @@ private fun ActionRow(
     val actions = plan.map { action ->
         when (action) {
             is MovieAction.Resume -> RowAction(
-                key = "play", label = "Resume", icon = Icons.Outlined.PlayArrow, onClick = { play(false) },
+                key = "play", label = playLabel(started = true, streams), icon = playIcon(streams), onClick = { play(false) },
                 progress = total?.takeIf { it > 0 }?.let { action.positionSeconds.toFloat() / it },
                 remaining = total?.let { remainingLabel(it - action.positionSeconds) },
             )
-            MovieAction.Play -> RowAction("play", "Play", Icons.Outlined.PlayArrow, { play(true) })
-            MovieAction.WatchAgain -> RowAction("play", "Watch again", Icons.Outlined.Replay, { play(true) })
+            MovieAction.Play -> RowAction("play", playLabel(started = false, streams), playIcon(streams), { play(true) })
+            MovieAction.WatchAgain -> RowAction("play", if (streams) "Stream again" else "Watch again", if (streams) playIcon(true) else Icons.Outlined.Replay, { play(true) })
             MovieAction.FromStart -> RowAction("fromStart", "From start", Icons.Outlined.Replay, { play(true) })
             MovieAction.DiscMenus -> RowAction("discMenus", "Disc menu", Icons.Outlined.Album, { onPlayDiscMenus?.invoke() })
             MovieAction.Download -> offlineRowAction(download, accent, { engine?.downloadMovie(movie) }, label = "Download", key = "download")
@@ -172,12 +176,14 @@ private fun ActionRow(
             is MovieAction.Want -> RowAction(
                 key = "want",
                 label = if (action.wanted) "Wanted" else "Want",
-                icon = if (action.wanted) Icons.Outlined.Check else Icons.Outlined.Download,
+                icon = if (action.wanted) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                 tint = if (action.wanted) colors.warn else null,
                 onClick = {
-                    if (!action.wanted) {
-                        wantedHere = true
-                        actionScope.launch { runCatching { api.wantMovieById(movie.id) }.onFailure { wantedHere = false } }
+                    val want = !action.wanted
+                    wantedHere = want
+                    actionScope.launch {
+                        runCatching { if (want) api.wantMovieById(movie.id) else api.unwantMovie(movie.id) }
+                            .onFailure { wantedHere = !want }
                     }
                 },
             )
@@ -204,7 +210,8 @@ private fun ActionRow(
             MovieAction.Kids -> kidsAction(kids!!)
             MovieAction.Replace -> replaceFileAction(replace!!)
         }
-    }
+    } + listOfNotNull(rating?.let(::rateAction))
+    if (rating != null) MyRatingDialog(rating, movie.title, accent)
     if (kids != null) KidsAccessDialog(kids, accent)
     if (replace != null) ReplaceFileDialogs(replace, accent)
     DetailActionRow(actions = actions, accent = accent, wide = wide, modifier = modifier)

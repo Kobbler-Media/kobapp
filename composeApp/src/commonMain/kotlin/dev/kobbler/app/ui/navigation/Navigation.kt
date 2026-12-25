@@ -7,6 +7,7 @@ import dev.kobbler.app.ui.components.ComicSkeleton
 import dev.kobbler.app.ui.components.ReaderSkeleton
 import dev.kobbler.app.ui.components.PlayerSkeleton
 import dev.kobbler.app.ui.components.ChannelSkeleton
+import dev.kobbler.app.ui.detail.tvshow.EpisodeDetailScreen
 import dev.kobbler.app.ui.detail.refreshesForProgress
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.detail.DetailSkeleton
@@ -18,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
@@ -57,6 +59,8 @@ import dev.kobbler.app.ui.components.LocalTvFocusDecor
 import dev.kobbler.app.ui.components.LocalCoveredByPlayer
 import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.dashboard.home.forYouRefusals
+import dev.kobbler.app.ui.dashboard.NewReleasesBrowse
+import dev.kobbler.app.ui.dashboard.NewReleasesScreen
 import dev.kobbler.app.ui.components.hiddenWhenCovered
 import dev.kobbler.app.ui.player.rememberPlayerCoversScreen
 import dev.kobbler.app.ui.components.AsyncContent
@@ -71,6 +75,7 @@ import dev.kobbler.app.ui.player.PersistentVideoSurface
 import dev.kobbler.app.ui.dashboard.BooksScreen
 import dev.kobbler.app.ui.dashboard.MoviesScreen
 import dev.kobbler.app.ui.dashboard.TvShowsScreen
+import dev.kobbler.app.ui.dashboard.WatchlistScreen
 import dev.kobbler.app.ui.detail.AuthorDetailScreen
 import dev.kobbler.app.ui.detail.BookDetailScreen
 import dev.kobbler.app.ui.detail.DiscoverDetailScreen
@@ -98,6 +103,7 @@ sealed interface Destination {
         data object Audiobooks : Tab("Audiobooks", Icons.Outlined.Headphones, KobappColorsDefault.accAudio)
         data object LiveTv : Tab("Live TV", Icons.Outlined.Tv, KobappColorsDefault.accLive)
         data object Iptv : Tab("IPTV", Icons.Outlined.LiveTv, KobappColorsDefault.accIptv)
+        data object Watchlist : Tab("Watchlist", Icons.AutoMirrored.Outlined.PlaylistAddCheck, KobappColorsDefault.accHome)
         data object Downloads : Tab("Downloads", Icons.Outlined.Download, KobappColorsDefault.accMovies)
         data object Offline : Tab("Offline", Icons.Outlined.DownloadForOffline, KobappColorsDefault.ok)
         data object Calendar : Tab("Calendar", Icons.Outlined.CalendarMonth, KobappColorsDefault.accCal)
@@ -108,6 +114,7 @@ sealed interface Destination {
     data object Profile : Destination
     data object WatchHistory : Destination
     data object Menu : Destination
+    data object NewReleases : Destination
 
     data class MovieDetail(val movieId: String, val autoPlay: Boolean = false) : Destination
     data class TvShowDetail(
@@ -116,6 +123,7 @@ sealed interface Destination {
         val isEpisodeId: Boolean = false,
         val seasonId: String? = null,
     ) : Destination
+    data class EpisodeDetail(val episodeId: String) : Destination
     data class BookDetail(val bookId: String) : Destination
     data class AuthorDetail(val authorId: String) : Destination
     data class SeriesDetail(val seriesId: String) : Destination
@@ -144,12 +152,19 @@ class NavigationState {
     val searchQuery = TextFieldState()
     var searchScope by mutableStateOf(SearchScope.All)
     val searchSession = SearchSession()
+    var newReleases = NewReleasesBrowse()
+        private set
     private var searchResultDepth = -1
 
     fun openSearch(from: Destination.Tab = currentTab) {
         searchScope = SearchScope.forTab(from)
         searchSession.reset()
         searchOpen = true
+    }
+
+    fun openNewReleases() {
+        newReleases = NewReleasesBrowse()
+        navigate(Destination.NewReleases)
     }
 
     fun navigate(dest: Destination) {
@@ -416,6 +431,7 @@ internal val Destination.Tab.section: Section get() = when (this) {
     Destination.Tab.Audiobooks -> Section.Audio
     Destination.Tab.LiveTv -> Section.LiveTv
     Destination.Tab.Iptv -> Section.Iptv
+    Destination.Tab.Watchlist -> Section.Watchlist
     Destination.Tab.Downloads -> Section.Downloads
     Destination.Tab.Offline -> Section.Offline
     Destination.Tab.Calendar -> Section.Calendar
@@ -432,6 +448,7 @@ internal fun tabForSection(section: Section): Destination.Tab = when (section) {
     Section.Audio -> Destination.Tab.Audiobooks
     Section.LiveTv -> Destination.Tab.LiveTv
     Section.Iptv -> Destination.Tab.Iptv
+    Section.Watchlist -> Destination.Tab.Watchlist
     Section.Downloads -> Destination.Tab.Downloads
     Section.Offline -> Destination.Tab.Offline
     Section.Calendar -> Destination.Tab.Calendar
@@ -602,9 +619,9 @@ internal fun DesktopScaffold(
 
     val current = nav.current
     val isDetailScreen = remember(current) {
-        current is Destination.MovieDetail || current is Destination.TvShowDetail || current is Destination.BookDetail ||
+        current is Destination.MovieDetail || current is Destination.TvShowDetail || current is Destination.EpisodeDetail || current is Destination.BookDetail ||
             current is Destination.AuthorDetail || current is Destination.SeriesDetail || current is Destination.DiscoverItemDetail ||
-            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu ||
+            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu || current is Destination.NewReleases ||
             current is Destination.LiveChannelDetail || current is Destination.LiveRecordingDetail ||
             current is Destination.LiveSeriesRuleDetail
     }
@@ -1099,6 +1116,9 @@ private fun SingleTabContent(
                 menu = LocalAuthState.current.menu,
                 onDiscoverItemClick = { item -> nav.navigate(discoverItemDestination(item)) },
                 onLiveClick = { card -> openLiveCard(card, nav, player, gps, api, playerScope) },
+                onUpcomingClick = { item -> linkDestination(item.link)?.let(nav::navigate) },
+                onOpenSection = { nav.navigate(tabForSection(it)) },
+                onNewReleasesClick = nav::openNewReleases,
                 onRecentClick = { item ->
                     val linked = item.link?.let(::linkDestination)
                     when {
@@ -1184,6 +1204,18 @@ private fun SingleTabContent(
                     onRecordingClick = { recordingId -> nav.navigate(Destination.LiveRecordingDetail(recordingId)) },
                     onSeriesRulesClick = { nav.navigate(Destination.LiveSeriesRuleDetail(null)) },
                     onSeriesRule = if (api.canWant) { guideId -> nav.navigate(Destination.LiveSeriesRuleDetail(null, guideId)) } else null,
+                    onSearchClick = sectionSearch,
+                )
+            }
+        }
+        is Destination.Tab.Watchlist -> {
+            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+                WatchlistScreen(
+                    api = api,
+                    modifier = modifier,
+                    formFactor = formFactor,
+                    onOpenLink = { link -> linkDestination(link)?.let(nav::navigate) },
+                    onContinueClick = { item -> navigateContinueItem(nav, gps, item) },
                     onSearchClick = sectionSearch,
                 )
             }
@@ -1327,6 +1359,45 @@ private fun DetailContent(
                     initialSeasonId = dest.seasonId,
                     onBack = { nav.goBack() },
                     onPersonClick = { personId -> nav.navigate(Destination.PersonDetail(personId)) },
+                    onEpisodeDetails = { nav.navigate(Destination.EpisodeDetail(it)) },
+                )
+            }
+        }
+        is Destination.EpisodeDetail -> {
+            // Under the shows' prefix, so whatever makes a show stale makes this stale too.
+            val cacheKey = "show-episode-${dest.episodeId}"
+            val (state, retry) = rememberCached(cacheKey, dest.episodeId) { api.getEpisodePage(dest.episodeId) }
+            RefreshOnEvents(
+                api = api,
+                key = cacheKey,
+                matches = {
+                    it.kind == "tv_show_updated" ||
+                        it.kind == "tv_season_updated" ||
+                        it.kind == "tv_episode_updated" ||
+                        refreshesForProgress(it, (state as? Async.Ready)?.value?.show?.id)
+                },
+                onRefresh = retry,
+            )
+            AsyncContent(state, skeleton = { DetailSkeleton() }, onRetry = retry, onBack = { nav.goBack() }, modifier = modifier) { page ->
+                EpisodeDetailScreen(
+                    page = page,
+                    api = api,
+                    formFactor = formFactor,
+                    onBack = { nav.goBack() },
+                    onPlay = {
+                        gps.beginPreparing(
+                            id = dest.episodeId,
+                            newTitle = page.show.title,
+                            newSubtitle = "S${page.season.number} E${page.episode.number} • ${page.episode.title}",
+                            newPosterUrl = page.show.posterUrl,
+                            newLogoUrl = page.show.logoUrl,
+                            stream = false,
+                        )
+                        nav.navigate(Destination.TvShowDetail(dest.episodeId, autoPlay = true, isEpisodeId = true))
+                    },
+                    onOpenShow = { nav.navigate(Destination.TvShowDetail(dest.episodeId, isEpisodeId = true)) },
+                    onOpenEpisode = { nav.replace(dest, Destination.EpisodeDetail(it)) },
+                    onPersonClick = { nav.navigate(Destination.PersonDetail(it)) },
                 )
             }
         }
@@ -1501,6 +1572,17 @@ private fun DetailContent(
                 onBack = { nav.goBack() },
                 modifier = modifier,
                 formFactor = formFactor,
+            )
+        }
+        is Destination.NewReleases -> {
+            NewReleasesScreen(
+                browse = nav.newReleases,
+                api = api,
+                onBack = { nav.goBack() },
+                onItemClick = { item -> nav.navigate(discoverItemDestination(item)) },
+                modifier = modifier,
+                formFactor = formFactor,
+                menu = LocalAuthState.current.menu,
             )
         }
         is Destination.Menu -> {

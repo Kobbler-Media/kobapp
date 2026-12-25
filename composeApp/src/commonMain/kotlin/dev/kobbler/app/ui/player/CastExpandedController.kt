@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -82,14 +83,14 @@ fun CastExpandedController(
                         Art(art, maxHeight = 200.dp)
                         Titles(session)
                     }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Controls(session, controls, onSelectSubtitle, onSelectAudio) }
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { Controls(session, controls, onSelectSubtitle, onSelectAudio, lowScreen = true) }
                 }
             } else {
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
                     Spacer(Modifier.height(8.dp))
                     Art(art, maxHeight = 320.dp)
                     Titles(session)
-                    Controls(session, controls, onSelectSubtitle, onSelectAudio)
+                    Controls(session, controls, onSelectSubtitle, onSelectAudio, lowScreen = false)
                 }
             }
         }
@@ -127,7 +128,13 @@ private fun Titles(session: CastSessionDto) {
 }
 
 @Composable
-private fun Controls(session: CastSessionDto, controls: CastControls, onSelectSubtitle: (Int?) -> Unit, onSelectAudio: (Int) -> Unit) {
+private fun Controls(
+    session: CastSessionDto,
+    controls: CastControls,
+    onSelectSubtitle: (Int?) -> Unit,
+    onSelectAudio: (Int) -> Unit,
+    lowScreen: Boolean,
+) {
     val colors = KobappTheme.colors
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.heightIn(min = 52.dp), contentAlignment = Alignment.Center) {
@@ -146,16 +153,21 @@ private fun Controls(session: CastSessionDto, controls: CastControls, onSelectSu
         controls.volume?.let { CastVolume(it, controls.onVolume, Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
         session.tracks?.let { CastTrackMenus(it, onSelectSubtitle, onSelectAudio) }
         Spacer(Modifier.height(12.dp))
-        WideButton(controls.hereLabel, colors.accCal, colors.bg, "here", controls.onPlayHere)
-        Spacer(Modifier.height(8.dp))
-        WideButton("Stop casting", colors.elev2, colors.textHi, "stop", controls.onStop)
+        FlowRow(
+            maxItemsInEachRow = if (lowScreen) 2 else 1,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            WideButton(controls.hereLabel, colors.accCal, colors.bg, "here", controls.onPlayHere, Modifier.weight(1f))
+            WideButton("Stop casting", colors.elev2, colors.textHi, "stop", controls.onStop, Modifier.weight(1f))
+        }
     }
 }
 
 @Composable
-private fun WideButton(text: String, fill: Color, ink: Color, key: String, onClick: () -> Unit) {
+private fun WideButton(text: String, fill: Color, ink: Color, key: String, onClick: () -> Unit, modifier: Modifier) {
     Box(
-        Modifier.focusKey(key).fillMaxWidth().heightIn(min = 50.dp).tvAutoGlow(cornerRadiusDp = 999f, scale = 1.02f)
+        modifier.focusKey(key).heightIn(min = 50.dp).tvAutoGlow(cornerRadiusDp = 999f, scale = 1.02f)
             .clip(CircleShape).background(fill).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

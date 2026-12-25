@@ -7,10 +7,12 @@ import dev.kobbler.app.data.HomeBlock
 import dev.kobbler.app.data.HomeData
 import dev.kobbler.app.data.MediaType
 import dev.kobbler.app.data.MenuEntry
+import dev.kobbler.app.data.NewReleasesSection
 import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.StremioContinueItem
 import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.shows
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.spotlight
 
@@ -26,7 +28,13 @@ internal sealed interface HomeRow {
         override val spotlights get() = queue.items.map { it.spotlight() }
     }
 
-    data class Posters(override val key: String, override val title: String, val items: List<RecentlyAddedItem>) : HomeRow {
+    data class Upcoming(val queue: UpcomingQueue, val calendar: Boolean) : HomeRow {
+        override val key = "upcoming"
+        override val title = "Coming up"
+        override val spotlights get() = queue.items.map { it.spotlight() }
+    }
+
+    data class Posters(override val key: String, override val title: String, val items: List<RecentlyAddedItem>, val ends: List<Section> = emptyList()) : HomeRow {
         override val spotlights get() = items.map { it.spotlight() }
     }
 
@@ -44,6 +52,7 @@ internal sealed interface HomeRow {
 
     data class Discover(override val key: String, val section: DiscoverSection) : HomeRow {
         override val title = section.title
+        val seeAll get() = section.sectionKey == NewReleasesSection
         override val spotlights get() = section.items.map { it.spotlight() }
     }
 
@@ -78,7 +87,13 @@ internal fun homeLead(watching: UpNextQueue, reading: UpNextQueue, menu: List<Me
 }
 
 /** Every row under the hero, each block of them where the person's menu puts it. */
-internal fun homeRows(data: HomeData, lead: HomeLead, live: List<HomeRow.Live>, menu: List<MenuEntry>): List<HomeRow> {
+internal fun homeRows(
+    data: HomeData,
+    lead: HomeLead,
+    upcoming: UpcomingQueue,
+    live: List<HomeRow.Live>,
+    menu: List<MenuEntry>,
+): List<HomeRow> {
     fun rowsOf(block: HomeBlock): List<HomeRow> = buildList {
         if (block == lead.otherBlock && lead.other.items.isNotEmpty()) {
             add(HomeRow.Continue(continueTitle(lead.other.items), lead.other))
@@ -86,7 +101,8 @@ internal fun homeRows(data: HomeData, lead: HomeLead, live: List<HomeRow.Live>, 
         data.shelves.filter { it.block == block }.forEach { add(HomeRow.Posters(it.key, it.title, it.items)) }
         when (block) {
             HomeBlock.Watching -> {
-                if (data.recentlyAdded.isNotEmpty()) add(HomeRow.Posters(RecentRowKey, "Recently Added", data.recentlyAdded))
+                if (data.recentlyAdded.isNotEmpty()) add(HomeRow.Posters(RecentRowKey, "Recently Added", data.recentlyAdded, recentEnds(data.recentlyAdded, menu)))
+                if (upcoming.items.isNotEmpty()) add(HomeRow.Upcoming(upcoming, calendar = menu.shows("calendar")))
                 if (data.stremioContinue.isNotEmpty()) add(HomeRow.Stremio(data.stremioContinue))
                 if (data.forYou.isNotEmpty()) add(HomeRow.ForYou(data.forYou))
                 data.sections.forEachIndexed { i, section -> add(HomeRow.Discover("section-$i", section)) }
@@ -97,6 +113,12 @@ internal fun homeRows(data: HomeData, lead: HomeLead, live: List<HomeRow.Live>, 
     }
     return HomeBlock.entries.sortedBy { it.placeIn(menu) }.flatMap(::rowsOf)
 }
+
+/** Films and shows have a page each, so a row with both ends in two cards. */
+private fun recentEnds(items: List<RecentlyAddedItem>, menu: List<MenuEntry>): List<Section> = listOfNotNull(
+    Section.Movies.takeIf { menu.shows("movies") && items.any { it.itemType == "movie" } },
+    Section.Tv.takeIf { menu.shows("tv") && items.any { it.itemType == "episode" } },
+)
 
 private val Folders = arrayOf("movies", "tv", "sports", "books", "audiobooks")
 

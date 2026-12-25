@@ -41,6 +41,7 @@ fun TvShowDetailScreen(
     keep: KeepAction? = null,
     initialSeasonId: String? = null,
     onWatchedChanged: (episodeId: String, watched: Boolean) -> Unit = { _, _ -> },
+    onEpisodeDetails: ((String) -> Unit)? = null,
 ) {
     val colors = KobappTheme.colors
     // `show` is a fetched snapshot. Starting a show over moves Resume back to its first
@@ -137,6 +138,7 @@ fun TvShowDetailScreen(
                     { ep -> engine.downloadEpisodes(shown, listOf(ep), fromStream = true) }
                 },
                 toast = toast,
+                onEpisodeDetails = onEpisodeDetails,
             )
         },
         topBarStatus = { WatchedCount(shown, watchedOverrides) },

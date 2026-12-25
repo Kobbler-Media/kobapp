@@ -236,6 +236,11 @@ fun continueAvailableOffline(type: dev.kobbler.app.data.MediaType, mediaId: Stri
     dev.kobbler.app.data.MediaType.Audiobook -> isAvailableOffline(OfflineKind.Audiobook, mediaId)
 }
 
+/** Whether playing a continue-watching entry fetches it from the internet. */
+@Composable
+fun continueStreams(type: dev.kobbler.app.data.MediaType, mediaId: String, inLibrary: Boolean): Boolean =
+    !inLibrary && !continueAvailableOffline(type, mediaId)
+
 /** For a recently-added entry, whose TV id is the show's. */
 @Composable
 fun recentAvailableOffline(itemType: String, id: String): Boolean = when (itemType) {

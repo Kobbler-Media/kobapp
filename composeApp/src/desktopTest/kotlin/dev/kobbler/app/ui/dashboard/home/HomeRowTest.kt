@@ -32,7 +32,7 @@ class HomeRowTest {
         menu,
     )
 
-    private fun rows(data: HomeData, menu: List<MenuEntry>) = homeRows(data, lead(data, menu), live, menu).map { it.key }
+    private fun rows(data: HomeData, menu: List<MenuEntry>) = homeRows(data, lead(data, menu), UpcomingQueue(data.upcoming) {}, live, menu).map { it.key }
 
     private val withoutFilms = home("""{"watch_next":[$film],"read_next":[$book],"recently_added":$arrivals,"sections":[],$shelves}""")
 

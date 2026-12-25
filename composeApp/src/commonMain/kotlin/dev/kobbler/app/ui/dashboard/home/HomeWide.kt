@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import dev.kobbler.app.ui.offline.continueAvailableOffline
+import dev.kobbler.app.ui.offline.continueStreams
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,9 +45,11 @@ import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.data.UpNextItem
+import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.CenterFocusedItem
 import dev.kobbler.app.ui.components.FocusEdgeSlack
@@ -84,6 +87,9 @@ internal fun HomeWide(
     onDiscoverItemClick: (DiscoverItem) -> Unit,
     onContinueDetails: (ContinueItem) -> Unit = {},
     onLiveClick: (LiveCard) -> Unit = {},
+    onUpcomingClick: (UpcomingItem) -> Unit = {},
+    onOpenSection: (Section) -> Unit = {},
+    onNewReleasesClick: () -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
     topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
@@ -93,7 +99,8 @@ internal fun HomeWide(
     val lead = rememberHomeLead(homeData, menu)
     val queue = lead.lead
     val upNext = queue.items
-    val rows = remember(homeData, lead, live, menu) { homeRows(homeData, lead, live, menu) }
+    val upcoming = rememberUpcomingQueue(homeData.upcoming)
+    val rows = remember(homeData, lead, upcoming, live, menu) { homeRows(homeData, lead, upcoming, live, menu) }
 
     // By id, not position: returning to the page refetches and can reorder Up Next while
     // focus is restored to a hero button, which must still act on the same item. Like the
@@ -212,6 +219,9 @@ internal fun HomeWide(
                                 onRecentClick = onRecentClick,
                                 onDiscoverItemClick = onDiscoverItemClick,
                                 onLiveClick = onLiveClick,
+                                onUpcomingClick = onUpcomingClick,
+                                onOpenSection = onOpenSection,
+                                onNewReleasesClick = onNewReleasesClick,
                             )
                         }
                     }
@@ -297,6 +307,7 @@ private fun UpNextStrip(
                             progress = item.progress ?: 0f,
                             accentColor = colors.accentForMediaType(item.mediaType),
                             offline = continueAvailableOffline(item.mediaType, item.mediaId),
+                            streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
                             onClick = { onClick(i) },
                             actions = rememberUpNextActions(item, api, onHide),
                             modifier = Modifier

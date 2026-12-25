@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.Color
 
 enum class Section {
     Home, Movies, Tv, Sports, Books, Audio, LiveTv, Iptv,
-    Downloads, Offline, Calendar, Settings,
+    Watchlist, Downloads, Offline, Calendar, Settings,
     Activity,
 }
 
@@ -18,6 +18,7 @@ fun KobappColors.accentFor(section: Section): Color = when (section) {
     Section.Audio -> accAudio
     Section.LiveTv -> accLive
     Section.Iptv -> accIptv
+    Section.Watchlist -> accHome
     Section.Downloads -> accDown
     Section.Offline -> ok
     Section.Calendar -> accCal

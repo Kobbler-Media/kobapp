@@ -31,9 +31,9 @@ class LibraryCardMenuTest {
         var played: String? = null
     }
 
-    private fun browse(shows: Boolean, formFactor: FormFactor = FormFactor.Desktop, test: DesktopComposeUiTest.(Rig) -> Unit) = runUiTest(width = 1280, height = 900) {
+    private fun browse(shows: Boolean, formFactor: FormFactor = FormFactor.Desktop, inLibrary: Boolean = true, test: DesktopComposeUiTest.(Rig) -> Unit) = runUiTest(width = 1280, height = 900) {
         DataCache.clear()
-        val page = """{"items":[{"id":"x1","title":"Holdable","year":2020}]}"""
+        val page = """{"items":[{"id":"x1","title":"Holdable","year":2020,"is_in_library":$inLibrary}]}"""
         StubServer(
             mapOf(
                 "/api/v1/admin/movies" to { _ -> page },
@@ -81,10 +81,17 @@ class LibraryCardMenuTest {
     }
 
     @Test
-    fun `add to my list`() {
+    fun `a film with no file streams`() = browse(shows = false, inLibrary = false) { rig ->
+        hold()
+        onNodeWithText("Stream").performClick()
+        assertEquals("x1", rig.played)
+    }
+
+    @Test
+    fun `add to the watchlist`() {
         for (shows in listOf(false, true)) browse(shows) { rig ->
             hold()
-            pick(rig, "Add to my list", "/api/v1/admin/watchlist")
+            pick(rig, "Add to watchlist", "/api/v1/admin/watchlist")
             val body = rig.stub.requestBodies.getValue("/api/v1/admin/watchlist")
             assertTrue(""""media_type":"${if (shows) "show" else "movie"}"""" in body, body)
         }

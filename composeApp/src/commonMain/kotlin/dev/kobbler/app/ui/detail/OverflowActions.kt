@@ -201,17 +201,17 @@ internal fun watchlistAction(
     // NOT the eye: `Visibility` is the watched toggle, and one glyph meaning two things is
     // worse than a duller one.
     icon = if (inList) Icons.AutoMirrored.Outlined.PlaylistAddCheck else Icons.AutoMirrored.Outlined.PlaylistAdd,
-    label = if (inList) "Remove from my list" else "Add to my list",
+    label = if (inList) "Remove from watchlist" else "Add to watchlist",
     selected = inList,
     onClick = {
         val next = !inList
         onChanged(next)
         scope.launch {
             runCatching { toggle(next) }
-                .onSuccess { toast.show(if (next) "Added to my list" else "Removed from my list") }
+                .onSuccess { toast.show(if (next) "Added to your watchlist" else "Removed from your watchlist") }
                 .onFailure {
                     onChanged(!next)
-                    toast.show("Could not update my list")
+                    toast.show("Could not update your watchlist")
                 }
         }
     },

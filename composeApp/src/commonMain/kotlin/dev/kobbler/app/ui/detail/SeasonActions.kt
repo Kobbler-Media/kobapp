@@ -2,8 +2,8 @@ package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.BookmarkRemove
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.Composable
@@ -97,7 +97,7 @@ internal fun seasonMenu(
         if (canWant) {
             OverflowItem(
                 key = "wantSeason",
-                icon = Icons.Outlined.Download,
+                icon = Icons.Outlined.BookmarkBorder,
                 label = "Want season ${season.number}",
                 accent = accent,
                 onClick = {

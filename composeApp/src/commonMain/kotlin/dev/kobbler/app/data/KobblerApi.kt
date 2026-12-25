@@ -1,5 +1,6 @@
 package dev.kobbler.app.data
 
+import kotlinx.datetime.LocalDate
 import dev.kobbler.app.platform.browserCapabilities
 import dev.kobbler.app.platform.connectRoundTripMs
 import dev.kobbler.kobplayer.Loudness
@@ -22,6 +23,7 @@ import dev.kobbler.app.ui.reader.pack.PackChapter
 import dev.kobbler.app.ui.reader.pack.PackJson
 import dev.kobbler.app.ui.reader.pack.Position
 import io.ktor.utils.io.*
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -175,6 +177,7 @@ data class InProgressItem(
     @SerialName("updated_at") val updatedAt: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
     @SerialName("logo_url") val logoUrl: String? = null,
+    @SerialName("is_in_library") val inLibrary: Boolean = true,
 )
 
 @Serializable
@@ -388,6 +391,7 @@ data class PositionSaved(val watched: Boolean? = null)
 data class PositionResponse(
     @SerialName("position_seconds") val positionSeconds: Int? = null,
     val watched: Boolean = false,
+    val rating: Double? = null,
 ) {
     // A finished title keeps the position it was finished at, which is in its credits.
     val resumeSeconds: Int get() = if (watched) 0 else positionSeconds ?: 0
@@ -1085,6 +1089,61 @@ data class ShowListDto(
     @SerialName("content_category") val contentCategory: String? = null,
     val watched: Boolean = false,
 )
+
+@Serializable
+private data class WatchlistEntryDto(
+    @SerialName("media_type") val mediaType: String,
+    @SerialName("media_id") val mediaId: String,
+    val title: String,
+    val subtitle: String? = null,
+    @SerialName("image_url") val imageUrl: String? = null,
+    val link: String,
+    @SerialName("added_at") val addedAt: String,
+) {
+    fun toModel(base: String): WatchlistEntry {
+        val type = when {
+            mediaType == "movie" -> MediaType.Movie
+            link.startsWith("/sports/") -> MediaType.SportsEvent
+            else -> MediaType.TvShow
+        }
+        val kind = when (type) {
+            MediaType.Movie -> "Movie"
+            MediaType.SportsEvent -> "Sports league"
+            else -> "TV show"
+        }
+        return WatchlistEntry(type, mediaId, title, subtitle ?: kind, resolveUrl(base, imageUrl), link, addedAt)
+    }
+}
+
+@Serializable
+private data class UpcomingResponse(val items: List<UpcomingItemDto> = emptyList())
+
+@Serializable
+private data class UpcomingItemDto(
+    val id: String,
+    @SerialName("media_type") val mediaType: String,
+    val title: String,
+    val subtitle: String? = null,
+    @SerialName("image_url") val imageUrl: String? = null,
+    @SerialName("backdrop_url") val backdropUrl: String? = null,
+    val date: String,
+    val link: String,
+) {
+    fun toModel(base: String) = UpcomingItem(
+        id = id,
+        mediaType = when (mediaType) {
+            "movie" -> MediaType.Movie
+            "sport" -> MediaType.SportsEvent
+            else -> MediaType.TvShow
+        },
+        title = title,
+        subtitle = subtitle,
+        imageUrl = resolveUrlOrNull(base, imageUrl),
+        backdropUrl = resolveUrlOrNull(base, backdropUrl),
+        date = LocalDate.parse(date.take(10)),
+        link = link,
+    )
+}
 
 // -- Calendar DTOs --
 
@@ -1791,6 +1850,7 @@ data class DiscoverItemDto(
     @SerialName("media_type") val mediaType: String,
     val title: String,
     val year: Int? = null,
+    @SerialName("release_date") val releaseDate: String? = null,
     val description: String? = null,
     @SerialName("poster_url") val posterUrl: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
@@ -1988,7 +2048,16 @@ internal fun MovieDetailDto.toMovie(base: String): Movie = Movie(
     inWatchlist = inWatchlist,
     releaseDate = parseIsoDate(releaseDate),
     releaseDates = releaseDates?.toModel(),
+    originalTitle = originalTitle?.takeIf { it.isNotBlank() && it != title },
 )
+
+private fun showStatusLabel(status: String?): String? = when (status?.lowercase()) {
+    "continuing", "returning series" -> "Returning"
+    "ended" -> "Ended"
+    "canceled", "cancelled" -> "Canceled"
+    "upcoming", "planned", "in production" -> "Upcoming"
+    else -> null
+}
 
 private fun List<CrewDto>.creditsFor(vararg jobs: String): List<String> =
     filter { it.job in jobs }.map { it.personName }.distinct()
@@ -2053,12 +2122,18 @@ internal fun ShowDetailDto.toTvShow(base: String): TvShow {
         autoWantMode = autoWantMode,
         inWatchlist = inWatchlist,
         nextAiring = nextAiring,
+        creators = crew.filter { it.job == "Creator" }.map { it.personName }.distinct(),
+        firstAired = parseIsoDate(firstAired),
+        status = showStatusLabel(status),
+        episodeLength = formatRuntime(runtime),
+        originalTitle = originalTitle?.takeIf { it.isNotBlank() && it != title },
         isSport = contentCategory == "sport",
     )
 }
 
 private fun RecentMovie.toMovie(base: String): Movie = Movie(
     id = id,
+    filePath = "stream",
     title = title,
     year = year ?: 0,
     posterUrl = resolveUrl(base, posterUrl),
@@ -2173,6 +2248,7 @@ private fun DiscoverItemDto.toDiscoverItem(base: String): DiscoverItem = Discove
     libraryId = libraryId,
     wantStatus = wantStatus,
     isInLibrary = isInLibrary ?: false,
+    releaseDate = parseIsoDate(releaseDate),
 )
 
 private fun kotlinx.serialization.json.JsonObject.toStremioContinueItem(base: String): StremioContinueItem {
@@ -2212,6 +2288,7 @@ private fun InProgressItem.toContinueItem(base: String): ContinueItem = Continue
     link = link,
     started = (positionSeconds ?: 0) > 0 || (progressPercent ?: 0.0) > 0.0,
     remainingSeconds = durationSeconds?.let { (it - (positionSeconds ?: 0)).toInt() }?.takeIf { it > 0 },
+    inLibrary = inLibrary,
 )
 
 private fun RecentItem.toRecentlyAddedItem(base: String): RecentlyAddedItem = RecentlyAddedItem(
@@ -2582,15 +2659,18 @@ class KobblerApi(
 
     /** Resolve an episode ID to its show ID (episode → season → show). */
     suspend fun getShowIdForEpisode(episodeId: String): String {
-        val seasonId = decode<EpisodeDto>(get("/api/v1/admin/tv/episodes/$episodeId")).seasonId
-            ?: throw Exception("Episode $episodeId has no season_id")
+        return getShowIdForSeason(decode<EpisodeDto>(get("/api/v1/admin/tv/episodes/$episodeId")).seasonId)
+    }
+
+    private suspend fun getShowIdForSeason(seasonId: String?): String {
+        if (seasonId == null) throw Exception("Episode has no season_id")
         return decode<SeasonDto>(get("/api/v1/admin/tv/seasons/$seasonId")).showId
             ?: throw Exception("Season $seasonId has no show_id")
     }
 
 
     private fun invalidateMovies() {
-        DataCache.invalidate("home", "dashboard", "movies", "wanted")
+        DataCache.invalidate("home", "dashboard", "movies", "wanted", "watchlist")
         DataCache.invalidatePrefix("movie-")
         DataCache.invalidatePrefix("movies:")
     }
@@ -2604,7 +2684,7 @@ class KobblerApi(
     }
 
     private fun invalidateTvShows() {
-        DataCache.invalidate("home", "dashboard", "tvshows", "sports", "wanted")
+        DataCache.invalidate("home", "dashboard", "tvshows", "sports", "wanted", "watchlist")
         DataCache.invalidatePrefix("show-")
         DataCache.invalidatePrefix("tvshows:")
     }
@@ -2636,6 +2716,11 @@ class KobblerApi(
         invalidateMovies()
     }
 
+    suspend fun unwantMovie(movieId: String) {
+        delete("/api/v1/admin/movies/$movieId/want")
+        invalidateMovies()
+    }
+
     /**
      * Set how much of a show to want. [autoWantMode] is one of the server's
      * `none` / `new_only` / `all` / `fill_gaps`; anything but `none` is applied to every
@@ -2651,6 +2736,12 @@ class KobblerApi(
         post("/api/v1/admin/tv/shows/$showId/want-all-missing", "{}")
         invalidateTvShows()
     }
+
+    /** The caller's own "want to watch" list, newest addition first. */
+    suspend fun getWatchlist(): List<WatchlistEntry> =
+        decodeMap<List<WatchlistEntryDto>, List<WatchlistEntry>>(get("/api/v1/admin/watchlist")) { list ->
+            list.map { it.toModel(apiUrl) }.sortedByDescending { it.addedAt }
+        }
 
     /** Add a show or movie to the caller's own "want to watch" list. */
     suspend fun addToWatchlist(mediaType: String, mediaId: String) {
@@ -2745,6 +2836,44 @@ class KobblerApi(
         quiet<PlaybackHandoffResponse?>(null) {
             decode<PlaybackHandoffResponse>(get("/api/v1/admin/playback/handoff?media_type=$mediaType&media_id=$mediaId"))
         }
+
+    /** The signed-in person's own stars, 1 to 5; null when they have given none. */
+    suspend fun getMyRating(kind: RatedKind, id: String): Int? {
+        val saved = when (kind) {
+            RatedKind.Movie -> get("/api/v1/admin/movies/$id/watch-state")
+            RatedKind.Show -> get("/api/v1/admin/tv/shows/$id/rating")
+            RatedKind.Episode -> get("/api/v1/admin/tv/episodes/$id/watch-state")
+        }
+        return decode<MyRatingDto?>(saved)?.rating?.roundToInt()
+    }
+
+    suspend fun setMyRating(kind: RatedKind, id: String, stars: Int?) {
+        val body = """{"rating":$stars}"""
+        when (kind) {
+            RatedKind.Movie -> put("/api/v1/admin/movies/$id/watch-state", body)
+            RatedKind.Show ->
+                if (stars == null) delete("/api/v1/admin/tv/shows/$id/rating") else put("/api/v1/admin/tv/shows/$id/rating", body)
+            RatedKind.Episode -> put("/api/v1/admin/tv/episodes/$id/watch-state", body)
+        }
+    }
+
+    /** One episode's own page: its show, its community score and who made it. */
+    suspend fun getEpisodePage(episodeId: String): EpisodePage = coroutineScope {
+        val credits = async { quiet(EpisodeCreditsDto()) { decode<EpisodeCreditsDto>(get("/api/v1/admin/tv/episodes/$episodeId/cast")) } }
+        val own = get("/api/v1/admin/tv/episodes/$episodeId")
+        val show = getShow(getShowIdForSeason(decode<EpisodeDto>(own).seasonId))
+        val (seasonIdx, episodeIdx) = show.seasons.indexOfEpisode(episodeId) ?: throw Exception("This episode is not in ${show.title}")
+        val made = credits.await()
+        EpisodePage(
+            show = show,
+            seasonIdx = seasonIdx,
+            episodeIdx = episodeIdx,
+            rating = decode<MyRatingDto>(own).rating?.toFloat()?.takeIf { it > 0f },
+            cast = (made.regulars + made.guests).map { CastMember(it.name, it.character, resolveUrlOrNull(apiUrl, it.imageUrl), it.personId) },
+            directors = made.crew.filter { it.job == "Director" }.map { it.name }.distinct(),
+            writers = made.crew.filter { it.department == "Writing" }.map { it.name }.distinct().take(3),
+        )
+    }
 
     suspend fun setMovieWatched(movieId: String, watched: Boolean) {
         put("/api/v1/admin/movies/$movieId/watch-state", watchStateBody(watched))
@@ -2852,6 +2981,7 @@ class KobblerApi(
         Movie(
             id = it.id, title = it.title, year = it.year ?: 0,
             posterUrl = resolveUrl(apiUrl, it.posterUrl), backdropUrl = resolveUrlOrNull(apiUrl, it.backdropUrl),
+            filePath = if (it.isInLibrary) "stream" else null,
             isWatched = it.watched ?: false,
         )
     }
@@ -4268,17 +4398,23 @@ class KobblerApi(
     private fun recommendationBody(mediaType: String, tmdbId: Long) =
         buildJsonObject { put("media_type", mediaType); put("tmdb_id", tmdbId) }.toString()
 
+    suspend fun getUpcoming(): List<UpcomingItem> =
+        decodeMap<UpcomingResponse, List<UpcomingItem>>(get("/api/v1/admin/up-next/upcoming")) { r -> r.items.map { it.toModel(apiUrl) } }
+
     suspend fun getDiscover(): HomeData = coroutineScope {
         val probe = async { quiet(Unit) { checkStreamingAvailability() } }
+        val upcoming = async { quiet(emptyList()) { getUpcoming() } }
         val body = get("/api/v1/admin/discover")
         probe.await()
+        val comingUp = upcoming.await()
         decodeMap<DiscoverResponseDto, HomeData>(body) { resp ->
             val shelves = resp.shelves(apiUrl)
             HomeData(
                 watchNext = resp.watchNext.map { it.toContinueItem(apiUrl) },
                 readNext = resp.readNext.map { it.toContinueItem(apiUrl) },
                 shelves = shelves,
-                recentlyAdded = if (shelves.isEmpty()) resp.recentlyAdded.map { it.toRecentlyAddedItem(apiUrl) } else emptyList(),
+                upcoming = comingUp,
+                recentlyAdded = if (shelves.isEmpty()) resp.recentlyAdded.map { it.toRecentlyAddedItem(apiUrl) }.groupedDrops() else emptyList(),
                 stremioContinue = resp.stremioContinue.map { it.toStremioContinueItem(apiUrl) },
                 forYou = resp.forYou.map { it.toForYouItem(apiUrl) },
                 sections = resp.sections
@@ -4292,6 +4428,13 @@ class KobblerApi(
             )
         }
     }
+
+    suspend fun getNewReleases(filter: ReleaseFilter, cursor: String? = null): NewReleasesPage =
+        decodeMap<NewReleasesDto, NewReleasesPage>(get("/api/v1/admin/discover/new?${filter.query(cursor)}")) { page ->
+            NewReleasesPage(page.items.map { it.toDiscoverItem(apiUrl) }, page.nextCursor)
+        }
+
+    suspend fun getNewReleaseChoices(): ReleaseChoices = decode(get("/api/v1/admin/discover/new/filters"))
 
     suspend fun getWatchNext(): List<InProgressItem> =
         decodeMap<WatchNextResponseDto, List<InProgressItem>>(get("/api/v1/admin/discover")) { it.watchNext }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,8 +39,11 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.NewsreaderFamily
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.playIcon
+import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
 import dev.kobbler.app.ui.detail.PrimaryAction
+import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 
@@ -85,6 +87,7 @@ internal fun HomeBillboard(
         )
         Spacer(Modifier.height(KobappTheme.dimens.s4))
         val play = remember { FocusRequester() }
+        val streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary)
         // Coming up from Up Next the nearest button is often Details; the row is always
         // entered on Play.
         Row(
@@ -97,8 +100,12 @@ internal fun HomeBillboard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PrimaryAction(
-                icon = Icons.Outlined.PlayArrow,
-                label = item.ctaLabel,
+                icon = playIcon(streams),
+                label = when (item.mediaType) {
+                    MediaType.Audiobook -> "Listen"
+                    MediaType.Book -> "Read"
+                    else -> playLabel(item.started, streams)
+                },
                 onClick = onPlay,
                 progress = item.progress,
                 remaining = item.progress?.let { fraction -> item.remainingSeconds?.let(::remainingLabel) ?: "${(fraction * 100).toInt()}%" },

@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -18,7 +19,9 @@ import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RecentlyAddedItem
+import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.Section
 import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.Spotlight
@@ -31,6 +34,7 @@ import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.navigation.PhoneRailGap
 import dev.kobbler.app.ui.navigation.UpNextCardGap
 import dev.kobbler.app.ui.offline.continueAvailableOffline
+import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.app.ui.offline.recentAvailableOffline
 
 @Composable
@@ -42,6 +46,9 @@ internal fun HomePhoneRow(
     onRecentClick: (RecentlyAddedItem) -> Unit,
     onDiscoverItemClick: (DiscoverItem) -> Unit,
     onLiveClick: (LiveCard) -> Unit,
+    onUpcomingClick: (UpcomingItem) -> Unit,
+    onOpenSection: (Section) -> Unit,
+    onNewReleasesClick: () -> Unit,
 ) {
     val colors = KobappTheme.colors
     val wantScope = rememberCoroutineScope()
@@ -55,12 +62,28 @@ internal fun HomePhoneRow(
                 progress = item.progress ?: 0f,
                 accentColor = colors.accentForMediaType(item.mediaType),
                 offline = continueAvailableOffline(item.mediaType, item.mediaId),
+                streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
                 onClick = { item.source?.let(onContinueClick) },
                 actions = rememberUpNextActions(item, api, row.queue.hide),
                 modifier = Modifier.showingBadge(spotlight, item.spotlight()),
             )
         }
-        is HomeRow.Posters -> PhoneRail(row.title, row.items, spotlight, { it.spotlight() }) { item ->
+        is HomeRow.Upcoming -> PhoneRail(
+            row.title, row.queue.items, spotlight, { it.spotlight() }, UpNextCardGap,
+            end = if (row.calendar) { { SectionCard(Section.Calendar, onOpenSection) } } else null,
+        ) { item ->
+            UpcomingCard(item, api, row.queue.hide, onUpcomingClick, Modifier.showingBadge(spotlight, item.spotlight()))
+        }
+        is HomeRow.Posters -> PhoneRail(
+            row.title, row.items, spotlight, { it.spotlight() },
+            end = if (row.ends.isEmpty()) null else {
+                {
+                    Row(horizontalArrangement = Arrangement.spacedBy(PhoneRailGap)) {
+                        row.ends.forEach { SectionCard(it, onOpenSection) }
+                    }
+                }
+            },
+        ) { item ->
             PosterCard(
                 title = item.title,
                 imageUrl = item.imageUrl,
@@ -87,7 +110,10 @@ internal fun HomePhoneRow(
                 modifier = Modifier.showingBadge(spotlight, entry.item.spotlight()),
             )
         }
-        is HomeRow.Discover -> PhoneRail(row.title, row.section.items, spotlight, { it.spotlight() }) { item ->
+        is HomeRow.Discover -> PhoneRail(
+            row.title, row.section.items, spotlight, { it.spotlight() },
+            end = if (row.seeAll) { { SeeAllCard(onNewReleasesClick) } } else null,
+        ) { item ->
             DiscoverPoster(
                 item = item,
                 sectionKey = row.section.sectionKey,
@@ -110,6 +136,7 @@ private fun <T> PhoneRail(
     spotlight: SpotlightState,
     spotlightOf: (T) -> Spotlight,
     gap: Dp = PhoneRailGap,
+    end: (@Composable () -> Unit)? = null,
     card: @Composable (T) -> Unit,
 ) {
     val gutter = KobappTheme.dimens.pageGutterPhone
@@ -125,6 +152,7 @@ private fun <T> PhoneRail(
             horizontalArrangement = Arrangement.spacedBy(gap),
         ) {
             items(items) { card(it) }
+            if (end != null) item { end() }
         }
     }
 }
