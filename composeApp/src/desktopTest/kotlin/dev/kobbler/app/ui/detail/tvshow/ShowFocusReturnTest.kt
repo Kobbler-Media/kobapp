@@ -25,6 +25,7 @@ class ShowFocusReturnTest {
         },
         "/api/v1/admin/tv/episodes/e3-1/want" to { _ -> "{}" },
         "/api/v1/admin/tv/episodes/e3-2/want" to { _ -> "{}" },
+        "/api/v1/admin/tv/episodes/bulk" to { _ -> """{"episodes_affected":1}""" },
     )
 
     private fun streamablePage(json: String = streamable, test: DesktopComposeUiTest.() -> Unit) =
