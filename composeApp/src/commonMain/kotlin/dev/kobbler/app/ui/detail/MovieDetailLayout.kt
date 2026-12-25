@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -63,6 +65,7 @@ internal fun MovieDetailLayout(
     heading: String? = null,
     crumb: String = movieCrumb(movie),
     meta: @Composable () -> Unit = { MovieMeta(movie) },
+    picture: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val colors = KobappTheme.colors
     val gutter = gutterFor(formFactor)
@@ -98,6 +101,10 @@ internal fun MovieDetailLayout(
                     }
                     Spacer(Modifier.height(16.dp))
                     actions(false, Modifier)
+                    if (picture != null) {
+                        Spacer(Modifier.height(18.dp))
+                        picture(Modifier.fillMaxWidth())
+                    }
                     if (aside != null) {
                         Spacer(Modifier.height(18.dp))
                         aside()
@@ -111,59 +118,69 @@ internal fun MovieDetailLayout(
                 }
             } else {
                 Spacer(Modifier.height(kobTopInset + detailWideTop(formFactor) + if (hero && !isPhone) heroTop(formFactor) else 0.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
-                    horizontalArrangement = Arrangement.spacedBy(36.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    if (!hero) DetailPoster(
-                        movie.posterUrl,
-                        accent,
-                        Modifier.width(
-                            when (formFactor) {
-                                FormFactor.TV -> 200.dp
-                                FormFactor.Phone -> 160.dp
-                                FormFactor.Desktop -> 280.dp
-                            },
-                        ),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        DetailTitle(movie.title, movie.year, movie.logoUrl)
-                        if (heading != null) {
-                            Spacer(Modifier.height(12.dp))
-                            Heading(heading)
-                        }
-                        if (movie.tagline != null) {
-                            Spacer(Modifier.height(10.dp))
-                            Tagline(movie.tagline)
-                        }
-                        Spacer(Modifier.height(16.dp))
-                        meta()
-                        if (movie.synopsis != null) {
-                            Spacer(Modifier.height(26.dp))
-                            // Capped where the page is not: a synopsis set across a 1600dp
-                            // window is one long line the eye loses its place in.
-                            Text(
-                                movie.synopsis,
-                                style = KobappTheme.type.body,
-                                color = colors.textMd,
-                                modifier = Modifier.widthIn(max = if (hero) heroTextWidth(formFactor) else 900.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(30.dp))
-                        actions(true, pageTopHold.anchor)
-                        if (aside != null && asideInline) {
+                val textWidth = heroTextWidth(formFactor)
+                // Beside the text and above the buttons, which run the full width of the page.
+                val pictureWidth = (this@BoxWithConstraints.maxWidth - gutter * 2 - textWidth - 24.dp).coerceAtMost(PictureMaxWidth)
+                val pictured = picture != null && hero && pictureWidth >= PictureMinWidth
+                val headSize = if (pictured) Modifier.widthIn(max = textWidth).heightIn(min = pictureWidth * 9f / 16f) else Modifier
+                Box {
+                    if (pictured) picture(Modifier.align(Alignment.TopEnd).padding(end = gutter).width(pictureWidth))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
+                        horizontalArrangement = Arrangement.spacedBy(36.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        if (!hero) DetailPoster(
+                            movie.posterUrl,
+                            accent,
+                            Modifier.width(
+                                when (formFactor) {
+                                    FormFactor.TV -> 200.dp
+                                    FormFactor.Phone -> 160.dp
+                                    FormFactor.Desktop -> 280.dp
+                                },
+                            ),
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Column(headSize) {
+                                DetailTitle(movie.title, movie.year, movie.logoUrl)
+                                if (heading != null) {
+                                    Spacer(Modifier.height(12.dp))
+                                    Heading(heading)
+                                }
+                                if (movie.tagline != null) {
+                                    Spacer(Modifier.height(10.dp))
+                                    Tagline(movie.tagline)
+                                }
+                                Spacer(Modifier.height(16.dp))
+                                meta()
+                                if (movie.synopsis != null) {
+                                    Spacer(Modifier.height(26.dp))
+                                    // Capped where the page is not: a synopsis set across a 1600dp
+                                    // window is one long line the eye loses its place in.
+                                    Text(
+                                        movie.synopsis,
+                                        style = KobappTheme.type.body,
+                                        color = colors.textMd,
+                                        modifier = Modifier.widthIn(max = if (hero) textWidth else 900.dp),
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(30.dp))
+                            actions(true, pageTopHold.anchor)
+                            if (aside != null && asideInline) {
+                                Spacer(Modifier.height(24.dp))
+                                Column(Modifier.widthIn(max = 420.dp)) { aside() }
+                            }
                             Spacer(Modifier.height(24.dp))
-                            Column(Modifier.widthIn(max = 420.dp)) { aside() }
+                            FactLines(movieFacts(movie, released = aside == null), formFactor)
                         }
-                        Spacer(Modifier.height(24.dp))
-                        FactLines(movieFacts(movie, released = aside == null), formFactor)
-                    }
-                    if (aside != null && !asideInline) {
-                        Column(
-                            modifier = Modifier.widthIn(min = 260.dp, max = 360.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp),
-                        ) { aside() }
+                        if (aside != null && !asideInline) {
+                            Column(
+                                modifier = Modifier.widthIn(min = 260.dp, max = 360.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) { aside() }
+                        }
                     }
                 }
             }
@@ -200,6 +217,9 @@ internal fun MovieDetailLayout(
         overlay()
     }
 }
+
+private val PictureMinWidth = 200.dp
+private val PictureMaxWidth = 380.dp
 
 private fun movieCrumb(movie: Movie): String =
     listOfNotNull("Movies", movie.genres.firstOrNull(), movie.year.takeIf { it != 0 }?.toString()).joinToString(" · ")

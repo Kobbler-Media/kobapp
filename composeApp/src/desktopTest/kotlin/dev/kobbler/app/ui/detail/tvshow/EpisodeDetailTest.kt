@@ -10,16 +10,28 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
+import dev.kobbler.app.data.Episode
+import dev.kobbler.app.data.EpisodePage
+import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.Season
+import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runUiTest
+import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.navigation.Destination
 import dev.kobbler.app.ui.navigation.NavigationState
+import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -112,5 +124,30 @@ class EpisodeDetailTest {
         val title = onAllNodesWithText("S3E1 title", useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
         val watched = onAllNodesWithContentDescription("Mark watched").onFirst().getUnclippedBoundsInRoot()
         assertTrue(watched.top >= title.bottom, "buttons at ${watched.top}, title down to ${title.bottom}")
+    }
+
+    @Test
+    fun `the still keeps its shape and size over the show's backdrop, clear of the buttons`() {
+        val page = EpisodePage(
+            TvShow(
+                id = "s", title = "Remote Show", year = 2015, posterUrl = "", backdropUrl = "http://127.0.0.1:1/b.jpg",
+                seasons = listOf(Season(1, listOf(Episode(id = "e1", number = 1, title = "Pilot", thumbnailUrl = "http://127.0.0.1:1/s.jpg")))),
+            ),
+            0, 0,
+        )
+        for ((formFactor, width) in listOf(FormFactor.TV to 960, FormFactor.Desktop to 1440, FormFactor.Phone to 412)) runUiTest(width = width, height = 900) {
+            setContent {
+                KobappTheme(formFactor = formFactor) {
+                    EpisodeDetailScreen(page, KobblerApi(HttpClient(), "http://127.0.0.1:1", "t"), formFactor, {}, {}, {}, {}, {})
+                }
+            }
+            waitForIdle()
+            val still = onNodeWithTag(EpisodeStillTag).getUnclippedBoundsInRoot()
+            assertTrue(still.width <= 380.dp, "$formFactor: ${still.width} wide")
+            assertEquals(16f / 9f, still.width / still.height, 0.02f, "$formFactor")
+            if (formFactor == FormFactor.Phone) return@runUiTest
+            val buttons = onNodeWithContentDescription("Mark watched").getUnclippedBoundsInRoot()
+            assertTrue(still.bottom <= buttons.top, "$formFactor: still to ${still.bottom}, buttons from ${buttons.top}")
+        }
     }
 }

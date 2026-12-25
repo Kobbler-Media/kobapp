@@ -3,6 +3,7 @@ package dev.kobbler.app.ui.detail.tvshow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -22,9 +23,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.Episode
@@ -38,6 +41,7 @@ import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.StripedArt
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.playIcon
 import dev.kobbler.app.ui.components.playLabel
@@ -62,6 +66,8 @@ import dev.kobbler.app.ui.offline.isAvailableOffline
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.launch
 
+internal const val EpisodeStillTag = "episode-still"
+
 @Composable
 fun EpisodeDetailScreen(
     page: EpisodePage,
@@ -85,7 +91,7 @@ fun EpisodeDetailScreen(
             title = show.title,
             year = 0,
             posterUrl = show.posterUrl,
-            backdropUrl = episode.thumbnailUrl ?: show.backdropUrl,
+            backdropUrl = show.backdropUrl,
             logoUrl = show.logoUrl,
             synopsis = episode.synopsis,
             cast = page.cast,
@@ -120,6 +126,9 @@ fun EpisodeDetailScreen(
                     }
                 }
             }
+        },
+        picture = episode.thumbnailUrl?.let { still ->
+            { place -> StripedArt(still, accent, place.testTag(EpisodeStillTag).aspectRatio(16f / 9f).clip(KobappTheme.shapes.card)) }
         },
         overlay = { ToastOverlay(toast, Modifier.align(Alignment.BottomCenter)) },
     )
