@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class DiscoverBookPageTest {
 
-    private val synopsis = "A lone envoy is sent to a frozen world whose people are neither man nor woman."
+    private val synopsis = "A lone envoy is sent to a frozen world whose people are neither man nor woman, to win them over before the long winter closes in."
 
     private val routes = mapOf<String, (HttpExchange) -> String>(
         "/api/v1/admin/discover/book/hardcover/42" to { _ ->
