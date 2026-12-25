@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
+import dev.kobbler.app.data.BulkEpisodeAction
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LibraryMedia
@@ -81,6 +82,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.detail.bulkDone
 import dev.kobbler.app.ui.detail.isWantedNow
 import dev.kobbler.app.ui.detail.isWatchedNow
 import dev.kobbler.app.ui.detail.line
@@ -159,7 +161,11 @@ fun LazyListScope.episodeList(
                     // Optimistic like the watched toggle: the round-trip enqueues a
                     // search, so the row is the only thing that can answer the tap.
                     wantOverrides[ep.id] = want
-                    runCatching { if (want) api.wantEpisode(ep.id) else api.unwantEpisode(ep.id) }
+                    runCatching {
+                        if (want) return@runCatching api.wantEpisode(ep.id)
+                        val result = api.bulkEpisodes(listOf(ep.id), BulkEpisodeAction.Unwant)
+                        if (result.autoWantDisabled) toast?.show(bulkDone(BulkEpisodeAction.Unwant, result))
+                    }
                         .onFailure { wantOverrides[ep.id] = !want }
                 }
             } else null,

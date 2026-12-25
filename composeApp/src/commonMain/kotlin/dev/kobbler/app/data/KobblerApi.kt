@@ -2092,6 +2092,7 @@ internal fun ShowDetailDto.toTvShow(base: String): TvShow {
 
 private fun RecentMovie.toMovie(base: String): Movie = Movie(
     id = id,
+    filePath = "stream",
     title = title,
     year = year ?: 0,
     posterUrl = resolveUrl(base, posterUrl),
@@ -2709,11 +2710,6 @@ class KobblerApi(
         invalidateTvShows()
     }
 
-    suspend fun unwantEpisode(episodeId: String) {
-        delete("/api/v1/admin/tv/episodes/$episodeId/want")
-        invalidateTvShows()
-    }
-
     /** Want all episodes in a season. */
     suspend fun wantSeason(seasonId: String) {
         post("/api/v1/admin/tv/seasons/$seasonId/want", "{}")
@@ -2892,6 +2888,7 @@ class KobblerApi(
         Movie(
             id = it.id, title = it.title, year = it.year ?: 0,
             posterUrl = resolveUrl(apiUrl, it.posterUrl), backdropUrl = resolveUrlOrNull(apiUrl, it.backdropUrl),
+            filePath = if (it.isInLibrary) "stream" else null,
             isWatched = it.watched ?: false,
         )
     }

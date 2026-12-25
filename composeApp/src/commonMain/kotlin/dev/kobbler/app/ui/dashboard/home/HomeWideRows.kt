@@ -41,6 +41,7 @@ import dev.kobbler.app.ui.components.pageGutter
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.spotlightOn
 import dev.kobbler.app.ui.offline.continueAvailableOffline
+import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.app.ui.offline.recentAvailableOffline
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -82,6 +83,7 @@ internal fun HomeWideRow(
                     progress = item.progress ?: 0f,
                     accentColor = colors.accentForMediaType(item.mediaType),
                     offline = continueAvailableOffline(item.mediaType, item.mediaId),
+                    streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
                     onClick = { item.source?.let(onContinueClick) },
                     actions = rememberUpNextActions(item, api, row.queue.hide),
                     modifier = Modifier.card(c) { item.spotlight() },

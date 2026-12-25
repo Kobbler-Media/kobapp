@@ -193,6 +193,7 @@ fun WideCard(
     aspectRatio: Float = 16f / 9f,
     onClick: () -> Unit = {},
     offline: Boolean = false,
+    streams: Boolean = false,
     actions: List<CardAction> = emptyList(),
 ) {
     val dimens = KobappTheme.dimens
@@ -243,6 +244,7 @@ fun WideCard(
                     .background(BottomScrim),
             )
             if (offline) OfflineBadge(Modifier.padding(6.dp).align(Alignment.TopStart), label = null)
+            if (streams) StreamBadge(Modifier.padding(6.dp).align(Alignment.TopEnd))
             Column(Modifier.align(Alignment.BottomStart).padding(dimens.s3)) {
                 MarqueeLine(title, KobappTheme.type.bodySm, Color.White, focus)
                 if (subtitle != null) {

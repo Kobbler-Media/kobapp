@@ -43,7 +43,7 @@ import dev.kobbler.app.ui.components.playIcon
 import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
 import dev.kobbler.app.ui.detail.PrimaryAction
-import dev.kobbler.app.ui.offline.continueAvailableOffline
+import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 
@@ -87,7 +87,7 @@ internal fun HomeBillboard(
         )
         Spacer(Modifier.height(KobappTheme.dimens.s4))
         val play = remember { FocusRequester() }
-        val streams = !item.inLibrary && !continueAvailableOffline(item.mediaType, item.mediaId)
+        val streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary)
         // Coming up from Up Next the nearest button is often Details; the row is always
         // entered on Play.
         Row(

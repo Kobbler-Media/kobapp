@@ -32,6 +32,7 @@ import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.navigation.PhoneRailGap
 import dev.kobbler.app.ui.navigation.UpNextCardGap
 import dev.kobbler.app.ui.offline.continueAvailableOffline
+import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.app.ui.offline.recentAvailableOffline
 
 @Composable
@@ -59,6 +60,7 @@ internal fun HomePhoneRow(
                 progress = item.progress ?: 0f,
                 accentColor = colors.accentForMediaType(item.mediaType),
                 offline = continueAvailableOffline(item.mediaType, item.mediaId),
+                streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
                 onClick = { item.source?.let(onContinueClick) },
                 actions = rememberUpNextActions(item, api, row.queue.hide),
                 modifier = Modifier.showingBadge(spotlight, item.spotlight()),

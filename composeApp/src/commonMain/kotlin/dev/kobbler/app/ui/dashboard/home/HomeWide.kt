@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import dev.kobbler.app.ui.offline.continueAvailableOffline
+import dev.kobbler.app.ui.offline.continueStreams
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -305,6 +306,7 @@ private fun UpNextStrip(
                             progress = item.progress ?: 0f,
                             accentColor = colors.accentForMediaType(item.mediaType),
                             offline = continueAvailableOffline(item.mediaType, item.mediaId),
+                            streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
                             onClick = { onClick(i) },
                             actions = rememberUpNextActions(item, api, onHide),
                             modifier = Modifier

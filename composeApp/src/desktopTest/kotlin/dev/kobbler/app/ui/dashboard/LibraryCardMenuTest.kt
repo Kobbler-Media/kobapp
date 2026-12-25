@@ -31,9 +31,9 @@ class LibraryCardMenuTest {
         var played: String? = null
     }
 
-    private fun browse(shows: Boolean, formFactor: FormFactor = FormFactor.Desktop, test: DesktopComposeUiTest.(Rig) -> Unit) = runUiTest(width = 1280, height = 900) {
+    private fun browse(shows: Boolean, formFactor: FormFactor = FormFactor.Desktop, inLibrary: Boolean = true, test: DesktopComposeUiTest.(Rig) -> Unit) = runUiTest(width = 1280, height = 900) {
         DataCache.clear()
-        val page = """{"items":[{"id":"x1","title":"Holdable","year":2020}]}"""
+        val page = """{"items":[{"id":"x1","title":"Holdable","year":2020,"is_in_library":$inLibrary}]}"""
         StubServer(
             mapOf(
                 "/api/v1/admin/movies" to { _ -> page },
@@ -78,6 +78,13 @@ class LibraryCardMenuTest {
             onNodeWithText("Play").performClick()
             assertEquals("x1", rig.played, if (shows) "show" else "movie")
         }
+    }
+
+    @Test
+    fun `a film with no file streams`() = browse(shows = false, inLibrary = false) { rig ->
+        hold()
+        onNodeWithText("Stream").performClick()
+        assertEquals("x1", rig.played)
     }
 
     @Test

@@ -17,10 +17,12 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.player.StubServer
+import com.sun.net.httpserver.HttpExchange
 import io.ktor.client.HttpClient
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** The main button says whether the picture comes from the library or the internet. */
 @OptIn(ExperimentalTestApi::class)
@@ -61,7 +63,12 @@ class PlaySourceTest {
 
     private fun showPage(show: TvShow, test: DesktopComposeUiTest.(List<String>) -> Unit) = runUiTest(width = 1280, height = 900) {
         val wants = CopyOnWriteArrayList<String>()
-        StubServer(mapOf("/api/v1/admin/tv/episodes/e1/want" to { ex -> wants += ex.requestMethod; "{}" })).use { stub ->
+        val routes = mapOf<String, (HttpExchange) -> String>(
+            "/api/v1/admin/tv/episodes/e1/want" to { _ -> wants += "want"; "{}" },
+            // The bulk route, since only it stops the show's auto-want from asking again.
+            "/api/v1/admin/tv/episodes/bulk" to { _ -> wants += "unwant"; """{"episodes_affected":1,"auto_want_disabled":true}""" },
+        )
+        StubServer(routes).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token").also { it.canStream = true }
             setContent {
                 KobappTheme(formFactor = FormFactor.Desktop) {
@@ -73,6 +80,7 @@ class PlaySourceTest {
             }
             waitForIdle()
             test(wants)
+            if ("unwant" in wants) assertTrue(""""action":"unwant"""" in stub.requestBodies.getValue("/api/v1/admin/tv/episodes/bulk"))
         }
     }
 
@@ -97,14 +105,15 @@ class PlaySourceTest {
         val away = Episode(id = "e1", number = 1, title = "One")
         showPage(show(away)) { wants ->
             onNodeWithContentDescription("Want episode").performClick()
-            waitUntil("wanted", UiTimeoutMs) { wants == listOf("POST") }
+            waitUntil("wanted", UiTimeoutMs) { wants == listOf("want") }
             onNodeWithContentDescription("Stop wanting episode").performClick()
-            waitUntil("no longer wanted", UiTimeoutMs) { wants == listOf("POST", "DELETE") }
+            waitUntil("no longer wanted", UiTimeoutMs) { wants == listOf("want", "unwant") }
+            waitUntil("said auto-want is off", UiTimeoutMs) { onAllNodesWithText("Auto-want is now off", substring = true).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithContentDescription("Want episode").assertExists()
         }
         showPage(show(away.copy(wantStatus = "wanted"))) { wants ->
             onNodeWithContentDescription("Stop wanting episode").performClick()
-            waitUntil("no longer wanted", UiTimeoutMs) { wants == listOf("DELETE") }
+            waitUntil("no longer wanted", UiTimeoutMs) { wants == listOf("unwant") }
         }
     }
 }

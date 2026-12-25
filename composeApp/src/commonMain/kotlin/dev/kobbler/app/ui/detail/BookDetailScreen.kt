@@ -1,10 +1,10 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -153,7 +153,7 @@ private fun ActionRow(
             is BookAction.Want -> RowAction(
                 key = "want",
                 label = if (action.wanted) "Wanted" else "Want",
-                icon = if (action.wanted) Icons.Outlined.Check else Icons.Outlined.Download,
+                icon = if (action.wanted) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                 tint = if (action.wanted) colors.accWanted else null,
                 onClick = {
                     if (!action.wanted) {

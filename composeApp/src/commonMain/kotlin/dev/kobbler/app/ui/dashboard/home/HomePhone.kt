@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import dev.kobbler.app.ui.offline.continueAvailableOffline
+import dev.kobbler.app.ui.offline.continueStreams
 
 import androidx.compose.foundation.background
 import dev.kobbler.app.ui.scrollsUnderTopChrome
@@ -62,6 +63,7 @@ import dev.kobbler.app.ui.components.SpotlightOnRowScroll
 import dev.kobbler.app.ui.components.SpotlightOnScroll
 import dev.kobbler.app.ui.components.hostedBackdrop
 import dev.kobbler.app.ui.components.showingBadge
+import dev.kobbler.app.ui.components.StreamBadge
 import dev.kobbler.app.ui.components.StripedArt
 import dev.kobbler.app.ui.components.bottomItemKey
 import dev.kobbler.app.ui.components.rememberSpotlightState
@@ -182,6 +184,7 @@ internal fun HomePhone(
                                         progress = item.progress ?: 0f,
                                         accentColor = colors.accentForMediaType(item.mediaType),
                                         offline = continueAvailableOffline(item.mediaType, item.mediaId),
+                                        streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
                                         onClick = { item.source?.let(onContinueClick) },
                                         actions = rememberUpNextActions(item, api, queue.hide),
                                         modifier = Modifier.showingBadge(spotlight, item.spotlight()),
@@ -220,6 +223,7 @@ private fun PhoneHero(item: UpNextItem, actions: List<CardAction>, height: Dp, o
     ) {
         CardMenu(actions, showMenu, menuAnchor, accent) { showMenu = false }
         StripedArt(item.backdropUrl, accent, Modifier.fillMaxSize(), contentDescription = item.title)
+        if (continueStreams(item.mediaType, item.mediaId, item.inLibrary)) StreamBadge(Modifier.align(Alignment.TopEnd).padding(10.dp))
         Box(
             modifier = Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
