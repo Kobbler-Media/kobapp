@@ -20,6 +20,7 @@ import dev.kobbler.app.offline.OfflineItem
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineStore
 import dev.kobbler.app.offline.Reachability
+import dev.kobbler.app.offline.stopAndDelete
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
@@ -28,7 +29,6 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.datetime.LocalDate
 import java.nio.file.Files
 import kotlin.test.AfterTest
@@ -53,8 +53,7 @@ class SeasonSaveStreamedTest {
 
     @AfterTest
     fun tearDown() {
-        scope.cancel()
-        root.deleteRecursively()
+        scope.stopAndDelete(root)
     }
 
     private fun menu(canStream: Boolean, test: ComposeUiTest.() -> Unit) = runUiTest {

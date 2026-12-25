@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class SeasonTabsEdgeTest {
 
-    private val seasons = (1..12).map { Season(number = it, episodes = emptyList()) }
+    private val seasons = (1..20).map { Season(number = it, episodes = emptyList()) }
 
     private fun strip(formFactor: FormFactor, width: Int, selected: Int, test: DesktopComposeUiTest.() -> Unit) =
         runUiTest(width = width, height = 300) {

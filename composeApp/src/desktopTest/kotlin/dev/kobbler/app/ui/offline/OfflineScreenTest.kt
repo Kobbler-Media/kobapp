@@ -21,6 +21,7 @@ import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.offline.OfflineStore
 import dev.kobbler.app.offline.Reachability
+import dev.kobbler.app.offline.stopAndDelete
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.ui.assertRoomBelowLastDownStop
 import dev.kobbler.app.theme.KobappTheme
@@ -28,7 +29,6 @@ import dev.kobbler.app.ui.components.PosterCard
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import java.nio.file.Files
 import kotlin.test.AfterTest
 import kotlin.test.Test
@@ -42,8 +42,7 @@ class OfflineScreenTest {
 
     @AfterTest
     fun tearDown() {
-        scope.cancel()
-        root.deleteRecursively()
+        scope.stopAndDelete(root)
     }
 
     private fun have(vararg items: OfflineItem) = engine.store.update { idx -> idx.copy(items = items.associateBy { it.key }) }

@@ -10,7 +10,6 @@ import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -99,7 +98,9 @@ class OfflineEngineTest {
     private val engine = OfflineEngine(OfflineStore(JvmOfflineFs(root), scope), Reachability(scope), scope)
     private val kobbler = KobblerApi(HttpClient(), api.url, "token", offline = engine)
     private val filesApi = KobblerApi(HttpClient(), files.url(""), "token", offline = engine)
-    @Volatile private var serverUp = true
+    private var serverUp: Boolean
+        get() = !api.down
+        set(up) { api.down = !up }
     private val probe = HttpClient()
 
     init {
@@ -110,10 +111,9 @@ class OfflineEngineTest {
 
     @AfterTest
     fun tearDown() {
-        scope.cancel()
         api.close()
         files.close()
-        root.deleteRecursively()
+        scope.stopAndDelete(root)
     }
 
     private val key = OfflineItem.keyOf(OfflineKind.Movie, "m1")

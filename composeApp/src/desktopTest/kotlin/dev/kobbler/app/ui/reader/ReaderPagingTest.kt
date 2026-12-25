@@ -106,12 +106,11 @@ class ReaderPagingTest {
             press(Key.DirectionRight)
             press(Key.DirectionRight)
             open.value = false
-            // The resume GET is recorded under the same path with an empty body.
+            // The resume GET and the periodic save share this path, so an earlier body can still be there.
+            val pastTheFirstPage = Regex(""""position":\{"chapter":0,"block":[1-9]""")
             waitUntil(timeoutMillis = UiTimeoutMs) {
-                server.requestBodies["/api/v1/admin/books/$id/reader-progress"].orEmpty().contains("position")
+                pastTheFirstPage in server.requestBodies["/api/v1/admin/books/$id/reader-progress"].orEmpty()
             }
-            val body = server.requestBodies.getValue("/api/v1/admin/books/$id/reader-progress")
-            assertTrue(Regex(""""position":\{"chapter":0,"block":([1-9]\d*)""").containsMatchIn(body), body)
         }
     }
 
