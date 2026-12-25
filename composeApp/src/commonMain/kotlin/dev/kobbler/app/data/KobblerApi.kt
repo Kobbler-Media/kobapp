@@ -2833,18 +2833,23 @@ class KobblerApi(
         }
 
     /** The signed-in person's own stars, 1 to 5; null when they have given none. */
-    suspend fun getMyRating(kind: RatedKind, id: String): Int? =
-        decode<MyRatingDto?>(get(kind.ratingPath(id)))?.rating?.roundToInt()
-
-    suspend fun setMyRating(kind: RatedKind, id: String, stars: Int?) {
-        val path = kind.ratingPath(id)
-        if (kind == RatedKind.Show && stars == null) delete(path) else put(path, """{"rating":$stars}""")
+    suspend fun getMyRating(kind: RatedKind, id: String): Int? {
+        val saved = when (kind) {
+            RatedKind.Movie -> get("/api/v1/admin/movies/$id/watch-state")
+            RatedKind.Show -> get("/api/v1/admin/tv/shows/$id/rating")
+            RatedKind.Episode -> get("/api/v1/admin/tv/episodes/$id/watch-state")
+        }
+        return decode<MyRatingDto?>(saved)?.rating?.roundToInt()
     }
 
-    private fun RatedKind.ratingPath(id: String) = when (this) {
-        RatedKind.Movie -> "/api/v1/admin/movies/$id/watch-state"
-        RatedKind.Show -> "/api/v1/admin/tv/shows/$id/rating"
-        RatedKind.Episode -> "/api/v1/admin/tv/episodes/$id/watch-state"
+    suspend fun setMyRating(kind: RatedKind, id: String, stars: Int?) {
+        val body = """{"rating":$stars}"""
+        when (kind) {
+            RatedKind.Movie -> put("/api/v1/admin/movies/$id/watch-state", body)
+            RatedKind.Show ->
+                if (stars == null) delete("/api/v1/admin/tv/shows/$id/rating") else put("/api/v1/admin/tv/shows/$id/rating", body)
+            RatedKind.Episode -> put("/api/v1/admin/tv/episodes/$id/watch-state", body)
+        }
     }
 
     /** One episode's own page: its show, its community score and who made it. */

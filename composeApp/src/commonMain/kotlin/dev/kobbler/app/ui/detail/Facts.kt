@@ -19,10 +19,11 @@ private fun people(one: String, names: List<String>): Fact? =
 
 private fun LocalDate.inFull() = "${monthDay(this)}, $year"
 
-internal fun movieFacts(movie: Movie): List<Fact> = listOfNotNull(
+/** [released] is off where the page already dates the film. */
+internal fun movieFacts(movie: Movie, released: Boolean = true): List<Fact> = listOfNotNull(
     people("Director", movie.directors),
     people("Writer", movie.writers),
-    fact("Released", movie.releaseDate?.inFull()),
+    fact("Released", movie.releaseDate?.takeIf { released }?.inFull()),
     fact("Original title", movie.originalTitle),
 )
 

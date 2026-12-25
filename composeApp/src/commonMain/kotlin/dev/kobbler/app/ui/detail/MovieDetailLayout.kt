@@ -107,7 +107,7 @@ internal fun MovieDetailLayout(
                         ExpandableText(movie.synopsis)
                     }
                     Spacer(Modifier.height(16.dp))
-                    FactLines(movieFacts(movie), formFactor)
+                    FactLines(movieFacts(movie, released = aside == null), formFactor)
                 }
             } else {
                 Spacer(Modifier.height(kobTopInset + detailWideTop(formFactor) + if (hero && !isPhone) heroTop(formFactor) else 0.dp))
@@ -157,7 +157,7 @@ internal fun MovieDetailLayout(
                             Column(Modifier.widthIn(max = 420.dp)) { aside() }
                         }
                         Spacer(Modifier.height(24.dp))
-                        FactLines(movieFacts(movie), formFactor)
+                        FactLines(movieFacts(movie, released = aside == null), formFactor)
                     }
                     if (aside != null && !asideInline) {
                         Column(
