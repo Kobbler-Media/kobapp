@@ -29,6 +29,7 @@ internal data class StartProbe(
     val feed: SessionFeed? = null,
     val servedGrew: Boolean = false,
     val downloadGrew: Boolean = false,
+    val maxIdleMs: Long = FEED_IDLE_STALL_MS,
 )
 
 internal sealed interface StartVerdict {
@@ -60,7 +61,7 @@ internal fun judgeStart(p: StartProbe): StartVerdict {
             StartVerdict.Wait
         }
         p.servedGrew -> StartVerdict.Wait
-        idle > FEED_IDLE_STALL_MS -> StartVerdict.Stalled("The stream sent nothing for ${idle / 1000}s", healthy)
+        idle > p.maxIdleMs -> StartVerdict.Stalled("The stream sent nothing for ${idle / 1000}s", healthy)
         else -> StartVerdict.Wait
     }
 }

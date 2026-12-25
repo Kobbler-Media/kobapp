@@ -38,6 +38,9 @@ internal const val DIRECT_START_BUDGET_MS = 6_000L
 // A Blu-ray image takes about 30 small range reads (file system, index, the playlist and
 // its clip info) before the first frame, each a round trip, which is slow off the LAN.
 internal const val DISC_START_BUDGET_MS = 15_000L
+
+// With its own menus a disc first boots its own program, and may read nothing while it does.
+internal const val DISC_MENUS_START_BUDGET_MS = 40_000L
 internal const val TRANSCODE_START_BUDGET_MS = 12_000L
 internal const val LIVE_START_BUDGET_MS = 15_000L
 
@@ -64,6 +67,7 @@ private const val SLOW_PROBE_INTERVAL_MS = 1_500L
 
 internal fun GlobalPlayerState.startBudgetMs(method: String?): Long = when {
     isLive -> LIVE_START_BUDGET_MS
+    discStart == DiscStart.Menus -> DISC_MENUS_START_BUDGET_MS
     streamSession?.discPlaylist != null -> DISC_START_BUDGET_MS
     method == "direct_play" -> DIRECT_START_BUDGET_MS
     else -> TRANSCODE_START_BUDGET_MS
@@ -155,7 +159,10 @@ internal suspend fun GlobalPlayerState.superviseStart(
             if (player.state.value == PlayerState.PLAYING) return StartOutcome.Playing
             if (loadingError != null || startSerial != serial) return StartOutcome.Abandoned
             startWait = startWait(waited, servedGrew)
-            val probe = StartProbe(waited, readyAt?.let { waited - it }, budget, feed, servedGrew, downloadGrew)
+            val probe = StartProbe(
+                waited, readyAt?.let { waited - it }, budget, feed, servedGrew, downloadGrew,
+                maxIdleMs = if (discStart == DiscStart.Menus) DISC_MENUS_START_BUDGET_MS else FEED_IDLE_STALL_MS,
+            )
             when (val verdict = judgeStart(probe)) {
                 StartVerdict.Wait -> {}
                 is StartVerdict.Stalled -> return StartOutcome.Stalled(verdict.reason, verdict.sourceHealthy)

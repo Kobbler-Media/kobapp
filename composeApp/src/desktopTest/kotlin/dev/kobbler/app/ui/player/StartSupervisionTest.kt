@@ -6,6 +6,7 @@ import io.ktor.client.HttpClient
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.PlayerState
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,6 +64,28 @@ class StartSupervisionTest {
         }
         assertEquals(DISC_START_BUDGET_MS, gps.startBudgetMs("direct_play"))
         assertTrue(DISC_START_BUDGET_MS > DIRECT_START_BUDGET_MS)
+    }
+
+    /** The disc's own program boots before anything shows: over 15 s on a slow phone, and quiet for stretches of it. */
+    @Test
+    fun `a disc booting its menus is not restarted while it does`() = runTest {
+        val player = stalled()
+        val routes = timeline(
+            0L to { now -> status("ready", feed(served = 1_000, idleMs = now)) },
+            player = player, playsAtMs = 30_000,
+        )
+        StubServer(routes).use { stub ->
+            val gps = watching(method = "direct_play").apply { discStart = DiscStart.Menus }
+            assertEquals(StartOutcome.Playing, gps.superviseStart(player, KobblerApi(HttpClient(), stub.url, "token"), probeIntervalMs = 50))
+        }
+    }
+
+    @Test
+    fun `a disc whose menus never come is still called`() = runTest {
+        StubServer(timeline(0L to { now -> status("ready", feed(served = 1_000, idleMs = now)) })).use { stub ->
+            val gps = watching(method = "direct_play").apply { discStart = DiscStart.Menus }
+            assertIs<StartOutcome.Stalled>(gps.superviseStart(stalled(), KobblerApi(HttpClient(), stub.url, "token"), probeIntervalMs = 50))
+        }
     }
 
     /** The server already knows. Asking is one request; timing out is the whole budget. */
