@@ -75,6 +75,16 @@ class OfflineProxyTest {
     }
 
     @Test
+    fun aReadIsRecordedByTheTimeItsLastByteIsHandedOver() = runBlocking {
+        var handedOver = 0L
+        media.stream(0, 100_000, fromPlayer = true) { _, length ->
+            handedOver += length
+            if (handedOver == 100_000L) assertEquals(100_000L, filled().filledEndFrom(0))
+        }
+        assertEquals(100_000L, handedOver)
+    }
+
+    @Test
     fun aDeadSessionIsReplacedOnceAndTheReadCarriesOn() {
         upstream.goneOnce = setOf("/direct")
         val (_, body) = get("bytes=0-9999")
