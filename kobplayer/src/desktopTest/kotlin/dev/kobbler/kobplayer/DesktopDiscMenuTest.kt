@@ -71,6 +71,12 @@ class DesktopDiscMenuTest {
     }
 
     @Test
+    fun `a page slides in and reaches its buttons over a quiet background`() = withDisc("hdmv-pages") { player ->
+        player.discMenu.await("the menu") { it == DiscMenu.Showing }
+        assertNotNull(awaitFrame(player.video!!, timeoutMs = 5_000) { it.isYellow(240, 400) }, "PLAY never lit")
+    }
+
+    @Test
     fun `a menu says when it is on screen`() = withDisc("hdmv-popup") { player ->
         player.discMenu.await("the film first") { it == DiscMenu.Hidden }
         player.currentMs.await("the film under way") { it > 500 }
