@@ -122,8 +122,7 @@ fun FullscreenVideoPlayer(
         // the player stayed up over a stream that had stopped, on a frozen last frame.
         when {
             mediaType == CatchupType -> backToLive(player, state, api)
-            onFinished != null -> onFinished()
-            else -> onBack()
+            else -> (onFinished ?: onBack)()
         }
     }
     // Credits usually run to EOF, and a seek onto the very end of a stream is one VLC
@@ -207,10 +206,6 @@ fun FullscreenVideoPlayer(
     }
     val openChannels = { pane = PlayerPane.Channels }
 
-    val saveAndBack = {
-        state.reportOnExit(api, mediaType, mediaId, timeline.toAbsoluteMs(player.currentMs.value))
-        onBack()
-    }
     val popupOverFilm = discMenu == DiscMenu.Showing && state.discPlaysFilm
     var closingPopup by remember { mutableStateOf(false) }
     val closePopup: () -> Unit = {
@@ -229,7 +224,7 @@ fun FullscreenVideoPlayer(
         when {
             popupOverFilm || closingPopup -> closePopup()
             prompt.showing != null && !controls.visible -> prompt.dismiss()
-            else -> saveAndBack()
+            else -> onBack()
         }
     }
 
@@ -318,7 +313,7 @@ fun FullscreenVideoPlayer(
                     live = live?.standing,
                     onPlayPause = { state.togglePlayback(player, api, scope) },
                     onSeek = live?.seek ?: seekTo,
-                    onBack = saveAndBack,
+                    onBack = onBack,
                     onBackKey = backKey,
                     // Only a desktop window has a windowed mode worth toggling into. On a TV the
                     // control is a dead end that costs a D-pad stop; on a phone, leaving

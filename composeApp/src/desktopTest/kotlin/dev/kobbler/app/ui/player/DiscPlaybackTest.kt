@@ -88,15 +88,16 @@ class DiscPlaybackTest {
     @Test
     fun `a disc from its menus saves a place only in the film`() = runTest {
         val progress = "/api/v1/admin/movies/mov-1/watch-state/position"
-        fun saved(film: Boolean, menu: DiscMenu, finished: Boolean = false) = StubServer(mapOf(progress to { _: HttpExchange -> "{}" })).use { stub ->
+        fun saved(film: Boolean, menu: DiscMenu, finished: Boolean = false, mirror: Boolean = true) = StubServer(mapOf(progress to { _: HttpExchange -> "{}" })).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
             val gps = GlobalPlayerState().apply { discStart = DiscStart.Menus; discPlaysFilm = film; discMenu = menu }
-            runBlocking { gps.reportProgress(api, "movie", "mov-1", 600_000, finished) }
+            runBlocking { gps.reportProgress(api, "movie", "mov-1", 600_000, finished, mirror) }
             progress in stub.requestBodies
         }
         assertTrue(saved(film = true, DiscMenu.Hidden))
         assertFalse(saved(film = false, DiscMenu.Hidden))
-        assertFalse(saved(film = true, DiscMenu.Showing))
+        assertTrue(saved(film = true, DiscMenu.Showing))
+        assertFalse(saved(film = true, DiscMenu.Showing, mirror = false), "the clock may be a menu's that has just come up")
         assertFalse(saved(film = true, DiscMenu.Hidden, finished = true))
     }
 
@@ -108,7 +109,7 @@ class DiscPlaybackTest {
             val gps = GlobalPlayerState().apply { mediaType = "movie"; mediaId = "mov-1"; discStart = start }
             runBlocking {
                 withContext(Dispatchers.Main) {
-                    gps.reportOnExit(api, "movie", "mov-1", 8_000)
+                    gps.reportOnExit(api, FakePlayer().apply { currentMs.value = 8_000 })
                     gps.stop(FakePlayer(), api, gps.teardownScope)
                 }
                 gps.teardownScope.coroutineContext.job.children.toList().joinAll()

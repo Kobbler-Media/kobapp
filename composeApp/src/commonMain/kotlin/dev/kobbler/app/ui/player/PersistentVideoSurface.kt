@@ -44,13 +44,17 @@ import kotlinx.coroutines.flow.first
 
 private const val SNAP_MS = 250
 
-/** Applies [fullscreenExit]; the two dismiss paths share it so they cannot disagree. */
-/** Back out of the player: while a start is still being found it is called off, not just hidden. */
+/**
+ * Back out of the player: while a start is still being found it is called off, not just hidden.
+ * Every Back ends here, a remote's, the system's and the arrow on screen, so this is where the place is saved.
+ */
 fun GlobalPlayerState.back(player: Player, api: KobblerApi, formFactor: FormFactor, scope: CoroutineScope) {
     // The player only disarms when it leaves composition, a frame later; a Home in between
     // must not turn BACK into a picture-in-picture.
     PictureInPicture.disarm()
-    if (isPreparing) cancelStart(player, api, scope) else leaveFullscreen(player, api, formFactor, scope)
+    if (isPreparing) return cancelStart(player, api, scope)
+    reportOnExit(api, player)
+    leaveFullscreen(player, api, formFactor, scope)
 }
 
 fun GlobalPlayerState.cancelStart(player: Player, api: KobblerApi, scope: CoroutineScope) {
@@ -62,7 +66,8 @@ fun GlobalPlayerState.cancelStart(player: Player, api: KobblerApi, scope: Corout
     }
 }
 
-fun GlobalPlayerState.leaveFullscreen(
+/** Applies [fullscreenExit]. A title that ran out leaves by this alone: a place saved now would put it back in progress. */
+private fun GlobalPlayerState.leaveFullscreen(
     player: Player,
     api: KobblerApi,
     formFactor: FormFactor,
@@ -423,7 +428,7 @@ fun PersistentVideoSurface(
                         }
                         HoverLabel("Stop playing", Modifier.align(Alignment.TopEnd)) {
                             IconButton(
-                                onClick = { state.stop(player, api, scope) },
+                                onClick = { state.reportOnExit(api, player); state.stop(player, api, scope) },
                                 modifier = Modifier.size(36.dp).tvAutoGlow(cornerRadiusDp = 999f, scale = 1.1f),
                             ) {
                                 Icon(Icons.Outlined.Close, "Close", tint = Color.White, modifier = Modifier.size(20.dp))
@@ -452,7 +457,7 @@ fun PersistentVideoSurface(
                 api = api,
                 formFactor = formFactor,
                 onBack = { state.back(player, api, formFactor, scope) },
-                onFinished = state.onFinished,
+                onFinished = state.onFinished ?: { state.leaveFullscreen(player, api, formFactor, scope) },
                 onToggleFullscreen = onToggleFullscreen,
                 isFullscreen = isFullscreen,
                 videoSurface = { /* surface managed here, not by FullscreenVideoPlayer */ },

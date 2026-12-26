@@ -67,7 +67,7 @@ internal fun PlayerSessionEffects(
             onSkipForward = { seekPlayerTo((player.currentMs.value + VIDEO_SKIP_MS).coerceAtMost(player.durationMs.value)) },
             onSkipBack = { seekPlayerTo((player.currentMs.value - VIDEO_SKIP_MS).coerceAtLeast(0)) },
             onStop = {
-                state.reportOnExit(api, mediaType, mediaId, state.timeline.toAbsoluteMs(player.currentMs.value))
+                state.reportOnExit(api, player)
                 state.stop(player, api, controlScope)
             },
             timeline = PlaybackTimeline(

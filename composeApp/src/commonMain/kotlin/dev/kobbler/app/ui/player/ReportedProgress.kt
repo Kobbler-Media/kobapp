@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
+import dev.kobbler.kobplayer.Player
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
@@ -48,7 +49,9 @@ suspend fun GlobalPlayerState.reportProgress(
 ) {
     if (mediaType in NonResumableMediaTypes || discStart is DiscStart.Title) return
     // A disc that stops says nothing about the film; the saves on the way there do.
-    if (discStart == DiscStart.Menus && (!discPlaysFilm || discMenu == DiscMenu.Showing || finished)) return
+    if (discStart == DiscStart.Menus && (!discPlaysFilm || finished)) return
+    // A menu that has just come up may already run the clock; one the viewer pauses or leaves in is over the film.
+    if (!mirror && discMenu == DiscMenu.Showing) return
     if (editingSkips) return
     // Another device got further and the viewer has not said which one wins yet.
     if (handoff != null) return
@@ -80,7 +83,10 @@ suspend fun GlobalPlayerState.reportProgress(
 }
 
 /** For a viewer on the way out, whose playback is stopped as soon as this returns. */
-internal fun GlobalPlayerState.reportOnExit(api: KobblerApi, mediaType: String, mediaId: String, posMs: Long) {
+internal fun GlobalPlayerState.reportOnExit(api: KobblerApi, player: Player) {
+    val mediaType = mediaType ?: return
+    val mediaId = mediaId ?: return
+    val posMs = timeline.toAbsoluteMs(player.currentMs.value)
     if (posMs <= 5000) return
     // Undispatched, to be judged by what is playing now, not by what is left once it has stopped.
     teardownScope.launch(start = CoroutineStart.UNDISPATCHED) { reportProgress(api, mediaType, mediaId, posMs) }
