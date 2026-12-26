@@ -5,9 +5,8 @@ enum class DiscMenu { None, Hidden, Showing }
 
 enum class DiscKey { Up, Down, Left, Right, Select, PopupMenu, TopMenu }
 
-/** Whether [engine] runs a disc's menus here ([DiscStart.Menus]); mpv only plays a disc's titles. */
-fun playsDiscMenus(engine: PlayerEngine): Boolean =
-    engine == PlayerEngine.Vlc && "bluray" in deviceDiscFormats(engine)
+/** Whether [engine] runs a disc's menus here ([DiscStart.Menus]): each engine that plays discs does. */
+fun playsDiscMenus(engine: PlayerEngine): Boolean = "bluray" in deviceDiscFormats(engine)
 
 private const val PastEndMs = 2_000L
 

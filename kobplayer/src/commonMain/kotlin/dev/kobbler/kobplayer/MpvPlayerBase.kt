@@ -41,7 +41,7 @@ private const val FrameRateProbeSettleMs = 2_000L
 
 // A replaced title's last clock, end and length events trail in after the load that replaced
 // it, up to the new one's START_FILE; they would land on the new title's resume position.
-private val trailingProperties = setOf("time-pos", "duration", "eof-reached", "pause", "paused-for-cache")
+private val trailingProperties = setOf("time-pos", "duration", "eof-reached", "pause", "paused-for-cache", "disc-menu-active")
 
 private val observed = listOf(
     "time-pos" to MpvFormat.DOUBLE,
@@ -59,6 +59,7 @@ private val observed = listOf(
     "video-params/dw" to MpvFormat.INT64,
     "video-params/dh" to MpvFormat.INT64,
     "container-fps" to MpvFormat.DOUBLE,
+    "disc-menu-active" to MpvFormat.FLAG,
 )
 
 private val commonOptions = listOf(
@@ -169,6 +170,9 @@ internal abstract class MpvPlayerBase(
     private val _videoSize = MutableStateFlow(0 to 0)
     override val videoSize: StateFlow<Pair<Int, Int>> = _videoSize.asStateFlow()
 
+    private val disc = DiscPlayback(_durationMs)
+    override val discMenu: StateFlow<DiscMenu> get() = disc.menu
+
     private val _contentFrameRate = MutableStateFlow(0f)
     val contentFrameRate: StateFlow<Float> = _contentFrameRate.asStateFlow()
     private val _modeSwitchAllowed = MutableStateFlow(false)
@@ -203,7 +207,7 @@ internal abstract class MpvPlayerBase(
     @Volatile private var transportRequests = 0
 
     init {
-        scope.launch { watchFrozenClock(_state, _currentMs, _isBuffering, _error, held = { isPreloading.value || seeking }) }
+        scope.launch { watchFrozenClock(_state, _currentMs, _isBuffering, _error, held = { isPreloading.value || seeking || disc.runsMenus }) }
         scope.launch { _state.collect { trail.note("state ${it.name.lowercase()} at ${_currentMs.value / 1000}s") } }
         if (!config.audioOnly) scope.launch { watchForGlitches() }
     }
@@ -312,7 +316,10 @@ internal abstract class MpvPlayerBase(
                 refreshChapters()
             }
             MpvEventId.PLAYBACK_RESTART -> if (aboutTheLoadedTitle()) onRestart()
-            MpvEventId.END_FILE -> if (event.reason == MpvEndReason.ERROR) fail("mpv: ${event.value}")
+            MpvEventId.END_FILE -> when (event.reason) {
+                MpvEndReason.ERROR -> fail("mpv: ${event.value}")
+                MpvEndReason.EOF -> if (disc.runsMenus && aboutTheLoadedTitle()) _state.value = PlayerState.FINISHED
+            }
             MpvEventId.COMMAND_REPLY -> if (event.error < 0) {
                 if (event.replyId == loadReply) {
                     pendingStarts.store(0)
@@ -335,9 +342,10 @@ internal abstract class MpvPlayerBase(
         when (name) {
             "time-pos" -> (value as? Double)?.let { sec ->
                 if (loadedSource == null || seeking) return
-                _currentMs.value = publishedPosition(_currentMs.value, (sec * 1000).roundToLong())
+                val ms = disc.position((sec * 1000).roundToLong()) ?: return
+                _currentMs.value = publishedPosition(_currentMs.value, ms)
             }
-            "duration" -> (value as? Double)?.let { sec ->
+            "duration" -> if (disc.runsMenus) onDiscLength(value as? Double) else (value as? Double)?.let { sec ->
                 _durationMs.value = publishedLength(_durationMs.value, maxOf((sec * 1000).roundToLong(), loadedSource?.durationHintMs ?: 0L))
                 updateModeSwitchAllowed()
             }
@@ -349,7 +357,8 @@ internal abstract class MpvPlayerBase(
             }
             "cache-buffering-state" -> (value as? Long)?.let { _bufferPercent.value = (it / 100f).coerceIn(0f, 1f) }
             "seeking" -> seeking = value == true
-            "eof-reached" -> if (value == true) onEof()
+            "eof-reached" -> if (value == true && !disc.runsMenus) onEof()
+            "disc-menu-active" -> disc.showMenu(value == true)
             "track-list/count" -> refreshTracks()
             "aid" -> _selectedAudioTrack.value = _audioTracks.value.find { it.id == value }
             "sid" -> _selectedSubtitleTrack.value = _subtitleTracks.value.find { it.id == value }
@@ -358,6 +367,14 @@ internal abstract class MpvPlayerBase(
             "video-params/dw", "video-params/dh" -> updateVideoSize()
             "container-fps" -> (value as? Double)?.let { _contentFrameRate.value = contentFrameRate((it * 1000).roundToInt(), 1000) }
         }
+    }
+
+    // The disc has gone on to something else, with chapters of its own.
+    private fun onDiscLength(sec: Double?) {
+        _durationMs.value = ((sec ?: 0.0) * 1000).roundToLong()
+        if (_durationMs.value == 0L) _currentMs.value = 0L
+        updateModeSwitchAllowed()
+        refreshChapters()
     }
 
     // mpv raises it once the first picture after a load or seek is on screen.
@@ -461,15 +478,16 @@ internal abstract class MpvPlayerBase(
             is MediaSource.Url -> source
         }
         loadedSource = url
+        disc.load(url)
         started = false
         seeking = false
         _state.value = PlayerState.LOADING
         _isBuffering.value = true
         _bufferPercent.value = 0f
-        _currentMs.value = url.startTimeSec?.let { it * 1000L } ?: 0L
+        _currentMs.value = disc.startMs(url.startTimeSec?.let { it * 1000L }) ?: 0L
         _positionReported.value = false
         _pictureShown.value = false
-        _durationMs.value = url.durationHintMs ?: 0L
+        _durationMs.value = url.durationHintMs?.takeUnless { disc.runsMenus } ?: 0L
         _error.value = null
         _videoSize.value = 0 to 0
         _contentFrameRate.value = 0f
@@ -510,7 +528,8 @@ internal abstract class MpvPlayerBase(
         setDouble("sub-delay", subtitleDelayMs / 1000.0)
         val source = loadedSource?.takeIf { it === openedSource } ?: return
         started = false
-        openTitle(source, paused = _state.value == PlayerState.PAUSED || isPreloading.value, atMs = _currentMs.value.takeUnless { source.live })
+        disc.showMenu(false)
+        openTitle(source, paused = _state.value == PlayerState.PAUSED || isPreloading.value, atMs = disc.startMs(_currentMs.value.takeUnless { source.live }))
     }
 
     private fun MpvClient.onFileOpen() {
@@ -560,6 +579,7 @@ internal abstract class MpvPlayerBase(
     }
 
     private fun report(glitch: PlaybackGlitch) {
+        if (!disc.isFault(glitch)) return
         val traced = glitch.copy(trail = trail.lines())
         onLog(MpvLogLevel.WARN, "kobplayer", "Playback glitch: ${glitch.summary()}\n" + traced.trail.joinToString("\n"))
         _glitches.tryEmit(traced)
@@ -581,6 +601,10 @@ internal abstract class MpvPlayerBase(
 
     protected fun resume() {
         val finished = _state.value == PlayerState.FINISHED
+        if (finished && disc.runsMenus) {
+            loadedSource?.let(::load)
+            return
+        }
         call {
             if (finished) command("seek", "0", "absolute")
             setFlag("pause", false)
@@ -603,6 +627,7 @@ internal abstract class MpvPlayerBase(
 
     override fun stop() {
         loadedSource = null
+        disc.load(null)
         started = false
         call { command("stop") }
         _state.value = PlayerState.IDLE
@@ -616,11 +641,21 @@ internal abstract class MpvPlayerBase(
     }
 
     override fun seekTo(ms: Long) {
+        if (disc.idles) return
         val clamped = clampSeekTarget(ms, _durationMs.value)
         if (clamped == _currentMs.value && _positionReported.value) return
         trail.note("seek ${_currentMs.value / 1000}s -> ${clamped / 1000}s")
         _currentMs.value = clamped
         call { if (fileOpen) seekFile(clamped) else heldSeekMs = clamped }
+    }
+
+    override fun sendDiscKey(key: DiscKey) = discNav(mpvDiscAction(key))
+
+    override fun pointDisc(x: Float, y: Float, press: Boolean) =
+        discNav(if (press) "mouse-click" else "mouse-move", x.toString(), y.toString())
+
+    private fun discNav(vararg action: String) {
+        if (disc.runsMenus) call { commandAsync(replies.incrementAndFetch(), "discnav", *action) }
     }
 
     override fun skip(deltaMs: Long) = seekTo(clampSeekTarget(_currentMs.value + deltaMs, _durationMs.value))

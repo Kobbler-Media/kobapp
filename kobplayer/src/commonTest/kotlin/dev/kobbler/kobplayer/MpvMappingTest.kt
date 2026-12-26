@@ -33,9 +33,34 @@ class MpvMappingTest {
     }
 
     @Test
-    fun aDiscImageOpensThroughLibblurayAtItsPlaylist() {
+    fun aDiscImageOpensAtItsPlaylistOrItsMenus() {
+        val url = "https://x/disc.iso?t=1"
         assertEquals("https://x/y.mkv", mpvTarget(MediaSource.Url("https://x/y.mkv")))
-        assertEquals("bd://mpls/800/https://x/disc.iso?t=1#playlist=800", mpvTarget(MediaSource.Url("https://x/disc.iso?t=1", disc = DiscStart.Title(800))))
+        assertEquals("bd://mpls/800/$url", mpvTarget(MediaSource.Url(url, disc = DiscStart.Title(800))))
+        assertEquals("bd://menu/$url", mpvTarget(MediaSource.Url(url, disc = DiscStart.Menus)))
+    }
+
+    @Test
+    fun aDiscWithItsMenusIsLeftToRunItself() {
+        val got = options(MediaSource.Url("https://x/disc.iso", subtitlesOff = true, startTimeSec = 90, disc = DiscStart.Menus))
+        mapOf(
+            "start" to null,
+            "sid" to null,
+            "keep-open" to "no",
+            "cache-pause" to "no",
+            "cache-pause-initial" to null,
+            "audio-buffer" to "1",
+            "demuxer-lavf-analyzeduration" to "0.1",
+            "demuxer-lavf-o" to "max_probe_packets=1",
+        ).forEach { (key, value) -> assertEquals(value, got[key], "$key in $got") }
+    }
+
+    @Test
+    fun everyDiscKeyHasItsCommand() {
+        assertEquals(
+            listOf("up", "down", "left", "right", "select", "popup", "menu"),
+            DiscKey.entries.map(::mpvDiscAction),
+        )
     }
 
     @Test

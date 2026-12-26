@@ -203,7 +203,7 @@ internal class DesktopPlayer(
     }
 
     override fun pointDisc(x: Float, y: Float, press: Boolean) {
-        if (runsDiscMenus) video?.pointAt(x, y, press)
+        if (disc.runsMenus) video?.pointAt(x, y, press)
     }
 
     override fun setVolume(volume: Float) {

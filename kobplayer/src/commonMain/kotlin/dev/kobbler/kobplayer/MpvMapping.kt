@@ -10,23 +10,29 @@ internal fun mpvFileOptions(
     hwdec: String,
 ): List<Pair<String, String>> {
     val headers = source.headers.mapKeys { it.key.lowercase() }
+    val runsMenus = source.disc == DiscStart.Menus
     return buildList {
         add("hwdec" to hwdec)
         add("user-agent" to (headers["user-agent"] ?: config.httpUserAgent))
         headers["referer"]?.let { add("referrer" to it) }
-        // VLC's network-caching: buffered before every start and seek, and refilled after a
-        // stall. mpv alone would start on the first frame and stall at once; on a channel, it
-        // would play at the live edge, where every hiccup of the tuner starves the audio.
-        add("cache-pause-wait" to ((source.networkCacheMs ?: config.networkCacheMs) / 1000.0).toString())
-        add("cache-pause-initial" to "yes")
+        if (runsMenus) {
+            addAll(discMenuOptions)
+        } else {
+            // VLC's network-caching: buffered before every start and seek, and refilled after a
+            // stall. mpv alone would start on the first frame and stall at once; on a channel, it
+            // would play at the live edge, where every hiccup of the tuner starves the audio.
+            add("cache-pause-wait" to ((source.networkCacheMs ?: config.networkCacheMs) / 1000.0).toString())
+            add("cache-pause-initial" to "yes")
+        }
         // FFmpeg otherwise gives a broadcast 7 s for every stream in it to say what it is, and data streams never do.
         if (source.live) add("demuxer-lavf-analyzeduration" to "2")
-        source.startTimeSec?.let { add("start" to it.toString()) }
+        source.startTimeSec?.takeUnless { runsMenus }?.let { add("start" to it.toString()) }
         if (config.audioOnly) add("vid" to "no")
         // MediaCodec's zero-copy pictures never reach mpv's filters; the decoder deinterlaces those.
         if (source.fieldCoded && hwdec != "mediacodec") add("deinterlace" to "yes")
         source.audioLanguage?.let { add("alang" to it) }
         when {
+            runsMenus -> {}
             source.subtitlesOff -> add("sid" to "no")
             source.subtitleOrdinal != null -> add("sid" to (source.subtitleOrdinal + 1).toString())
         }
@@ -46,9 +52,34 @@ internal fun mpvAndroidVo(hwdec: String): String = if (hwdec == "mediacodec") Mp
 
 internal const val MpvEmbedVo = "mediacodec_embed"
 
-// The suffix is kobmpv's (common/kobmpv_bd.h): libbluray reads that playlist alone.
-internal fun mpvTarget(source: MediaSource.Url): String =
-    (source.disc as? DiscStart.Title)?.let { "bd://mpls/${it.playlist}/${source.url}#playlist=${it.playlist}" } ?: source.url
+internal fun mpvTarget(source: MediaSource.Url): String = when (val disc = source.disc) {
+    null -> source.url
+    is DiscStart.Title -> "bd://mpls/${disc.playlist}/${source.url}"
+    DiscStart.Menus -> "bd://menu/${source.url}"
+}
+
+// mpv reads a disc with menus only as it plays it, so no cache ever fills, the sound needs more in hand than usual, and
+// one clip follows another without a new load. Each is opened by its first picture: FFmpeg would search a quiet
+// background to its end for what the menu in it is coded with, and the menu with it is over by then. The disc says
+// which subtitles show.
+private val discMenuOptions = listOf(
+    "keep-open" to "no",
+    "cache-pause" to "no",
+    "audio-buffer" to "1",
+    "demuxer-lavf-analyzeduration" to "0.1",
+    "demuxer-lavf-o" to "max_probe_packets=1",
+)
+
+/** What discnav calls [key]. */
+internal fun mpvDiscAction(key: DiscKey): String = when (key) {
+    DiscKey.Up -> "up"
+    DiscKey.Down -> "down"
+    DiscKey.Left -> "left"
+    DiscKey.Right -> "right"
+    DiscKey.Select -> "select"
+    DiscKey.PopupMenu -> "popup"
+    DiscKey.TopMenu -> "menu"
+}
 
 // mpv's %length% quoting, so a value may hold commas and equals signs.
 internal fun mpvOptionList(options: List<Pair<String, String>>): String =

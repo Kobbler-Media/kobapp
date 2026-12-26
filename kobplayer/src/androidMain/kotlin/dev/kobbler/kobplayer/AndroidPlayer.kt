@@ -236,7 +236,7 @@ internal class AndroidPlayer(
 
     private fun redrawPicture() {
         // Nothing to seek in, and libVLC's clock for it is no time to seek to.
-        if (discIdles) return
+        if (disc.idles) return
         trail.note("redraw at ${_currentMs.value / 1000}s")
         vlc { if (player.isSeekable) player.setTime(player.time) }
     }
@@ -328,7 +328,7 @@ internal class AndroidPlayer(
     }
 
     override fun pointDisc(x: Float, y: Float, press: Boolean) {
-        if (!runsDiscMenus) return
+        if (!disc.runsMenus) return
         val (width, height) = window
         val (left, top) = windowPoint(x, y, width, height, windowPart)
         val vout = vlcPlayer.vlcVout

@@ -67,7 +67,7 @@ private const val SameLengthMs = 2_000L
 // libVLC names the film's length while it still shows, and times, the last of the menu.
 private const val FilmSettlesMs = 15_000L
 
-/** libVLC does not say which playlist a disc plays, but the film's length gives it away. */
+/** The player does not say which playlist a disc plays, but the film's length gives it away. */
 @OptIn(FlowPreview::class)
 internal suspend fun GlobalPlayerState.watchDiscForFilm(player: Player): Unit = coroutineScope {
     launch { player.discMenu.collect { discMenu = it } }

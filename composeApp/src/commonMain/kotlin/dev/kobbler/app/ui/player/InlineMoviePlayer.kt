@@ -150,8 +150,9 @@ fun InlineMoviePlayer(
             streamLoading = false
         }
       } finally {
-          // Nothing to hand the shell: take it back down rather than leave a spinner.
-          if (gps.mediaId == null && streamResult?.options.isNullOrEmpty() && onDisk == null) gps.cancelPreparing()
+          // Nothing to hand the shell: take it back down rather than leave a spinner. One with a
+          // cancel of its own was raised by a press, which is still opening what it asked for.
+          if (gps.mediaId == null && gps.onPreparingCancel == null && streamResult?.options.isNullOrEmpty() && onDisk == null) gps.cancelPreparing()
       }
     }
 
