@@ -34,7 +34,7 @@ abstract class DiscMenuCases {
     }
 
     private fun DesktopVideoPlayer.awaitYellow(what: String, x: Int, y: Int) =
-        assertNotNull(awaitFrame(video!!, timeoutMs = 5_000) { it.isYellow(x, y) }, "$what: not lit at $x,$y")
+        assertNotNull(awaitFrame(video!!) { it.isYellow(x, y) }, "$what: not lit at $x,$y")
 
     @Test
     fun `BD-J graphics show and a key moves the highlight`() = withDisc("bdj-awt") { player ->
