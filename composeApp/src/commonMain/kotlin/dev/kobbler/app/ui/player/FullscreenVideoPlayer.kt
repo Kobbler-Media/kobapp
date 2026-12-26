@@ -42,25 +42,18 @@ import dev.kobbler.kobfocus.LocalFocusScope
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
-import dev.kobbler.kobplayer.DiscKey
-import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.PlayerState
 import dev.kobbler.kobplayer.VideoSurface
 import dev.kobbler.kobplayer.mapState
-import dev.kobbler.kobplayer.pointDiscAt
-import dev.kobbler.kobplayer.ui.DiscControls
 import dev.kobbler.kobplayer.ui.MenuToggle
 import dev.kobbler.kobplayer.ui.OverlayChapter
 import dev.kobbler.kobplayer.ui.PlayerControlsState
 import dev.kobbler.kobplayer.ui.RoundButton
 import dev.kobbler.kobplayer.ui.SubtitleTiming
 import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-
-private const val OneBackPressMs = 1_000L
 
 @Composable
 fun FullscreenVideoPlayer(
@@ -155,11 +148,9 @@ fun FullscreenVideoPlayer(
     val tracks = rememberPlayerTracks(state, player, api)
     val shaping = rememberPictureShaping(state, player)
 
-    val discMenu by player.discMenu.collectAsState()
-    val disc = if (discMenu == DiscMenu.None) null else DiscControls(
-        menu = discMenu, hasLength = durationMs > 0, onKey = player::sendDiscKey,
-        onPoint = { at, picture, press -> player.pointDiscAt(at.x, at.y, picture.width, picture.height, crop = null, press) },
-    )
+    val discSession = rememberDiscSession(player, state, controls)
+    val disc = discSession?.controls(hasLength = durationMs > 0)
+    val discHolds = disc?.hasInput == true
 
     val live = if (isLive) rememberLiveView(state, player, api, position, durationMs, seekTo) else null
     if (isLive) {
@@ -206,23 +197,10 @@ fun FullscreenVideoPlayer(
     }
     val openChannels = { pane = PlayerPane.Channels }
 
-    val popupOverFilm = discMenu == DiscMenu.Showing && state.discPlaysFilm
-    var closingPopup by remember { mutableStateOf(false) }
-    val closePopup: () -> Unit = {
-        if (!closingPopup) {
-            closingPopup = true
-            player.sendDiscKey(DiscKey.PopupMenu)
-            // Android 16 sends one press twice, as a key and as a back gesture. The second must
-            // neither open the pop-up again nor, once it has closed, leave the player.
-            scope.launch {
-                delay(OneBackPressMs)
-                closingPopup = false
-            }
-        }
-    }
+    val discTakesBack = discSession?.takesBack == true
     val backKey = {
         when {
-            popupOverFilm || closingPopup -> closePopup()
+            discTakesBack -> discSession.back()
             prompt.showing != null && !controls.visible -> prompt.dismiss()
             else -> onBack()
         }
@@ -240,11 +218,11 @@ fun FullscreenVideoPlayer(
     val focusScope = LocalFocusScope.current
     LaunchedEffect(pane) { if (pane != null && pane != PlayerPane.FindSubtitles) focusScope.focusFirst() }
 
-    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || popupOverFilm || closingPopup || (prompt.showing != null && !controls.visible))) {
+    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || discTakesBack || (prompt.showing != null && !controls.visible))) {
         when {
             dial.open -> dial.close()
             controls.menu != null -> controls.closeMenu()
-            popupOverFilm || closingPopup -> closePopup()
+            discTakesBack -> discSession.back()
             else -> prompt.dismiss()
         }
     }
@@ -272,7 +250,7 @@ fun FullscreenVideoPlayer(
         onMute = { volume?.onMute() },
         onFullscreen = onToggleFullscreen,
         onPlayPause = { state.togglePlayback(player, api, scope); controls.show() },
-        onDiscMenu = disc?.let { { key -> controls.hide(); player.sendDiscKey(key) } },
+        onDiscMenu = discSession?.let { it::ask },
         onStepBy = { by -> seekTo((position.value + by).coerceAtLeast(0)); controls.show() },
     )
 
@@ -300,15 +278,15 @@ fun FullscreenVideoPlayer(
                 PlayerOverlay(
                     title = live?.title ?: state.title,
                     logoUrl = state.logoUrl,
-                    subtitle = if (live != null) live.subtitle else state.subtitle,
-                    aside = if (live != null) live.aside else endsAt(position, if (disc?.hasInput == true) 0 else durationMs, speed),
+                    subtitle = if (live != null) live.subtitle else if (discHolds) "Disc menu" else state.subtitle,
+                    aside = if (live != null) live.aside else endsAt(position, if (discHolds) 0 else durationMs, speed),
                     heading = live?.heading,
                     notice = live?.notice,
                     isPlaying = isPlaying,
                     paused = playerState == PlayerState.PAUSED,
                     position = live?.position ?: position,
                     // Behind a menu runs its loop, not something to seek in.
-                    durationMs = live?.durationMs ?: if (disc?.hasInput == true) 0 else durationMs,
+                    durationMs = live?.durationMs ?: if (discHolds) 0 else durationMs,
                     range = live?.range,
                     live = live?.standing,
                     onPlayPause = { state.togglePlayback(player, api, scope) },

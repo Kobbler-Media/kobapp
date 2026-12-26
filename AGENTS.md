@@ -121,7 +121,7 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
   (`DiscStart.Menus`: `bluray-menu`, no playlist); every other play opens the title the server
   named (`DiscStart.Title`). Only VLC runs menus, and only a libvlc with a menu engine in it.
 - Who gets which key, click and tap is written in one place, `DiscControls` (`ui/DiscInput.kt`),
-  for every platform. libVLC has no event for a menu on screen: kobvlc's patch flags the
+  for every platform, and `DiscSession` keeps to it, Back included. libVLC has no event for a menu on screen: kobvlc's patch flags the
   current title as a menu exactly while one shows, and `Player.discMenu` reads that.
 - A menu has no clock worth trusting: `VlcPlayer` ignores times outside a known length, and the
   app saves a place only once the film itself, told by its length, has run a while (`watchDiscForFilm`).

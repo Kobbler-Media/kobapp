@@ -6,7 +6,10 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
@@ -52,7 +55,8 @@ class DiscMenuInputTest {
         }
 
     private fun ComposeUiTest.press(keys: List<Key>) {
-        onRoot().performKeyInput { keys.forEach { pressKey(it) } }
+        // A button's label under the mouse is a root of its own.
+        onAllNodes(isRoot()).onFirst().performKeyInput { keys.forEach { pressKey(it) } }
         waitForIdle()
     }
 
@@ -99,26 +103,87 @@ class DiscMenuInputTest {
         assertEquals(emptyList(), player.discCalls())
     }
 
-    // Android 16 sends one press both as a key and as a back gesture.
-    @Test
-    fun `one back press that arrives twice closes a popup and no more`() = listOf(false, true).forEach { closesFirst ->
+    private fun leavingWith(formFactor: FormFactor, menu: DiscMenu, film: Boolean = false, check: ComposeUiTest.(FakePlayer, left: () -> Int) -> Unit) {
         var left = 0
-        playing(FormFactor.TV, DiscMenu.Showing, film = true, onBack = { left++ }) { player ->
+        playing(formFactor, menu, film = film, onBack = { left++ }) { player -> check(player) { left } }
+    }
+
+    private fun ComposeUiTest.pressAfterAWhile(key: Key) {
+        mainClock.advanceTimeBy(2_000)
+        press(listOf(key))
+    }
+
+    @Test
+    fun `back closes what was opened on a menu, and the next one leaves whatever the disc made of it`() = everywhere.forEach { formFactor ->
+        leavingWith(formFactor, DiscMenu.Showing) { player, left ->
+            press(listOf(Key.Enter, Key.DirectionDown))
+            player.calls.clear()
             press(listOf(Key.Escape))
-            if (closesFirst) player.discMenu.value = DiscMenu.Hidden
-            press(listOf(Key.Escape))
-            assertEquals(listOf("disc:PopupMenu"), player.discCalls())
-            assertEquals(0, left)
-            mainClock.advanceTimeBy(2_000)
-            press(listOf(Key.Escape))
-            assertEquals(if (closesFirst) 1 else 0, left)
+            assertEquals(listOf("disc:PopupMenu"), player.discCalls(), "$formFactor")
+            assertEquals(0, left(), "$formFactor")
+            pressAfterAWhile(Key.Escape)
+            assertEquals(1, left(), "$formFactor")
         }
     }
 
     @Test
-    fun `back closes a popup over the film`() = playing(FormFactor.TV, DiscMenu.Showing, film = true) { player ->
+    fun `back leaves a menu on which nothing was opened`() = everywhere.forEach { formFactor ->
+        leavingWith(formFactor, DiscMenu.Showing) { player, left ->
+            press(listOf(Key.DirectionRight, Key.Escape))
+            assertEquals(listOf("disc:Right"), player.discCalls(), "$formFactor")
+            assertEquals(1, left(), "$formFactor")
+        }
+    }
+
+    @Test
+    fun `back leaves once the disc has moved on from the menu`() = leavingWith(FormFactor.TV, DiscMenu.Showing) { player, left ->
+        press(listOf(Key.Enter))
+        player.discMenu.value = DiscMenu.Hidden
+        waitForIdle()
         press(listOf(Key.Escape))
-        assertEquals(listOf("disc:PopupMenu"), player.discCalls())
+        assertEquals(listOf("disc:Select"), player.discCalls())
+        assertEquals(1, left())
+    }
+
+    @Test
+    fun `a page opened by a tap or a click is closed by back too`() = listOf(FormFactor.Phone, FormFactor.Desktop).forEach { formFactor ->
+        leavingWith(formFactor, DiscMenu.Showing) { player, left ->
+            if (formFactor == FormFactor.Phone) onRoot().performTouchInput { click(Offset(240f, 300f)) }
+            else onRoot().performMouseInput { click(Offset(240f, 300f)) }
+            waitForIdle()
+            press(listOf(Key.Escape))
+            assertEquals(listOf("disc:PopupMenu"), player.discCalls(), "$formFactor")
+            pressAfterAWhile(Key.Escape)
+            assertEquals(1, left(), "$formFactor")
+        }
+    }
+
+    // Android 16 sends one press both as a key and as a back gesture.
+    @Test
+    fun `one back press that arrives twice closes a popup and no more`() = listOf(false, true).forEach { closesFirst ->
+        leavingWith(FormFactor.TV, DiscMenu.Showing, film = true) { player, left ->
+            press(listOf(Key.Escape))
+            if (closesFirst) player.discMenu.value = DiscMenu.Hidden
+            press(listOf(Key.Escape))
+            assertEquals(listOf("disc:PopupMenu"), player.discCalls())
+            assertEquals(0, left())
+            pressAfterAWhile(Key.Escape)
+            assertEquals(1, left())
+        }
+    }
+
+    @Test
+    fun `a menu the disc will not open here is said to be missing`() = listOf(
+        Key.D to "This disc has no pop-up menu here",
+        Key.T to "This disc doesn't open its top menu here",
+    ).forEach { (key, words) ->
+        for (opens in listOf(false, true)) playing(FormFactor.TV, DiscMenu.Hidden, film = true) { player ->
+            press(listOf(key))
+            if (opens) player.discMenu.value = DiscMenu.Showing
+            mainClock.autoAdvance = false
+            mainClock.advanceTimeBy(4_500)
+            onAllNodesWithText(words).assertCountEquals(if (opens) 0 else 1)
+        }
     }
 
     // 960 by 600 letterboxes 16:9 to 540 lines, 30 down.
@@ -141,7 +206,7 @@ class DiscMenuInputTest {
         assertEquals("point:0.50,0.50", player.calls.last { it.startsWith("point") })
         onRoot().performMouseInput { click(Offset(720f, 165f)) }
         waitForIdle()
-        assertEquals("point:0.75,0.25:press", player.calls.last { it.startsWith("point") })
+        assertEquals(listOf("point:0.75,0.25:press"), player.calls.filter { it.endsWith(":press") })
         assertEquals(emptyList(), player.discCalls())
     }
 

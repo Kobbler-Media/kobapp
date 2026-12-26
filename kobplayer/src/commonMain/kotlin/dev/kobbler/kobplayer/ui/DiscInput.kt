@@ -18,7 +18,10 @@ import dev.kobbler.kobplayer.DiscMenu
  *   which a tap or a mouse move shows. While they are up every key is theirs.
  * - Over the film every key is the player's, as for any title, and its row has "Pop-up menu" and
  *   "Top menu". A remote's Menu (D on a keyboard) and Top menu (T) reach the disc at any time.
- * - Back closes a pop-up menu over the film, and otherwise leaves the player.
+ * - A disc knows no Back, but its pop-up key closes a page as it closes a pop-up. Back is sent as
+ *   that key once something was opened (OK, a tap or the pop-up key), or while a menu is up over the
+ *   film. Never twice running: the next Back leaves, whatever the disc made of the first. With
+ *   nothing opened Back leaves at once, as the arrow on screen always does.
  */
 @Immutable
 class DiscControls(
