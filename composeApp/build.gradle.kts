@@ -203,7 +203,15 @@ tasks.named<Test>("desktopTest") {
     // settings and inherit whatever a previous run left behind.
     val prefsRoot = layout.buildDirectory.dir("test-prefs").get().asFile
     systemProperty("java.util.prefs.userRoot", prefsRoot.absolutePath)
-    doFirst { prefsRoot.deleteRecursively() }
+    // Coil caches pictures by URL in the temp directory: a stub server on a port an earlier run
+    // used would have its pictures answered from there and never be asked.
+    val tempRoot = layout.buildDirectory.dir("test-tmp").get().asFile
+    systemProperty("java.io.tmpdir", tempRoot.absolutePath)
+    doFirst {
+        prefsRoot.deleteRecursively()
+        tempRoot.deleteRecursively()
+        tempRoot.mkdirs()
+    }
     systemProperty("kobbler.dlna.discovery", "off")
     // iOS and web run the block of Ktor's execute {} on the engine's dispatcher, and Ktor 4 will everywhere.
     systemProperty("io.ktor.client.statement.useEngineDispatcher", "true")

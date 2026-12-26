@@ -40,8 +40,9 @@ class RangeServer(initial: Map<String, ByteArray>) : AutoCloseable {
             if (range != null) exchange.responseHeaders.add("Content-Range", "bytes $start-${end - 1}/${data.size}")
             exchange.sendResponseHeaders(if (range != null) 206 else 200, end - start)
             exchange.responseBody.use { out ->
-                out.write(data, start.toInt(), (end - start).toInt())
+                // Counted first: a client holding the whole body may look before this thread runs again.
                 bytesServed.addAndGet(end - start)
+                out.write(data, start.toInt(), (end - start).toInt())
             }
         }
         executor = Executors.newCachedThreadPool()

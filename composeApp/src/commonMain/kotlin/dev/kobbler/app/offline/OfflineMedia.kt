@@ -114,7 +114,7 @@ class OfflineMedia(
                         pos += usable
                         // Each commit copies the index and wakes everything watching it: often
                         // enough for a progress bar and for the player to read back, no more.
-                        if (pos - committedFrom >= CommitBytes || committedAt.elapsedNow() >= CommitInterval) commit()
+                        if (pos == to || pos - committedFrom >= CommitBytes || committedAt.elapsedNow() >= CommitInterval) commit()
                         sink(bytes, usable)
                         pos < to
                     }
