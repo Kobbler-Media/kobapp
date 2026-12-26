@@ -2,13 +2,9 @@ package dev.kobbler.app.ui.player
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -28,6 +24,8 @@ import coil3.memory.MemoryCache
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Precision
+import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.theme.LocalFormFactor
 import io.ktor.client.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -152,29 +150,15 @@ private fun parseVttTime(time: String): Long {
     }
 }
 
+private val PreviewMaxHeight = 240.dp
+
+/** The frame a seek would land on. The card it is shown in rounds its corners. */
 @Composable
-fun ThumbnailPreview(
-    cues: List<ThumbnailCue>,
-    durationMs: Long,
-    seekFraction: Float,
-    modifier: Modifier = Modifier,
-) {
-    if (cues.isEmpty()) return
-    val bias = ((seekFraction * 2f) - 1f).coerceIn(-0.85f, 0.85f)
-    val shape = RoundedCornerShape(6.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp),
-        contentAlignment = BiasAlignment(horizontalBias = bias, verticalBias = -1f),
-    ) {
-        ThumbnailFrame(
-            cues = cues,
-            atMs = (seekFraction * durationMs).toLong(),
-            width = 240.dp,
-            modifier = Modifier.clip(shape).border(1.dp, Color.White.copy(alpha = 0.5f), shape),
-        )
-    }
+fun ThumbnailPreview(cues: List<ThumbnailCue>, durationMs: Long, seekFraction: Float) {
+    val first = cues.firstOrNull() ?: return
+    val widest = if (LocalFormFactor.current == FormFactor.Phone) 300.dp else 360.dp
+    val width = if (first.cropW > 0 && first.cropH > 0) minOf(widest, PreviewMaxHeight * (first.cropW.toFloat() / first.cropH)) else widest
+    ThumbnailFrame(cues = cues, atMs = (seekFraction * durationMs).toLong(), width = width)
 }
 
 /** The trickplay frame covering [atMs], or the last one before it. */

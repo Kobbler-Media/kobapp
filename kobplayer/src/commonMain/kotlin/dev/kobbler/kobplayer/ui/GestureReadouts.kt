@@ -131,7 +131,7 @@ internal fun BoxScope.ScrubReadout(
 ) {
     val fraction = if (durationMs > 0) toMs.toFloat() / durationMs else 0f
     Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        preview?.let { Box(Modifier.clip(RoundedCornerShape(10.dp))) { it(fraction) } }
+        preview?.let { Box(Modifier.padding(bottom = 8.dp).clip(RoundedCornerShape(10.dp))) { it(fraction) } }
         Text(formatTime(toMs), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold), color = colors.primary)
         val moved = toMs - fromMs
         Text(
