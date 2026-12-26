@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -87,6 +88,7 @@ internal fun BoxScope.SidePanel(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     closeLabel: String? = null,
+    /** On a phone beside the foot of the list, where the thumb is already; on a desktop beside its head. */
     closeAtEnd: Boolean = false,
     /** The room its left edge takes to fade in; none when the panel is the whole screen. */
     fade: Dp = sidePanelFade(formFactor),
@@ -110,7 +112,10 @@ internal fun BoxScope.SidePanel(
             Modifier.fillMaxSize().then(if (fade == 0.dp) Modifier.windowInsetsPadding(kobChromeInsets) else Modifier).padding(start = (if (fade == 0.dp) 16.dp else fade) + clear, end = (if (formFactor == FormFactor.TV) 30.dp else 20.dp) - clear, top = if (formFactor == FormFactor.TV) 24.dp else 12.dp),
             content = content,
         )
-        if (phone && closeLabel != null) PanelClose(closeLabel, onDismiss, Modifier.align(if (closeAtEnd) Alignment.BottomEnd else Alignment.BottomStart).padding(bottom = 12.dp, end = if (closeAtEnd) 20.dp else 0.dp))
+        if (closeLabel != null && formFactor != FormFactor.TV) {
+            val corner = BiasAlignment(horizontalBias = if (closeAtEnd) 1f else -1f, verticalBias = if (phone) 1f else -1f)
+            PanelClose(closeLabel, onDismiss, Modifier.align(corner).padding(start = if (phone) 0.dp else 12.dp, end = if (closeAtEnd) 20.dp else 0.dp, top = 12.dp, bottom = 12.dp))
+        }
     }
 }
 
@@ -121,7 +126,6 @@ internal fun BoxScope.FootShade() {
     Box(Modifier.matchParentSize().background(remember(bg) { Brush.verticalGradient(0.5f to bg.copy(alpha = 0f), 1f to bg.copy(alpha = 0.92f)) }))
 }
 
-/** Beside the foot of the list: the thumb is there already. */
 @Composable
 internal fun PanelClose(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     RoundButton(label, Icons.Outlined.Close, onClick, playerColors(), 48.dp, 22.dp, modifier, fill = KobappTheme.colors.elev2)

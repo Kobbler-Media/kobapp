@@ -36,6 +36,8 @@ import dev.kobbler.app.ui.focusRippleLocals
 import dev.kobbler.app.ui.auth.ProfilePickerScreen
 import dev.kobbler.app.ui.components.RefreshWatchStateOnFocus
 import dev.kobbler.app.ui.navigation.AdaptiveScaffold
+import dev.kobbler.app.ui.navigation.BackInterceptors
+import dev.kobbler.app.ui.navigation.LocalBackInterceptors
 import dev.kobbler.app.watchnext.HomeWatchNextProfileSync
 import io.ktor.client.*
 
@@ -44,6 +46,7 @@ fun App(
     formFactor: FormFactor = defaultFormFactor(),
     onToggleFullscreen: (() -> Unit)? = null,
     isFullscreen: Boolean = false,
+    backs: BackInterceptors = remember { BackInterceptors() },
 ) {
     val scope = rememberCoroutineScope()
     val auth = remember { AuthState(scope, formFactor) }
@@ -75,8 +78,7 @@ fun App(
                 *focusRippleLocals(keyed = focusVisibility.visible),
                 dev.kobbler.app.data.LocalAuthState provides auth,
                 LocalFocusScopeStore provides rememberFocusScopeStore(),
-                dev.kobbler.app.ui.navigation.LocalBackInterceptors provides
-                    androidx.compose.runtime.remember { dev.kobbler.app.ui.navigation.BackInterceptors() },
+                LocalBackInterceptors provides backs,
             ) {
                 when (auth.screen) {
                     AuthScreen.Loading -> {} // Brief flash while checking stored token
