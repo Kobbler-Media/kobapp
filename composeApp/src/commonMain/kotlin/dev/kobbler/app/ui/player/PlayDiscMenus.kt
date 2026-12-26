@@ -8,9 +8,11 @@ import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -20,9 +22,20 @@ internal suspend fun GlobalPlayerState.playDiscMenus(player: Player, api: Kobble
         isFullscreen = true
         return
     }
+    if (isActive) {
+        reportOnExit(api, player)
+        stop(player, api, teardownScope)
+    }
+    val start = currentCoroutineContext().job
+    val subtitle = listOfNotNull(movie.year.takeIf { it > 0 }, movie.duration).joinToString(" • ")
+    beginPreparing(
+        id = movie.id, newTitle = movie.title, newSubtitle = subtitle,
+        newPosterUrl = movie.posterUrl, newBackdropUrl = movie.backdropUrl, newLogoUrl = movie.logoUrl,
+        onCancel = { start.cancel(); cancelPreparing() }, stream = false,
+    )
+    discLoading = true
     try {
         PlaybackTrace.begin("play disc of ${movie.title}")
-        isFullscreen = true
         val session = api.getMovieStreamSession(movie.id)
             ?: throw IllegalStateException("Server returned no stream for movie ${movie.id}")
         check(session.discPlaylist != null) { "The server sends this disc title by title, so its menus can't be played" }
@@ -30,7 +43,7 @@ internal suspend fun GlobalPlayerState.playDiscMenus(player: Player, api: Kobble
             player = player, api = api,
             type = "movie", id = movie.id,
             streamUrl = session.url, newSessionId = session.sessionId,
-            newTitle = movie.title, newSubtitle = "Disc menu",
+            newTitle = movie.title, newSubtitle = subtitle,
             newPosterUrl = movie.posterUrl, newLogoUrl = movie.logoUrl,
             destination = Destination.MovieDetail(movie.id),
             session = session,
@@ -58,6 +71,7 @@ private const val FilmSettlesMs = 15_000L
 @OptIn(FlowPreview::class)
 internal suspend fun GlobalPlayerState.watchDiscForFilm(player: Player): Unit = coroutineScope {
     launch { player.discMenu.collect { discMenu = it } }
+    launch { player.pictureShown.collect { if (it) discLoading = false } }
     player.durationMs.collectLatest { lengthMs ->
         discPlaysFilm = false
         val filmMs = ((streamSession?.durationSeconds ?: 0.0) * 1000).toLong()

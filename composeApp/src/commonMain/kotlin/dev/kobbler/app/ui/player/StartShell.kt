@@ -22,6 +22,8 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.FadeInImage
+import dev.kobbler.app.ui.components.softenedArt
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.kobfocus.focusInert
@@ -32,10 +34,18 @@ private val LiveTypes = setOf("livetv", "iptv")
 
 /** The ring under an opening title's logo, once a start is slow: [buffered] is the player's cache fill. */
 internal fun GlobalPlayerState.startStatus(buffered: Float): StartStatus? {
+    if (discLoading) return StartStatus(fraction = null, DISC_LOADING_NOTE)
     if (!isStarting || isPreparing || mediaType in LiveTypes) return null
     val wait = startWait ?: return null
     val fraction = buffered.takeIf { it > 0f }
     return StartStatus(fraction, STILL_CONNECTING_NOTE.takeIf { wait == StartWait.Stuck && fraction == null })
+}
+
+/** The film's own art, for a start that takes long enough to look at. */
+@Composable
+internal fun StartArt(state: GlobalPlayerState) {
+    val art = state.backdropUrl ?: softenedArt(state.posterUrl ?: return)
+    FadeInImage(art, contentDescription = null, modifier = Modifier.fillMaxSize(), alpha = 0.4f)
 }
 
 /** A passing word over playback that does not interrupt it. */
@@ -83,10 +93,12 @@ internal fun PreparingShell(
             .background(colors.bg.copy(alpha = 0.85f)),
         contentAlignment = Alignment.Center,
     ) {
+        if (state.discLoading) StartArt(state)
         val resolvingLibraryFile = !state.isStreamStart && !state.recoveryNotice && state.cachingProgress == null
         TitleBranding(
             logoUrl = state.logoUrl,
             title = state.title.takeIf { it.isNotBlank() } ?: "Connecting…",
+            status = state.startStatus(buffered = 0f),
             color = colors.textHi,
             noteColor = colors.textMd,
             modifier = Modifier.widthIn(max = 420.dp).padding(horizontal = dimens.s5),

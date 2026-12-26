@@ -72,6 +72,7 @@ internal fun BrandingOverlay(
     title: String,
     status: StartStatus?,
     colors: PlayerColors,
+    backdrop: (@Composable () -> Unit)? = null,
 ) {
     val brandingAlpha = animateFloatAsState(
         targetValue = if (visible) 1f else 0f,
@@ -81,10 +82,11 @@ internal fun BrandingOverlay(
     if (!shown) return
     Box(
         modifier = Modifier.fillMaxSize()
-            .drawBehind { drawRect(Color.Black.copy(alpha = 0.6f * brandingAlpha.value)) }
+            .drawBehind { drawRect(Color.Black.copy(alpha = (if (backdrop == null) 0.6f else 1f) * brandingAlpha.value)) }
             .graphicsLayer { alpha = brandingAlpha.value },
         contentAlignment = Alignment.Center,
     ) {
+        backdrop?.invoke()
         TitleBranding(logoUrl, title, status, breathing = visible, color = colors.primary, noteColor = colors.primaryDim)
     }
 }

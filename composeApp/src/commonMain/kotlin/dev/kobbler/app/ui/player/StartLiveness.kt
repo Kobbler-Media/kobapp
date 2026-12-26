@@ -16,6 +16,9 @@ internal const val STILL_CONNECTING_AFTER_MS = 10_000L
 
 internal const val STILL_CONNECTING_NOTE = "Still connecting…"
 
+/** A disc's own programs run before it has a picture, which can take many seconds. */
+internal const val DISC_LOADING_NOTE = "Loading the disc…"
+
 /**
  * One look at a start that has not played yet.
  *

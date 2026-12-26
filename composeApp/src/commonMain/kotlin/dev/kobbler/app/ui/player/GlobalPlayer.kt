@@ -185,6 +185,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
     /** The disc has got to the film itself, by way of its menus. */
     var discPlaysFilm by mutableStateOf(false)
     var discMenu by mutableStateOf(DiscMenu.None)
+    /** Asked to play from its menus, and nothing of the disc is on screen yet. */
+    var discLoading by mutableStateOf(false)
     var trackLoudness by mutableStateOf<Map<Int, Loudness>>(emptyMap())
     // Source video dimensions reported by the server. Drive aspect-ratio bucket
     // lookup before the player reports videoSize. Null until session is loaded
@@ -770,6 +772,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         editingSkips = false
         discStart = null
         discPlaysFilm = false
+        discLoading = false
         trackLoudness = emptyMap()
         videoWidth = null
         videoHeight = null
@@ -900,6 +903,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         serverReason: String? = null,
     ) {
         viewerPause.settle()
+        discLoading = false
         // Cancellation means we stopped, not that playback failed: leaving the screen
         // kills the in-flight resolve, and reporting that raised an error over nothing.
         if (throwable is CancellationException) {
@@ -994,6 +998,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         if (preparingFor == null) return
         preparingFor = null
         streamStart = false
+        discLoading = false
         isPreparing = false
         isStarting = false
         isFullscreen = false

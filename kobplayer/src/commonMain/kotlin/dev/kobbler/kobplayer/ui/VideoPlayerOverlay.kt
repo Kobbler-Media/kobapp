@@ -179,6 +179,8 @@ fun VideoPlayerOverlay(
      */
     pictureShown: Boolean,
     startStatus: StartStatus? = null,
+    /** Drawn behind the logo while a start is long enough to look at. */
+    startBackdrop: (@Composable () -> Unit)? = null,
     thumbnailPreview: (@Composable (seekFraction: Float) -> Unit)? = null,
     chapterThumbnail: (@Composable (startMs: Long) -> Unit)? = null,
     sideGestures: SideGestureConfig? = null,
@@ -699,7 +701,7 @@ fun VideoPlayerOverlay(
             }
         }
 
-        BrandingOverlay(visible = !pictureShown, logoUrl = logoUrl, title = title, status = startStatus, colors = colors)
+        BrandingOverlay(visible = !pictureShown, logoUrl = logoUrl, title = title, status = startStatus, colors = colors, backdrop = startBackdrop)
 
         AnimatedVisibility(
             visible = (loading || discHolds) && exitVisible,

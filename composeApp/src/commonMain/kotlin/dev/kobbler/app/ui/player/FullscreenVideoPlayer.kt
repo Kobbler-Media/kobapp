@@ -42,6 +42,7 @@ import dev.kobbler.kobfocus.LocalFocusScope
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
+import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.PlayerState
 import dev.kobbler.kobplayer.VideoSurface
@@ -321,10 +322,11 @@ fun FullscreenVideoPlayer(
                     onStepChannel = stepRow.takeIf { isLive },
                     colors = playerColors(accent, scrim),
                     controls = controls,
-                    loading = state.isStarting && !state.isPreparing,
+                    loading = (state.isStarting || state.discLoading) && !state.isPreparing,
                     // The preparing shell carries its own logo, and a channel change its own title.
-                    pictureShown = pictureUp && !state.isStarting || state.isPreparing || state.channelComing != null,
+                    pictureShown = pictureUp && !state.isStarting && !state.discLoading || state.isPreparing || state.channelComing != null,
                     startStatus = state.startStatus(buffered),
+                    startBackdrop = if (state.discStart == DiscStart.Menus) ({ StartArt(state) }) else null,
                     thumbnailPreview = if (cues.isEmpty()) null else { fraction -> ThumbnailPreview(cues = cues, durationMs = live?.durationMs ?: durationMs, seekFraction = fraction) },
                     chapterThumbnail = if (cues.isEmpty()) null else { startMs -> ThumbnailFrame(cues = cues, atMs = startMs, width = 200.dp) },
                     sideGestures = if (formFactor == FormFactor.Phone) rememberPhoneGestures(player, onSwipeChannel = if (isLive) ({ stepRow(if (it) 1 else -1) }) else null) else null,
