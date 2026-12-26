@@ -11,7 +11,6 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.player.StubServer
 import io.ktor.client.HttpClient
 import kotlin.test.Test
-import kotlin.test.assertTrue
 
 /** A detail page stands on its title's own backdrop, the way Home does, on every screen shape. */
 @OptIn(ExperimentalTestApi::class)
@@ -40,13 +39,9 @@ class DetailBackdropTest {
                                 }
                             }
                         }
-                        repeat(50) {
-                            if ("/img/$kind-backdrop" in stub.requestBodies.keys) return@use
-                            mainClock.advanceTimeBy(500)
-                            waitForIdle()
-                            Thread.sleep(50)
+                        waitUntil("$formFactor $kind page asks for its backdrop", UiTimeoutMs) {
+                            "/img/$kind-backdrop" in stub.requestBodies
                         }
-                        assertTrue(false, "$formFactor $kind page never asked for its backdrop")
                     }
                 }
             }
