@@ -191,6 +191,7 @@ fun InlineMoviePlayer(
     pickMovieStream = {
         gps.pickStream(
             scope,
+            player,
             PickedRelease(movie.id, movie.title, movieSubtitle, movie.posterUrl),
             search = { movieStreams() },
             play = { option ->

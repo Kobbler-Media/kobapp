@@ -116,6 +116,7 @@ fun InlineTvPlayer(
             val episode = season.episodes[eIdx]
             gps.pickStream(
                 scope,
+                player,
                 PickedRelease(episodeId, show.title, "S${season.number} E${episode.number} • ${episode.title}", show.posterUrl),
                 search = {
                     if (fresh) streamSearchedEpisodeId = null

@@ -48,6 +48,19 @@ internal class ViewerPause {
         playedSinceOpen = false
     }
 
+    /** Forgets a pause for a release about to replace this one, whose own hold is not the viewer's either. */
+    fun setAside(): Boolean {
+        val was = paused
+        forget()
+        playedSinceOpen = false
+        return was
+    }
+
+    fun restore(was: Boolean) {
+        paused = was
+        playedSinceOpen = true
+    }
+
     fun reopening() {
         reopening = true
     }
