@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 
-/** Discs run their own menus, by key and by mouse. The discs come from -Pkobplayer.menuDiscs, and a libvlc that runs BD-J from -Pkobvlc.linux. */
+/** Discs run their own menus, by key and by mouse. The discs come from -Pkobplayer.menuDiscs. */
 class DesktopDiscMenuTest {
 
     private val patience = 60_000L

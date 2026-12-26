@@ -126,8 +126,7 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
 - A menu has no clock worth trusting: `VlcPlayer` ignores times outside a known length, and the
   app saves a place only once the film itself, told by its length, has run a while (`watchDiscForFilm`).
 - `-Pkobplayer.menuDiscs=<dir>` points `DesktopDiscMenuTest` and `IosPlaybackTest` at bodyjar's test
-  discs (`hdmv-pages.iso` …), with `-Pkobvlc.linux` or `-Pkobvlc.ios` naming a libvlc that has the
-  engine; they skip without them.
+  discs (`hdmv-pages.iso` …); they skip without them.
 
 ## Desktop libVLC
 
