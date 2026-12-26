@@ -42,6 +42,8 @@ data class Movie(
     val directors: List<String> = emptyList(),
     val writers: List<String> = emptyList(),
     val filePath: String? = null,
+    /** Plays from a Blu-ray image; false from a server too old to say. */
+    val isDiscImage: Boolean = false,
     val wantStatus: String? = null,
     val isWatched: Boolean = false,
     val watchPositionSeconds: Int? = null,

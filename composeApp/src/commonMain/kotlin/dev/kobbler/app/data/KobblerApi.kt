@@ -249,6 +249,7 @@ data class MovieDetailDto(
     @SerialName("kids_override") val kidsOverride: Boolean? = null,
     @SerialName("kids_allowed") val kidsAllowed: Boolean = false,
     @SerialName("is_in_library") val isInLibrary: Boolean = false,
+    @SerialName("is_disc_image") val isDiscImage: Boolean = false,
     @SerialName("want_status") val wantStatus: String = "",
     val watched: Boolean? = null,
     @SerialName("watch_position_seconds") val watchPositionSeconds: Int? = null,
@@ -2042,6 +2043,7 @@ internal fun MovieDetailDto.toMovie(base: String): Movie = Movie(
     directors = crew.directors(),
     writers = crew.writers(),
     filePath = if (isInLibrary) "stream" else null,
+    isDiscImage = isDiscImage,
     wantStatus = wantStatus,
     isWatched = watched ?: false,
     watchPositionSeconds = watchPositionSeconds,
@@ -2783,11 +2785,6 @@ class KobblerApi(
         LibraryMedia.Episode -> decode<List<VideoFileDto>>(get("/api/v1/admin/tv/episodes/$id/files")).map { it.toModel(media) }
         LibraryMedia.Book, LibraryMedia.Audiobook -> decode<BookFilesDto>(get("/api/v1/library/books/$id/files")).toModels()
     }
-
-    /** Whether the movie plays from a Blu-ray image: a session opens the newest file that is there. */
-    suspend fun playsDiscImage(movieId: String): Boolean =
-        decode<List<VideoFileDto>>(get("/api/v1/admin/movies/$movieId/files")).firstOrNull { it.available }
-            ?.filePath?.endsWith(".iso", ignoreCase = true) == true
 
     /** Deletes the file, rejects its release and wants the title again, so a new search starts. */
     suspend fun replaceLibraryFile(media: LibraryMedia, id: String, fileId: String) {

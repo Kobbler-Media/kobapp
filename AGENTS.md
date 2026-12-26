@@ -117,7 +117,7 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
 
 ## Blu-ray menus
 
-- "Disc menu" on a film whose file is an `.iso` plays the disc as a disc player would
+- "Disc menu" on a film the server calls a disc image (`is_disc_image`) plays the disc as a disc player would
   (`DiscStart.Menus`: `bluray-menu`, no playlist); every other play opens the title the server
   named (`DiscStart.Title`). Only VLC runs menus, and only a libvlc with a menu engine in it.
 - Who gets which key, click and tap is written in one place, `DiscControls` (`ui/DiscInput.kt`),

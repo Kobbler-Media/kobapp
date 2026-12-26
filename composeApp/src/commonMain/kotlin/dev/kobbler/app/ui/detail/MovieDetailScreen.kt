@@ -70,10 +70,6 @@ fun MovieDetailScreen(
     val extras by produceState(emptyList<MovieExtra>(), movie.id, movie.filePath) {
         if (onPlayExtra != null && movie.filePath != null) value = runCatching { api.getMovieExtras(movie.id) }.getOrDefault(emptyList())
     }
-    // Only a disc image reaches a player whole: the server hands out a disc folder title by title.
-    val hasDiscMenus by produceState(false, movie.id, movie.filePath) {
-        value = onPlayDiscMenus != null && movie.filePath != null && runCatching { api.playsDiscImage(movie.id) }.getOrDefault(false)
-    }
     val toast = rememberToastState()
     // The player opens on the logo; fetched only then, it was the last thing to appear.
     PrefetchToDisk(listOfNotNull(movie.logoUrl))
@@ -102,7 +98,7 @@ fun MovieDetailScreen(
                 movie = movie, api = api, accent = accent,
                 onPlay = onPlay, onStream = onStream, onStreamPick = onStreamPick,
                 onWatchedChanged = onWatchedChanged,
-                onPlayDiscMenus = onPlayDiscMenus.takeIf { hasDiscMenus },
+                onPlayDiscMenus = onPlayDiscMenus.takeIf { movie.filePath != null && movie.isDiscImage },
                 keep = keep,
                 toast = toast,
                 wide = wide,
