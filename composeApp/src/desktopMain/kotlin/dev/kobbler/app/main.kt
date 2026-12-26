@@ -5,16 +5,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.nucleusframework.application.Window
 import dev.nucleusframework.application.nucleusApplication
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
+import dev.kobbler.app.ui.navigation.BackInterceptors
 import dev.kobbler.app.ui.player.PlaybackExit
 import dev.kobbler.kobplayer.OfferVideoDisplay
 import kotlinx.coroutines.delay
@@ -74,6 +71,7 @@ private fun app(args: Array<String>) = nucleusApplication(args) {
         }
     }
 
+    val backs = remember { BackInterceptors() }
     val closeScope = rememberCoroutineScope()
     Window(
         onCloseRequest = {
@@ -85,21 +83,14 @@ private fun app(args: Array<String>) = nucleusApplication(args) {
         title = "Kobbler",
         state = windowState,
         icon = icon,
-        onPreviewKeyEvent = { event ->
-            if (event.type == KeyEventType.KeyDown && event.key == Key.F11) {
-                toggleFullscreen()
-                true
-            } else if (event.type == KeyEventType.KeyDown && event.key == Key.Escape && isFullscreen) {
-                toggleFullscreen()
-                true
-            } else false
-        },
+        onPreviewKeyEvent = { fullscreenKey(it, isFullscreen, backs, ::toggleFullscreen) },
     ) {
         OfferVideoDisplay()
         Box(Modifier.dropScrollEchoes()) {
             App(
                 onToggleFullscreen = ::toggleFullscreen,
                 isFullscreen = isFullscreen,
+                backs = backs,
             )
         }
     }

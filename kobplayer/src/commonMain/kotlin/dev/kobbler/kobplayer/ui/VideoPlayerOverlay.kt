@@ -64,7 +64,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -86,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.kobbler.kobplayer.TrackInfo
@@ -556,8 +556,6 @@ fun VideoPlayerOverlay(
         ) {
             // A veiled transport stays composed: it is what focus comes back to.
             Box(Modifier.fillMaxSize().then(if (veiled) Modifier.graphicsLayer { alpha = 0f } else Modifier)) {
-                Box(Modifier.fillMaxSize().background(remember(chrome, colors.scrim, menu) { controlsScrim(chrome, colors.scrim, menu) }))
-
                 val inTheWay = touch && menu != null && menu != PlayerMenu.Chapters
                 if (touch && menu == null) {
                     EdgeButtons(
@@ -567,11 +565,12 @@ fun VideoPlayerOverlay(
                         colors = colors,
                     )
                 }
-                if (!tv) TopRow(colors, onBack, touch, focusDecoration, Modifier.align(Alignment.TopCenter), middle = {
+                if (!tv) TopRow(colors, onBack, touch, focusDecoration, Modifier.align(Alignment.TopCenter).topScrim(colors.scrim), middle = {
                     if (touch) PhoneTitle(title, subtitle, aside, heading, colors, Modifier.weight(1f).padding(horizontal = 6.dp)) else Spacer(Modifier.weight(1f))
                 }) { if (!inTheWay) topEndControls() }
 
-                BoxWithConstraints(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(playerChromeInsets)) {
+                // Under the rest: a tall menu's shade reaches past it, over the top row.
+                BoxWithConstraints(Modifier.align(Alignment.BottomCenter).zIndex(-1f).fillMaxWidth().bottomScrim(colors.scrim).windowInsetsPadding(playerChromeInsets)) {
                     val wide = maxWidth >= 900.dp
                     Column(Modifier.fillMaxWidth().padding(horizontal = gutter(chrome)).padding(bottom = if (touch) 10.dp else if (tv) 27.dp else 20.dp)) {
                         val stretchOf = { index: Int -> chapterStretch(chapters, index, durationMs) }
@@ -743,22 +742,6 @@ private fun gutter(chrome: PlayerChrome): Dp = when (chrome) {
     PlayerChrome.Tv -> 36.dp
 }
 
-/** Dark over the picture in both themes, and flat: a blur would cost a cheap box its frame rate. */
-private fun controlsScrim(chrome: PlayerChrome, scrim: Color, menu: PlayerMenu?): Brush {
-    val tall = menu == PlayerMenu.Chapters || (menu != null && chrome == PlayerChrome.Tv)
-    val top = if (chrome == PlayerChrome.Tv) 0f else 0.8f
-    val from = if (tall) 0.3f else 0.45f
-    return Brush.verticalGradient(
-        0f to scrim.copy(alpha = top),
-        // Still dark behind the second line of the title, over the whitest picture.
-        0.12f to scrim.copy(alpha = top * 0.75f),
-        0.3f to scrim.copy(alpha = 0f),
-        from to scrim.copy(alpha = 0f),
-        (from + 0.25f) to scrim.copy(alpha = 0.78f),
-        0.9f to scrim.copy(alpha = 0.95f),
-    )
-}
-
 /** Moves only when playback crosses into another chapter, not with every tick of the clock. */
 @Composable
 private fun rememberPlayingChapter(chapters: List<OverlayChapter>, position: StateFlow<Long>): Int {
@@ -839,9 +822,9 @@ private fun BoxScope.BarPreview(
                 Modifier.clip(RoundedCornerShape(10.dp)).background(colors.raised).padding(bottom = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (thumbnail != null) thumbnail(if (durationMs > 0) (ms.toFloat() / durationMs).coerceIn(0f, 1f) else 0f)
+                if (thumbnail != null) Box(Modifier.padding(bottom = 5.dp)) { thumbnail(if (durationMs > 0) (ms.toFloat() / durationMs).coerceIn(0f, 1f) else 0f) }
                 val style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                if (chapters.isNotEmpty()) Text(chapters[chapterAt(chapters, ms)].title, style = style, color = colors.primaryDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp).padding(horizontal = 10.dp))
+                if (chapters.isNotEmpty()) Text(chapters[chapterAt(chapters, ms)].title, style = style, color = colors.primaryDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 280.dp).padding(horizontal = 10.dp))
                 if (range == null) Text(formatTime(ms), style = style, color = colors.primary, modifier = Modifier.padding(horizontal = 10.dp))
             }
         },

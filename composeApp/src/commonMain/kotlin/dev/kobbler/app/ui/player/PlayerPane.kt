@@ -1,6 +1,8 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,9 +17,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +50,8 @@ internal fun BoxScope.PlayerPanes(
     onDismiss: () -> Unit,
 ) {
     val id = state.mediaId ?: return
+    val dismiss by rememberUpdatedState(onDismiss)
+    if (pane != null) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { dismiss() } })
     when (pane) {
         PlayerPane.Channels -> LiveChannelRail(
             api = api, currentChannelId = id, accent = accent, formFactor = formFactor,

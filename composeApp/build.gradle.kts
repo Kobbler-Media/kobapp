@@ -232,9 +232,9 @@ tasks.named<Test>("desktopTest") {
 // base CDS archive, so without the cache the app starts with no class-data sharing at all.
 // A missing or stale cache only costs that speed-up. install-desktop.sh rewrites this exact
 // line for its training runs.
-// afterEvaluate because the Compose plugin `set`s launcherJvmArgs from its own afterEvaluate.
+// afterEvaluate because the Nucleus plugin `set`s launcherJvmArgs from its own afterEvaluate.
 afterEvaluate {
-    tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>().configureEach {
+    tasks.withType<dev.nucleusframework.desktop.application.tasks.AbstractJPackageTask>().configureEach {
         launcherJvmArgs.add("-XX:AOTCache=\$APPDIR/kobapp.aot")
     }
 }
@@ -319,6 +319,9 @@ nucleus {
 tasks.register<Tar>("packageLinuxTarball") {
     dependsOn("createReleaseDistributable")
     val name = "kobbler-$pkgVersion-linux-x86_64"
+    val launcherCfg = layout.buildDirectory.file("compose/binaries/main-release/app/kobapp/lib/app/kobapp.cfg")
+    // install-desktop.sh stops halfway without it.
+    doFirst { check("kobapp.aot" in launcherCfg.get().asFile.readText()) { "The launcher has no AOTCache option" } }
     archiveFileName.set("$name.tar.gz")
     compression = Compression.GZIP
     destinationDirectory.set(layout.buildDirectory.dir("github"))
