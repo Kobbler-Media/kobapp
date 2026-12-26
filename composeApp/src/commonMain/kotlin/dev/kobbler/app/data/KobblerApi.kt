@@ -8,6 +8,7 @@ import dev.kobbler.app.ui.player.playerEngineChoice
 import dev.kobbler.kobplayer.deviceDecodesInterlaced
 import dev.kobbler.kobplayer.deviceDiscFormats
 import dev.kobbler.kobplayer.deviceHdrFormats
+import dev.kobbler.kobplayer.deviceMaxVideoHeight
 import dev.kobbler.app.platform.AppVersion
 import dev.kobbler.app.platform.clientKind
 import dev.kobbler.app.platform.deviceLabel
@@ -2326,6 +2327,7 @@ class KobblerApi(
     private val originProfiles: OriginProfiles = OriginProfiles.Persistent,
     private val decodesInterlaced: () -> Boolean = { deviceDecodesInterlaced(playerEngineChoice.active) },
     private val hdrFormats: () -> List<String> = ::deviceHdrFormats,
+    private val maxVideoHeight: () -> Int? = ::deviceMaxVideoHeight,
     private val discFormats: () -> List<String> = { deviceDiscFormats(playerEngineChoice.active) },
     internal val offline: OfflineHooks? = null,
 ) {
@@ -3973,6 +3975,7 @@ class KobblerApi(
     internal fun capabilities() =
         browserCapabilities() ?: VLC_CAPABILITIES.copy(
             supportsInterlaced = decodesInterlaced(),
+            maxHeight = maxVideoHeight(),
             hdrFormats = hdrFormats(),
             discFormats = discFormats(),
         )

@@ -34,5 +34,8 @@ expect fun deviceDecodesInterlaced(engine: PlayerEngine): Boolean
 
 expect fun deviceHdrFormats(): List<String>
 
+/** The tallest video this device can be sent; null where nothing has to be held back. */
+expect fun deviceMaxVideoHeight(): Int?
+
 /** Disc images [engine] opens itself (`bluray`), played through [MediaSource.Url.disc]. */
 expect fun deviceDiscFormats(engine: PlayerEngine): List<String>

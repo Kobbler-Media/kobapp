@@ -46,6 +46,8 @@ actual fun deviceDecodesInterlaced(engine: PlayerEngine): Boolean = true
 // LibVLC tone-maps HDR itself, but never applies a Dolby Vision RPU.
 actual fun deviceHdrFormats(): List<String> = listOf("hdr10", "hlg")
 
+actual fun deviceMaxVideoHeight(): Int? = null
+
 actual fun deviceDiscFormats(engine: PlayerEngine): List<String> = listOf("bluray")
 
 // kobmpv builds libmpv for Linux only.

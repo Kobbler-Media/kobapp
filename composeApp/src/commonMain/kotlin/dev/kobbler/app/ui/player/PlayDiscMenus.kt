@@ -38,7 +38,7 @@ internal suspend fun GlobalPlayerState.playDiscMenus(player: Player, api: Kobble
         PlaybackTrace.begin("play disc of ${movie.title}")
         val session = api.getMovieStreamSession(movie.id)
             ?: throw IllegalStateException("Server returned no stream for movie ${movie.id}")
-        check(session.discPlaylist != null) { "The server sends this disc title by title, so its menus can't be played" }
+        check(session.discPlaylist != null) { "The server has to convert this disc for this device, so its menus can't be played here" }
         load(
             player = player, api = api,
             type = "movie", id = movie.id,
