@@ -100,9 +100,9 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
   `dumpsys SurfaceFlinger --latency`, polled on the device: it holds 128 frames, and a loop over adb misses some.
 - Android: `adb shell setprop log.tag.kobplayer DEBUG` makes the next player log mpv verbosely
   (`VERBOSE`: mpv's debug level).
-- Blu-ray images play raw, as on VLC: mpv loads `bd://mpls/<playlist>/<image URL>#playlist=<playlist>`
-  (`mpvTarget`), and kobmpv's libbluray hooks read the image over HTTP, listing only that playlist. They are installed once per process:
-  `Mpv.installDiscIo` on Android, `libkobmpv-bd.so` from `LibMpv` on desktop. kobmpv has
+- Blu-ray images play raw, as on VLC: mpv loads `bd://mpls/<playlist>/<image URL>`, or `bd://menu/<image URL>` for
+  the disc with its menus (`mpvTarget`), and kobmpv reads the image over HTTP once its hook is installed, once per process:
+  `Mpv.installDiscIo` on Android, `kobmpv_bd_install` from `LibMpv` on desktop. kobmpv has
   none for iOS, where only VLC opens discs.
 - Android output matches VLC's: MediaCodec pictures go straight to the screen (`vo=mediacodec_embed`),
   so the device switches display rate and HDR for them and the GPU does no work. Subtitles the
@@ -119,13 +119,14 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
 
 - "Disc menu" on a film the server calls a disc image (`is_disc_image`) plays the disc as a disc player would
   (`DiscStart.Menus`: `bluray-menu`, no playlist); every other play opens the title the server
-  named (`DiscStart.Title`). Only VLC runs menus, and only a libvlc with a menu engine in it.
+  named (`DiscStart.Title`). VLC and mpv both run menus, with [bodyjar](https://github.com/Kobbler-Media/bodyjar)
+  linked into each. What a disc changes about playing is one class for both, `DiscPlayback`.
 - Who gets which key, click and tap is written in one place, `DiscControls` (`ui/DiscInput.kt`),
   for every platform, and `DiscSession` keeps to it, Back included. libVLC has no event for a menu on screen: kobvlc's patch flags the
-  current title as a menu exactly while one shows, and `Player.discMenu` reads that.
-- A menu has no clock worth trusting: `VlcPlayer` ignores times outside a known length, and the
+  current title as a menu exactly while one shows, and `Player.discMenu` reads that. mpv has `disc-menu-active`.
+- A menu has no clock worth trusting: `DiscPlayback` ignores times outside a known length, and the
   app saves a place only once the film itself, told by its length, has run a while (`watchDiscForFilm`).
-- `-Pkobplayer.menuDiscs=<dir>` points `DesktopDiscMenuTest` and `IosPlaybackTest` at bodyjar's test
+- `-Pkobplayer.menuDiscs=<dir>` points `DiscMenuCases` (run by `VlcDiscMenuTest` and `MpvDiscMenuTest`) and `IosPlaybackTest` at bodyjar's test
   discs (`hdmv-pages.iso` …); they skip without them.
 
 ## Desktop libVLC

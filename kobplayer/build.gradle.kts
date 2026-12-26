@@ -131,7 +131,7 @@ tasks.named<Test>("desktopTest") {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     systemProperty("kobplayer.libvlc.dir", libvlcDir.get().dir("lib").asFile.path)
     systemProperty("kobplayer.libmpv.dir", libmpvDir.get().dir("lib").asFile.path)
-    // Discs with menus (bodyjar's test-discs) for DesktopDiscMenuTest, which skips without them.
+    // Discs with menus (bodyjar's test-discs) for DiscMenuCases, which skips without them.
     providers.gradleProperty("kobplayer.menuDiscs").orNull?.let { systemProperty("kobplayer.menuDiscs", it) }
 }
 

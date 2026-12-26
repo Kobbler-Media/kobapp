@@ -47,13 +47,14 @@ internal fun testPlayer(context: CoroutineContext, config: PlayerConfig, vlcLog:
 
 internal fun withMpvPlayer(
     config: PlayerConfig = PlayerConfig(hardwareAcceleration = false, engine = PlayerEngine.Mpv),
+    timeoutMs: Long = 20_000,
     block: suspend (DesktopMpvPlayer) -> Unit,
 ) {
     val scope = Dispatchers.Default + SupervisorJob()
     VideoGl.offer(TestGl.display)
     val player = DesktopMpvPlayer(scope, config)
     try {
-        runBlocking { withTimeout(20_000) { block(player) } }
+        runBlocking { withTimeout(timeoutMs) { block(player) } }
     } finally {
         player.release()
         scope.cancel()
