@@ -11,6 +11,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import io.ktor.client.HttpClient
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -49,6 +50,38 @@ class DiscLoadingTest {
 
                 player.positionReported.value = true
                 waitUntil(timeoutMillis = UiTimeoutMs) { !shown("Loading the disc…") }
+            }
+        }
+    }
+
+    @Test
+    fun `the film's page getting ready does not take down the player of a disc pressed meanwhile`() {
+        val asked = AtomicInteger()
+        val pageReady = CountDownLatch(1)
+        val discReady = CountDownLatch(1)
+        val routes = mapOf("/api/v1/admin/playback/sessions" to { _: HttpExchange ->
+            val n = asked.incrementAndGet()
+            (if (n == 1) pageReady else discReady).await()
+            """{"session_id":"s$n","direct_url":"http://127.0.0.1:1/direct","method":"direct_play","duration_seconds":5400,"disc":{"format":"bluray","playlist":800}}"""
+        })
+        val movie = Movie(id = "m1", title = "Dino Film", year = 2026, posterUrl = "", filePath = "/library/film.iso")
+        StubServer(routes).use { stub ->
+            runUiTest(width = 960, height = 600) {
+                val api = KobblerApi(HttpClient(), stub.url, "token")
+                val state = GlobalPlayerState()
+                val player = FakePlayer()
+                setContent {
+                    InlineMoviePlayer(movie, api, FormFactor.TV, player, state, onBack = {})
+                }
+                waitUntil(timeoutMillis = UiTimeoutMs) { asked.get() == 1 }
+                state.teardownScope.launch { state.playDiscMenus(player, api, movie) }
+                waitUntil(timeoutMillis = UiTimeoutMs) { asked.get() == 2 }
+
+                pageReady.countDown()
+                runCatching { waitUntil(timeoutMillis = 2_000) { !state.isFullscreen } }
+                discReady.countDown()
+                waitUntil(timeoutMillis = UiTimeoutMs) { "play" in player.calls }
+                assertTrue(state.isFullscreen)
             }
         }
     }

@@ -112,7 +112,7 @@ class MpvPlayerBaseTest {
 
     private suspend fun FakeMpvPlayer.playing(source: MediaSource.Url = film) {
         load(source)
-        until("loaded") { mpv.sent.any { "loadfile ${source.url}" in it } }
+        until("loaded") { mpv.sent.any { "loadfile ${mpvTarget(source)}" in it } }
         mpv.opens()
         mpv.plays()
         state.await("playing") { it == PlayerState.PLAYING }
@@ -270,6 +270,112 @@ class MpvPlayerBaseTest {
         mpv.properties["estimated-vf-fps"] = 23.81
         player.contentFrameRate.await("the measured rate") { it == 24f }
         Unit
+    }
+
+    private val disc = MediaSource.Url("http://h/disc.iso", startTimeSec = 90, durationHintMs = 5_400_000, disc = DiscStart.Menus)
+
+    private suspend fun FakeMpvPlayer.menuUp() {
+        playing(disc)
+        mpv.property("disc-menu-active", true)
+        discMenu.await("the menu") { it == DiscMenu.Showing }
+    }
+
+    @Test
+    fun aDiscSaysWhenItsMenuIsUp() = runBlocking {
+        val player = player()
+        assertEquals(DiscMenu.None, player.discMenu.value)
+        player.menuUp()
+        mpv.property("disc-menu-active", false)
+        player.discMenu.await("the menu gone") { it == DiscMenu.Hidden }
+        mpv.property("disc-menu-active", true)
+        player.discMenu.await("the menu back") { it == DiscMenu.Showing }
+        player.stop()
+        assertEquals(DiscMenu.None, player.discMenu.value)
+        player.playing(film)
+        mpv.property("disc-menu-active", true)
+        delay(100)
+        assertEquals(DiscMenu.None, player.discMenu.value)
+    }
+
+    @Test
+    fun aDiscStartsAtItsOwnBeginning() {
+        val player = player()
+        player.load(disc)
+        assertEquals(DiscMenu.Hidden, player.discMenu.value)
+        assertEquals(0L to 0L, player.currentMs.value to player.durationMs.value)
+    }
+
+    @Test
+    fun aDiscsKeysAndMouseReachIt() = runBlocking {
+        val player = player()
+        player.playing(film)
+        player.sendDiscKey(DiscKey.Up)
+        player.pointDisc(0.5f, 0.25f, press = true)
+        player.menuUp()
+        player.sendDiscKey(DiscKey.Select)
+        player.pointDisc(0.5f, 0.25f, press = false)
+        player.pointDisc(0.5f, 0.25f, press = true)
+        until("the click") { mpv.sent.any { "click" in it } }
+        assertEquals(
+            listOf("discnav select", "discnav mouse-move 0.5 0.25", "discnav mouse-click 0.5 0.25"),
+            mpv.sent.filter { "discnav" in it },
+        )
+    }
+
+    @Test
+    fun aDiscsClockCountsOnlyInsideWhatItPlays() = runBlocking {
+        val player = player()
+        player.playing(disc)
+        mpv.property("time-pos", 12.0)
+        delay(100)
+        assertEquals(0L, player.currentMs.value)
+        mpv.property("duration", 5_400.0)
+        mpv.property("time-pos", 12.0)
+        player.currentMs.await("the film's clock") { it == 12_000L }
+        mpv.property("duration", null)
+        player.durationMs.await("something without a length") { it == 0L }
+        assertEquals(0L, player.currentMs.value)
+    }
+
+    @Test
+    fun aDiscOnlySeeksInWhatItPlays() = runBlocking {
+        val player = player()
+        player.menuUp()
+        mpv.property("duration", 30.0)
+        player.durationMs.await("the menu's length") { it == 30_000L }
+        player.seekTo(10_000)
+        mpv.property("disc-menu-active", false)
+        player.discMenu.await("the film") { it == DiscMenu.Hidden }
+        player.seekTo(20_000)
+        until("the seek") { seeks().isNotEmpty() }
+        assertEquals(listOf("seek 20.0 absolute"), seeks())
+    }
+
+    @Test
+    fun aStillIsNoEndAndADiscsEndIs() = runBlocking {
+        val player = player()
+        player.menuUp()
+        mpv.property("duration", 30.0)
+        mpv.property("eof-reached", true)
+        delay(FROZEN_DEAD_MS + 1_000)
+        assertEquals(PlayerState.PLAYING, player.state.value)
+        assertNull(player.error.value)
+        mpv.send(MpvEventData(MpvEventId.END_FILE, reason = MpvEndReason.EOF))
+        player.state.await("the end") { it == PlayerState.FINISHED }
+        player.play()
+        until("the disc again") { mpv.sent.count { "loadfile" in it } == 2 }
+    }
+
+    @Test
+    fun aDiscStartsOverOnAFreshPlayer() = runBlocking {
+        val player = player()
+        player.menuUp()
+        mpv.wedged = true
+        player.setPlaybackSpeed(1.5f)
+        until("a fresh player") { clients.size == 2 }
+        until("the disc on it") { mpv.sent.any { "loadfile bd://menu/" in it } }
+        assertTrue(mpv.sent.none { "start=" in it }, "${mpv.sent}")
+        assertEquals(DiscMenu.Hidden, player.discMenu.value)
     }
 
     @Test

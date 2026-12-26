@@ -26,12 +26,9 @@ internal object LibMpv {
 
     private val create = lib.function("mpv_create", ADDRESS)
 
-    // Lets bd://mpls/N/http(s)://… read a Blu-ray image over HTTP (kobmpv's common/kobmpv_bd.c).
+    // Lets bd:// read a Blu-ray image over HTTP(S) (kobmpv's common/kobmpv_bd.c).
     private val discIo: Unit by lazy {
-        SymbolLookup.libraryLookup(
-            bundledLibMpvDir()?.let { File(it, "libkobmpv-bd.so").path } ?: "libkobmpv-bd.so",
-            Arena.global(),
-        ).function("kobmpv_bd_install", null, ADDRESS).invoke(java.lang.foreign.MemorySegment.NULL)
+        lib.function("kobmpv_bd_install", null, ADDRESS).invoke(java.lang.foreign.MemorySegment.NULL)
         Unit
     }
     private val setlocale = java.lang.foreign.Linker.nativeLinker().defaultLookup().function("setlocale", ADDRESS, JAVA_INT, ADDRESS)

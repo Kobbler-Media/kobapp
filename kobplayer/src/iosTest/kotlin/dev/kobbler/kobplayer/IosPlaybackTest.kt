@@ -46,6 +46,7 @@ class IosPlaybackTest {
     fun onlyVlcSaysItOpensDiscs() {
         assertEquals(listOf("bluray"), deviceDiscFormats(PlayerEngine.Vlc))
         assertEquals(emptyList(), deviceDiscFormats(PlayerEngine.Mpv))
+        assertEquals(listOf(PlayerEngine.Vlc), PlayerEngine.entries.filter(::playsDiscMenus))
     }
 
     @Test

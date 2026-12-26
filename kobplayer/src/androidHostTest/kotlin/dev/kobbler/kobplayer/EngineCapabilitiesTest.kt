@@ -11,6 +11,7 @@ class EngineCapabilitiesTest {
     fun bothEnginesOpenDiscImagesThemselves() {
         assertEquals(listOf("bluray"), deviceDiscFormats(PlayerEngine.Vlc))
         assertEquals(listOf("bluray"), deviceDiscFormats(PlayerEngine.Mpv))
+        assertTrue(PlayerEngine.entries.all(::playsDiscMenus))
     }
 
     @Test

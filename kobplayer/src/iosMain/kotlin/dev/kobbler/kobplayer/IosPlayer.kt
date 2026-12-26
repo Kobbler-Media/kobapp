@@ -128,7 +128,7 @@ internal class IosPlayer(
     }
 
     override fun pointDisc(x: Float, y: Float, press: Boolean) {
-        val view = binding.drawable?.takeIf { press && runsDiscMenus } ?: return
+        val view = binding.drawable?.takeIf { press && disc.runsMenus } ?: return
         val (width, height) = view.bounds.useContents { size.width to size.height }
         val (videoWidth, videoHeight) = videoSize.value
         // VLC lays the picture out itself: fitted inside, or covering for a crop.
