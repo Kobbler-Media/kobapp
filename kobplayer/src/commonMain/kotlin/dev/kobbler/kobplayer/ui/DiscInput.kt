@@ -21,7 +21,8 @@ import dev.kobbler.kobplayer.DiscMenu
  * - A disc knows no Back, but its pop-up key closes a page as it closes a pop-up. Back is sent as
  *   that key once something was opened (OK, a tap or the pop-up key), or while a menu is up over the
  *   film. Never twice running: the next Back leaves, whatever the disc made of the first. With
- *   nothing opened Back leaves at once, as the arrow on screen always does.
+ *   nothing opened Back leaves at once, as the arrow on screen always does. On a desktop Escape
+ *   first takes the window out of full screen, as everywhere in the app.
  */
 @Immutable
 class DiscControls(

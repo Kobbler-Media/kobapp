@@ -98,6 +98,7 @@ class DiscMenuInputTest {
     fun `the player's controls come up over a menu when asked and take the keys`() = playing(FormFactor.TV, DiscMenu.Showing) { player ->
         press(listOf(Key.K))
         onNodeWithContentDescription("Top menu").assertIsDisplayed()
+        onAllNodesWithText("left", substring = true).assertCountEquals(0)
         player.calls.clear()
         press(listOf(Key.DirectionLeft))
         assertEquals(emptyList(), player.discCalls())

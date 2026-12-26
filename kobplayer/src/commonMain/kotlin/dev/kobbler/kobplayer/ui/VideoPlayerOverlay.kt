@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Replay10
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Tune
@@ -623,7 +624,9 @@ fun VideoPlayerOverlay(
                         notice?.let { Notice(it, colors) }
 
                         val preview = seekingTo ?: hoverFraction
-                        Box(Modifier.fillMaxWidth()) {
+                        // A disc's menu has no length to seek in.
+                        if (disc?.hasInput == true) Spacer(Modifier.height(12.dp))
+                        else Box(Modifier.fillMaxWidth()) {
                             bar(
                                 // Down returns to the button last used, or to the one reached
                                 // for most; never to whichever sits under the playhead.
@@ -710,9 +713,13 @@ fun VideoPlayerOverlay(
             modifier = Modifier.fillMaxSize(),
         ) {
             Box(Modifier.fillMaxSize()) {
-                if (!tv) TopRow(colors, onBack, touch, focusDecoration, Modifier.align(Alignment.TopCenter), middle = { Spacer(Modifier.weight(1f)) }) {
-                    if (discHolds) RoundButton("Player controls", Icons.Outlined.Tune, { controls.show() }, colors, 48.dp, 24.dp, focusDecoration("playercontrols"), named = true)
-                    topEndControls()
+                // Over the disc's own drawing, or the film's art: nothing darkens those for the buttons.
+                val fill = colors.scrim.copy(alpha = 0.55f)
+                if (!tv) TopRow(colors, onBack, touch, focusDecoration, Modifier.align(Alignment.TopCenter), fill, middle = { Spacer(Modifier.weight(1f)) }) {
+                    Row(Modifier.background(fill, RoundedCornerShape(50)), verticalAlignment = Alignment.CenterVertically) {
+                        if (discHolds) PillButton("Player controls", { controls.show() }, colors, rowSize(chrome), focusDecoration("playercontrols"), Icons.Outlined.PlayCircle, fill = Color.Transparent)
+                        topEndControls()
+                    }
                 }
             }
         }
@@ -767,6 +774,7 @@ private fun TopRow(
     touch: Boolean,
     focus: ControlFocus,
     modifier: Modifier,
+    fill: Color = Color.Transparent,
     middle: @Composable RowScope.() -> Unit,
     end: @Composable RowScope.() -> Unit,
 ) {
@@ -774,7 +782,7 @@ private fun TopRow(
         modifier.fillMaxWidth().windowInsetsPadding(playerChromeInsets).padding(horizontal = if (touch) EdgeGutter - 8.dp else 18.dp, vertical = if (touch) 8.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundButton("Back", Icons.AutoMirrored.Outlined.ArrowBack, onBack, colors, 48.dp, 24.dp, focus("back"), named = true)
+        RoundButton("Back", Icons.AutoMirrored.Outlined.ArrowBack, onBack, colors, 48.dp, 24.dp, focus("back"), fill = fill, named = true)
         middle()
         end()
     }
