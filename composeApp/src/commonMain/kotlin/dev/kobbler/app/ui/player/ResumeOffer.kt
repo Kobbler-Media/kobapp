@@ -60,7 +60,7 @@ internal fun ResumeOfferCard(
 ) {
     val at = playbackClock(atSeconds)
     PromptCard("Pick up where you left off", "Stopped at $at", null, chrome, picture = thumbnail) {
-        PromptAnswer(if (countdown != null) "Resume from $at ($countdown)" else "Resume from $at", main = true, onResume, resumeModifier.focusKey("ctrl.resumeoffer.resume"))
+        PromptAnswer(if (countdown != null) "Resume from $at ($countdown)" else "Resume from $at", main = true, onResume, resumeModifier.focusKey("ctrl.resumeoffer.resume"), widest = countdown?.let { "Resume from $at (0)" })
         PromptAnswer("Cancel", main = false, onCancel, Modifier.focusKey("ctrl.resumeoffer.cancel"))
     }
 }

@@ -205,11 +205,11 @@ internal fun PromptCard(
 }
 
 @Composable
-internal fun RowScope.PromptAnswer(text: String, main: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun RowScope.PromptAnswer(text: String, main: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, widest: String? = null) {
     val colors = playerColors()
     PillButton(
         text, onClick, colors, rowSize(PlayerChrome.Touch), modifier,
-        fill = if (main) colors.accent else colors.raised, described = false, tint = null,
+        fill = if (main) colors.accent else colors.raised, described = false, tint = null, widestWord = widest,
     )
 }
 
@@ -222,7 +222,7 @@ internal fun NextEpisodeCard(episode: Episode?, code: String?, countdown: Int?, 
         chrome = chrome,
         picture = episode?.thumbnailUrl?.let { url -> { AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } },
     ) {
-        PromptAnswer(if (countdown != null) "Play now  $countdown" else "Play now", main = true, onPlay, focus.focusKey("ctrl.next.now"))
+        PromptAnswer(if (countdown != null) "Play now  $countdown" else "Play now", main = true, onPlay, focus.focusKey("ctrl.next.now"), widest = countdown?.let { "Play now  00" })
         PromptAnswer(if (atEnd) "Stay here" else "Watch credits", main = false, onStay, Modifier.focusKey("ctrl.next.stay"))
     }
 }

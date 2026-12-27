@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -37,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -96,6 +98,8 @@ fun PillButton(
     tint: Color? = null,
     fill: Color = colors.soft,
     after: String? = null,
+    /** The longest [word] gets, when it changes in place: the button keeps room for it. */
+    widestWord: String? = null,
     /** Read out by [label] alone, for a button whose word may be shorter or gone. */
     described: Boolean = true,
 ) {
@@ -115,7 +119,8 @@ fun PillButton(
         horizontalArrangement = Arrangement.spacedBy(size.gap),
     ) {
         if (icon != null) Icon(icon, null, tint = tint ?: content, modifier = Modifier.size(size.icon))
-        Text(word, style = size.text, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = if (described) Modifier.clearAndSetSemantics {} else Modifier)
+        val room = widestWord?.let { with(LocalDensity.current) { rememberTextMeasurer().measure(it, size.text, maxLines = 1).size.width.toDp() } } ?: 0.dp
+        Text(word, style = size.text, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(min = room).then(if (described) Modifier.clearAndSetSemantics {} else Modifier))
         if (after != null) Text(after, style = size.text.copy(fontWeight = FontWeight.Medium), color = content.copy(alpha = 0.65f), maxLines = 1)
     }
 }
