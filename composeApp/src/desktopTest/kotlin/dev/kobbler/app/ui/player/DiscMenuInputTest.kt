@@ -269,6 +269,31 @@ class DiscMenuInputTest {
     }
 
     @Test
+    fun `a press between the remote's keys goes to the nearest one and not to the menu`() = playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+        val ok = onNodeWithContentDescription("OK").getUnclippedBoundsInRoot()
+        val (x, y) = (ok.left + ok.right) / 2 to (ok.top + ok.bottom) / 2
+        for ((dx, dy) in listOf(-38 to -32, -32 to -38, 38 to 32, 32 to 38)) {
+            onRoot().performTouchInput { click(Offset((x + dx.dp).toPx(), (y + dy.dp).toPx())) }
+            waitForIdle()
+        }
+        assertEquals(listOf("disc:Left", "disc:Up", "disc:Right", "disc:Down"), player.discCalls())
+        assertEquals(emptyList(), player.calls.filter { it.startsWith("point") })
+    }
+
+    @Test
+    fun `the remote stays where it was dragged when the next menu comes up`() = playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+        onNodeWithContentDescription("OK").performTouchInput { swipe(center, center + Offset(-300f, -100f)) }
+        waitForIdle()
+        val dragged = onNodeWithContentDescription("OK").getUnclippedBoundsInRoot()
+        player.discMenu.value = DiscMenu.Hidden
+        waitForIdle()
+        onAllNodesWithContentDescription("OK").assertCountEquals(0)
+        player.discMenu.value = DiscMenu.Showing
+        waitForIdle()
+        assertEquals(dragged, onNodeWithContentDescription("OK").getUnclippedBoundsInRoot())
+    }
+
+    @Test
     fun `a tap falls on the whole menu whatever shape was picked for the film`() = AspectRatio.entries.forEach { shape ->
         playing(FormFactor.Phone, DiscMenu.Showing) { player ->
             player.aspectRatio.value = shape

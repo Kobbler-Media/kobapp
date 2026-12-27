@@ -260,6 +260,7 @@ fun VideoPlayerOverlay(
     }
 
     var remoteShown by remember { mutableStateOf(true) }
+    val remoteOffset = remember { mutableStateOf(Offset.Zero) }
 
     val pointer = remember { PointerActivity() }
     fun pointerMoved(at: Offset?) {
@@ -707,7 +708,7 @@ fun VideoPlayerOverlay(
 
         BrandingOverlay(visible = !pictureShown, logoUrl = logoUrl, title = title, status = startStatus, colors = colors, backdrop = startBackdrop)
 
-        if (touch && discHolds && remoteShown) DiscRemote(disc, colors, onHide = { remoteShown = false })
+        if (touch && discHolds && remoteShown) DiscRemote(disc, colors, remoteOffset, onHide = { remoteShown = false })
 
         AnimatedVisibility(
             visible = (loading || discHolds) && exitVisible,

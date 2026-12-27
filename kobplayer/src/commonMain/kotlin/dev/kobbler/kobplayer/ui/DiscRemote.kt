@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -53,16 +55,17 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.kobbler.kobplayer.DiscKey
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private const val FadesAfterMs = 4_000L
 private const val FadedAlpha = 0.5f
 private val KeySize = 56.dp
 
-/** A disc remote for a finger, in a corner of the picture. It can be dragged off what it covers. */
+/** A disc remote for a finger, in a corner of the picture until it is dragged off what it covers, by [offset]. */
 @Composable
-internal fun DiscRemote(disc: DiscControls, colors: PlayerColors, onHide: () -> Unit, modifier: Modifier = Modifier) {
-    var moved by remember { mutableStateOf(Offset.Zero) }
+internal fun DiscRemote(disc: DiscControls, colors: PlayerColors, offset: MutableState<Offset>, onHide: () -> Unit, modifier: Modifier = Modifier) {
+    var moved by offset
     var size by remember { mutableStateOf(IntSize.Zero) }
     var touches by remember { mutableIntStateOf(0) }
     var faded by remember { mutableStateOf(false) }
@@ -93,22 +96,30 @@ internal fun DiscRemote(disc: DiscControls, colors: PlayerColors, onHide: () -> 
                     }
                 },
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             val fill = colors.scrim.copy(alpha = 0.72f)
-            Box(Modifier.size(KeySize * 3).background(fill, CircleShape)) {
+            Box(
+                Modifier.size(KeySize * 3).clip(CircleShape).background(fill)
+                    .pointerInput(disc) { detectTapGestures { press(keyNearest(it - Offset(this.size.width / 2f, this.size.height / 2f))) } },
+            ) {
                 RemoteKey("Up", Icons.Rounded.KeyboardArrowUp, colors, Modifier.align(Alignment.TopCenter)) { press(DiscKey.Up) }
                 RemoteKey("Left", Icons.Rounded.KeyboardArrowLeft, colors, Modifier.align(Alignment.CenterStart)) { press(DiscKey.Left) }
                 RemoteKey("OK", null, colors, Modifier.align(Alignment.Center).background(colors.soft, CircleShape)) { press(DiscKey.Select) }
                 RemoteKey("Right", Icons.Rounded.KeyboardArrowRight, colors, Modifier.align(Alignment.CenterEnd)) { press(DiscKey.Right) }
                 RemoteKey("Down", Icons.Rounded.KeyboardArrowDown, colors, Modifier.align(Alignment.BottomCenter)) { press(DiscKey.Down) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.pointerInput(Unit) { detectTapGestures() }.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PillButton("Pop-up menu", { touches++; disc.onPopup() }, colors, rowSize(PlayerChrome.Touch), icon = Icons.Outlined.Album, word = "Pop-up", fill = fill)
                 RoundButton("Hide remote", Icons.Outlined.Close, onHide, colors, 48.dp, 20.dp, fill = fill)
             }
         }
     }
+}
+
+/** The arrow a press between the keys is meant for, [from] the middle of the dial. */
+private fun keyNearest(from: Offset): DiscKey = when {
+    abs(from.x) > abs(from.y) -> if (from.x < 0) DiscKey.Left else DiscKey.Right
+    else -> if (from.y < 0) DiscKey.Up else DiscKey.Down
 }
 
 @Composable
