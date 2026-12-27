@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -17,7 +18,7 @@ import dev.kobbler.kobplayer.ui.PlayerChrome
 fun ComposeUiTest.revealControls(chrome: PlayerChrome) {
     when (chrome) {
         PlayerChrome.Tv -> onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
-        PlayerChrome.Touch -> onRoot().performTouchInput { click(center) }
+        PlayerChrome.Touch -> onRoot().performTouchInput { click(Offset(width * 0.2f, centerY)) }
         PlayerChrome.Pointer -> onRoot().performMouseInput { moveTo(topLeft); moveTo(center) }
     }
     // A tap only lands once the double-tap window has passed, and a remote's entry focus

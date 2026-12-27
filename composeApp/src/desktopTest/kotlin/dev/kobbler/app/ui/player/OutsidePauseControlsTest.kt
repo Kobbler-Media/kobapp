@@ -64,16 +64,16 @@ class OutsidePauseControlsTest {
         })
 
     @Test
-    fun `coming back to a paused title brings up controls the viewer had put away`() =
+    fun `a paused title keeps its controls while the app is away, and one tap plays it`() =
         playing(FormFactor.Phone) { player ->
             player.pause()
             waitForIdle()
+            leaveAndReturn()
+            assertEquals(true, titleShown(), "controls hidden over a paused title")
             onRoot().performTouchInput { click(Offset(width * 0.1f, height * 0.4f)) }
             mainClock.advanceTimeBy(1_000)
             waitForIdle()
-            assertEquals(false, titleShown(), "the tap did not put the controls away")
-            leaveAndReturn()
-            assertEquals(true, titleShown(), "controls stayed hidden over a paused title")
+            assertEquals(true, player.isPlaying.value, "the tap did not play")
         }
 
     @Test

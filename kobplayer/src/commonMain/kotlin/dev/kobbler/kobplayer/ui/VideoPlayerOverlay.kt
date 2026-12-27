@@ -237,6 +237,7 @@ fun VideoPlayerOverlay(
     val onSeekNow by rememberUpdatedState(onSeek)
     val onPlayPauseNow by rememberUpdatedState(onPlayPause)
     val loadingNow by rememberUpdatedState(loading)
+    val pausedNow by rememberUpdatedState(paused)
     val sideGesturesNow by rememberUpdatedState(sideGestures)
 
     val discHolds = disc?.hasInput == true && !controlsVisible && !loading && !overlaid
@@ -475,9 +476,9 @@ fun VideoPlayerOverlay(
                             skipTaps(forward = at.x > size.width / 2, taps = 1)
                             return@detectTapGestures
                         }
-                        // A click on the picture is play/pause wherever there is a mouse;
-                        // a finger has no hover, so its tap is what brings the controls up.
-                        if (chrome == PlayerChrome.Pointer) {
+                        // A finger has no hover, so while playing the sides are its way to the
+                        // controls without pausing.
+                        if (chrome == PlayerChrome.Pointer || touch && (pausedNow || inMiddle(at.x, size.width))) {
                             onPlayPauseNow()
                             controls.show()
                         } else if (controls.visible) {
@@ -489,7 +490,7 @@ fun VideoPlayerOverlay(
                     },
                     onDoubleTap = { at ->
                         if (touch && !startsInside(at, size.width.toFloat(), size.height.toFloat(), dead)) return@detectTapGestures
-                        if (touch && at.x in size.width / 3f..size.width * 2 / 3f) {
+                        if (touch && inMiddle(at.x, size.width)) {
                             onPlayPauseNow()
                             controls.show()
                             return@detectTapGestures
@@ -837,3 +838,5 @@ private fun BoxScope.BarPreview(
         }
     }
 }
+
+private fun inMiddle(x: Float, width: Int) = x in width / 3f..width * 2 / 3f
