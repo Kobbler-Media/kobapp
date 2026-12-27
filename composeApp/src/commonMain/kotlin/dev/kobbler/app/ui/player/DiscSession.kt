@@ -37,6 +37,10 @@ internal class DiscSession(
 ) {
     var menu by mutableStateOf(player.discMenu.value)
         private set
+    private var topMenuAllowed by mutableStateOf(player.discTopMenu.value)
+
+    /** Going to the disc's menu is worth a button: the disc allows it, and it is not up already. */
+    val offersMenu: Boolean get() = topMenuAllowed && (menu != DiscMenu.Showing || state.discPlaysFilm)
     private var opened by mutableStateOf(false)
     private var closing by mutableStateOf(false)
     private var unanswered: Job? = null
@@ -44,6 +48,7 @@ internal class DiscSession(
     val takesBack: Boolean get() = closing || opened && menu == DiscMenu.Showing
 
     suspend fun follow(): Unit = coroutineScope {
+        launch { player.discTopMenu.collect { topMenuAllowed = it } }
         launch { player.durationMs.drop(1).collect { unanswered?.cancel() } }
         player.discMenu.collect {
             menu = it
@@ -68,6 +73,7 @@ internal class DiscSession(
     /** One of the disc's two menus, which it may have no use for just now and never says so. */
     fun ask(key: DiscKey) {
         controls.hide()
+        if (key == DiscKey.TopMenu && !topMenuAllowed) return refused(key)
         opened = key == DiscKey.PopupMenu && menu != DiscMenu.Showing
         unanswered?.cancel()
         if (menu != DiscMenu.Showing) unanswered = scope.launch {
@@ -79,7 +85,7 @@ internal class DiscSession(
 
     private fun refused(key: DiscKey) {
         opened = false
-        state.flashNote(if (key == DiscKey.TopMenu) "This disc doesn't open its top menu here" else "This disc has no pop-up menu here")
+        state.flashNote(if (key == DiscKey.TopMenu) "This disc doesn't open its menu here" else "This disc has no pop-up menu here")
     }
 
     fun back() {

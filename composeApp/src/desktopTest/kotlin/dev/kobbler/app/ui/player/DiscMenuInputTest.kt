@@ -37,11 +37,12 @@ class DiscMenuInputTest {
     private val asDiscKeys = listOf("disc:Up", "disc:Down", "disc:Left", "disc:Right", "disc:Select")
     private val everywhere = listOf(FormFactor.TV, FormFactor.Desktop, FormFactor.Phone)
 
-    private fun playing(formFactor: FormFactor, menu: DiscMenu, lengthMs: Long = 3_240_000, film: Boolean = false, onBack: () -> Unit = {}, check: ComposeUiTest.(FakePlayer) -> Unit) =
+    private fun playing(formFactor: FormFactor, menu: DiscMenu, lengthMs: Long = 3_240_000, film: Boolean = false, topMenu: Boolean = true, onBack: () -> Unit = {}, check: ComposeUiTest.(FakePlayer) -> Unit) =
         StubServer(SceneRoutes).use { stub ->
             runUiTest(width = 960, height = 600) {
                 val player = scenePlayer(Scene.Film).apply {
                     discMenu.value = menu
+                    discTopMenu.value = topMenu
                     durationMs.value = lengthMs
                     videoSize.value = 1920 to 1080
                 }
@@ -101,7 +102,7 @@ class DiscMenuInputTest {
     @Test
     fun `the player's controls come up over a menu when asked and take the keys`() = playing(FormFactor.TV, DiscMenu.Showing) { player ->
         press(listOf(Key.K))
-        onNodeWithContentDescription("Top menu").assertIsDisplayed()
+        onNodeWithContentDescription("Pop-up menu").assertIsDisplayed()
         onAllNodesWithText("left", substring = true).assertCountEquals(0)
         player.calls.clear()
         press(listOf(Key.DirectionLeft))
@@ -180,7 +181,7 @@ class DiscMenuInputTest {
     @Test
     fun `a menu the disc will not open here is said to be missing`() = listOf(
         Key.D to "This disc has no pop-up menu here",
-        Key.T to "This disc doesn't open its top menu here",
+        Key.T to "This disc doesn't open its menu here",
     ).forEach { (key, words) ->
         for (opens in listOf(false, true)) playing(FormFactor.TV, DiscMenu.Hidden, film = true) { player ->
             press(listOf(key))
@@ -189,6 +190,29 @@ class DiscMenuInputTest {
             mainClock.advanceTimeBy(4_500)
             onAllNodesWithText(words).assertCountEquals(if (opens) 0 else 1)
         }
+    }
+
+    @Test
+    fun `going to the disc's menu is offered only where the disc allows it and it is not up`() {
+        fun offered(menu: DiscMenu, film: Boolean, topMenu: Boolean, count: Int) = playing(FormFactor.TV, menu, film = film, topMenu = topMenu) { player ->
+            press(listOf(Key.K))
+            onNodeWithContentDescription("Pop-up menu").assertIsDisplayed()
+            onAllNodesWithContentDescription("Disc menu").assertCountEquals(count)
+            player.discTopMenu.value = !topMenu
+            waitForIdle()
+            if (menu == DiscMenu.Hidden) onAllNodesWithContentDescription("Disc menu").assertCountEquals(1 - count)
+        }
+        offered(DiscMenu.Hidden, film = true, topMenu = true, count = 1)
+        offered(DiscMenu.Hidden, film = true, topMenu = false, count = 0)
+        offered(DiscMenu.Showing, film = true, topMenu = true, count = 1)
+        offered(DiscMenu.Showing, film = false, topMenu = true, count = 0)
+    }
+
+    @Test
+    fun `a forbidden menu is refused at once and never asked for`() = playing(FormFactor.TV, DiscMenu.Hidden, film = true, topMenu = false) { player ->
+        press(listOf(Key.T))
+        onAllNodesWithText("This disc doesn't open its menu here").assertCountEquals(1)
+        assertEquals(emptyList(), player.discCalls())
     }
 
     // 960 by 600 letterboxes 16:9 to 540 lines, 30 down.
@@ -256,11 +280,11 @@ class DiscMenuInputTest {
 
     @Test
     fun `a tap over the film is the player's`() = playing(FormFactor.Phone, DiscMenu.Hidden) { player ->
-        onAllNodesWithContentDescription("Top menu").assertCountEquals(0)
+        onAllNodesWithContentDescription("Disc menu").assertCountEquals(0)
         onRoot().performTouchInput { click(Offset(480f, 300f)) }
         mainClock.advanceTimeBy(500)
         waitForIdle()
-        onNodeWithContentDescription("Top menu").assertIsDisplayed()
+        onNodeWithContentDescription("Disc menu").assertIsDisplayed()
         assertEquals(emptyList(), player.calls.filter { it.startsWith("point") })
     }
 }

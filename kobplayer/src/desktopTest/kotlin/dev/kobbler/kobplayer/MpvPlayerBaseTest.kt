@@ -298,6 +298,17 @@ class MpvPlayerBaseTest {
     }
 
     @Test
+    fun aDiscSaysWhenItsTopMenuCanBeCalled() = runBlocking {
+        val player = player()
+        player.menuUp()
+        assertEquals(false, player.discTopMenu.value)
+        for (allowed in listOf(true, false)) {
+            mpv.property("disc-top-menu", allowed)
+            player.discTopMenu.await("the top menu allowed: $allowed") { it == allowed }
+        }
+    }
+
+    @Test
     fun aDiscStartsAtItsOwnBeginning() {
         val player = player()
         player.load(disc)

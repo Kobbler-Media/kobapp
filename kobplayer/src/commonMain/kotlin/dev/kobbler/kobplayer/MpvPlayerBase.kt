@@ -41,7 +41,7 @@ private const val FrameRateProbeSettleMs = 2_000L
 
 // A replaced title's last clock, end and length events trail in after the load that replaced
 // it, up to the new one's START_FILE; they would land on the new title's resume position.
-private val trailingProperties = setOf("time-pos", "duration", "eof-reached", "pause", "paused-for-cache", "disc-menu-active")
+private val trailingProperties = setOf("time-pos", "duration", "eof-reached", "pause", "paused-for-cache", "disc-menu-active", "disc-top-menu")
 
 private val observed = listOf(
     "time-pos" to MpvFormat.DOUBLE,
@@ -60,6 +60,7 @@ private val observed = listOf(
     "video-params/dh" to MpvFormat.INT64,
     "container-fps" to MpvFormat.DOUBLE,
     "disc-menu-active" to MpvFormat.FLAG,
+    "disc-top-menu" to MpvFormat.FLAG,
 )
 
 private val commonOptions = listOf(
@@ -172,6 +173,7 @@ internal abstract class MpvPlayerBase(
 
     private val disc = DiscPlayback(_durationMs)
     override val discMenu: StateFlow<DiscMenu> get() = disc.menu
+    override val discTopMenu: StateFlow<Boolean> get() = disc.topMenu
 
     private val _contentFrameRate = MutableStateFlow(0f)
     val contentFrameRate: StateFlow<Float> = _contentFrameRate.asStateFlow()
@@ -359,6 +361,7 @@ internal abstract class MpvPlayerBase(
             "seeking" -> seeking = value == true
             "eof-reached" -> if (value == true && !disc.runsMenus) onEof()
             "disc-menu-active" -> disc.showMenu(value == true)
+            "disc-top-menu" -> disc.allowTopMenu(value == true)
             "track-list/count" -> refreshTracks()
             "aid" -> _selectedAudioTrack.value = _audioTracks.value.find { it.id == value }
             "sid" -> _selectedSubtitleTrack.value = _subtitleTracks.value.find { it.id == value }
@@ -529,6 +532,7 @@ internal abstract class MpvPlayerBase(
         val source = loadedSource?.takeIf { it === openedSource } ?: return
         started = false
         disc.showMenu(false)
+        disc.allowTopMenu(false)
         openTitle(source, paused = _state.value == PlayerState.PAUSED || isPreloading.value, atMs = disc.startMs(_currentMs.value.takeUnless { source.live }))
     }
 

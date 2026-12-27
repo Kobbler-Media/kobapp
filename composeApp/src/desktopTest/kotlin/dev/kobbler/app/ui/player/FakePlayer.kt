@@ -96,6 +96,7 @@ class FakePlayer(private val clock: CoroutineScope = CoroutineScope(Dispatchers.
     override val videoOutputReady = MutableStateFlow(true)
 
     override val discMenu = MutableStateFlow(DiscMenu.None)
+    override val discTopMenu = MutableStateFlow(false)
     override fun sendDiscKey(key: DiscKey) { calls += "disc:$key" }
     override fun pointDisc(x: Float, y: Float, press: Boolean) { calls += "point:%.2f,%.2f${if (press) ":press" else ""}".format(x, y) }
 

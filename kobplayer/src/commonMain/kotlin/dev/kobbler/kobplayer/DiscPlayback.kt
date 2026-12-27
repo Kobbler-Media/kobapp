@@ -11,6 +11,9 @@ internal class DiscPlayback(private val lengthMs: StateFlow<Long>) {
     private val _menu = MutableStateFlow(DiscMenu.None)
     val menu: StateFlow<DiscMenu> = _menu.asStateFlow()
 
+    private val _topMenu = MutableStateFlow(false)
+    val topMenu: StateFlow<Boolean> = _topMenu.asStateFlow()
+
     /** The loaded title is a disc with its menus. Its stills stand, its loops jump back and it starts where it likes. */
     @Volatile var runsMenus = false
         private set
@@ -21,6 +24,11 @@ internal class DiscPlayback(private val lengthMs: StateFlow<Long>) {
     fun load(source: MediaSource.Url?) {
         runsMenus = source?.disc == DiscStart.Menus
         showMenu(false)
+        allowTopMenu(false)
+    }
+
+    fun allowTopMenu(allowed: Boolean) {
+        _topMenu.value = runsMenus && allowed
     }
 
     fun showMenu(showing: Boolean) {

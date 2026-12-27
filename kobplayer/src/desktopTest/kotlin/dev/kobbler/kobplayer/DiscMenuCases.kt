@@ -92,6 +92,21 @@ abstract class DiscMenuCases {
     }
 
     @Test
+    fun `the top menu can be called only while the disc allows it`() = withDisc("bdj-titles") { player ->
+        player.discTopMenu.await("the first title allows it") { it }
+        delay(1_500)
+        player.sendDiscKey(DiscKey.Right)
+        player.discTopMenu.await("the second title forbids it") { !it }
+    }
+
+    @Test
+    fun `a disc without a top menu says so`() = withDisc("hdmv-logic") { player ->
+        player.pictureShown.await("a picture") { it }
+        delay(2_000)
+        assertEquals(false, player.discTopMenu.value)
+    }
+
+    @Test
     fun `a still under a menu is not a stalled player`() = withDisc("hdmv-stills") { player ->
         player.discMenu.await("the menu") { it == DiscMenu.Showing }
         delay(FROZEN_DEAD_MS + 2_000)

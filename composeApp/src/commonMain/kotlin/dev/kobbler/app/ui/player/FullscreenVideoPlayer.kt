@@ -313,7 +313,7 @@ fun FullscreenVideoPlayer(
                     regions = remember(durationMs, skipSegments, accent) { segmentRegions(skipSegments, durationMs, accent) },
                     chapters = remember(state.chapters) { state.chapters.map { OverlayChapter(it.title?.takeIf(String::isNotBlank) ?: "Chapter ${it.index + 1}", (it.startSeconds * 1000).toLong()) } },
                     actions = playerActions(
-                        state = state, onDiscMenu = shortcuts.onDiscMenu, live = live, record = record, previous = previous, canPickEpisode = canPickEpisode,
+                        state = state, disc = discSession, live = live, record = record, previous = previous, canPickEpisode = canPickEpisode,
                         onLast = { previous?.let(changeTo) }, onChannels = openChannels,
                         onEpisodes = { pane = PlayerPane.Episodes }, onLive = { backToLive(player, state, api) }, onStreams = { pane = PlayerPane.Streams },
                     ),

@@ -111,6 +111,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
 
     protected val disc = DiscPlayback(_durationMs)
     override val discMenu: StateFlow<DiscMenu> get() = disc.menu
+    override val discTopMenu: StateFlow<Boolean> get() = disc.topMenu
 
     /** True while the caller has asked for a silent preload: opened like any title, held as soon as it can be. */
     internal val isPreloading = MutableStateFlow(false)
@@ -580,6 +581,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         _chapters.value = player.chapters()
         if (!disc.runsMenus) return
         disc.showMenu(player.menuShowing())
+        disc.allowTopMenu(player.topMenuCallable())
         settleIdleDisc()
     }
 }

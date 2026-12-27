@@ -25,12 +25,14 @@ internal interface VlcBinding {
     fun setChapter(index: Int)
     /** libVLC has no word for a menu on screen but its title's flag: kobvlc raises it only while one shows. */
     fun menuShowing(): Boolean
+    /** kobvlc flags title 0, a disc's top menu, as interactive only while choosing it would be answered. */
+    fun topMenuCallable(): Boolean
     fun navigate(mode: Int)
     fun setTitle(index: Int)
     fun sleep(ms: Long)
 }
 
-private const val TopMenuTitle = 0
+internal const val TopMenuTitle = 0
 
 internal fun VlcBinding.sendDiscKey(key: DiscKey) = when (key) {
     DiscKey.Select -> navigate(0)
