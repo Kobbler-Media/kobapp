@@ -58,7 +58,7 @@ actual fun VideoSurface(
     overlay: @Composable (Player) -> Unit,
 ) {
     val android = player as SurfacePlayer
-    val aspectRatio by player.aspectRatio.collectAsState()
+    val shape by remember(player) { player.shownShapes() }.collectAsState(player.shownShape)
     val videoSize by player.videoSize.collectAsState()
     val holdsWholePicture by android.surfaceHoldsWholePicture.collectAsState()
     val contentFrameRate by android.contentFrameRate.collectAsState()
@@ -113,7 +113,7 @@ actual fun VideoSurface(
                 },
                 update = {
                     it.holdsWholePicture = holdsWholePicture
-                    it.aspectRatio = aspectRatio
+                    it.aspectRatio = shape
                     it.videoSize = videoSize
                     it.crop = pictureCrop
                     it.frameRate = contentFrameRate

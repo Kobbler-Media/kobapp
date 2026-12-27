@@ -1,5 +1,9 @@
 package dev.kobbler.kobplayer
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+
 /** Where a disc playing with its own menus stands; [None] for everything else. */
 enum class DiscMenu { None, Hidden, Showing }
 
@@ -15,13 +19,21 @@ private const val PastEndMs = 2_000L
 internal fun discTimeMs(reportedMs: Long, lengthMs: Long): Long? =
     reportedMs.takeIf { lengthMs > 0 && it in 0..lengthMs + PastEndMs }
 
+/** The shape a picture is shown in: a disc's menu whole, not cut off or stretched as the film may be. */
+internal fun shownShape(chosen: AspectRatio, menu: DiscMenu, lengthMs: Long): AspectRatio =
+    if (menu == DiscMenu.Showing || menu == DiscMenu.Hidden && lengthMs <= 0) AspectRatio.FIT else chosen
+
+internal val Player.shownShape: AspectRatio get() = shownShape(aspectRatio.value, discMenu.value, durationMs.value)
+
+internal fun Player.shownShapes(): Flow<AspectRatio> = combine(aspectRatio, discMenu, durationMs, ::shownShape).distinctUntilChanged()
+
 /**
  * Hands the disc a mouse at [x], [y] of a [width] by [height] container the picture is laid out in,
  * as VideoSurface does with the same [crop]. Off the picture there is nothing to point at.
  */
 fun Player.pointDiscAt(x: Float, y: Float, width: Int, height: Int, crop: PictureCrop?, press: Boolean) {
     val (videoWidth, videoHeight) = videoSize.value
-    val frame = videoFrameRect(aspectRatio.value, videoWidth, videoHeight, width, height, crop)
+    val frame = videoFrameRect(shownShape, videoWidth, videoHeight, width, height, crop)
     if (frame.width <= 0 || frame.height <= 0) return
     val onPicture = (x - frame.left) / frame.width to (y - frame.top) / frame.height
     if (onPicture.first !in 0f..1f || onPicture.second !in 0f..1f) return

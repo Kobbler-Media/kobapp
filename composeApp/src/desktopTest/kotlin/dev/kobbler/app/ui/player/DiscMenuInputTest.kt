@@ -23,6 +23,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
+import dev.kobbler.kobplayer.AspectRatio
 import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
 import kotlin.test.Test
@@ -265,6 +266,17 @@ class DiscMenuInputTest {
         onNodeWithContentDescription("OK").performTouchInput { swipe(center, center + Offset(-3_000f, 0f)) }
         waitForIdle()
         assertTrue(onNodeWithContentDescription("Left").getUnclippedBoundsInRoot().left >= 0.dp)
+    }
+
+    @Test
+    fun `a tap falls on the whole menu whatever shape was picked for the film`() = AspectRatio.entries.forEach { shape ->
+        playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+            player.aspectRatio.value = shape
+            waitForIdle()
+            onRoot().performTouchInput { click(Offset(240f, 435f)) }
+            waitForIdle()
+            assertEquals(listOf("point:0.25,0.75:press"), player.calls.filter { it.startsWith("point") }, "$shape")
+        }
     }
 
     @Test

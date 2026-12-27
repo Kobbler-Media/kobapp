@@ -122,8 +122,8 @@ internal class IosPlayer(
             stuck.drawable?.removeFromSuperview()
             container?.let { binding.attach(drawableIn(it)) }
         }
-        val ratio = aspectRatio.value
-        vlc { setFit(ratio) }
+        val shape = shownShape
+        vlc { setFit(shape) }
         volumes.offer(if (_isMuted.value || isPreloading.value) 0 else userVolume())
     }
 
@@ -132,7 +132,7 @@ internal class IosPlayer(
         val (width, height) = view.bounds.useContents { size.width to size.height }
         val (videoWidth, videoHeight) = videoSize.value
         // VLC lays the picture out itself: fitted inside, or covering for a crop.
-        val ratio = if (aspectRatio.value == AspectRatio.CROP) AspectRatio.CROP else AspectRatio.FIT
+        val ratio = if (shownShape == AspectRatio.CROP) AspectRatio.CROP else AspectRatio.FIT
         val frame = videoFrameRect(ratio, videoWidth, videoHeight, width.toInt(), height.toInt())
         tapVlcView(view, frame.left + x * frame.width.toDouble(), frame.top + y * frame.height.toDouble())
     }
@@ -142,7 +142,7 @@ internal class IosPlayer(
     }
 
     init {
-        scope.launch { aspectRatio.collect { ratio -> vlc { setFit(ratio) } } }
+        scope.launch { shownShapes().collect { shape -> vlc { setFit(shape) } } }
     }
 
     // --- Audio ---

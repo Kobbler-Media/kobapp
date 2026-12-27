@@ -73,6 +73,38 @@ abstract class DiscMenuCases {
         player.awaitYellow("the first scene", 200, 400)
     }
 
+    /** Lays the picture out in a window as VideoSurface does and points at a place of the disc's 1920 by 1080. */
+    private fun DesktopVideoPlayer.pointIn(width: Int, height: Int, x: Int, y: Int, press: Boolean = false) {
+        val (videoWidth, videoHeight) = videoSize.value
+        val frame = videoFrameRect(shownShape, videoWidth, videoHeight, width, height)
+        val window = frame.windowIn(width, height)
+        video!!.reportSize(window.width, window.height, frame.part(window))
+        // Menus are drawn for a 16:9 picture, also where the disc shows none.
+        val scale = minOf(width / 1920f, height / 1080f)
+        pointDiscAt((width - 1920 * scale) / 2 + x * scale, (height - 1080 * scale) / 2 + y * scale, width, height, null, press)
+    }
+
+    @Test
+    fun `a finger points at what is under it on a phone in every shape of the picture`() = withDisc("hdmv-pages") { player ->
+        player.awaitYellow("PLAY", 240, 400)
+        for (shape in listOf(AspectRatio.CROP, AspectRatio.STRETCH, AspectRatio.FIT, AspectRatio.CROP)) {
+            player.setAspectRatio(shape)
+            for ((row, x, y) in listOf(Triple(600, 235, 640), Triple(500, 560, 490), Triple(400, 560, 440))) {
+                player.pointIn(3120, 1440, x, y)
+                player.awaitYellow("$shape, $x,$y", 240, row)
+            }
+        }
+    }
+
+    @Test
+    fun `a finger hits what is under it on a disc without video`() = withDisc("bdj-awt") { player ->
+        player.awaitYellow("the first cell", 300, 190)
+        for ((x, y) in listOf(700 to 190, 300 to 190, 500 to 190)) {
+            player.pointIn(3120, 1440, x, y, press = true)
+            assertNotNull(awaitFrame(player.video!!) { it.width.toLong() * 9 / 16 - it.height in -2..2 && it.isYellow(x, y) }, "$x,$y of ${player.videoSize.value} is not lit")
+        }
+    }
+
     @Test
     fun `a page slides in and reaches its buttons over a quiet background`() = withDisc("hdmv-pages") { player ->
         player.discMenu.await("the menu") { it == DiscMenu.Showing }
