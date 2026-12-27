@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Replay10
+import androidx.compose.material.icons.outlined.SettingsRemote
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewCarousel
@@ -257,6 +258,8 @@ fun VideoPlayerOverlay(
         exitVisible = true
         controls.interactions++
     }
+
+    var remoteShown by remember { mutableStateOf(true) }
 
     val pointer = remember { PointerActivity() }
     fun pointerMoved(at: Offset?) {
@@ -599,7 +602,6 @@ fun VideoPlayerOverlay(
                                 chapters, playing, lit = litChapter ?: playing, onLit = { litChapter = it },
                                 onSelect = { onSeek(it.startMs); if (tv) controls.closeMenu() else controls.show() },
                                 thumbnail = chapterThumbnail, chrome = chrome, colors = colors, focus = focusDecoration,
-                                anchorX = buttonAt[PlayerMenu.Chapters.key]?.center?.x?.minus(with(LocalDensity.current) { gutter(chrome).toPx() })?.takeIf { touch },
                             )
                         }
 
@@ -705,6 +707,8 @@ fun VideoPlayerOverlay(
 
         BrandingOverlay(visible = !pictureShown, logoUrl = logoUrl, title = title, status = startStatus, colors = colors, backdrop = startBackdrop)
 
+        if (touch && discHolds && remoteShown) DiscRemote(disc, colors, onHide = { remoteShown = false })
+
         AnimatedVisibility(
             visible = (loading || discHolds) && exitVisible,
             enter = fadeIn(tween(150)),
@@ -717,6 +721,7 @@ fun VideoPlayerOverlay(
                 if (!tv) TopRow(colors, onBack, touch, focusDecoration, Modifier.align(Alignment.TopCenter), fill, middle = { Spacer(Modifier.weight(1f)) }) {
                     Row(Modifier.background(fill, RoundedCornerShape(50)), verticalAlignment = Alignment.CenterVertically) {
                         if (discHolds) PillButton("Player controls", { controls.show() }, colors, rowSize(chrome), focusDecoration("playercontrols"), Icons.Outlined.PlayCircle, fill = Color.Transparent)
+                        if (touch && discHolds && !remoteShown) RoundButton("Show remote", Icons.Outlined.SettingsRemote, { remoteShown = true }, colors, 48.dp, 24.dp)
                         topEndControls()
                     }
                 }
