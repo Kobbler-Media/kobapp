@@ -38,6 +38,7 @@ internal class DiscSession(
     var menu by mutableStateOf(player.discMenu.value)
         private set
     private var topMenuAllowed by mutableStateOf(player.discTopMenu.value)
+    private var paused by mutableStateOf(player.discPaused.value)
 
     /** Going to the disc's menu is worth a button: the disc allows it, and it is not up already. */
     val offersMenu: Boolean get() = topMenuAllowed && (menu != DiscMenu.Showing || state.discPlaysFilm)
@@ -49,6 +50,7 @@ internal class DiscSession(
 
     suspend fun follow(): Unit = coroutineScope {
         launch { player.discTopMenu.collect { topMenuAllowed = it } }
+        launch { player.discPaused.collect { paused = it } }
         launch { player.durationMs.drop(1).collect { unanswered?.cancel() } }
         player.discMenu.collect {
             menu = it
@@ -63,6 +65,7 @@ internal class DiscSession(
             if (press && menu == DiscMenu.Showing) opened = true
             player.pointDiscAt(at.x, at.y, picture.width, picture.height, crop = null, press)
         },
+        paused = paused,
     )
 
     private fun press(key: DiscKey) {

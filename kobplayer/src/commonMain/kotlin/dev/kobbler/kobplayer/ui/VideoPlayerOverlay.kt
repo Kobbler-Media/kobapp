@@ -283,14 +283,15 @@ fun VideoPlayerOverlay(
 
     // A headset, the notification or the lock screen pauses through the media session,
     // and the picture stopped with nothing on it to resume from.
-    LaunchedEffect(paused) {
-        if (paused) controls.show()
+    val pausedForThem = paused && !(disc != null && disc.paused && disc.hasInput)
+    LaunchedEffect(pausedForThem) {
+        if (pausedForThem) controls.show()
     }
 
     // The picture may not survive the app being away: with the controls tapped off as well,
     // coming back to a paused title was a black screen.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (paused) controls.show()
+        if (pausedForThem) controls.show()
     }
 
     var skipBurst by remember { mutableStateOf<SkipBurst?>(null) }

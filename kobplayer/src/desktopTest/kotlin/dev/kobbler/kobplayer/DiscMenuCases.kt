@@ -135,6 +135,7 @@ abstract class DiscMenuCases {
         state.await("$wanted after $after") { it == wanted }
         delay(500)
         assertEquals(wanted, state.value, "$after, half a second on")
+        assertEquals(wanted == PlayerState.PAUSED && "PAUSE" in after, discPaused.value, "$after: the disc's own pause")
     }
 
     @Test

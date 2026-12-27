@@ -111,6 +111,22 @@ class DiscMenuInputTest {
         assertEquals(emptyList(), player.discCalls())
     }
 
+    @Test
+    fun `the controls stay off a menu that paused its film, and come up for any other pause`() = everywhere.forEach { formFactor ->
+        for (byDisc in listOf(true, false)) playing(formFactor, DiscMenu.Showing, film = true) { player ->
+            player.discPaused.value = byDisc
+            player.pause()
+            waitForIdle()
+            onAllNodesWithContentDescription("Subtitles and sound").assertCountEquals(if (byDisc) 0 else 1)
+            player.calls.clear()
+            if (byDisc) press(listOf(Key.Enter))
+            assertEquals(if (byDisc) listOf("disc:Select") else emptyList(), player.discCalls(), "$formFactor")
+            player.discMenu.value = DiscMenu.Hidden
+            waitForIdle()
+            onAllNodesWithContentDescription("Subtitles and sound").assertCountEquals(1)
+        }
+    }
+
     private fun leavingWith(formFactor: FormFactor, menu: DiscMenu, film: Boolean = false, check: ComposeUiTest.(FakePlayer, left: () -> Int) -> Unit) {
         var left = 0
         playing(formFactor, menu, film = film, onBack = { left++ }) { player -> check(player) { left } }

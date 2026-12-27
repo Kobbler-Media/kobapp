@@ -114,6 +114,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     protected val disc = DiscPlayback(_durationMs)
     override val discMenu: StateFlow<DiscMenu> get() = disc.menu
     override val discTopMenu: StateFlow<Boolean> get() = disc.topMenu
+    override val discPaused: StateFlow<Boolean> get() = disc.paused
 
     /** True while the caller has asked for a silent preload: opened like any title, held as soon as it can be. */
     internal val isPreloading = MutableStateFlow(false)
@@ -267,6 +268,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         hasStartedPlaying = true
         // A disc goes on by itself: its menu's RESUME, or another of its titles.
         if (disc.runsMenus && _pictureShown.value && _state.value == PlayerState.PAUSED) pauseAsked = false
+        disc.pause(byItself = false)
         if (holdAsked) {
             // Held as soon as it can be, so position can't advance silently and audio can't
             // reach the speaker before unmute.
@@ -284,7 +286,9 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     }
 
     protected fun onPaused() {
-        if (!inputRetired) _state.value = PlayerState.PAUSED
+        if (inputRetired) return
+        disc.pause(byItself = !holdAsked)
+        _state.value = PlayerState.PAUSED
     }
 
     /** libVLC 4's stop: the same event ends a title, follows our own stop and a stream that dropped out. */

@@ -175,6 +175,7 @@ internal abstract class MpvPlayerBase(
     private val disc = DiscPlayback(_durationMs)
     override val discMenu: StateFlow<DiscMenu> get() = disc.menu
     override val discTopMenu: StateFlow<Boolean> get() = disc.topMenu
+    override val discPaused: StateFlow<Boolean> get() = disc.paused
 
     private val _contentFrameRate = MutableStateFlow(0f)
     val contentFrameRate: StateFlow<Float> = _contentFrameRate.asStateFlow()
@@ -208,6 +209,7 @@ internal abstract class MpvPlayerBase(
     private val _glitches = MutableSharedFlow<PlaybackGlitch>(extraBufferCapacity = 8)
     override val glitches: Flow<PlaybackGlitch> = _glitches.asSharedFlow()
     @Volatile private var transportRequests = 0
+    @Volatile private var pauseAsked = false
 
     init {
         scope.launch { watchFrozenClock(_state, _currentMs, _isBuffering, _error, held = { isPreloading.value || seeking || disc.runsMenus }) }
@@ -395,6 +397,8 @@ internal abstract class MpvPlayerBase(
 
     private fun onPause(paused: Boolean) {
         if (!started || _state.value !in setOf(PlayerState.PLAYING, PlayerState.PAUSED, PlayerState.BUFFERING)) return
+        if (!paused && _state.value == PlayerState.PAUSED) pauseAsked = false
+        disc.pause(byItself = paused && !pauseAsked && !isPreloading.value)
         _state.value = when {
             paused -> PlayerState.PAUSED
             _isBuffering.value -> PlayerState.BUFFERING
@@ -483,6 +487,7 @@ internal abstract class MpvPlayerBase(
         }
         loadedSource = url
         disc.load(url)
+        pauseAsked = false
         started = false
         seeking = false
         _state.value = PlayerState.LOADING
@@ -605,6 +610,7 @@ internal abstract class MpvPlayerBase(
     }
 
     protected fun resume() {
+        pauseAsked = false
         val finished = _state.value == PlayerState.FINISHED
         if (finished && disc.runsMenus) {
             loadedSource?.let(::load)
@@ -619,6 +625,7 @@ internal abstract class MpvPlayerBase(
     override fun pause() {
         trail.note("pause")
         transportRequests++
+        pauseAsked = true
         call { setFlag("pause", true) }
     }
 

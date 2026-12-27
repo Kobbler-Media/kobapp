@@ -16,7 +16,8 @@ import dev.kobbler.kobplayer.DiscMenu
  *   A finger has a remote on screen for them, which it can drag or put away.
  *   A Java disc has no word for a menu: whatever it draws counts, a hint over the film too.
  * - Play/pause brings the controls up over a menu, as does "Player controls" beside the back arrow,
- *   which a tap or a mouse move shows. While they are up every key is theirs.
+ *   which a tap or a mouse move shows. While they are up every key is theirs. A pause from the
+ *   disc's own menu leaves them away, as they would cover the way on.
  * - Over the film every key is the player's, as for any title, and its row has "Pop-up menu", and
  *   "Disc menu" where the disc lets its top menu be called. A remote's Menu (D on a keyboard) and Top menu (T) reach the disc at any time.
  * - A disc knows no Back, but its pop-up key closes a page as it closes a pop-up. Back is sent as
@@ -32,6 +33,7 @@ class DiscControls(
     val onKey: (DiscKey) -> Unit,
     val onPopup: () -> Unit,
     val onPoint: (at: Offset, picture: IntSize, press: Boolean) -> Unit,
+    val paused: Boolean = false,
 ) {
     val hasInput: Boolean get() = menu == DiscMenu.Showing || !hasLength
 }
