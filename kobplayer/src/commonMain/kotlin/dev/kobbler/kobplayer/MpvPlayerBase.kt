@@ -52,8 +52,9 @@ private val observed = listOf(
     "seeking" to MpvFormat.FLAG,
     "eof-reached" to MpvFormat.FLAG,
     "track-list/count" to MpvFormat.INT64,
-    "aid" to MpvFormat.STRING,
-    "sid" to MpvFormat.STRING,
+    // Not aid and sid: those stay at auto when a disc's menu picks the track.
+    "current-tracks/audio/id" to MpvFormat.INT64,
+    "current-tracks/sub/id" to MpvFormat.INT64,
     "chapter-list/count" to MpvFormat.INT64,
     "chapter" to MpvFormat.INT64,
     "video-params/dw" to MpvFormat.INT64,
@@ -363,8 +364,8 @@ internal abstract class MpvPlayerBase(
             "disc-menu-active" -> disc.showMenu(value == true)
             "disc-top-menu" -> disc.allowTopMenu(value == true)
             "track-list/count" -> refreshTracks()
-            "aid" -> _selectedAudioTrack.value = _audioTracks.value.find { it.id == value }
-            "sid" -> _selectedSubtitleTrack.value = _subtitleTracks.value.find { it.id == value }
+            "current-tracks/audio/id" -> _selectedAudioTrack.value = _audioTracks.value.find { it.id == value?.toString() }
+            "current-tracks/sub/id" -> _selectedSubtitleTrack.value = _subtitleTracks.value.find { it.id == value?.toString() }
             "chapter-list/count" -> refreshChapters()
             "chapter" -> _currentChapter.value = (value as? Long)?.let { _chapters.value.getOrNull(it.toInt()) }
             "video-params/dw", "video-params/dh" -> updateVideoSize()
