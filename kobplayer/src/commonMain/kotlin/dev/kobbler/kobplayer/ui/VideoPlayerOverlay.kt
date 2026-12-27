@@ -337,8 +337,8 @@ fun VideoPlayerOverlay(
     val detent = remember { VolumeDetent() }
     var scrub by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var hintVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(sideGestures?.showHint) {
-        if (sideGestures?.showHint == true) {
+    LaunchedEffect(sideGestures?.showHint, disc?.hasInput) {
+        if (sideGestures?.showHint == true && disc?.hasInput != true) {
             hintVisible = true
             delay(1500)
             hintVisible = false
@@ -547,7 +547,7 @@ fun VideoPlayerOverlay(
                 },
             ),
     ) {
-        sideGestures?.let { SideMeters(it, dragged, hintVisible, EdgeGutter, colors) }
+        sideGestures?.let { SideMeters(it, dragged, hintVisible && !discHolds, EdgeGutter, colors) }
         scrub?.let { (from, to) -> ScrubReadout(from, to, durationMs, thumbnailPreview, colors) }
         skipBurst?.let { SkipBurstReadout(it, colors) }
 

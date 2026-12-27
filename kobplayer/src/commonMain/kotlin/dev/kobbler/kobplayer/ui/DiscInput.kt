@@ -13,6 +13,7 @@ import dev.kobbler.kobplayer.DiscMenu
  *
  * - The disc has the arrows, OK and the picture while a menu of its is up, and while it plays
  *   something without a length, where the player has nothing to seek. The controls go away for it.
+ *   A finger has a remote on screen for them, which it can drag or put away.
  *   A Java disc has no word for a menu: whatever it draws counts, a hint over the film too.
  * - Play/pause brings the controls up over a menu, as does "Player controls" beside the back arrow,
  *   which a tap or a mouse move shows. While they are up every key is theirs.
@@ -29,6 +30,7 @@ class DiscControls(
     val menu: DiscMenu,
     val hasLength: Boolean,
     val onKey: (DiscKey) -> Unit,
+    val onPopup: () -> Unit,
     val onPoint: (at: Offset, picture: IntSize, press: Boolean) -> Unit,
 ) {
     val hasInput: Boolean get() = menu == DiscMenu.Showing || !hasLength

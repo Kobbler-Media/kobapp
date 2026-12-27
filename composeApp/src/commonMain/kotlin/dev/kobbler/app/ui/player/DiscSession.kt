@@ -53,7 +53,7 @@ internal class DiscSession(
     }
 
     fun controls(hasLength: Boolean) = DiscControls(
-        menu = menu, hasLength = hasLength, onKey = ::press,
+        menu = menu, hasLength = hasLength, onKey = ::press, onPopup = { ask(DiscKey.PopupMenu) },
         onPoint = { at, picture, press ->
             if (press && menu == DiscMenu.Showing) opened = true
             player.pointDiscAt(at.x, at.y, picture.width, picture.height, crop = null, press)

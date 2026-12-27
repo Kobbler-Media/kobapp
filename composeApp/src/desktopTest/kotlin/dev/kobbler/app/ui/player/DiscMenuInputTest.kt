@@ -15,15 +15,19 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Who gets the keys and the pointer while a disc plays with its own menus; the rules are DiscControls'. */
 @OptIn(ExperimentalTestApi::class)
@@ -198,6 +202,45 @@ class DiscMenuInputTest {
         onRoot().performTouchInput { click(Offset(480f, 590f)) }
         waitForIdle()
         assertEquals(emptyList(), player.calls.filter { it.startsWith("point") }, "a tap on the black bar")
+    }
+
+    @Test
+    fun `a phone has a remote on screen over a menu, and none over the film`() {
+        playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+            listOf("Up", "Down", "Left", "Right", "OK", "Pop-up menu").forEach { onNodeWithContentDescription(it).performClick() }
+            waitForIdle()
+            assertEquals(asDiscKeys + "disc:PopupMenu", player.discCalls())
+            assertEquals(emptyList(), player.calls.filter { it.startsWith("point") }, "a press on the remote is not a tap on the menu")
+        }
+        playing(FormFactor.Phone, DiscMenu.Hidden) { onAllNodesWithContentDescription("OK").assertCountEquals(0) }
+        listOf(FormFactor.Desktop, FormFactor.TV).forEach { formFactor ->
+            playing(formFactor, DiscMenu.Showing) { onAllNodesWithContentDescription("OK").assertCountEquals(0) }
+        }
+    }
+
+    @Test
+    fun `the remote on screen can be put away and brought back`() = playing(FormFactor.Phone, DiscMenu.Showing) {
+        onNodeWithContentDescription("Hide remote").performClick()
+        waitForIdle()
+        onAllNodesWithContentDescription("OK").assertCountEquals(0)
+        onRoot().performTouchInput { click(Offset(240f, 300f)) }
+        waitForIdle()
+        onNodeWithContentDescription("Show remote").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("OK").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the remote can be dragged off what it covers, but not off the screen`() = playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+        val before = onNodeWithContentDescription("OK").getUnclippedBoundsInRoot()
+        onNodeWithContentDescription("OK").performTouchInput { swipe(center, center + Offset(-300f, -100f)) }
+        waitForIdle()
+        val after = onNodeWithContentDescription("OK").getUnclippedBoundsInRoot()
+        assertTrue(after.left < before.left - 200.dp && after.top < before.top - 50.dp, "$before to $after")
+        assertEquals(emptyList(), player.discCalls(), "a drag presses nothing")
+        onNodeWithContentDescription("OK").performTouchInput { swipe(center, center + Offset(-3_000f, 0f)) }
+        waitForIdle()
+        assertTrue(onNodeWithContentDescription("Left").getUnclippedBoundsInRoot().left >= 0.dp)
     }
 
     @Test
