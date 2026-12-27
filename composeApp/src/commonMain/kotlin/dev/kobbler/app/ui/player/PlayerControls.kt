@@ -36,11 +36,11 @@ fun FormFactor.playerChrome(): PlayerChrome = when (this) {
     FormFactor.TV -> PlayerChrome.Tv
 }
 
-/** The theme's colours as the player uses them. [scrim] is the dark the picture's own colour is laid into. */
+/** The theme's colours as the player uses them. */
 @Composable
-fun playerColors(accent: Color = KobappTheme.accent, scrim: Color? = null): PlayerColors {
+fun playerColors(accent: Color = KobappTheme.accent): PlayerColors {
     val k = KobappTheme.colors
-    return remember(k, accent, scrim) {
+    return remember(k, accent) {
         PlayerColors(
             primary = k.textHi,
             primaryDim = k.textMd,
@@ -53,7 +53,7 @@ fun playerColors(accent: Color = KobappTheme.accent, scrim: Color? = null): Play
             menuBackground = k.elev1,
             raised = k.elev2,
             onPrimary = k.bg,
-            scrim = scrim ?: k.bg,
+            scrim = Color.Black,
         )
     }
 }

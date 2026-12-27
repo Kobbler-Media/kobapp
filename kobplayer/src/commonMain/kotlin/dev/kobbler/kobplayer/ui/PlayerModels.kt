@@ -24,7 +24,7 @@ data class PlayerColors(
     val raised: Color = Color(0xFF38332B),
     /** Text on [primary]: a pressed, focused or chosen control turns that colour. */
     val onPrimary: Color = Color(0xFF1B1812),
-    val scrim: Color = Color(0xFF0C0B09),
+    val scrim: Color = Color.Black,
 ) {
     val soft: Color get() = primary.copy(alpha = 0.14f)
 }
