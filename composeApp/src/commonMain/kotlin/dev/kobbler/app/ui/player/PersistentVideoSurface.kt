@@ -216,16 +216,12 @@ fun PersistentVideoSurface(
     }
 
     // Another device's newer save outranks this one; the handoff card answers first.
-    LaunchedEffect(state.resumeOffer, state.handoff, isPlayingNow) {
+    LaunchedEffect(state.resumeOffer, state.resumeOfferHeld, state.handoff, isPlayingNow) {
         state.resumeOfferCountdown = null
         if (state.resumeOffer == null || state.handoff != null || !isPlayingNow) return@LaunchedEffect
-        for (left in RESUME_OFFER_SECONDS downTo 1) {
-            state.resumeOfferCountdown = left
-            kotlinx.coroutines.delay(1000)
-        }
-        state.resumeOfferCountdown = null
-        state.acceptResumeOffer { ms -> player.seekTo(state.timeline.toPlayerMs(ms)) }
+        state.runResumeOffer { ms -> player.seekTo(state.timeline.toPlayerMs(ms)) }
     }
+    LaunchedEffect(state.resumeOffer, state.skipSegments) { state.withdrawOfferInCredits() }
 
     val useServerSubs = state.renderableServerSubtitles.isNotEmpty()
     // Re-asserted per media: the flag is sticky in the player, but a new session starts

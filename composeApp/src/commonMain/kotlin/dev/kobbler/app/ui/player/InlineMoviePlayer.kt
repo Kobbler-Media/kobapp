@@ -280,6 +280,7 @@ fun InlineMoviePlayer(
 
     val autoPlayDebrid: (fromStart: Boolean) -> Unit = { fromStart ->
         if (player != null) {
+            gps.startedOver = movie.id.takeIf { fromStart }
             debridFromStart = fromStart
             var resolving: Job? = null
             // Same reason the episode path raises one: walking the option list is a
@@ -323,6 +324,7 @@ fun InlineMoviePlayer(
                 if (isDebrid && prefetchedSession == null) {
                     autoPlayDebrid(fromStart)
                 } else {
+                    gps.startedOver = movie.id.takeIf { fromStart }
                     scope.launch {
                         try {
                             if (gps.mediaId == movie.id && gps.discStart == null && !fromStart) {

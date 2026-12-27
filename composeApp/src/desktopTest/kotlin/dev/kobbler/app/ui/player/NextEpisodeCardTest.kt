@@ -3,6 +3,7 @@ package dev.kobbler.app.ui.player
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
@@ -10,6 +11,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import dev.kobbler.app.data.TvShow
+import dev.kobbler.app.data.WatchProgress
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.kobplayer.PlayerState
@@ -96,6 +98,34 @@ class NextEpisodeCardTest {
         pass(6_000)
         pass(12_000)
         assertEquals(0, rig.finished)
+    }
+
+    @Test
+    fun `right reaches watch credits, which stops the countdown and plays on`() = watching { rig ->
+        intoCredits(rig)
+        pass(500)
+        rig.player.calls.clear()
+        press(Key.DirectionRight)
+        onNodeWithText("Watch credits").assertIsFocused()
+        pass(15_000)
+        assertEquals(0, rig.finished)
+        press(Key.DirectionCenter)
+        onNodeWithText("Watch credits").assertDoesNotExist()
+        pass(15_000)
+        assertEquals(0, rig.finished)
+        assertEquals(emptyList(), rig.player.calls.filter { it.startsWith("seek") })
+    }
+
+    @Test
+    fun `another device's place is declined with a remote, by its button or by back`() {
+        for (keys in listOf(listOf(Key.DirectionRight, Key.DirectionCenter), listOf(Key.Back))) watching { rig ->
+            rig.state.handoff = WatchProgress("episode", "s1e2", "show-1", positionSeconds = 1_500, clientId = "tablet", savedAt = "2026-12-01T00:00:00Z")
+            pass(1_000)
+            rig.player.calls.clear()
+            keys.forEach { press(it) }
+            assertEquals(null, rig.state.handoff, "$keys")
+            assertEquals(emptyList(), rig.player.calls.filter { it.startsWith("seek") }, "$keys")
+        }
     }
 
     @Test

@@ -457,6 +457,9 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
     /** A watched title's saved position short of its ending, offered on a play from the top. See ResumeOffer.kt. */
     var resumeOffer by mutableStateOf<Int?>(null)
     var resumeOfferCountdown by mutableStateOf<Int?>(null)
+    var resumeOfferHeld by mutableStateOf(false)
+    /** The title the viewer last asked to play from the start, which is not offered its old place. */
+    var startedOver: String? = null
     // Media id to absolute seconds the server is known to hold for it, so a save that would
     // only repeat it — a player left paused while another device moved on — is not written
     // back over the newer one. Keyed rather than tied to mediaId: a close saves after the

@@ -16,6 +16,7 @@ import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.Season
+import dev.kobbler.app.data.SkipSegment
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.ui.player.FakePlayer
@@ -23,6 +24,7 @@ import dev.kobbler.app.ui.player.GlobalPlayerState
 import dev.kobbler.app.ui.player.InlineMoviePlayer
 import dev.kobbler.app.ui.player.InlineTvPlayer
 import dev.kobbler.app.ui.player.StubServer
+import dev.kobbler.app.ui.player.considerResumeOffer
 import dev.kobbler.app.ui.player.startPlayback
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.runBlocking
@@ -107,9 +109,15 @@ class PlayFromStartTest {
         }
     }
 
-    @Test
-    fun debridMovieFromStartIgnoresTheSavedPosition() = runUiTest {
-        val stub = StubServer(routes("""{"watched":false,"position_seconds":5900}""") + mapOf(
+    /** Credits marked late in the file, so that only the press for the start can rule the offer out. */
+    private fun assertNotOfferedTheOldPlace(gps: GlobalPlayerState, api: KobblerApi, durationMs: Long) {
+        gps.skipSegments = listOf(SkipSegment("credits", startSeconds = durationMs / 1000.0 - 1, endSeconds = durationMs / 1000.0))
+        runBlocking { gps.considerResumeOffer(api, durationMs) }
+        assertEquals(null, gps.resumeOffer, "asked for the start, offered the old place")
+    }
+
+    private fun ComposeUiTest.streamRig(movie: Movie, watchState: String, body: ComposeUiTest.(GlobalPlayerState, KobblerApi, StubServer) -> Unit) {
+        val stub = StubServer(routes(watchState) + mapOf(
             "/api/v1/admin/stream/search" to { _: HttpExchange ->
                 """{"options":[{"id":"o1","release_title":"Movie.2020","debrid_provider":"realdebrid",
                     "debrid_provider_id":"p1","cached":true}],"errors":[]}"""
@@ -124,11 +132,18 @@ class PlayFromStartTest {
             val gps = GlobalPlayerState()
             setContent {
                 InlineMoviePlayer(
-                    movie = nearEnd.copy(filePath = null), api = api, formFactor = FormFactor.TV,
+                    movie = movie.copy(filePath = null), api = api, formFactor = FormFactor.TV,
                     player = FakePlayer().also { it.durationMs.value = 6_000_000 }, gps = gps, onBack = {},
                 )
             }
             waitForIdle()
+            body(gps, api, stub)
+        }
+    }
+
+    @Test
+    fun debridMovieFromStartIgnoresTheSavedPosition() = runUiTest {
+        streamRig(nearEnd, """{"watched":false,"position_seconds":5900}""") { gps, _, stub ->
             onNodeWithContentDescription("From start").performClick()
             awaitLoaded(gps, "m1")
             assertEquals(0L, gps.pendingSeekMs ?: 0L)
@@ -156,6 +171,29 @@ class PlayFromStartTest {
             awaitLoaded(rig.gps, "m1")
             assertEquals(0L, rig.gps.pendingSeekMs ?: 0L)
             assertEquals(null, rig.stub.lastSessionStart())
+            assertNotOfferedTheOldPlace(rig.gps, rig.api, 6_000_000)
+        }
+    }
+
+    @Test
+    fun aWatchedStreamIsWatchedAgainFromTheStart() = runUiTest {
+        streamRig(nearEnd.copy(isWatched = true), """{"watched":true,"position_seconds":5900}""") { gps, api, _ ->
+            onNodeWithText("Stream again").performClick()
+            awaitLoaded(gps, "m1")
+            assertNotOfferedTheOldPlace(gps, api, 6_000_000)
+        }
+    }
+
+    @Test
+    fun aRewatchedShowIsNotOfferedItsOldPlace() = runUiTest {
+        val watched = showNearEnd.copy(
+            seasons = showNearEnd.seasons.map { s -> s.copy(episodes = s.episodes.map { it.copy(isWatched = true) }) },
+            continueEpisode = null,
+        )
+        showRig(watched, """{"watched":true,"position_seconds":2500}""") { rig ->
+            onNodeWithText("Rewatch", substring = true).performClick()
+            awaitLoaded(rig.gps, "ep-1")
+            assertNotOfferedTheOldPlace(rig.gps, rig.api, 3_000_000)
         }
     }
 

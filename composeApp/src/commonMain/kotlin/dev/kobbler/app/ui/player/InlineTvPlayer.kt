@@ -321,6 +321,7 @@ fun InlineTvPlayer(
         val episode = season.episodes.getOrNull(eIdx) ?: return
         val episodeId = episode.id ?: return
         if (player == null) return
+        gps.startedOver = episodeId.takeIf { fromStart }
         streamFromStart = fromStart
         streamingEpisodeId = episodeId
         streamingSeasonIdx = sIdx
@@ -371,6 +372,7 @@ fun InlineTvPlayer(
                 val episode = show.seasons.getOrNull(sIdx)?.episodes?.getOrNull(eIdx) ?: return@TvShowDetailScreen
                 val episodeId = episode.id ?: return@TvShowDetailScreen
                 val season = show.seasons[sIdx]
+                gps.startedOver = episodeId.takeIf { fromStart }
                 // Same as a movie: a session asked for an episode with no file only answers
                 // that there is none, and the player sat black and shell-less meanwhile.
                 if (episode.filePath == null && api.canStream && gps.mediaId != episodeId) {

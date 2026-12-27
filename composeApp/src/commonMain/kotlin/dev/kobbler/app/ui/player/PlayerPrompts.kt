@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +92,11 @@ internal class PromptState(private val controls: PlayerControlsState) {
         offer = next
     }
 
+    fun hold() {
+        held = true
+        countdown = null
+    }
+
     fun dismiss() {
         dismissed = offer?.id
         countdown = null
@@ -118,8 +132,7 @@ internal fun rememberPromptState(offer: Offer?, controls: PlayerControlsState, i
     LaunchedEffect(controls.visible, prompt.offer?.id) {
         if (controls.visible) {
             prompt.faded = false
-            prompt.held = true
-            prompt.countdown = null
+            prompt.hold()
         } else if (prompt.offer is Offer.Skip) {
             delay(PromptFadesAfterMs)
             prompt.faded = true
@@ -178,7 +191,7 @@ internal fun AutoSkipNote(skipped: AutoSkipped, chrome: PlayerChrome, onBack: ()
     }
 }
 
-/** The shape every question in the corner takes: a picture, what it is about, and two answers. */
+/** The shape every question in the corner takes: a picture, what it is about, and two answers. [onChoosing] is an arrow pressed on them. */
 @Composable
 internal fun PromptCard(
     kicker: String,
@@ -186,7 +199,7 @@ internal fun PromptCard(
     detail: String?,
     chrome: PlayerChrome,
     modifier: Modifier = Modifier,
-    countdownKey: Any? = null,
+    onChoosing: () -> Unit = {},
     picture: (@Composable () -> Unit)? = null,
     answers: @Composable RowScope.() -> Unit,
 ) {
@@ -200,8 +213,28 @@ internal fun PromptCard(
                 if (detail != null) Text(detail, style = KobappTheme.type.caption, color = colors.primaryDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), content = answers)
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp).answerKeys(onChoosing), horizontalArrangement = Arrangement.spacedBy(8.dp), content = answers)
     }
+}
+
+/** Left and Right belong to the answers: past the card they are the picture's, and seek. */
+@Composable
+private fun Modifier.answerKeys(onChoosing: () -> Unit): Modifier {
+    val focus = LocalFocusManager.current
+    return onKeyEvent { event ->
+        val direction = when (event.key) {
+            Key.DirectionLeft -> FocusDirection.Left
+            Key.DirectionRight -> FocusDirection.Right
+            else -> return@onKeyEvent false
+        }
+        if (event.type == KeyEventType.KeyDown) {
+            onChoosing()
+            focus.moveFocus(direction)
+        }
+        true
+    }.focusProperties {
+        onExit = { if (requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Right) cancelFocusChange() }
+    }.focusGroup()
 }
 
 @Composable
@@ -214,12 +247,13 @@ internal fun RowScope.PromptAnswer(text: String, main: Boolean, onClick: () -> U
 }
 
 @Composable
-internal fun NextEpisodeCard(episode: Episode?, code: String?, countdown: Int?, atEnd: Boolean, focus: Modifier, chrome: PlayerChrome, onPlay: () -> Unit, onStay: () -> Unit) {
+internal fun NextEpisodeCard(episode: Episode?, code: String?, countdown: Int?, atEnd: Boolean, focus: Modifier, chrome: PlayerChrome, onPlay: () -> Unit, onStay: () -> Unit, onChoosing: () -> Unit) {
     PromptCard(
         kicker = "Next episode",
         title = episode?.title ?: "Next episode",
         detail = listOfNotNull(code, episode?.duration).joinToString(" · ").ifEmpty { null },
         chrome = chrome,
+        onChoosing = onChoosing,
         picture = episode?.thumbnailUrl?.let { url -> { AsyncImage(url, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) } },
     ) {
         PromptAnswer(if (countdown != null) "Play now  $countdown" else "Play now", main = true, onPlay, focus.focusKey("ctrl.next.now"), widest = countdown?.let { "Play now  00" })

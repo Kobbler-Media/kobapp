@@ -42,6 +42,8 @@ class ResumeOfferPlayerTest {
     private fun playing(
         savedSeconds: Int,
         openedAtMs: Long = 2_000L,
+        formFactor: FormFactor = FormFactor.TV,
+        state: GlobalPlayerState = GlobalPlayerState(),
         test: ComposeUiTest.(FakePlayer) -> Unit,
     ) = StubServer(
         mapOf("/api/v1/admin/tv/episodes/ep-1/watch-state" to { _ -> """{"position_seconds":$savedSeconds,"watched":true}""" }),
@@ -51,9 +53,9 @@ class ResumeOfferPlayerTest {
                 durationMs.value = 3_311_000L
                 currentMs.value = openedAtMs
                 isPlaying.value = true
-                state.value = PlayerState.PLAYING
+                this.state.value = PlayerState.PLAYING
             }
-            val state = GlobalPlayerState().apply {
+            state.apply {
                 mediaType = "episode"
                 mediaId = "ep-1"
                 sessionId = "sess-1"
@@ -64,12 +66,12 @@ class ResumeOfferPlayerTest {
             setContent {
                 Box(Modifier.size(960.dp, 540.dp)) {
                     FocusScopeHost(id = "test", store = FocusScopeStore()) {
-                        KobappTheme(formFactor = FormFactor.TV) {
+                        KobappTheme(formFactor = formFactor) {
                             PersistentVideoSurface(
                                 player = player,
                                 state = state,
                                 api = KobblerApi(HttpClient(), server.url, "token"),
-                                formFactor = FormFactor.TV,
+                                formFactor = formFactor,
                                 onToggleFullscreen = null,
                                 isFullscreen = true,
                                 scope = CoroutineScope(Dispatchers.Unconfined),
@@ -112,6 +114,79 @@ class ResumeOfferPlayerTest {
         mainClock.advanceTimeBy(300)
         waitForIdle()
         assertTrue(player.resumed(), "OK did not resume: ${player.calls}")
+    }
+
+    private fun ComposeUiTest.press(key: Key) {
+        onRoot().performKeyInput { pressKey(key) }
+        mainClock.advanceTimeBy(300)
+        waitForIdle()
+    }
+
+    private fun FakePlayer.sought() = calls.any { it.startsWith("seek:") }
+
+    private fun ComposeUiTest.assertNoOffer() =
+        assertTrue(onAllNodesWithText("Resume from", substring = true).fetchSemanticsNodes().isEmpty(), "still offered")
+
+    @Test
+    fun `arrows walk between the answers and ok on cancel keeps playing from the top`() {
+        for (formFactor in listOf(FormFactor.TV, FormFactor.Desktop)) playing(2990, formFactor = formFactor) { player ->
+            assertTrue(offered(), "no offer")
+            press(Key.DirectionRight)
+            onNodeWithText("Cancel").assertIsFocused()
+            press(Key.DirectionLeft)
+            onNodeWithText("Resume from", substring = true).assertIsFocused()
+            press(Key.DirectionLeft)
+            press(Key.DirectionRight)
+            press(Key.DirectionRight)
+            onNodeWithText("Cancel").assertIsFocused()
+            press(Key.Enter)
+            mainClock.advanceTimeBy(20_000)
+            waitForIdle()
+            assertNoOffer()
+            assertFalse(player.sought(), "$formFactor moved the playhead: ${player.calls}")
+        }
+    }
+
+    @Test
+    fun `a viewer who is choosing is never moved, and an unanswered offer goes away`() {
+        for (key in listOf(Key.DirectionRight, Key.DirectionUp)) playing(2990) { player ->
+            assertTrue(offered(), "no offer")
+            press(key)
+            mainClock.advanceTimeBy(7_000)
+            waitForIdle()
+            onNodeWithText("Resume from 49:50").assertExists()
+            mainClock.advanceTimeBy(20_000)
+            waitForIdle()
+            assertNoOffer()
+            assertFalse(player.sought(), "$key: ${player.calls}")
+        }
+    }
+
+    @Test
+    fun `back declines the offer and stays in the player`() {
+        val state = GlobalPlayerState()
+        playing(2990, state = state) { player ->
+            assertTrue(offered(), "no offer")
+            press(Key.Back)
+            assertNoOffer()
+            assertTrue(state.isFullscreen, "back left the player")
+            mainClock.advanceTimeBy(6_000)
+            waitForIdle()
+            assertFalse(player.sought(), "${player.calls}")
+        }
+    }
+
+    @Test
+    fun `credits found after the offer was made withdraw it`() {
+        val state = GlobalPlayerState()
+        playing(2990, state = state) { player ->
+            assertTrue(offered(), "no offer")
+            state.skipSegments = listOf(SkipSegment("credits", startSeconds = 2900.0, endSeconds = 3311.0))
+            mainClock.advanceTimeBy(6_000)
+            waitForIdle()
+            assertNoOffer()
+            assertFalse(player.sought(), "${player.calls}")
+        }
     }
 
     @Test

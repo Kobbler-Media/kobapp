@@ -195,11 +195,14 @@ fun FullscreenVideoPlayer(
     }
     val openChannels = { pane = PlayerPane.Channels }
 
+    LaunchedEffect(controls.visible, state.resumeOffer) { if (controls.visible && state.resumeOffer != null) state.resumeOfferHeld = true }
+
     val discTakesBack = discSession?.takesBack == true
+    val declinePrompt = declineCornerPrompt(state, prompt).takeUnless { controls.visible }
     val backKey = {
         when {
             discTakesBack -> discSession.back()
-            prompt.showing != null && !controls.visible -> prompt.dismiss()
+            declinePrompt != null -> declinePrompt()
             else -> onBack()
         }
     }
@@ -216,12 +219,12 @@ fun FullscreenVideoPlayer(
     val focusScope = LocalFocusScope.current
     LaunchedEffect(pane) { if (pane != null && pane != PlayerPane.FindSubtitles) focusScope.focusFirst() }
 
-    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || discTakesBack || (prompt.showing != null && !controls.visible))) {
+    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || discTakesBack || declinePrompt != null)) {
         when {
             dial.open -> dial.close()
             controls.menu != null -> controls.closeMenu()
             discTakesBack -> discSession.back()
-            else -> prompt.dismiss()
+            else -> declinePrompt?.invoke()
         }
     }
     InterceptBack(enabled = pane != null) { pane = null }
