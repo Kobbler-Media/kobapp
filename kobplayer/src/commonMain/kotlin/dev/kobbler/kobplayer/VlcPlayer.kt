@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.CoroutineContext
@@ -37,11 +38,12 @@ private val trailOrigin = TimeSource.Monotonic.markNow()
 internal abstract class VlcPlayer<B : VlcBinding>(
     parentContext: CoroutineContext,
     protected val config: PlayerConfig,
+    protected val _state: MutableStateFlow<PlayerState> = MutableStateFlow(PlayerState.IDLE),
+    private val pausable: MutableStateFlow<Boolean> = MutableStateFlow(false),
 ) : Player {
 
     protected val scope = CoroutineScope(parentContext + SupervisorJob(parentContext[Job]))
 
-    protected val _state = MutableStateFlow(PlayerState.IDLE)
     override val state: StateFlow<PlayerState> = _state.asStateFlow()
 
     override val isPlaying: StateFlow<Boolean> = MutableStateFlow(false).also { sf ->
@@ -133,9 +135,10 @@ internal abstract class VlcPlayer<B : VlcBinding>(
 
     // libVLC 4 stops an input asked to pause before it can, and every stream is unpausable
     // while it opens: a pause there threw the open away, resume seek and all. One asked for
-    // early is held until the input can take it.
-    @Volatile private var pausable = false
-    @Volatile private var pauseWhenPausable = false
+    // early is held until the input can take it: [pauseAsked] stays set until the next play.
+    // A pause writes it before reading [pausable] and the event thread writes [pausable] before
+    // reading it, so one of the two always sees the other.
+    @Volatile private var pauseAsked = false
 
     // Events from an input we stopped or replaced trail in after it; until the next one
     // opens they describe nothing on screen.
@@ -262,11 +265,13 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         _isBuffering.value = false
         _bufferPercent.value = 1f
         hasStartedPlaying = true
-        if (isPreloading.value || pauseWhenPausable) {
+        if (holdAsked) {
             // Held as soon as it can be, so position can't advance silently and audio can't
             // reach the speaker before unmute.
             holdIfAsked()
             _state.value = PlayerState.PAUSED
+            // A play that came in before this write found nothing paused to resume.
+            if (!holdAsked) resumeUnpaused()
         } else {
             _state.value = PlayerState.PLAYING
             onAudible()
@@ -306,12 +311,12 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         _bufferPercent.value = filled
         if (!hasStartedPlaying) return
         _isBuffering.value = filled < 1f
-        _state.value = stateOnBuffering(_state.value, full = filled >= 1f)
+        _state.update { stateOnBuffering(it, full = filled >= 1f) }
     }
 
     protected fun onPausable(canPause: Boolean) {
         if (inputRetired) return
-        pausable = canPause
+        pausable.value = canPause
         if (canPause && hasStartedPlaying) holdIfAsked()
     }
 
@@ -319,11 +324,9 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         if (inputRetired) return
         val timeMs = disc.position(timeUs / 1000) ?: return
         if (timeMs != _currentMs.value) {
-            val resolved = stateAfterClockAdvance(_state.value, isPreloading.value)
-            if (resolved != _state.value) {
-                _state.value = resolved
-                _isBuffering.value = false
-            }
+            val before = _state.value
+            val resolved = stateAfterClockAdvance(before, isPreloading.value)
+            if (resolved != before && _state.compareAndSet(before, resolved)) _isBuffering.value = false
         }
         if (publishPositionEvents()) _currentMs.value = publishedPosition(_currentMs.value, timeMs)
         _positionReported.value = true
@@ -346,9 +349,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     }
 
     private fun settleIdleDisc() {
-        if (!disc.idles || _state.value != PlayerState.BUFFERING) return
-        _state.value = PlayerState.PLAYING
-        _isBuffering.value = false
+        if (disc.idles && _state.compareAndSet(PlayerState.BUFFERING, PlayerState.PLAYING)) _isBuffering.value = false
     }
 
     protected fun onTracksChanged() {
@@ -386,8 +387,8 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         beforeOpen(source)
         lane.replaceTitle(
             stop = {
-                pausable = false
-                pauseWhenPausable = false
+                pausable.value = false
+                pauseAsked = false
                 stopAndWait()
             },
         ) {
@@ -410,8 +411,8 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         val source = loadedSource ?: return
         val atMs = disc.startMs(_currentMs.value.takeUnless { source.live })
         inputRetired = true
-        pausable = false
-        pauseWhenPausable = _state.value == PlayerState.PAUSED
+        pausable.value = false
+        pauseAsked = _state.value == PlayerState.PAUSED
         atMs?.let(::onSeek)
         startAt(source, atMs)
     }
@@ -432,29 +433,37 @@ internal abstract class VlcPlayer<B : VlcBinding>(
             }
         }
         vlc {
-            pauseWhenPausable = false
+            pauseAsked = false
             // A resume queues behind a pause still on its way; play() starts a title that
             // stopped or ended.
             setPause(false)
             play()
             // A title read as held before its hold landed never paused, so it reports no
             // playing to resume with.
-            if (_state.value == PlayerState.PAUSED && inputState == VlcInputState.Playing && !isPreloading.value) {
-                _state.value = PlayerState.PLAYING
-                onAudible()
-            }
+            if (_state.value == PlayerState.PAUSED && inputState == VlcInputState.Playing && !isPreloading.value) resumeUnpaused()
         }
     }
 
     override fun pause() {
         trail.note("pause")
         transportRequests++
-        fadeOutThen { vlc { if (pausable) setPause(true) else pauseWhenPausable = true } }
+        fadeOutThen {
+            vlc {
+                pauseAsked = true
+                if (pausable.value) setPause(true)
+            }
+        }
+    }
+
+    private val holdAsked get() = isPreloading.value || pauseAsked
+
+    private fun resumeUnpaused() {
+        if (_state.compareAndSet(PlayerState.PAUSED, PlayerState.PLAYING)) onAudible()
     }
 
     // On the lane, so a play given while the hold is on its way cancels it rather than racing it.
     private fun holdIfAsked() = vlc {
-        if (pausable && (isPreloading.value || pauseWhenPausable)) setPause(true)
+        if (pausable.value && holdAsked) setPause(true)
     }
 
     override fun togglePlayPause() {
@@ -471,7 +480,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         disc.load(null)
         seeks.clear()
         lane.supersede {
-            pauseWhenPausable = false
+            pauseAsked = false
             stopAndWait()
         }
         _state.value = PlayerState.IDLE
@@ -482,7 +491,7 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         _isBuffering.value = false
         _bufferPercent.value = 0f
         hasStartedPlaying = false
-        pausable = false
+        pausable.value = false
         onStopped()
     }
 
