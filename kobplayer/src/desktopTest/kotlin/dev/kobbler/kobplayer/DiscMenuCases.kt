@@ -131,6 +131,34 @@ abstract class DiscMenuCases {
         player.discTopMenu.await("the second title forbids it") { !it }
     }
 
+    /** The digit bdj-titles writes after TITLE, of 5 by 7 dots. */
+    private fun Bitmap.titleNumber(): Int? {
+        fun lit(column: Int, row: Int, x: Int = 320, y: Int = 306) =
+            getColor((x + 5 * column + 2) * width / 1920, (y + 5 * row + 2) * height / 1080).let { it and 0xff > 150 && it shr 8 and 0xff > 150 }
+        return when {
+            !lit(2, 0) -> null
+            lit(0, 3) -> 0
+            lit(1, 3) -> 3
+            lit(1, 0) -> 2
+            else -> 1
+        }
+    }
+
+    private fun DesktopVideoPlayer.awaitTitle(number: Int) =
+        assertNotNull(awaitFrame(video!!) { it.titleNumber() == number }, "title $number is not drawn")
+
+    @Test
+    fun `a disc without video draws every title it goes to`() = withDisc("bdj-titles", 1920, 1080) { player ->
+        player.awaitTitle(1)
+        player.discTopMenu.await("the first title allows the top menu") { it }
+        delay(1_500)
+        for ((key, title) in listOf(DiscKey.TopMenu to 0, DiscKey.Right to 1, DiscKey.Right to 2, DiscKey.Right to 3, DiscKey.TopMenu to 0)) {
+            player.sendDiscKey(key)
+            player.awaitTitle(title)
+            delay(1_500)
+        }
+    }
+
     @Test
     fun `a disc without a top menu says so`() = withDisc("hdmv-logic") { player ->
         player.pictureShown.await("a picture") { it }
