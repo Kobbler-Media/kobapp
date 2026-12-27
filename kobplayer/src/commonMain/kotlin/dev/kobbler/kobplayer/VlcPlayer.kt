@@ -265,6 +265,8 @@ internal abstract class VlcPlayer<B : VlcBinding>(
         _isBuffering.value = false
         _bufferPercent.value = 1f
         hasStartedPlaying = true
+        // A disc goes on by itself: its menu's RESUME, or another of its titles.
+        if (disc.runsMenus && _pictureShown.value && _state.value == PlayerState.PAUSED) pauseAsked = false
         if (holdAsked) {
             // Held as soon as it can be, so position can't advance silently and audio can't
             // reach the speaker before unmute.

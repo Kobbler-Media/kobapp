@@ -149,6 +149,7 @@ internal class DesktopPlayer(
                     video.renderingEnabled = playerState == PlayerState.PLAYING
                             || playerState == PlayerState.BUFFERING
                             || playerState == PlayerState.LOADING
+                            || (playerState == PlayerState.PAUSED && disc.runsMenus)
                 }
             }
         }

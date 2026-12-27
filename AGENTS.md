@@ -126,6 +126,9 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
   current title as a menu exactly while one shows, and `Player.discMenu` reads that. mpv has `disc-menu-active`.
 - Whether the disc lets its menu be called (`Player.discTopMenu`) comes from kobvlc's flag on title 0 and
   kobmpv's `disc-top-menu`; the in-player "Disc menu" button shows only then.
+- A disc's own PAUSE and RESUME reach the player as pauses do (kobvlc and kobmpv see to it), and either side resumes
+  what the other paused: a play the app never asked for ends its pause (`VlcPlayer.onPlaying`).
+- A disc's menus pick the tracks: `GlobalPlayer.load` gives them no `TrackIntent`.
 - Touch screens get arrows and OK over a menu (`ui/DiscRemote.kt`): tapping a Java menu's buttons works by
   steering its highlight, which no disc has to make easy.
 - A menu is shown whole whatever shape is picked for the film (`shownShape`): the engines map a tap by the

@@ -123,6 +123,71 @@ abstract class DiscMenuCases {
         player.discMenu.await("the top menu") { it == DiscMenu.Showing }
     }
 
+    private suspend fun DesktopVideoPlayer.openPopup(firstItemY: Int) {
+        currentMs.await("the film under way") { it > 500 }
+        sendDiscKey(DiscKey.PopupMenu)
+        delay(500)
+        repeat(3) { sendDiscKey(DiscKey.Left) }
+        awaitYellow("the pop-up", 150, firstItemY)
+    }
+
+    private suspend fun DesktopVideoPlayer.awaitState(wanted: PlayerState, after: String) {
+        state.await("$wanted after $after") { it == wanted }
+        delay(500)
+        assertEquals(wanted, state.value, "$after, half a second on")
+    }
+
+    @Test
+    fun `the disc's pause is the player's, and either resumes what the other paused`() = withDisc("bdj-transport") { player ->
+        player.openPopup(115)
+        fun select() = player.sendDiscKey(DiscKey.Select)
+        select()
+        player.awaitState(PlayerState.PAUSED, "the menu's PAUSE")
+        select()
+        player.awaitState(PlayerState.PLAYING, "its RESUME")
+        select()
+        player.awaitState(PlayerState.PAUSED, "a second PAUSE")
+        player.play()
+        player.awaitState(PlayerState.PLAYING, "the player's play")
+        player.pause()
+        player.awaitState(PlayerState.PAUSED, "the player's pause")
+        select()
+        player.awaitState(PlayerState.PLAYING, "RESUME of what the player paused")
+        select()
+        player.awaitState(PlayerState.PAUSED, "a third PAUSE")
+        for (x in listOf(570, 990, 1410)) {
+            player.sendDiscKey(DiscKey.Right)
+            player.awaitYellow("the next item over the paused film", x, 115)
+        }
+        select()
+        player.durationMs.await("the short clip") { it in 2_900..3_100 }
+        player.awaitState(PlayerState.PLAYING, "leaving the paused film")
+    }
+
+    // Each second's line, where the film is blue.
+    private fun Bitmap.isSubtitled() = (900..972 step 4).sumOf { y -> (960..1088 step 4).count { x -> isBright(x * width / 1920, y * height / 1080) } } > 40
+
+    @Test
+    fun `the menu picks the subtitles and the sound`() = listOf("bdj-transport" to 115, "hdmv-popup" to 950).forEach { (disc, firstItemY) ->
+        withDisc(disc) { player ->
+            suspend fun pick(item: Int) {
+                player.openPopup(firstItemY)
+                repeat(item) {
+                    player.sendDiscKey(DiscKey.Right)
+                    delay(300)
+                }
+                player.sendDiscKey(DiscKey.Select)
+            }
+            player.audioTracks.await("both sound tracks") { it.size == 2 }
+            assertEquals(null, player.selectedSubtitleTrack.value)
+            pick(1)
+            player.selectedSubtitleTrack.await("$disc's subtitles") { it != null }
+            assertNotNull(awaitFrame(player.video!!) { it.isSubtitled() }, "$disc: no subtitles in the picture")
+            pick(2)
+            player.selectedAudioTrack.await("$disc's second sound track") { it == player.audioTracks.value[1] }
+        }
+    }
+
     @Test
     fun `the top menu can be called only while the disc allows it`() = withDisc("bdj-titles") { player ->
         player.discTopMenu.await("the first title allows it") { it }

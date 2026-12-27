@@ -82,6 +82,27 @@ class VlcHoldRaceTest {
     }
 
     @Test
+    fun `a disc that plays on by itself ends the viewer's pause`() = withFakePlayer { player ->
+        player.load(MediaSource.Url("file:///a.iso", disc = DiscStart.Menus))
+        player.settle()
+        player.opening()
+        player.canPause()
+        player.pause()
+        player.settle()
+        player.settle()
+        player.playing()
+        assertEquals(PlayerState.PAUSED, player.states.value, "opened held")
+        player.picture()
+        player.settle()
+        player.playing()
+        player.settle()
+        assertEquals(PlayerState.PLAYING to true, player.states.value to player.vlc.pauses.last())
+        player.playing()
+        player.settle()
+        assertEquals(PlayerState.PLAYING, player.states.value, "nothing holds it any more")
+    }
+
+    @Test
     fun `a load in the middle of the last title's report is not undone by it`() = listOf<Pair<String, FakeVlcPlayer.() -> Unit>>(
         "buffered" to { buffering(1f) },
         "position" to { position(2_000) },

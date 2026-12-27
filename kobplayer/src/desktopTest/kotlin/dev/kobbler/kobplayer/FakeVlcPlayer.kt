@@ -71,6 +71,7 @@ internal class FakeVlcPlayer(
     fun opening() = onOpening()
     fun canPause() = onPausable(true)
     fun buffering(fraction: Float) = onBuffering(fraction)
+    fun picture() = onPictureShown()
     fun position(ms: Long) = onPosition(ms * 1_000)
     fun playing() {
         vlc.inputState = VlcInputState.Playing
