@@ -3,14 +3,17 @@ package dev.kobbler.app.ui.player
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.kobplayer.PlayerState
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -20,8 +23,8 @@ class NextEpisodeCardTest {
 
     private class Rig(val state: GlobalPlayerState, val player: FakePlayer) { var finished = 0 }
 
-    private fun watching(creditsMarked: Boolean = true, test: ComposeUiTest.(Rig) -> Unit) {
-        val state = sceneState(Scene.Episode)
+    private fun watching(creditsMarked: Boolean = true, show: TvShow = SceneShow, test: ComposeUiTest.(Rig) -> Unit) {
+        val state = sceneState(Scene.Episode).apply { episodeShow = show }
         if (!creditsMarked) state.skipSegments = emptyList()
         val rig = Rig(state, scenePlayer(Scene.Episode))
         StubServer(SceneRoutes).use { stub ->
@@ -58,6 +61,32 @@ class NextEpisodeCardTest {
         assertEquals(0, rig.finished)
         pass(3_500)
         waitByFrames { rig.finished == 1 }
+    }
+
+    @Test
+    fun `the answers hold still as the count loses a digit`() = watching { rig ->
+        rig.player.currentMs.value = 2_910_000
+        val stayAt = listOf("10", "9", "1").map { left ->
+            waitByFrames { onAllNodes(hasText("Play now  $left")).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText("Watch credits").getBoundsInRoot().left
+        }
+        assertEquals(1, stayAt.distinct().size, "moved: $stayAt")
+    }
+
+    @Test
+    fun `a next episode that is not out yet is not offered`() {
+        val soon = SceneShow.copy(
+            seasons = SceneShow.seasons.map { season ->
+                season.copy(episodes = season.episodes.map { if (it.id == "s1e3") it.copy(filePath = null, airDate = LocalDate(2999, 1, 1)) else it })
+            },
+        )
+        watching(show = soon) { rig ->
+            rig.player.currentMs.value = 2_910_000
+            waitByFrames { onAllNodes(hasText("Skip Credits", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithText("Play now", substring = true).assertDoesNotExist()
+            pass(12_000)
+            assertEquals(0, rig.finished)
+        }
     }
 
     @Test

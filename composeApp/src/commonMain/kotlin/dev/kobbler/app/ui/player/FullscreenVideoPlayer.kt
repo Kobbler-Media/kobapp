@@ -131,7 +131,7 @@ fun FullscreenVideoPlayer(
     }
 
     val next = remember(state.episodeShow, mediaId, state.isDebrid) {
-        state.episodeShow?.takeIf { mediaType == "episode" }?.let { neighbourEpisode(it, mediaId, 1) }?.takeIf { it.third.filePath != null || state.isDebrid }
+        state.episodeShow?.takeIf { mediaType == "episode" }?.let { followingEpisode(it, mediaId) }?.takeIf { it.third.filePath != null || state.isDebrid }
     }
     val creditsMarked = state.skipSegments.any { it.segmentType == "credits" }
     var waitingForNext by remember(mediaId) { mutableStateOf(false) }
