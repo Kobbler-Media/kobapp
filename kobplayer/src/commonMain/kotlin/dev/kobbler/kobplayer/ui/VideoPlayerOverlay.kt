@@ -339,11 +339,9 @@ fun VideoPlayerOverlay(
     var scrub by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var hintVisible by remember { mutableStateOf(false) }
     LaunchedEffect(sideGestures?.showHint, disc?.hasInput) {
-        if (sideGestures?.showHint == true && disc?.hasInput != true) {
-            hintVisible = true
-            delay(1500)
-            hintVisible = false
-        }
+        hintVisible = sideGestures?.showHint == true && disc?.hasInput != true
+        delay(1500)
+        hintVisible = false
     }
 
     val sound = SoundOptions(

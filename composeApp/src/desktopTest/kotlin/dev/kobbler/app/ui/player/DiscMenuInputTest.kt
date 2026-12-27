@@ -22,6 +22,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.platform.Settings
 import dev.kobbler.app.runUiTest
 import dev.kobbler.kobplayer.AspectRatio
 import dev.kobbler.kobplayer.DiscMenu
@@ -38,7 +39,7 @@ class DiscMenuInputTest {
     private val asDiscKeys = listOf("disc:Up", "disc:Down", "disc:Left", "disc:Right", "disc:Select")
     private val everywhere = listOf(FormFactor.TV, FormFactor.Desktop, FormFactor.Phone)
 
-    private fun playing(formFactor: FormFactor, menu: DiscMenu, lengthMs: Long = 3_240_000, film: Boolean = false, topMenu: Boolean = true, onBack: () -> Unit = {}, check: ComposeUiTest.(FakePlayer) -> Unit) =
+    private fun playing(formFactor: FormFactor, menu: DiscMenu, lengthMs: Long = 3_240_000, film: Boolean = false, topMenu: Boolean = true, settleMs: Long = 6_000, onBack: () -> Unit = {}, check: ComposeUiTest.(FakePlayer) -> Unit) =
         StubServer(SceneRoutes).use { stub ->
             runUiTest(width = 960, height = 600) {
                 val player = scenePlayer(Scene.Film).apply {
@@ -53,7 +54,7 @@ class DiscMenuInputTest {
                     skipSegments = emptyList()
                 }
                 setContent { ScenePlayer(Scene.Film, state, stub.url, formFactor, player, onBack = onBack) }
-                mainClock.advanceTimeBy(6_000)
+                mainClock.advanceTimeBy(settleMs)
                 waitForIdle()
                 player.calls.clear()
                 check(player)
@@ -227,6 +228,27 @@ class DiscMenuInputTest {
         onRoot().performTouchInput { click(Offset(480f, 590f)) }
         waitForIdle()
         assertEquals(emptyList(), player.calls.filter { it.startsWith("point") }, "a tap on the black bar")
+    }
+
+    @Test
+    fun `the hint about drags goes away though a menu comes up over it`() {
+        val hint = "Drag up or down on either side"
+        val count = "player.gesture_hint_count"
+        val before = Settings.getString(count)
+        Settings.putString(count, "0")
+        try {
+            playing(FormFactor.Phone, DiscMenu.Hidden, settleMs = 500) { player ->
+                onAllNodesWithText(hint).assertCountEquals(1)
+                player.discMenu.value = DiscMenu.Showing
+                mainClock.advanceTimeBy(5_000)
+                player.discMenu.value = DiscMenu.Hidden
+                mainClock.advanceTimeBy(5_000)
+                waitForIdle()
+                onAllNodesWithText(hint).assertCountEquals(0)
+            }
+        } finally {
+            Settings.putString(count, before ?: "0")
+        }
     }
 
     @Test
