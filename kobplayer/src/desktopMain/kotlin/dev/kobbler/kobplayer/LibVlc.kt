@@ -227,8 +227,13 @@ internal object TrackLayout {
 /** libvlc_title_description_t: a length, a name and the flags. */
 internal object TitleLayout {
     private const val Menu = 0x01
+    private const val Interactive = 0x02
 
-    fun isMenu(title: MemorySegment): Boolean = title.reinterpret(24).get(JAVA_INT, 16) and Menu != 0
+    fun isMenu(title: MemorySegment): Boolean = has(title, Menu)
+
+    fun isInteractive(title: MemorySegment): Boolean = has(title, Interactive)
+
+    private fun has(title: MemorySegment, flag: Int) = title.reinterpret(24).get(JAVA_INT, 16) and flag != 0
 }
 
 internal object ChapterLayout {

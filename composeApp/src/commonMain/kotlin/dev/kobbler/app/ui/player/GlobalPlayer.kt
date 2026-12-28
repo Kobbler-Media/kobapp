@@ -616,7 +616,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         player.setPictureCrop(pictureCrop())
 
         if (type != "livetv") liveFieldCoded = false
-        val intent = trackIntent(
+        // The disc's menus pick its tracks: "off" from here would keep the chosen subtitles off.
+        val intent = if (discStart == DiscStart.Menus) TrackIntent() else trackIntent(
             audioTracks = serverAudioTracks,
             selectedAudioIndex = selectedServerAudioIndex,
             subtitles = serverSubtitleTracks,

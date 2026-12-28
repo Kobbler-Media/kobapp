@@ -11,6 +11,7 @@ import dev.kobbler.app.ui.detail.tvshow.SHOW_PATH
 import dev.kobbler.app.ui.detail.tvshow.detailPage
 import dev.kobbler.app.ui.detail.tvshow.showJson
 import dev.kobbler.app.ui.navigation.Destination
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -51,7 +52,7 @@ class MyRatingTest {
     @Test
     fun `clearing takes the stars away`() {
         for (case in cases) {
-            val methods = mutableListOf<String>()
+            val methods = CopyOnWriteArrayList<String>()
             detailPage(
                 case.page, case.routes + (case.ratingPath to { ex -> methods += ex.requestMethod; """{"rating":3}""" }),
                 formFactor = FormFactor.Desktop, width = 1700, height = 1000,

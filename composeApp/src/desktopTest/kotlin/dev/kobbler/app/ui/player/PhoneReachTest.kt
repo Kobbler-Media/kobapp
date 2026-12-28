@@ -97,7 +97,8 @@ class PhoneReachTest {
             val options = open.filterKeys { it !in row }
             if (options.isEmpty()) problems += "$where $menu: nothing opened"
             else within(OptionLimit, "$where $menu, nearest option", pressed, options.values.minBy { reach(pressed, it) })
-            for (used in onAllNodes(isSelected()).fetchSemanticsNodes()) within(InUseLimit, "$where $menu, in use '${used.name}'", pressed, used.boundsInRoot)
+            // Chapters run the width of the screen, not up from their button.
+            if (menu != "Chapters") for (used in onAllNodes(isSelected()).fetchSemanticsNodes()) within(InUseLimit, "$where $menu, in use '${used.name}'", pressed, used.boundsInRoot)
             for (name in listOf("Subtitles and sound", "Speed and picture", "Picture", "Chapters", "More", "Channels", "Episodes", "Play/Pause")) {
                 if (name in row && open[name] != row[name]) problems += "$where $menu: $name moved from ${row[name]} to ${open[name]}"
             }

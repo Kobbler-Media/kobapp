@@ -62,7 +62,7 @@ actual fun VideoSurface(
 ) {
     val desktop = player as DesktopVideoPlayer
     val video = desktop.video
-    val ratio by player.aspectRatio.collectAsState()
+    val ratio by remember(player) { player.shownShapes() }.collectAsState(player.shownShape)
     val videoSize by player.videoSize.collectAsState()
     val crop by desktop.pictureCrop.collectAsState()
     var container by remember { mutableStateOf(IntSize.Zero) }

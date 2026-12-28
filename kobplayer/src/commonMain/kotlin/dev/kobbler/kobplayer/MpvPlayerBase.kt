@@ -41,7 +41,7 @@ private const val FrameRateProbeSettleMs = 2_000L
 
 // A replaced title's last clock, end and length events trail in after the load that replaced
 // it, up to the new one's START_FILE; they would land on the new title's resume position.
-private val trailingProperties = setOf("time-pos", "duration", "eof-reached", "pause", "paused-for-cache", "disc-menu-active")
+private val trailingProperties = setOf("time-pos", "duration", "eof-reached", "pause", "paused-for-cache", "disc-menu-active", "disc-top-menu")
 
 private val observed = listOf(
     "time-pos" to MpvFormat.DOUBLE,
@@ -52,14 +52,16 @@ private val observed = listOf(
     "seeking" to MpvFormat.FLAG,
     "eof-reached" to MpvFormat.FLAG,
     "track-list/count" to MpvFormat.INT64,
-    "aid" to MpvFormat.STRING,
-    "sid" to MpvFormat.STRING,
+    // Not aid and sid: those stay at auto when a disc's menu picks the track.
+    "current-tracks/audio/id" to MpvFormat.INT64,
+    "current-tracks/sub/id" to MpvFormat.INT64,
     "chapter-list/count" to MpvFormat.INT64,
     "chapter" to MpvFormat.INT64,
     "video-params/dw" to MpvFormat.INT64,
     "video-params/dh" to MpvFormat.INT64,
     "container-fps" to MpvFormat.DOUBLE,
     "disc-menu-active" to MpvFormat.FLAG,
+    "disc-top-menu" to MpvFormat.FLAG,
 )
 
 private val commonOptions = listOf(
@@ -172,6 +174,8 @@ internal abstract class MpvPlayerBase(
 
     private val disc = DiscPlayback(_durationMs)
     override val discMenu: StateFlow<DiscMenu> get() = disc.menu
+    override val discTopMenu: StateFlow<Boolean> get() = disc.topMenu
+    override val discPaused: StateFlow<Boolean> get() = disc.paused
 
     private val _contentFrameRate = MutableStateFlow(0f)
     val contentFrameRate: StateFlow<Float> = _contentFrameRate.asStateFlow()
@@ -205,6 +209,7 @@ internal abstract class MpvPlayerBase(
     private val _glitches = MutableSharedFlow<PlaybackGlitch>(extraBufferCapacity = 8)
     override val glitches: Flow<PlaybackGlitch> = _glitches.asSharedFlow()
     @Volatile private var transportRequests = 0
+    @Volatile private var pauseAsked = false
 
     init {
         scope.launch { watchFrozenClock(_state, _currentMs, _isBuffering, _error, held = { isPreloading.value || seeking || disc.runsMenus }) }
@@ -359,9 +364,10 @@ internal abstract class MpvPlayerBase(
             "seeking" -> seeking = value == true
             "eof-reached" -> if (value == true && !disc.runsMenus) onEof()
             "disc-menu-active" -> disc.showMenu(value == true)
+            "disc-top-menu" -> disc.allowTopMenu(value == true)
             "track-list/count" -> refreshTracks()
-            "aid" -> _selectedAudioTrack.value = _audioTracks.value.find { it.id == value }
-            "sid" -> _selectedSubtitleTrack.value = _subtitleTracks.value.find { it.id == value }
+            "current-tracks/audio/id" -> _selectedAudioTrack.value = _audioTracks.value.find { it.id == value?.toString() }
+            "current-tracks/sub/id" -> _selectedSubtitleTrack.value = _subtitleTracks.value.find { it.id == value?.toString() }
             "chapter-list/count" -> refreshChapters()
             "chapter" -> _currentChapter.value = (value as? Long)?.let { _chapters.value.getOrNull(it.toInt()) }
             "video-params/dw", "video-params/dh" -> updateVideoSize()
@@ -391,6 +397,8 @@ internal abstract class MpvPlayerBase(
 
     private fun onPause(paused: Boolean) {
         if (!started || _state.value !in setOf(PlayerState.PLAYING, PlayerState.PAUSED, PlayerState.BUFFERING)) return
+        if (!paused && _state.value == PlayerState.PAUSED) pauseAsked = false
+        disc.pause(byItself = paused && !pauseAsked && !isPreloading.value)
         _state.value = when {
             paused -> PlayerState.PAUSED
             _isBuffering.value -> PlayerState.BUFFERING
@@ -479,6 +487,7 @@ internal abstract class MpvPlayerBase(
         }
         loadedSource = url
         disc.load(url)
+        pauseAsked = false
         started = false
         seeking = false
         _state.value = PlayerState.LOADING
@@ -529,6 +538,7 @@ internal abstract class MpvPlayerBase(
         val source = loadedSource?.takeIf { it === openedSource } ?: return
         started = false
         disc.showMenu(false)
+        disc.allowTopMenu(false)
         openTitle(source, paused = _state.value == PlayerState.PAUSED || isPreloading.value, atMs = disc.startMs(_currentMs.value.takeUnless { source.live }))
     }
 
@@ -600,6 +610,7 @@ internal abstract class MpvPlayerBase(
     }
 
     protected fun resume() {
+        pauseAsked = false
         val finished = _state.value == PlayerState.FINISHED
         if (finished && disc.runsMenus) {
             loadedSource?.let(::load)
@@ -614,6 +625,7 @@ internal abstract class MpvPlayerBase(
     override fun pause() {
         trail.note("pause")
         transportRequests++
+        pauseAsked = true
         call { setFlag("pause", true) }
     }
 
@@ -649,7 +661,10 @@ internal abstract class MpvPlayerBase(
         call { if (fileOpen) seekFile(clamped) else heldSeekMs = clamped }
     }
 
-    override fun sendDiscKey(key: DiscKey) = discNav(mpvDiscAction(key))
+    override fun sendDiscKey(key: DiscKey) {
+        if (disc.runsMenus && key.needsPlayback && _state.value == PlayerState.PAUSED) play()
+        discNav(mpvDiscAction(key))
+    }
 
     override fun pointDisc(x: Float, y: Float, press: Boolean) =
         discNav(if (press) "mouse-click" else "mouse-move", x.toString(), y.toString())

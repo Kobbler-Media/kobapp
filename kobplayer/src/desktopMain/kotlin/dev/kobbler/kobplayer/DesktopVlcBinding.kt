@@ -120,16 +120,19 @@ internal class DesktopVlcBinding(val player: MemorySegment) : VlcBinding {
         LibVlc.playerSetChapter.invoke(player, index)
     }
 
-    override fun menuShowing(): Boolean = Arena.ofConfined().use { arena ->
-        val current = LibVlc.playerGetTitle.invoke(player) as Int
+    override fun menuShowing(): Boolean = titleIs(LibVlc.playerGetTitle.invoke(player) as Int, TitleLayout::isMenu)
+
+    override fun topMenuCallable(): Boolean = titleIs(TopMenuTitle, TitleLayout::isInteractive)
+
+    private fun titleIs(index: Int, test: (MemorySegment) -> Boolean): Boolean = Arena.ofConfined().use { arena ->
         val out = arena.allocate(ADDRESS)
         val count = LibVlc.playerGetFullTitleDescriptions.invoke(player, out) as Int
         val array = out.get(ADDRESS, 0)
         if (array == MemorySegment.NULL) return false
         val titles = array.reinterpret(ADDRESS.byteSize() * count)
-        val showing = current in 0..<count && TitleLayout.isMenu(titles.getAtIndex(ADDRESS, current.toLong()))
+        val passes = index in 0..<count && test(titles.getAtIndex(ADDRESS, index.toLong()))
         LibVlc.titleDescriptionsRelease.invoke(array, count)
-        showing
+        passes
     }
 
     override fun navigate(mode: Int) {

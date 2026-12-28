@@ -127,14 +127,17 @@ internal class IosVlcBinding(val player: CPointer<libvlc_media_player_t>) : VlcB
 
     override fun setChapter(index: Int) = libvlc_media_player_set_chapter(player, index)
 
-    override fun menuShowing(): Boolean = memScoped {
-        val current = libvlc_media_player_get_title(player)
+    override fun menuShowing(): Boolean = titleHas(libvlc_media_player_get_title(player), libvlc_title_menu.convert())
+
+    override fun topMenuCallable(): Boolean = titleHas(TopMenuTitle, libvlc_title_interactive.convert())
+
+    private fun titleHas(index: Int, flag: UInt): Boolean = memScoped {
         val descriptions = alloc<CPointerVar<CPointerVar<libvlc_title_description_t>>>()
         val count = libvlc_media_player_get_full_title_descriptions(player, descriptions.ptr)
         val array = descriptions.value ?: return false
-        val showing = current in 0..<count && array[current]!!.pointed.i_flags and libvlc_title_menu.convert() != 0u
+        val has = index in 0..<count && array[index]!!.pointed.i_flags and flag != 0u
         libvlc_title_descriptions_release(array, count.convert())
-        showing
+        has
     }
 
     override fun navigate(mode: Int) = libvlc_media_player_navigate(player, mode.convert())

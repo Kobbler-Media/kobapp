@@ -30,6 +30,19 @@ class DiscPlaybackTest {
     }
 
     @Test
+    fun onlyADiscWithItsMenusHasATopMenu() {
+        disc.load(MediaSource.Url("http://h/film.mkv"))
+        disc.allowTopMenu(true)
+        assertEquals(false, disc.topMenu.value)
+        disc.load(menus)
+        assertEquals(false, disc.topMenu.value)
+        disc.allowTopMenu(true)
+        assertEquals(true, disc.topMenu.value)
+        disc.load(menus)
+        assertEquals(false, disc.topMenu.value, "a permission outlived its disc")
+    }
+
+    @Test
     fun aDiscIdlesUnderAMenuAndWithoutALength() {
         disc.load(menus)
         assertEquals(true, disc.idles)

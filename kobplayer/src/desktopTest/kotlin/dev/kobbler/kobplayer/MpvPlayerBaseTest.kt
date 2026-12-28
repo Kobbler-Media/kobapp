@@ -298,6 +298,35 @@ class MpvPlayerBaseTest {
     }
 
     @Test
+    fun aDiscSaysWhenItsTopMenuCanBeCalled() = runBlocking {
+        val player = player()
+        player.menuUp()
+        assertEquals(false, player.discTopMenu.value)
+        for (allowed in listOf(true, false)) {
+            mpv.property("disc-top-menu", allowed)
+            player.discTopMenu.await("the top menu allowed: $allowed") { it == allowed }
+        }
+    }
+
+    @Test
+    fun theTracksADiscPicksAreTheSelectedOnes() = runBlocking {
+        val player = player()
+        player.menuUp()
+        listOf("audio" to 1L, "audio" to 2L, "sub" to 1L).forEachIndexed { i, (type, id) ->
+            mpv.properties += mapOf("track-list/$i/type" to type, "track-list/$i/id" to id)
+        }
+        mpv.properties["track-list/count"] = 3L
+        mpv.property("track-list/count", 3L)
+        mpv.property("current-tracks/audio/id", 2L)
+        mpv.property("current-tracks/sub/id", 1L)
+        player.selectedSubtitleTrack.await("the subtitles") { it?.id == "1" }
+        assertEquals("2", player.selectedAudioTrack.value?.id)
+        mpv.property("current-tracks/sub/id", null)
+        player.selectedSubtitleTrack.await("none again") { it == null }
+        assertEquals("2", player.selectedAudioTrack.value?.id)
+    }
+
+    @Test
     fun aDiscStartsAtItsOwnBeginning() {
         val player = player()
         player.load(disc)

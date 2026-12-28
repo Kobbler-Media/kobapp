@@ -86,6 +86,8 @@ internal class LibVlcBinding(val player: MediaPlayer) : VlcBinding {
 
     override fun menuShowing(): Boolean = player.titles?.getOrNull(player.title)?.isMenu == true
 
+    override fun topMenuCallable(): Boolean = player.titles?.getOrNull(TopMenuTitle)?.isInteractive == true
+
     override fun navigate(mode: Int) = player.navigate(mode)
 
     override fun setTitle(index: Int) {
