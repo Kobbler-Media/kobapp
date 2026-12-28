@@ -24,7 +24,7 @@ import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.detail.OverflowItem
 import dev.kobbler.app.ui.detail.OverflowMenu
-import dev.kobbler.app.ui.detail.tvshow.IconBtn
+import dev.kobbler.app.ui.components.IconBtn
 import kotlinx.coroutines.launch
 
 /** An episode row's download control: one tap starts it; once there is one, a tap asks what to do with it. */

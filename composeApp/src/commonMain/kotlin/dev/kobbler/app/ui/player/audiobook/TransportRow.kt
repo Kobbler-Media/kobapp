@@ -90,7 +90,7 @@ fun TransportRow(
 
         Box(
             modifier = Modifier
-                .focusKey("playpause")
+                .focusKey("playpause", preferredEntry = true)
                 .size(playSize)
                 .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.06f)
                 .clip(CircleShape)

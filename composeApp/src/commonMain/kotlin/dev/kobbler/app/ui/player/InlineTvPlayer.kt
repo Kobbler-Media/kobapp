@@ -21,6 +21,7 @@ import dev.kobbler.app.data.StreamSearchResult
 import dev.kobbler.app.data.StreamTarget
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.data.indexOfEpisode
+import dev.kobbler.app.data.localToday
 import dev.kobbler.app.offline.OfflineException
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
@@ -33,7 +34,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 @Composable
 fun InlineTvPlayer(
@@ -116,6 +119,7 @@ fun InlineTvPlayer(
             val episode = season.episodes[eIdx]
             gps.pickStream(
                 scope,
+                player,
                 PickedRelease(episodeId, show.title, "S${season.number} E${episode.number} • ${episode.title}", show.posterUrl),
                 search = {
                     if (fresh) streamSearchedEpisodeId = null
@@ -290,7 +294,7 @@ fun InlineTvPlayer(
             streamingEpisodeId = epId; streamingSeasonIdx = sIdx; streamingEpisodeIdx = eIdx
             gps.beginCachingPreparation(title = show.title, onCancel = cancelCaching, onChooseRelease = chooseRelease)
         }
-        gps.onSkipNext = neighbourEpisode(show, gps.mediaId, 1)?.let { target ->
+        gps.onSkipNext = followingEpisode(show, gps.mediaId)?.let { target ->
             { playNeighbourEpisode(scope, api, player, gps, show, target, startCachingAt) }
         }
         gps.onSkipPrevious = neighbourEpisode(show, gps.mediaId, -1)?.let { target ->
@@ -317,6 +321,7 @@ fun InlineTvPlayer(
         val episode = season.episodes.getOrNull(eIdx) ?: return
         val episodeId = episode.id ?: return
         if (player == null) return
+        gps.startedOver = episodeId.takeIf { fromStart }
         streamFromStart = fromStart
         streamingEpisodeId = episodeId
         streamingSeasonIdx = sIdx
@@ -367,6 +372,7 @@ fun InlineTvPlayer(
                 val episode = show.seasons.getOrNull(sIdx)?.episodes?.getOrNull(eIdx) ?: return@TvShowDetailScreen
                 val episodeId = episode.id ?: return@TvShowDetailScreen
                 val season = show.seasons[sIdx]
+                gps.startedOver = episodeId.takeIf { fromStart }
                 // Same as a movie: a session asked for an episode with no file only answers
                 // that there is none, and the player sat black and shell-less meanwhile.
                 if (episode.filePath == null && api.canStream && gps.mediaId != episodeId) {
@@ -489,6 +495,23 @@ internal fun neighbourEpisode(show: TvShow, currentEpId: String?, delta: Int): T
     return allEps.getOrNull(currentIdx + delta)?.takeIf { it.third.id != null }
 }
 
+/** The next episode, unless it is not out yet: its search would find nothing, or a fake. */
+internal fun followingEpisode(show: TvShow, currentEpId: String?, today: LocalDate = localToday()): Triple<Int, Int, Episode>? {
+    val next = neighbourEpisode(show, currentEpId, 1) ?: return null
+    val airs = next.third.airDate
+    val playingAirs = neighbourEpisode(show, currentEpId, 0)?.third?.airDate
+    val out = when {
+        next.third.filePath != null || next.third.copyOnDisk -> true
+        // Undated after a dated one is announced, not released.
+        airs == null -> playingAirs == null
+        else -> airs <= today || (playingAirs != null && playingAirs > today.plus(EarlyReleaseDays, DateTimeUnit.DAY))
+    }
+    return next.takeIf { out }
+}
+
+/** Kobbler's EARLY_RELEASE_DAYS: a stream further ahead than this shows the listing's dates run late. */
+private const val EarlyReleaseDays = 3
+
 private fun episodeById(show: TvShow, episodeId: String): Triple<Int, Int, Episode>? {
     show.seasons.forEachIndexed { sIdx, season ->
         season.episodes.forEachIndexed { eIdx, ep ->
@@ -579,7 +602,7 @@ private fun onEpisodeFinishedHandler(
     show: TvShow,
     onStartCaching: (walk: DebridPlayback, caching: WalkResult.Caching, sIdx: Int, eIdx: Int, episodeId: String) -> Unit,
 ): () -> Unit = {
-    val next = neighbourEpisode(show, gps.mediaId, 1)
+    val next = followingEpisode(show, gps.mediaId)
     if (next != null) {
         // Auto-advance follows the current source: stored playback only advances
         // to the next stored file; debrid playback keeps streaming. Explicit skips

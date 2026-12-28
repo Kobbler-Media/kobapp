@@ -102,6 +102,14 @@ private fun resolutionName(width: Int, height: Int): String = when {
     else -> "${height}p"
 }
 
+/** Back on whatever [cornerPrompt] shows: the answer that leaves playback alone. Null with nothing to answer. */
+internal fun declineCornerPrompt(state: GlobalPlayerState, prompt: PromptState): (() -> Unit)? = when {
+    state.handoff != null -> state::stayHere
+    state.resumeOffer != null -> state::dismissResumeOffer
+    prompt.showing != null -> prompt::dismiss
+    else -> null
+}
+
 /** The one thing in the corner, in the order it matters: another device's place first, a skip last. */
 internal fun cornerPrompt(
     state: GlobalPlayerState,
@@ -129,7 +137,7 @@ internal fun cornerPrompt(
             ResumeOfferCard(
                 atSeconds = resumeAt, countdown = state.resumeOfferCountdown, chrome = chrome,
                 thumbnail = if (cues.isEmpty()) null else { { ThumbnailFrame(cues = cues, atMs = resumeAt * 1000L, width = 132.dp) } },
-                onResume = { state.acceptResumeOffer(seekTo) }, onCancel = { state.dismissResumeOffer() }, resumeModifier = focus,
+                onResume = { state.acceptResumeOffer(seekTo) }, onCancel = { state.dismissResumeOffer() }, onChoosing = { state.resumeOfferHeld = true }, resumeModifier = focus,
             )
         }
         skipped != null -> { _, _ -> AutoSkipNote(skipped, chrome) { prompt.goBack(seekTo) } }
@@ -138,7 +146,7 @@ internal fun cornerPrompt(
             if (compact) NextPill(focus, chrome, onNext)
             else NextEpisodeCard(
                 next?.third, next?.let { (season, _, episode) -> state.episodeShow?.seasons?.getOrNull(season)?.let { "S${it.number} E${episode.number}" } },
-                prompt.countdown, offer.atEnd, focus, chrome, onNext, prompt::dismiss,
+                prompt.countdown, offer.atEnd, focus, chrome, onNext, prompt::dismiss, prompt::hold,
             )
         }
         else -> null

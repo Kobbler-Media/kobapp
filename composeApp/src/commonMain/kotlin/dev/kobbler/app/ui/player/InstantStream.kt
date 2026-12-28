@@ -103,7 +103,7 @@ internal fun Movie.instantTarget(): StreamTarget? =
     takeIf { filePath == null }?.let { StreamTarget.movie(id, rememberedAudioTitle("movie", id, null)) }
 
 internal fun nextEpisodeWarmTarget(show: TvShow, playingEpisodeId: String?): StreamTarget? =
-    neighbourEpisode(show, playingEpisodeId, 1)?.third
+    followingEpisode(show, playingEpisodeId)?.third
         ?.takeIf { it.filePath == null }
         ?.id
         ?.let { StreamTarget.episode(it, rememberedAudioTitle("episode", it, show.id)) }

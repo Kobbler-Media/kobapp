@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.kobbler.kobfocus.focusKey
+import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.app.ui.PinnedHeader
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
@@ -46,7 +47,7 @@ import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.ConfirmDialog
 import dev.kobbler.app.ui.components.KobChip
-import dev.kobbler.app.ui.detail.tvshow.IconBtn
+import dev.kobbler.app.ui.components.IconBtn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -286,12 +287,39 @@ private fun DownloadListItem(
     onItemClick: (DownloadTarget) -> Unit,
     onRemove: (() -> Unit)?,
 ) {
+    // Siblings, not nested: a remote's Right only reaches a target outside the focused one.
+    Row(
+        modifier = Modifier.fillMaxWidth().focusKeyGroup("download.${item.id}"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        DownloadBody(item, accent, onItemClick, Modifier.weight(1f))
+        if (onRemove != null) {
+            val active = item.status in ActiveStatuses
+            IconBtn(
+                icon = if (active) Icons.Outlined.Close else Icons.Outlined.Delete,
+                description = if (active) "Cancel ${item.title}" else "Remove ${item.title} from the list",
+                focusKey = "remove",
+                tint = KobappTheme.colors.textLo,
+                onClick = onRemove,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DownloadBody(
+    item: DownloadRow,
+    accent: Color,
+    onItemClick: (DownloadTarget) -> Unit,
+    modifier: Modifier,
+) {
     val colors = KobappTheme.colors
     val focusState = rememberTvFocusState()
     val target = item.target
     Row(
-        modifier = Modifier.fillMaxWidth()
-            .focusKey("download.${item.id}")
+        modifier = modifier
+            .focusKey("body")
             .tvFocusGlow(focusState, cornerRadiusDp = 12f, scale = 1.02f)
             .let {
                 if (target != null) it.tvClickable(focusState) { onItemClick(target) }
@@ -351,16 +379,6 @@ private fun DownloadListItem(
                     trackColor = colors.elev2,
                 )
             }
-        }
-        val active = item.status in ActiveStatuses
-        if (onRemove != null) {
-            IconBtn(
-                icon = if (active) Icons.Outlined.Close else Icons.Outlined.Delete,
-                description = if (active) "Cancel ${item.title}" else "Remove ${item.title} from the list",
-                focusKey = "remove",
-                tint = colors.textLo,
-                onClick = onRemove,
-            )
         }
     }
 }

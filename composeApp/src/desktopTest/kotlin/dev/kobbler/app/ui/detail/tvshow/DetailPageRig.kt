@@ -2,6 +2,8 @@ package dev.kobbler.app.ui.detail.tvshow
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -104,6 +106,7 @@ internal fun detailPage(
     height: Int = 540,
     canWant: Boolean = true,
     canDelete: Boolean = true,
+    above: @Composable () -> Unit = {},
     test: DesktopComposeUiTest.(StubServer) -> Unit,
 ) = runUiTest(width = width, height = height) {
     DataCache.clear()
@@ -123,17 +126,20 @@ internal fun detailPage(
                 LocalFocusManager provides focusManager,
             ) {
                 KobappTheme(formFactor = formFactor) {
-                    // AdaptiveScaffold's covered layer; it cannot be hosted here, as it builds
-                    // the real player.
-                    Box(Modifier.focusInert(gps.isFullscreen || gps.loadingError != null || gps.streamPicker != null)) {
-                        DesktopScaffold(
-                            nav = nav,
-                            navConfig = defaultNavConfig,
-                            api = api,
-                            formFactor = formFactor,
-                            player = null,
-                            gps = gps,
-                        )
+                    Column {
+                        above()
+                        // AdaptiveScaffold's covered layer; it cannot be hosted here, as it builds
+                        // the real player.
+                        Box(Modifier.focusInert(gps.isFullscreen || gps.loadingError != null || gps.streamPicker != null)) {
+                            DesktopScaffold(
+                                nav = nav,
+                                navConfig = defaultNavConfig,
+                                api = api,
+                                formFactor = formFactor,
+                                player = null,
+                                gps = gps,
+                            )
+                        }
                     }
                     StreamPickerHost(gps, api)
                 }

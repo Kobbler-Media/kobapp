@@ -32,6 +32,8 @@ class PlayerScrimTest {
                 assertTrue(dimmed.isEmpty(), "$formFactor ${width}x$height: the picture is dimmed at $dimmed")
                 val behindBar = pixels[width - 4, bar.center.y.toInt()].red
                 assertTrue(behindBar < 0.4f, "$formFactor ${width}x$height: too light behind the bar, $behindBar")
+                val shade = pixels[width - 4, bar.center.y.toInt()]
+                assertTrue(shade.red - shade.blue < 0.004f, "$formFactor ${width}x$height: the shade is coloured, $shade")
             }
         }
 

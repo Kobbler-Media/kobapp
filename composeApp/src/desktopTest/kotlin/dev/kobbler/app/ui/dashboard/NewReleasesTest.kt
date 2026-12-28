@@ -5,6 +5,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -15,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -74,7 +77,7 @@ class NewReleasesTest {
     private fun DesktopComposeUiTest.shown(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun DesktopComposeUiTest.await(text: String) = waitUntil(text, UiTimeoutMs) { shown(text) }
 
-    private fun app(formFactor: FormFactor, test: DesktopComposeUiTest.(NavigationState) -> Unit) = runUiTest(width = 1280, height = 900) {
+    private fun app(formFactor: FormFactor, width: Int = 1280, test: DesktopComposeUiTest.(NavigationState) -> Unit) = runUiTest(width = width, height = 900) {
         DataCache.clear()
         asked.clear()
         StubServer(routes).use { stub ->
@@ -133,6 +136,16 @@ class NewReleasesTest {
         )
         await("Scary")
         assertTrue(!shown("Fresh 1"))
+    }
+
+    @Test
+    fun `a phone keeps its filters on one line that scrolls`() = app(FormFactor.Phone, width = 412) { nav ->
+        nav.openNewReleases()
+        await("Fresh 1")
+        val tops = listOf("Genre", "Past 3 months", "Any score", "10+ votes", "Any service", "Newest").map { onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        assertEquals(1, tops.toSet().size, "the filters start at $tops")
+        onNodeWithText("Newest").performScrollTo().assertIsDisplayed().performClick()
+        await("Highest rated")
     }
 
     @Test

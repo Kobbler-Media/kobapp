@@ -14,9 +14,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
@@ -41,7 +43,7 @@ internal fun ReaderNoteSheet(blocks: List<Block>, theme: ReaderTheme, onDismiss:
                 Text(block.text.trim(), style = bodyStyle(theme))
             }
         }
-        SheetAction("Close", theme, "note.close", onDismiss)
+        SheetAction("Close", theme, "note.close", onDismiss, rememberPanelEntryFocus())
     }
 }
 
@@ -57,12 +59,12 @@ internal fun ReaderBlockActions(
     onDismiss: () -> Unit,
 ) {
     BottomSheet(theme, "actions", onDismiss) {
-        SheetAction("Read aloud from here", theme, "actions.read", onRead)
+        SheetAction("Read aloud from here", theme, "actions.read", onRead, rememberPanelEntryFocus())
         for ((i, span) in block.spans.withIndex()) {
             val label = span.text.trim().take(MaxLabel)
             when {
-                span.note != null -> SheetAction("Footnote $label", theme, "actions.note.$i") { onNote(span.note) }
-                span.link != null -> SheetAction("Go to “$label”", theme, "actions.link.$i") { onLink(span.link) }
+                span.note != null -> SheetAction("Footnote $label", theme, "actions.note.$i", { onNote(span.note) })
+                span.link != null -> SheetAction("Go to “$label”", theme, "actions.link.$i", { onLink(span.link) })
             }
         }
     }
@@ -93,12 +95,18 @@ private fun BottomSheet(theme: ReaderTheme, panel: String, onDismiss: () -> Unit
 }
 
 @Composable
-private fun SheetAction(text: String, theme: ReaderTheme, key: String, onClick: () -> Unit) {
+private fun SheetAction(
+    text: String,
+    theme: ReaderTheme,
+    key: String,
+    onClick: () -> Unit,
+    focus: FocusRequester = remember { FocusRequester() },
+) {
     Text(
         text,
         style = bodyStyle(theme).copy(color = theme.linkColor),
         modifier = Modifier
-            .focusKey(key)
+            .focusKey(key, focusRequester = focus)
             .fillMaxWidth()
             .tvAutoGlow(cornerRadiusDp = 6f, scale = 1.01f)
             .clip(RoundedCornerShape(6.dp))

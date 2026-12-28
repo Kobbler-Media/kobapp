@@ -17,7 +17,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -32,10 +31,8 @@ import dev.kobbler.app.platform.PlaybackLifecycle
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.Section
 import dev.kobbler.app.theme.accentFor
-import dev.kobbler.app.ui.components.rememberArtTone
 import dev.kobbler.app.ui.dashboard.livetv.localHhMm
 import dev.kobbler.app.ui.dashboard.livetv.rememberGuideClock
-import dev.kobbler.app.ui.dashboard.livetv.surface
 import dev.kobbler.app.ui.navigation.InterceptBack
 import dev.kobbler.app.ui.safeContentPadding
 import dev.kobbler.kobfocus.LocalFocusScope
@@ -131,7 +128,7 @@ fun FullscreenVideoPlayer(
     }
 
     val next = remember(state.episodeShow, mediaId, state.isDebrid) {
-        state.episodeShow?.takeIf { mediaType == "episode" }?.let { neighbourEpisode(it, mediaId, 1) }?.takeIf { it.third.filePath != null || state.isDebrid }
+        state.episodeShow?.takeIf { mediaType == "episode" }?.let { followingEpisode(it, mediaId) }?.takeIf { it.third.filePath != null || state.isDebrid }
     }
     val creditsMarked = state.skipSegments.any { it.segmentType == "credits" }
     var waitingForNext by remember(mediaId) { mutableStateOf(false) }
@@ -198,11 +195,14 @@ fun FullscreenVideoPlayer(
     }
     val openChannels = { pane = PlayerPane.Channels }
 
+    LaunchedEffect(controls.visible, state.resumeOffer) { if (controls.visible && state.resumeOffer != null) state.resumeOfferHeld = true }
+
     val discTakesBack = discSession?.takesBack == true
+    val declinePrompt = declineCornerPrompt(state, prompt).takeUnless { controls.visible }
     val backKey = {
         when {
             discTakesBack -> discSession.back()
-            prompt.showing != null && !controls.visible -> prompt.dismiss()
+            declinePrompt != null -> declinePrompt()
             else -> onBack()
         }
     }
@@ -219,12 +219,12 @@ fun FullscreenVideoPlayer(
     val focusScope = LocalFocusScope.current
     LaunchedEffect(pane) { if (pane != null && pane != PlayerPane.FindSubtitles) focusScope.focusFirst() }
 
-    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || discTakesBack || (prompt.showing != null && !controls.visible))) {
+    InterceptBack(enabled = !overlaid && (dial.open || controls.menu != null || discTakesBack || declinePrompt != null)) {
         when {
             dial.open -> dial.close()
             controls.menu != null -> controls.closeMenu()
             discTakesBack -> discSession.back()
-            else -> prompt.dismiss()
+            else -> declinePrompt?.invoke()
         }
     }
     InterceptBack(enabled = pane != null) { pane = null }
@@ -254,10 +254,6 @@ fun FullscreenVideoPlayer(
         onDiscMenu = discSession?.let { it::ask },
         onStepBy = { by -> seekTo((position.value + by).coerceAtLeast(0)); controls.show() },
     )
-
-    val art = state.posterUrl.takeUnless { isLive }
-    val tone = rememberArtTone(art, accent)
-    val scrim = if (live != null) live.cell?.tint.surface(0.06f) else remember(tone, colors) { lerp(colors.bg, tone, 0.3f) }
 
     Box(
         Modifier.fillMaxSize()
@@ -320,7 +316,7 @@ fun FullscreenVideoPlayer(
                     more = if (isLive) emptyList() else moreItems(state, api, onEditSkips = { controls.closeMenu(); editing = true }),
                     playingLine = playingLine(state),
                     onStepChannel = stepRow.takeIf { isLive },
-                    colors = playerColors(accent, scrim),
+                    colors = playerColors(accent),
                     controls = controls,
                     loading = (state.isStarting || state.discLoading) && !state.isPreparing,
                     // The preparing shell carries its own logo, and a channel change its own title.

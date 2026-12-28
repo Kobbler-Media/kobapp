@@ -53,6 +53,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import dev.kobbler.app.ui.components.tvFocusGlow
+import dev.kobbler.app.ui.components.rememberTvFocusState
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -283,6 +286,7 @@ fun SearchOverlay(
             onClearRecents = {
                 recents = emptyList()
                 UserSettings.remove(RECENT_KEY)
+                if (formFactor != FormFactor.Phone) focusRequester.requestFocus()
             },
             formFactor = formFactor,
             keyboardShown = keyboardShown,
@@ -411,6 +415,17 @@ private fun SearchContent(
         }
     }
 
+    // The row pressed moves away with the rows it brings or takes, and focus would go with it.
+    val onToggle: (SearchSection) -> Unit = { section ->
+        val opening = expandedSections[section.expandKey] != true
+        expandedSections[section.expandKey] = opening
+        if (!phone) coroutineScope.launch {
+            if (!opening) sectionStarts(layout, expandedSections).firstOrNull { it.focusKey == section.firstRowKey }?.let { gridState.scrollToItem(it.itemIndex) }
+            val next = if (opening) section.slice(SearchSectionTopN) else section
+            next.firstRowKey?.let { focusScope.restore(it, maxFrames = 40) }
+        }
+    }
+
     Column(Modifier.fillMaxSize().imePaddingUnlessTv()) {
         SearchBar(
             query = query,
@@ -491,6 +506,7 @@ private fun SearchContent(
                 searchResultSections(
                     layout = layout,
                     expanded = expandedSections,
+                    onToggle = onToggle,
                     apiUrl = apiUrl,
                     colors = colors,
                     onResultClick = onResultClick,
@@ -577,6 +593,7 @@ private fun SearchBar(
     val colors = KobappTheme.colors
     val focusManager = LocalFocusManager.current
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val fieldFocus = rememberTvFocusState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -593,6 +610,7 @@ private fun SearchBar(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = if (phone) 40.dp else 48.dp)
+                .then(if (phone) Modifier else Modifier.tvFocusGlow(fieldFocus, cornerRadiusDp = 999f, scale = 1f))
                 .clip(KobappTheme.shapes.pill)
                 .background(colors.elev2)
                 .border(1.dp, colors.lineSoft, KobappTheme.shapes.pill)
@@ -635,6 +653,7 @@ private fun SearchBar(
                                 .fillMaxWidth()
                                 .testTag(SearchFieldTag)
                                 .focusRequester(focusRequester)
+                                .onFocusChanged { fieldFocus.isFocused = it.isFocused }
                                 .onPreviewKeyEvent { event ->
                                     event.type == KeyEventType.KeyDown &&
                                         event.key == Key.DirectionDown &&

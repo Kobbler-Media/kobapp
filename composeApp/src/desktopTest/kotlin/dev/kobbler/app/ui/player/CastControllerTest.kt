@@ -9,7 +9,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.CastAudioTrack
@@ -85,6 +91,16 @@ class CastControllerTest {
         waitForIdle()
         assertEquals(0, behind, "the tap went through the full-screen cast player")
         onNodeWithText("Stop casting").assertDoesNotExist()
+    }
+
+    @Test
+    fun `escape closes the large controller`() = runUiTest {
+        val state = casting().apply { isCastExpanded = true }
+        show(state) {}
+        onNodeWithContentDescription("Collapse").performSemanticsAction(SemanticsActions.RequestFocus)
+        onRoot().performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        assertEquals(false, state.isCastExpanded)
     }
 
     @Test

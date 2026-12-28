@@ -37,7 +37,6 @@ import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedSecureTextField
@@ -80,7 +79,9 @@ import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.KobBackHeader
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.app.ui.components.kobFocusRing
+import dev.kobbler.app.ui.components.rememberFocusAfterEdit
 import kotlinx.coroutines.launch
 import dev.kobbler.app.ui.safeBottomPadding
 import dev.kobbler.app.ui.safeTopPadding
@@ -158,6 +159,7 @@ fun ProfileScreen(
                         ProfileTextInputRow(
                             icon = Icons.Outlined.Person,
                             title = "Display name",
+                            key = "display-name",
                             // The stored name, not `displayName` — showing the email-derived
                             // fallback in the editor would save that guess as a real name the
                             // first time anyone opened the field.
@@ -176,6 +178,7 @@ fun ProfileScreen(
                         ProfileTextInputRow(
                             icon = Icons.Outlined.Image,
                             title = "Avatar URL",
+                            key = "avatar-url",
                             value = profile.avatarUrl.orEmpty(),
                             placeholder = "https://...",
                             keyboardType = KeyboardType.Uri,
@@ -414,6 +417,7 @@ private fun ProfileRow(
 private fun ProfileTextInputRow(
     icon: ImageVector,
     title: String,
+    key: String,
     value: String,
     placeholder: String,
     readOnly: Boolean,
@@ -425,6 +429,7 @@ private fun ProfileTextInputRow(
     var editing by remember { mutableStateOf(false) }
     var text by remember(value) { mutableStateOf(value) }
     val fieldFocus = remember { FocusRequester() }
+    val rowFocus = rememberFocusAfterEdit(editing)
 
     // Avatar has no client-side upload yet, so it stays read-only; the display name is
     // editable and saves through /api/v1/admin/me/display-name.
@@ -435,7 +440,7 @@ private fun ProfileTextInputRow(
                 .heightIn(min = 52.dp)
                 .let {
                     if (!readOnly) {
-                        it.pointerHoverIcon(PointerIcon.Hand).clickable {
+                        it.focusKey(key, focusRequester = rowFocus).pointerHoverIcon(PointerIcon.Hand).clickable {
                             text = value
                             editing = true
                         }
@@ -572,38 +577,9 @@ internal fun ProfilePinDialog(
     val pinField = rememberTextFieldState()
     val pin = pinField.text.toString()
     val title = if (mode == ProfilePinMode.Set) "Set profile PIN" else "Remove profile PIN"
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, color = colors.textHi, style = KobappTheme.type.h3) },
-        text = {
-            Column {
-                Text(
-                    if (mode == ProfilePinMode.Set) "Anyone opening this profile on this or any device will be asked for this PIN."
-                    else "Confirm you want to remove the PIN from this profile.",
-                    style = KobappTheme.type.body,
-                    color = colors.textMd,
-                )
-                if (mode == ProfilePinMode.Set) {
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedSecureTextField(
-                        state = pinField,
-                        inputTransformation = PinInputTransformation,
-                        placeholder = { Text("PIN ($MIN_PIN_LENGTH-$MAX_PIN_LENGTH chars, no spaces)", color = colors.textLo) },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done,
-                        ),
-                        onKeyboardAction = { if (isPinComplete(pin)) onConfirm(pin) },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accent,
-                            unfocusedBorderColor = colors.lineSoft,
-                            focusedTextColor = colors.textHi,
-                            unfocusedTextColor = colors.textHi,
-                        ),
-                    )
-                }
-            }
-        },
+    KobDialog(
+        title = title,
+        onDismiss = onDismiss,
         confirmButton = {
             val enabled = mode == ProfilePinMode.Clear || isPinComplete(pin)
             KobButton(
@@ -611,6 +587,7 @@ internal fun ProfilePinDialog(
                 enabled = enabled,
                 style = KobButtonStyle.Accent,
                 accent = if (mode == ProfilePinMode.Clear) colors.err else accent,
+                modifier = Modifier.focusKey("pin.confirm"),
             ) {
                 Text(
                     if (mode == ProfilePinMode.Set) "Save" else "Remove",
@@ -620,12 +597,42 @@ internal fun ProfilePinDialog(
             }
         },
         dismissButton = {
-            KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost) {
+            KobButton(
+                onClick = onDismiss,
+                style = KobButtonStyle.Ghost,
+                modifier = Modifier.focusKey("pin.cancel", preferredEntry = mode == ProfilePinMode.Clear),
+            ) {
                 Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
             }
         },
-        containerColor = colors.elev1,
-        titleContentColor = colors.textHi,
-        textContentColor = colors.textMd,
-    )
+    ) {
+        Column {
+            Text(
+                if (mode == ProfilePinMode.Set) "Anyone opening this profile on this or any device will be asked for this PIN."
+                else "Confirm you want to remove the PIN from this profile.",
+                style = KobappTheme.type.body,
+                color = colors.textMd,
+            )
+            if (mode == ProfilePinMode.Set) {
+                Spacer(Modifier.height(12.dp))
+                OutlinedSecureTextField(
+                    state = pinField,
+                    inputTransformation = PinInputTransformation,
+                    modifier = Modifier.focusKey("pin.field", preferredEntry = true),
+                    placeholder = { Text("PIN ($MIN_PIN_LENGTH-$MAX_PIN_LENGTH chars, no spaces)", color = colors.textLo) },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password,
+                        imeAction = ImeAction.Done,
+                    ),
+                    onKeyboardAction = { if (isPinComplete(pin)) onConfirm(pin) },
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = accent,
+                        unfocusedBorderColor = colors.lineSoft,
+                        focusedTextColor = colors.textHi,
+                        unfocusedTextColor = colors.textHi,
+                    ),
+                )
+            }
+        }
+    }
 }

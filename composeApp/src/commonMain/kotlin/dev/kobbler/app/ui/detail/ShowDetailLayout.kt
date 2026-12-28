@@ -102,7 +102,7 @@ internal fun ShowDetailLayout(
     var headPlaced by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val stacked = detailStacked(formFactor, maxWidth)
-        DetailBackdrop(show.spotlight(), accent, pageScroll, hero = show.spotlight().hasBackdrop)
+        DetailBackdrop(show.spotlight(), accent, pageScroll, hero = show.spotlight().hasBackdrop, stacked = stacked)
 
         CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec) {
             LazyColumn(

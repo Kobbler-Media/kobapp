@@ -140,25 +140,27 @@ private fun WantedList(
                                 accent = colors.accWanted,
                                 onSelected = { selectedFilterIdx = it },
                             )
-                            WantedSelectionBar(
-                                selecting = selecting,
-                                chosen = chosen,
-                                allShown = shown.isNotEmpty() && shown.all { it.key in selected },
-                                canSelect = shown.isNotEmpty(),
-                                busy = busy,
-                                onStart = { selecting = true },
-                                onToggleAll = { all ->
-                                    if (all) selected.removeAll { key -> shown.any { it.key == key } }
-                                    else selected.addAll(shown.map { it.key }.filter { it !in selected })
-                                },
-                                onAction = { action ->
-                                    ask(action, if (action == WantedAction.Cancel) chosen.filter { it.downloading } else chosen)
-                                },
-                                onDone = {
-                                    selecting = false
-                                    selected.clear()
-                                },
-                            )
+                            Box(Modifier.focusKeyGroup("selection")) {
+                                WantedSelectionBar(
+                                    selecting = selecting,
+                                    chosen = chosen,
+                                    allShown = shown.isNotEmpty() && shown.all { it.key in selected },
+                                    canSelect = shown.isNotEmpty(),
+                                    busy = busy,
+                                    onStart = { selecting = true },
+                                    onToggleAll = { all ->
+                                        if (all) selected.removeAll { key -> shown.any { it.key == key } }
+                                        else selected.addAll(shown.map { it.key }.filter { it !in selected })
+                                    },
+                                    onAction = { action ->
+                                        ask(action, if (action == WantedAction.Cancel) chosen.filter { it.downloading } else chosen)
+                                    },
+                                    onDone = {
+                                        selecting = false
+                                        selected.clear()
+                                    },
+                                )
+                            }
                             report?.let {
                                 Text(
                                     it.message,

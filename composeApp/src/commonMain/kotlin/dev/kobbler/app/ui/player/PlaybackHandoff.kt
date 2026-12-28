@@ -128,6 +128,6 @@ internal fun HandoffCard(
         chrome = chrome,
     ) {
         PromptAnswer(if (otherEpisode && code != null) "Go to $code" else "Jump to $at", main = true, onJump, jumpModifier.focusKey("ctrl.handoff.jump"))
-        PromptAnswer(if (stayCountdown != null) "Stay here ($stayCountdown)" else "Stay here", main = false, onStay, Modifier.focusKey("ctrl.handoff.stay"))
+        PromptAnswer(if (stayCountdown != null) "Stay here ($stayCountdown)" else "Stay here", main = false, onStay, Modifier.focusKey("ctrl.handoff.stay"), widest = stayCountdown?.let { "Stay here (00)" })
     }
 }

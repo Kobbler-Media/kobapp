@@ -63,6 +63,7 @@ import dev.kobbler.app.ui.detail.ToastOverlay
 import dev.kobbler.app.ui.player.audiobook.SleepTimerMenu
 import dev.kobbler.app.ui.player.audiobook.TransportRow
 import dev.kobbler.app.ui.player.audiobook.rememberAudiobookState
+import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.kobplayer.ui.MediaSeekBar
@@ -157,7 +158,7 @@ internal fun AudiobookPlayerContent(
                 ),
             )
 
-            Column(Modifier.fillMaxSize().safeTopPadding()) {
+            Column(Modifier.fillMaxSize().safeTopPadding().focusInert(state.errorMessage != null)) {
                 TopBar(
                     book = book,
                     chapterTitle = state.currentChapter?.title,

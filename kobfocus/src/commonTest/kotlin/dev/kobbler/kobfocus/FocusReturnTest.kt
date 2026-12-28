@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -97,6 +99,58 @@ class FocusReturnTest {
         wanted = true
         settle()
         assertEquals("row.options", scope.focused)
+    }
+
+    @Test
+    fun aGroupThatGoesWithItsFocusedControlHandsOnToTheNextGroup() = runComposeUiTest {
+        lateinit var scope: FocusScope
+        val delete = FocusRequester()
+        var rows by mutableStateOf(listOf("a", "b", "c"))
+        setContent {
+            FocusScopeHost(id = "page", store = FocusScopeStore(), restoreEnabled = false) {
+                scope = LocalFocusScope.current
+                Column {
+                    Target("elsewhere")
+                    Column(Modifier.focusKeyGroup("list")) {
+                        for (row in rows) key(row) {
+                            Row(Modifier.focusKeyGroup(row)) {
+                                Target("body")
+                                Target("delete", if (row == "b") delete else remember { FocusRequester() })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        runOnIdle { delete.requestFocus() }
+        settle()
+
+        rows = listOf("a", "c")
+        settle()
+        assertEquals("list.c.body", scope.focused)
+    }
+
+    @Test
+    fun aControlReplacedByOthersHandsFocusToThem() = runComposeUiTest {
+        lateinit var scope: FocusScope
+        val select = FocusRequester()
+        var selecting by mutableStateOf(false)
+        setContent {
+            FocusScopeHost(id = "page", store = FocusScopeStore(), restoreEnabled = false) {
+                scope = LocalFocusScope.current
+                Row(Modifier.focusKeyGroup("bar")) {
+                    if (selecting) Target("all") else Target("select", select)
+                }
+            }
+        }
+        waitForIdle()
+        runOnIdle { select.requestFocus() }
+        settle()
+
+        selecting = true
+        settle()
+        assertEquals("bar.all", scope.focused)
     }
 
     @Test

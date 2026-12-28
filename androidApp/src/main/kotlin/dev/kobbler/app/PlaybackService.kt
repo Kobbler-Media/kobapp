@@ -49,6 +49,7 @@ class PlaybackService : Service() {
     // reader's read-aloud, a DLNA cast — whose state lives in PlaybackBridge.
     private var bridgeSession: MediaSession? = null
     private var bridgePlayer: BridgeMediaPlayer? = null
+    private var lastStartId = -1
     private var cachedCoverUrl: String? = null
     private var cachedCoverBitmap: Bitmap? = null
     private var cachedCoverData: ByteArray? = null
@@ -76,13 +77,8 @@ class PlaybackService : Service() {
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
 
-        // Show initial notification immediately to satisfy foreground service requirement
-        val notification = buildNotification(NowPlayingInfo())
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        enterForeground()
+        scope.launch { PlaybackBridge.serviceWanted.collect { wanted -> if (!wanted) shutdown() } }
 
         // Create/recreate Media3 session when player changes (e.g. movie → audiobook).
         // When a kobplayer.Player is active, tear down any bridge session — they're
@@ -107,7 +103,7 @@ class PlaybackService : Service() {
                     ).also { a ->
                         a.onStopRequested = {
                             PlaybackBridge.onStop?.invoke()
-                            stopSelf()
+                            shutdown()
                         }
                         media3Session = playPauseSession(this@PlaybackService, a)
                     }
@@ -185,10 +181,23 @@ class PlaybackService : Service() {
             stopForeground(true)
         }
         getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
-        stopSelf()
+        // By id, so a start that arrived meanwhile keeps the service.
+        stopSelf(lastStartId)
+    }
+
+    private fun enterForeground() {
+        val notification = buildNotification(PlaybackBridge.nowPlaying.value)
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
+        // Every start is owed the foreground, one that finds the service on its way out included.
+        if (intent?.action == null) enterForeground()
         when (intent?.action) {
             ACTION_PLAY_PAUSE -> PlaybackBridge.onPlayPause?.invoke()
             ACTION_SKIP_FORWARD -> PlaybackBridge.onSkipForward?.invoke()

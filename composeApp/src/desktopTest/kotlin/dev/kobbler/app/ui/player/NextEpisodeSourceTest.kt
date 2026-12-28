@@ -16,10 +16,12 @@ import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
 import io.ktor.client.HttpClient
+import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -32,14 +34,14 @@ class NextEpisodeSourceTest {
 
     private enum class Entry { Finish, SkipNext, PlayEpisode }
 
-    private fun show(nextFile: String?) = TvShow(
+    private fun show(nextFile: String?, airs: LocalDate? = null, nextAirs: LocalDate? = null) = TvShow(
         id = "show-1", title = "Show", year = 2020, posterUrl = "",
         seasons = listOf(
             Season(
                 number = 1,
                 episodes = listOf(
-                    Episode(id = "ep-1", number = 1, title = "One"),
-                    Episode(id = "ep-2", number = 2, title = "Two", filePath = nextFile),
+                    Episode(id = "ep-1", number = 1, title = "One", airDate = airs),
+                    Episode(id = "ep-2", number = 2, title = "Two", filePath = nextFile, airDate = nextAirs),
                 ),
             ),
         ),
@@ -151,6 +153,30 @@ class NextEpisodeSourceTest {
                 assertNoDebridFor(rig, entry.name)
             }
         }
+
+    @Test
+    fun `a stream whose next episode is not out ends there, with nothing looked up`() = runUiTest {
+        val aired = LocalDate(2020, 1, 1)
+        StubServer(routes, codeFor = { path, _ -> 404.takeIf { path == "/api/v1/admin/playback/sessions" } }).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "token").apply { canStream = true }
+            val player = FakePlayer().also { it.durationMs.value = 3_600_000 }
+            val gps = GlobalPlayerState()
+            setContent {
+                InlineTvPlayer(
+                    show = show(null, airs = aired, nextAirs = LocalDate(2999, 1, 1)), api = api, formFactor = FormFactor.Phone,
+                    player = player, gps = gps, autoPlay = true, onBack = {},
+                )
+            }
+            waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == "ep-1" && gps.isDebrid }
+            player.currentMs.value = 2_900_000
+            runFor(1_000)
+            assertNull(gps.onSkipNext, "the next episode is on offer")
+            runOnIdle { assertNotNull(gps.onFinished, "no end handler")() }
+            waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == null }
+            assertNull(gps.loadingError)
+            assertNoDebridFor(Rig(stub, gps, player), "not out")
+        }
+    }
 
     @Test
     fun `a next episode without a file is prewarmed and claimed from debrid as before`() =

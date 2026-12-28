@@ -58,6 +58,7 @@ import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.safeBottomPadding
 import dev.kobbler.app.ui.safeTopPadding
 import dev.kobbler.kobfocus.focusKey
+import dev.kobbler.kobfocus.focusKeyGroup
 import kotlinx.coroutines.launch
 
 private val Sources = listOf("All" to null, "Library" to "local", "Stremio" to "stremio")
@@ -158,7 +159,7 @@ fun WatchHistoryScreen(
                 },
                 secondaryRow = {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().focusKeyGroup("selection"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                     ) {

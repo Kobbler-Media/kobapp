@@ -37,7 +37,7 @@ internal fun heroTop(formFactor: FormFactor): Dp = when (formFactor) {
 }
 
 @Composable
-fun DetailBackdrop(spotlight: Spotlight, accent: Color, scroll: PageScroll, hero: Boolean = false) {
+fun DetailBackdrop(spotlight: Spotlight, accent: Color, scroll: PageScroll, hero: Boolean = false, stacked: Boolean = false) {
     val fadePx = with(LocalDensity.current) { DetailDimFade.toPx() }
     val phone = LocalFormFactor.current == FormFactor.Phone
     val top = when {
@@ -59,5 +59,6 @@ fun DetailBackdrop(spotlight: Spotlight, accent: Color, scroll: PageScroll, hero
         sideScrimReach = if (hero && !phone) 0.85f else 0.95f,
         textFrom = if (hero && phone) 0.34f else 0.60f,
         base = rememberPageTint(spotlight.backdropUrl ?: spotlight.posterUrl),
+        wholeOnTop = hero && stacked,
     )
 }

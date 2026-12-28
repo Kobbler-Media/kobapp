@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -29,6 +30,7 @@ import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.FocusScopeStore
 import dev.kobbler.kobfocus.FocusVisibility
 import dev.kobbler.kobfocus.LocalFocusVisibility
+import dev.kobbler.kobfocus.arrowsMoveFocus
 import dev.kobbler.kobplayer.PlayerState
 import io.ktor.client.HttpClient
 import kotlin.time.Clock
@@ -130,10 +132,10 @@ internal fun ScenePlayer(scene: Scene, state: GlobalPlayerState, url: String, fo
     KobappTheme(formFactor = formFactor) {
         CompositionLocalProvider(LocalFocusVisibility provides focusSeen) { FocusScopeHost(id = "test", store = FocusScopeStore()) {
             surface(Modifier.fillMaxSize())
-            FullscreenVideoPlayer(
+            Box(Modifier.arrowsMoveFocus()) { FullscreenVideoPlayer(
                 player = player, state = state, api = KobblerApi(HttpClient(), url, "token", canWant = canWant), formFactor = formFactor,
                 onBack = onBack, onFinished = onFinished, isFullscreen = true, onToggleFullscreen = {}, videoSurface = {}, onOpenGuide = {},
-            )
+            ) }
         } }
     }
 }

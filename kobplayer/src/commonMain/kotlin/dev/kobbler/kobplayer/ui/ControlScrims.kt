@@ -16,9 +16,10 @@ internal fun Modifier.bottomScrim(color: Color): Modifier = drawWithCache {
     val height = size.height + fade
     val shade = Brush.verticalGradient(
         0f to color.copy(alpha = 0f),
-        fade / height to color.copy(alpha = 0.72f),
-        (fade + size.height * 0.5f) / height to color.copy(alpha = 0.9f),
-        1f to color.copy(alpha = 0.96f),
+        fade * 0.5f / height to color.copy(alpha = 0.25f),
+        fade / height to color.copy(alpha = 0.62f),
+        (fade + size.height * 0.4f) / height to color.copy(alpha = 0.77f),
+        1f to color.copy(alpha = 0.85f),
         startY = -fade,
         endY = size.height,
     )
@@ -28,9 +29,10 @@ internal fun Modifier.bottomScrim(color: Color): Modifier = drawWithCache {
 internal fun Modifier.topScrim(color: Color): Modifier = drawWithCache {
     val height = size.height * 1.6f
     val shade = Brush.verticalGradient(
-        0f to color.copy(alpha = 0.8f),
+        0f to color.copy(alpha = 0.65f),
         // Still dark behind the second line of a phone's title, over the whitest picture.
-        0.45f to color.copy(alpha = 0.6f),
+        0.45f to color.copy(alpha = 0.5f),
+        0.75f to color.copy(alpha = 0.18f),
         1f to color.copy(alpha = 0f),
         endY = height,
     )

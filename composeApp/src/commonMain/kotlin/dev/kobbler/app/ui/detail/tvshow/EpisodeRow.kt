@@ -3,6 +3,7 @@ package dev.kobbler.app.ui.detail.tvshow
 import dev.kobbler.app.ui.components.CardMenu
 import androidx.compose.material.icons.outlined.VisibilityOff
 import dev.kobbler.app.ui.components.CardAction
+import dev.kobbler.app.ui.components.IconBtn
 import dev.kobbler.app.ui.components.WatchedMark
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
@@ -36,7 +37,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
@@ -56,7 +56,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
@@ -88,7 +87,6 @@ import dev.kobbler.app.ui.detail.line
 import dev.kobbler.app.ui.components.StreamBadge
 import dev.kobbler.app.ui.components.StripedArt
 import dev.kobbler.app.ui.components.rememberTvFocusState
-import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
 import kotlinx.coroutines.launch
@@ -344,21 +342,24 @@ private fun EpisodeRow(
                         style = KobappTheme.type.bodySm,
                         color = if (isCurrent) accent else colors.textXlo,
                     )
+                    if (synopsis == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
                 }
             }
 
+            // Not beside the title: four of them there left it a word wide.
             if (synopsis != null) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    synopsis,
-                    style = KobappTheme.type.caption,
-                    color = colors.textLo,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        synopsis,
+                        style = KobappTheme.type.caption,
+                        color = colors.textLo,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    actions()
+                }
             }
-            // On a line of their own: four of them beside the title left it a word wide.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
         }
         return
     }
@@ -479,30 +480,6 @@ internal fun EpisodeThumbnail(
             }
         }
         if (watched && !airsSoon) WatchedMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
-    }
-}
-
-@Composable
-internal fun IconBtn(
-    icon: ImageVector,
-    description: String,
-    focusKey: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    preferredEntry: Boolean = false,
-) {
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .focusKey(focusKey, preferredEntry = preferredEntry)
-            .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f)
-            .clip(CircleShape)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = description, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 

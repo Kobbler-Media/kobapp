@@ -28,7 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
-import dev.kobbler.app.ui.detail.tvshow.IconBtn
+import dev.kobbler.app.ui.components.IconBtn
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.NotificationDto
 import dev.kobbler.app.platform.FormFactor
@@ -104,7 +104,7 @@ fun NotificationsScreen(
                     )
                 }
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().focusKeyGroup("inbox"),
         ) {
             if (notifications.isEmpty()) {
                 EmptyState(

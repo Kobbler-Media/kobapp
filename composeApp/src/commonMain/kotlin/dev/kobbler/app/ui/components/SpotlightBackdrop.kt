@@ -1,7 +1,9 @@
 package dev.kobbler.app.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -16,6 +18,9 @@ import dev.kobbler.app.theme.KobappTheme
  * A page's background, fixed behind every row rather than scrolling with them, so the
  * picture is cropped to the screen's shape — not to a short band showing only the top of
  * the art. Without a backdrop the poster stands in, softened.
+ *
+ * With [wholeOnTop] the picture is not cropped but laid whole across the top, running out into
+ * [base]: a wide picture cropped to an upright phone kept only its middle quarter.
  *
  * [textFrom] is how far down the page's text needs the picture held back, and [base] the colour
  * it is held back with.
@@ -34,6 +39,7 @@ fun SpotlightBackdrop(
     sideScrimReach: Float = 0.6f,
     textFrom: Float = 0.60f,
     base: Color = KobappTheme.colors.bg,
+    wholeOnTop: Boolean = false,
 ) {
     val spot = spotlight()
     val backdrop = spot?.backdropUrl?.takeIf { it.isNotBlank() }
@@ -49,6 +55,8 @@ fun SpotlightBackdrop(
     val sideScrim = remember(base, sideScrimReach) {
         Brush.horizontalGradient(0f to base.copy(alpha = 0.88f), sideScrimReach to Color.Transparent)
     }
+    val runOut = remember(base) { Brush.verticalGradient(0.55f to Color.Transparent, 1f to base) }
+    val whole = wholeOnTop && backdrop != null
     Box(
         modifier
             // Picture and scrims change only with the spotlight, so they are drawn into a
@@ -60,8 +68,9 @@ fun SpotlightBackdrop(
                 alpha = 1f - dim()
             }
             .drawWithContent {
+                if (whole) drawRect(base)
                 drawContent()
-                if (scrims) {
+                if (scrims && !whole) {
                     drawRect(bottomScrim)
                     drawRect(sideScrim)
                 }
@@ -71,7 +80,14 @@ fun SpotlightBackdrop(
         if (art == null) {
             StripedBackdrop(accent = accent, opacity = 0.55f, withRadialOverlay = false, modifier = Modifier.fillMaxSize())
         } else {
-            ArtCrossfade(art, Modifier.fillMaxSize())
+            ArtCrossfade(
+                art,
+                if (!whole) Modifier.fillMaxSize()
+                else Modifier.fillMaxWidth().aspectRatio(16f / 9f).drawWithContent {
+                    drawContent()
+                    drawRect(runOut)
+                },
+            )
         }
     }
 }

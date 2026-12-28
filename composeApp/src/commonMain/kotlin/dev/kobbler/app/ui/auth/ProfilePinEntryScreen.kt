@@ -112,6 +112,7 @@ fun ProfilePinEntryScreen(
                 else {
                     pinField.clearText()
                     error = "Incorrect PIN"
+                    summonKeyboard()
                 }
             }
         }
@@ -163,7 +164,8 @@ fun ProfilePinEntryScreen(
                 imeAction = ImeAction.Done,
             ),
             onKeyboardAction = { onSubmit() },
-            enabled = !submitting,
+            // Not disabled: that would drop focus, and with it the next keystroke.
+            readOnly = submitting,
             lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier
                 .focusKey("pin")

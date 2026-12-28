@@ -238,6 +238,7 @@ fun VideoPlayerOverlay(
     val onSeekNow by rememberUpdatedState(onSeek)
     val onPlayPauseNow by rememberUpdatedState(onPlayPause)
     val loadingNow by rememberUpdatedState(loading)
+    val pausedNow by rememberUpdatedState(paused)
     val sideGesturesNow by rememberUpdatedState(sideGestures)
 
     val discHolds = disc?.hasInput == true && !controlsVisible && !loading && !overlaid
@@ -401,7 +402,10 @@ fun VideoPlayerOverlay(
     // hand it back when they return. A prompt takes that parked focus instead, so OK on the
     // picture is the skip the viewer is looking at.
     val prompted = prompt != null && !loading && !overlaid
-    LaunchedEffect(controlsVisible, loading, seekBarTakesDpad, prompted) {
+    // Over a clear picture no control opened that layer, so nothing else takes focus back when it goes.
+    val pictureCovered = overlaid && !controlsVisible
+    LaunchedEffect(controlsVisible, loading, seekBarTakesDpad, prompted, pictureCovered) {
+        if (pictureCovered) return@LaunchedEffect
         if (!controlsVisible || loading) {
             keysAhead.forget()
             if (prompted) {
@@ -436,6 +440,9 @@ fun VideoPlayerOverlay(
         // needs to hand focus to its neighbour.
         when {
             event.key == Key.Spacebar -> { onPlayPause(); true }
+            volume != null && (surfaceFocused || promptFocused || seekBarFocused) && (event.key == Key.DirectionUp || event.key == Key.DirectionDown) -> {
+                volume.onVolume((volume.volume + if (event.key == Key.DirectionUp) VolumeStep else -VolumeStep).coerceIn(0f, 1f)); true
+            }
             // The prompt stands in for the picture while it holds the parked focus:
             // its own OK is the skip, and the arrows still seek.
             !surfaceFocused && !promptFocused -> false
@@ -445,9 +452,6 @@ fun VideoPlayerOverlay(
             event.key == Key.DirectionRight -> { stepAhead(event.isShiftPressed); true }
             event.key == Key.MoveHome && !tv -> { onSeekNow(0); true }
             event.key == Key.MoveEnd && !tv -> { onSeekNow(durationNow); true }
-            volume != null && (event.key == Key.DirectionUp || event.key == Key.DirectionDown) -> {
-                volume.onVolume((volume.volume + if (event.key == Key.DirectionUp) VolumeStep else -VolumeStep).coerceIn(0f, 1f)); true
-            }
             else -> false
         }
     }
@@ -478,9 +482,9 @@ fun VideoPlayerOverlay(
                             skipTaps(forward = at.x > size.width / 2, taps = 1)
                             return@detectTapGestures
                         }
-                        // A click on the picture is play/pause wherever there is a mouse;
-                        // a finger has no hover, so its tap is what brings the controls up.
-                        if (chrome == PlayerChrome.Pointer) {
+                        // A finger has no hover, so while playing the sides are its way to the
+                        // controls without pausing.
+                        if (chrome == PlayerChrome.Pointer || touch && (pausedNow || inMiddle(at.x, size.width))) {
                             onPlayPauseNow()
                             controls.show()
                         } else if (controls.visible) {
@@ -492,7 +496,7 @@ fun VideoPlayerOverlay(
                     },
                     onDoubleTap = { at ->
                         if (touch && !startsInside(at, size.width.toFloat(), size.height.toFloat(), dead)) return@detectTapGestures
-                        if (touch && at.x in size.width / 3f..size.width * 2 / 3f) {
+                        if (touch && inMiddle(at.x, size.width)) {
                             onPlayPauseNow()
                             controls.show()
                             return@detectTapGestures
@@ -657,7 +661,7 @@ fun VideoPlayerOverlay(
                                         if (tv && key == able.last().key) buttonFocus[able.first().key]?.let { right = it }
                                         if (tv && key == able.first().key) buttonFocus[able.last().key]?.let { left = it }
                                     }
-                                    .then(if (tv && key == row.first().key) Modifier.focusRequester(playPauseFocus) else Modifier)
+                                    .then(if (tv && key == able.first().key) Modifier.focusRequester(playPauseFocus) else Modifier)
                                     .then(focusDecoration("ctrl.$key"))
                                     .onGloballyPositioned { at -> root[0]?.takeIf { it.isAttached && at.isAttached }?.let { buttonAt[key] = it.localBoundingBoxOf(at, clipBounds = false) } }
                             },
@@ -842,3 +846,5 @@ private fun BoxScope.BarPreview(
         }
     }
 }
+
+private fun inMiddle(x: Float, width: Int) = x in width / 3f..width * 2 / 3f

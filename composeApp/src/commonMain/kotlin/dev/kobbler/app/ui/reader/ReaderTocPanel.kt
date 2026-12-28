@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.reader
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,23 +30,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.Bookmark as BookmarkData
 import dev.kobbler.app.ui.reader.pack.Position
 import dev.kobbler.app.ui.reader.pack.TocNode
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.rememberFocusOnAppear
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 
 private const val LeadingEntries = 3
+private val verticalMoves = setOf(FocusDirection.Up, FocusDirection.Down)
 
 data class TocEntry(val title: String, val chapterIndex: Int, val position: Position = Position(chapterIndex))
 
@@ -91,7 +97,8 @@ internal fun ReaderTocPanel(
                 .clickable(enabled = false) {}
                 .padding(16.dp)
         ) {
-            var tocTab by remember { mutableIntStateOf(0) }
+            var pickedTab by remember { mutableIntStateOf(0) }
+            val tocTab = if (bookmarks.isEmpty()) 0 else pickedTab
             if (bookmarks.isNotEmpty()) {
                 SecondaryTabRow(
                     selectedTabIndex = tocTab,
@@ -101,13 +108,13 @@ internal fun ReaderTocPanel(
                 ) {
                     Tab(
                         selected = tocTab == 0,
-                        onClick = { tocTab = 0 },
+                        onClick = { pickedTab = 0 },
                         modifier = Modifier.focusKey("tab.chapters").tvAutoGlow(cornerRadiusDp = 6f, scale = 1.01f),
                         text = { Text("Chapters") },
                     )
                     Tab(
                         selected = tocTab == 1,
-                        onClick = { tocTab = 1 },
+                        onClick = { pickedTab = 1 },
                         modifier = Modifier.focusKey("tab.bookmarks").tvAutoGlow(cornerRadiusDp = 6f, scale = 1.01f),
                         text = { Text("Bookmarks") },
                     )
@@ -149,27 +156,43 @@ internal fun ReaderTocPanel(
                     }
                 }
             } else {
+                var heirId by remember { mutableStateOf<String?>(null) }
+                val heirFocus = rememberFocusOnAppear(heirId)
                 LazyColumn(Modifier.focusKeyGroup("bookmarks")) {
-                    itemsIndexed(bookmarks, key = { _, bm -> bm.id }) { _, bm ->
+                    itemsIndexed(bookmarks, key = { _, bm -> bm.id }) { index, bm ->
+                        val ownFocus = remember { FocusRequester() }
+                        val rowFocus = if (bm.id == heirId) heirFocus else ownFocus
+                        // Siblings, not nested: a remote's Right only reaches a target outside the focused one.
                         Row(
                             modifier = Modifier
-                                .focusKey("bookmark.${bm.id}")
+                                .focusKeyGroup("bookmark.${bm.id}")
                                 .fillMaxWidth()
-                                .tvAutoGlow(cornerRadiusDp = 4f, scale = 1.01f)
-                                .clip(RoundedCornerShape(4.dp))
-                                .clickable { onBookmarkSelect(bm) }
-                                .padding(vertical = 8.dp, horizontal = 12.dp),
+                                // From the tabs, delete can be the nearer of the two.
+                                .focusProperties {
+                                    onEnter = { if (requestedFocusDirection in verticalMoves) rowFocus.requestFocus() }
+                                }
+                                .focusGroup(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(Icons.Outlined.Bookmark, null, tint = theme.linkColor, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                bm.label,
-                                style = KobappTheme.type.body.copy(color = theme.textColor),
-                                modifier = Modifier.weight(1f),
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .focusKey("open", focusRequester = rowFocus)
+                                    .weight(1f)
+                                    .tvAutoGlow(cornerRadiusDp = 4f, scale = 1.01f)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .clickable { onBookmarkSelect(bm) }
+                                    .padding(vertical = 8.dp, horizontal = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Outlined.Bookmark, null, tint = theme.linkColor, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(bm.label, style = KobappTheme.type.body.copy(color = theme.textColor))
+                            }
                             IconButton(
-                                onClick = { onBookmarkDelete(bm) },
+                                onClick = {
+                                    heirId = (bookmarks.getOrNull(index + 1) ?: bookmarks.getOrNull(index - 1))?.id
+                                    onBookmarkDelete(bm)
+                                },
                                 modifier = Modifier
                                     .focusKey("delete")
                                     .size(28.dp)

@@ -21,8 +21,10 @@ import dev.kobbler.app.runUiTest
 import io.ktor.client.HttpClient
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -40,6 +42,13 @@ private val show = TvShow(
     seasons = listOf(Season(number = 1, episodes = listOf(Episode(id = "ep-1", number = 1, title = "One", filePath = null)))),
 )
 
+private val twoEpisodes = show.copy(
+    seasons = listOf(Season(number = 1, episodes = listOf(
+        Episode(id = "ep-1", number = 1, title = "One", filePath = null),
+        Episode(id = "ep-2", number = 2, title = "Two", filePath = null),
+    ))),
+)
+
 private val startedShow = show.copy(
     continueEpisode = ContinueEpisode(seasonIdx = 0, episodeIdx = 0, episodeId = "ep-1", positionSeconds = 600),
 )
@@ -47,11 +56,13 @@ private val startedShow = show.copy(
 private fun option(hash: String) = """{"id":"$hash","release_title":"Release.$hash","debrid_provider":"realdebrid",
     "debrid_provider_id":"p1","release_key":"$hash","cached":true,"availability":"ready"}"""
 
-private fun routes(resolving: CountDownLatch = CountDownLatch(0)) = mapOf<String, (HttpExchange) -> String>(
+private fun routes(resolving: CountDownLatch = CountDownLatch(0)) = routes { resolving }
+
+private fun routes(resolving: () -> CountDownLatch) = mapOf<String, (HttpExchange) -> String>(
     LOCAL to { option("localhash") },
     SEARCH to { """{"options":[${option("searchhash")}],"errors":[]}""" },
     RESOLVE to {
-        resolving.await(10, TimeUnit.SECONDS)
+        resolving().await(10, TimeUnit.SECONDS)
         """{"session_id":"sess-1","method":"DirectPlay","direct_url":"/api/v1/admin/stream/sess-1/play",
             "duration_seconds":6000,"subtitles":[],"audio_tracks":[]}"""
     },
@@ -178,6 +189,120 @@ class StreamSwitchTest {
             assertEquals("Show", gps.title)
             resolving.countDown()
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == "ep-1" }
+        }
+    }
+
+    private class Switching(val gps: GlobalPlayerState, val player: FakePlayer, val api: KobblerApi, val resolved: CountDownLatch)
+
+    /** Plays a title, then picks another release whose resolve does not answer until [Switching.resolved]. */
+    private fun ComposeUiTest.whileAPickResolves(
+        mediaId: String,
+        pausedFirst: Boolean = false,
+        openPicker: ComposeUiTest.(GlobalPlayerState) -> Unit = { gps -> runOnIdle { gps.onSwitchStream!!() } },
+        screen: (KobblerApi, GlobalPlayerState, FakePlayer) -> @androidx.compose.runtime.Composable () -> Unit,
+        check: ComposeUiTest.(Switching) -> Unit,
+    ) {
+        val gate = AtomicReference(CountDownLatch(0))
+        StubServer(routes { gate.get() }).use { stub ->
+            val api = KobblerApi(HttpClient(), stub.url, "token").apply { canStream = true }
+            val gps = GlobalPlayerState()
+            val player = FakePlayer().also { it.durationMs.value = 6_000_000 }
+            setContent {
+                Box {
+                    screen(api, gps, player)()
+                    StreamPickerHost(gps, api)
+                }
+            }
+            waitForIdle()
+            onNodeWithContentDescription("From start").performClick()
+            waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == mediaId && player.isPlaying.value && !gps.isStarting }
+            if (pausedFirst) runOnIdle { player.pause() }
+
+            val resolved = CountDownLatch(1).also(gate::set)
+            openPicker(gps)
+            waitUntil(timeoutMillis = UiTimeoutMs) { gps.streamPicker?.result?.options?.isNotEmpty() == true }
+            onNodeWithText("Release.searchhash").performClick()
+            waitUntil(timeoutMillis = UiTimeoutMs) { stub.requestBodies[RESOLVE]?.contains("searchhash") == true }
+            try {
+                check(Switching(gps, player, api, resolved))
+            } finally {
+                resolved.countDown()
+            }
+        }
+    }
+
+    private fun ComposeUiTest.showsTheSwitchAtOnce(
+        mediaId: String,
+        pausedFirst: Boolean,
+        screen: (KobblerApi, GlobalPlayerState, FakePlayer) -> @androidx.compose.runtime.Composable () -> Unit,
+    ) = whileAPickResolves(mediaId, pausedFirst, screen = screen) { switching ->
+        val (gps, player) = switching.gps to switching.player
+        assertTrue(gps.isPreparing && gps.isFullscreen, "the old picture stays up while the pick resolves")
+        assertFalse(player.isPlaying.value, "the old release plays on under the loading screen")
+        switching.resolved.countDown()
+        waitUntil(timeoutMillis = UiTimeoutMs) { gps.debridPlayback?.playing?.id == "searchhash" && player.isPlaying.value }
+        assertFalse(gps.isPreparing)
+        assertFalse(gps.viewerPause.paused, "the new release would stay paused if its start were retried")
+    }
+
+    private fun episodeScreen(shown: TvShow = startedShow) = { api: KobblerApi, gps: GlobalPlayerState, player: FakePlayer ->
+        @androidx.compose.runtime.Composable {
+            InlineTvPlayer(show = shown, api = api, formFactor = FormFactor.TV, player = player, gps = gps, onBack = {})
+        }
+    }
+
+    private val movieScreen = { api: KobblerApi, gps: GlobalPlayerState, player: FakePlayer ->
+        @androidx.compose.runtime.Composable {
+            InlineMoviePlayer(movie = movie, api = api, formFactor = FormFactor.TV, player = player, gps = gps, onBack = {})
+        }
+    }
+
+    @Test
+    fun switchingAPausedEpisodeShowsLoadingAtOnce() = runUiTest { showsTheSwitchAtOnce("ep-1", pausedFirst = true, episodeScreen()) }
+
+    @Test
+    fun switchingAPlayingEpisodeShowsLoadingAtOnce() = runUiTest { showsTheSwitchAtOnce("ep-1", pausedFirst = false, episodeScreen()) }
+
+    @Test
+    fun switchingAPausedMovieShowsLoadingAtOnce() = runUiTest { showsTheSwitchAtOnce("m1", pausedFirst = true, movieScreen) }
+
+    @Test
+    fun switchingAPlayingMovieShowsLoadingAtOnce() = runUiTest { showsTheSwitchAtOnce("m1", pausedFirst = false, movieScreen) }
+
+    private fun ComposeUiTest.cancellingPutsTheOldReleaseBack(pausedFirst: Boolean) =
+        whileAPickResolves("ep-1", pausedFirst, screen = episodeScreen()) { switching ->
+            val (gps, player) = switching.gps to switching.player
+            runOnIdle { gps.cancelStart(player, switching.api, gps.teardownScope) }
+            waitForIdle()
+            assertFalse(gps.isPreparing)
+            assertTrue(gps.isFullscreen)
+            assertEquals("ep-1", gps.mediaId)
+            assertEquals(!pausedFirst, player.isPlaying.value)
+            assertEquals(pausedFirst, gps.viewerPause.paused)
+            switching.resolved.countDown()
+            Thread.sleep(300)
+            waitForIdle()
+            assertEquals("localhash", gps.debridPlayback?.playing?.id, "a called-off switch happened anyway")
+        }
+
+    @Test
+    fun aSwitchCalledOffResumesWhatWasPlaying() = runUiTest { cancellingPutsTheOldReleaseBack(pausedFirst = false) }
+
+    @Test
+    fun aSwitchCalledOffLeavesAPausedEpisodePaused() = runUiTest { cancellingPutsTheOldReleaseBack(pausedFirst = true) }
+
+    @Test
+    fun aPickForAnotherEpisodeNamesItWhileItLoads() = runUiTest {
+        whileAPickResolves(
+            "ep-1",
+            openPicker = { onAllNodesWithContentDescription("Stream options")[1].performClick() },
+            screen = episodeScreen(twoEpisodes.copy(continueEpisode = startedShow.continueEpisode)),
+        ) { switching ->
+            val gps = switching.gps
+            assertTrue(gps.isPreparing && gps.isFullscreen)
+            assertEquals("S1 E2 • Two", gps.subtitle)
+            runOnIdle { gps.cancelStart(switching.player, switching.api, gps.teardownScope) }
+            assertEquals("S1 E1 • One", gps.subtitle)
         }
     }
 }

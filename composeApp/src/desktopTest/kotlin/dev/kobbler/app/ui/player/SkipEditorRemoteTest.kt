@@ -3,6 +3,8 @@ package dev.kobbler.app.ui.player
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -10,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
@@ -23,10 +26,12 @@ class SkipEditorRemoteTest {
 
     private val segments = "/api/v1/admin/tv/episodes/files/file-1/skip-segments"
 
-    private fun editing(test: ComposeUiTest.(StubServer, GlobalPlayerState, FakePlayer) -> Unit) {
+    private val oneCredits = """{"segments":[{"segment_type":"credits","start_seconds":2903.0,"end_seconds":3100.0}]}"""
+
+    private fun editing(body: String = oneCredits, test: ComposeUiTest.(StubServer, GlobalPlayerState, FakePlayer) -> Unit) {
         val state = sceneState(Scene.Episode)
         val player = scenePlayer(Scene.Episode)
-        StubServer(SceneRoutes + (segments to { _ -> """{"segments":[{"segment_type":"credits","start_seconds":2903.0,"end_seconds":3100.0}]}""" })).use { stub ->
+        StubServer(SceneRoutes + (segments to { _ -> body })).use { stub ->
             runUiTest(width = 960, height = 540) {
                 setContent { ScenePlayer(Scene.Episode, state, stub.url, FormFactor.TV, player) }
                 waitForIdle()
@@ -80,6 +85,29 @@ class SkipEditorRemoteTest {
         onNodeWithText("Set it again").performClick()
         settle()
         onNodeWithText("Credits starts at 48:10", substring = true).assertExists()
+    }
+
+    @Test
+    fun `removing the only part can be saved`() = editing { stub, state, _ ->
+        repeat(3) { press(Key.DirectionCenter) }
+        repeat(4) { press(Key.DirectionRight) }
+        onNodeWithText("Remove").assertIsFocused()
+        press(Key.DirectionCenter)
+        onNodeWithText("Save").assertIsFocused()
+        press(Key.DirectionCenter)
+        waitUntil(timeoutMillis = UiTimeoutMs) { segments in stub.requestBodies }
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodes(hasText("Edit skip points")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun `every one of many parts can be walked to and seen`() {
+        val many = (0 until 14).joinToString(",", """{"segments":[""", "]}") { """{"segment_type":"credits","start_seconds":${it * 200 + 10}.0,"end_seconds":${it * 200 + 60}.0}""" }
+        editing(many) { _, _, _ ->
+            repeat(16) { press(Key.DirectionRight) }
+            onNodeWithText("Add").assertIsFocused()
+            val at = onNodeWithText("Add").getBoundsInRoot()
+            assertTrue(at.right <= 960.dp && at.right - at.left > 40.dp, "Add is at $at")
+        }
     }
 
     @Test

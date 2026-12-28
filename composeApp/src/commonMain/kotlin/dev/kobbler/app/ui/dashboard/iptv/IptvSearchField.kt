@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.contentDescription
@@ -29,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.rememberTvFocusState
+import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.dashboard.livetv.PanelIcon
 import dev.kobbler.kobfocus.focusKey
 
@@ -39,10 +42,14 @@ internal fun IptvSearchField(query: String, onQuery: (String) -> Unit, modifier:
     val colors = KobappTheme.colors
     val focusManager = LocalFocusManager.current
     val style = KobappTheme.type.body.copy(color = colors.textHi)
+    val fieldFocus = rememberTvFocusState()
+    val phone = LocalFormFactor.current == FormFactor.Phone
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        modifier = modifier.fillMaxWidth().height(48.dp).background(colors.elev2, KobappTheme.shapes.pill).padding(start = 18.dp),
+        modifier = modifier.fillMaxWidth().height(48.dp)
+            .then(if (phone) Modifier else Modifier.tvFocusGlow(fieldFocus, cornerRadiusDp = 999f, scale = 1f))
+            .background(colors.elev2, KobappTheme.shapes.pill).padding(start = 18.dp),
     ) {
         Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.textLo, modifier = Modifier.size(20.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -57,7 +64,8 @@ internal fun IptvSearchField(query: String, onQuery: (String) -> Unit, modifier:
                 keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
                 modifier = Modifier.fillMaxWidth()
                     // On a touchscreen a field is all that takes focus, so a page handing it out would raise the keyboard.
-                    .then(if (LocalFormFactor.current == FormFactor.Phone) Modifier else Modifier.focusKey("iptvsearch", entryEligible = false))
+                    .then(if (phone) Modifier else Modifier.focusKey("iptvsearch", entryEligible = false))
+                    .onFocusChanged { fieldFocus.isFocused = it.isFocused }
                     .semantics { contentDescription = "Search IPTV" },
             )
         }

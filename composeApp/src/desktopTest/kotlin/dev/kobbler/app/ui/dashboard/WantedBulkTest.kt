@@ -1,15 +1,22 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.KobblerApi
@@ -20,6 +27,8 @@ import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.components.holdOk
 import dev.kobbler.app.ui.components.pressOkInMenu
 import dev.kobbler.app.ui.player.StubServer
+import dev.kobbler.kobfocus.FocusScopeHost
+import dev.kobbler.kobfocus.FocusScopeStore
 import io.ktor.client.HttpClient
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
@@ -56,8 +65,10 @@ class WantedBulkTest {
         StubServer(mapOf("/api/v1/admin/wanted/items" to { _ -> items }, "/api/v1/admin/wanted/bulk" to bulk)).use { stub ->
             server = stub
             setContent {
-                KobappTheme(formFactor = formFactor) {
-                    WantedScreen(KobblerApi(HttpClient(), stub.url, "token"), formFactor = formFactor, initialTab = WantedTab.Wanted)
+                FocusScopeHost(id = "wanted", store = FocusScopeStore()) {
+                    KobappTheme(formFactor = formFactor) {
+                        WantedScreen(KobblerApi(HttpClient(), stub.url, "token"), formFactor = formFactor, initialTab = WantedTab.Wanted)
+                    }
                 }
             }
             waitUntil(timeoutMillis = UiTimeoutMs) { has("Heat") }
@@ -113,6 +124,17 @@ class WantedBulkTest {
         tap("Search now")
         awaitBulk()
         assertEquals("""{"action":"search","items":[{"kind":"tv_season","id":"s2"}]}""", bulkBodies.single())
+    }
+
+    @Test
+    fun `starting and ending a selection keeps the remote on the bar`() = wanted(FormFactor.TV) {
+        for ((press, lands) in listOf("Select" to "Select all", "Done" to "Select")) {
+            onNodeWithText(press).performSemanticsAction(SemanticsActions.RequestFocus)
+            onRoot().performKeyInput { pressKey(Key.Enter) }
+            mainClock.advanceTimeBy(500)
+            waitForIdle()
+            onNodeWithText(lands).assertIsFocused()
+        }
     }
 
     @Test

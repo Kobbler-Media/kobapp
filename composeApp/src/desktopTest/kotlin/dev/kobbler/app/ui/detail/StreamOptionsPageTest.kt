@@ -64,16 +64,18 @@ class StreamOptionsPageTest {
         val picked = mutableListOf<String>()
         val reports = mutableListOf<Pair<String, Boolean>>()
         var open by mutableStateOf(true)
+        var options by mutableStateOf(emptyList<StreamOption>())
     }
 
     private fun DesktopComposeUiTest.showPage(formFactor: FormFactor, options: List<StreamOption> = listOf(remux, web), playing: StreamOption? = null): Page {
         val page = Page()
+        page.options = options
         setContent {
             CompositionLocalProvider(LocalBackInterceptors provides page.backs) {
                 KobappTheme(formFactor = formFactor) {
                     page.focus = LocalFocusManager.current
                     if (page.open) StreamOptionsOverlay(
-                        options = options,
+                        options = page.options,
                         errors = emptyList(),
                         loading = false,
                         onSelect = { page.picked += it.id },
@@ -147,6 +149,29 @@ class StreamOptionsPageTest {
         onNodeWithContentDescription("Close streams").performClick()
         waitForIdle()
         assertEquals(listOf("next"), page.picked.toList())
+    }
+
+    @Test
+    fun `streams that arrive later leave focus on the row the viewer moved to`() = runUiTest(1280, 720) {
+        val page = showPage(FormFactor.TV)
+        runOnIdle { page.focus.moveFocus(FocusDirection.Down) }
+        waitForIdle()
+        onNode(isFocused() and hasText(web.releaseTitle)).assertExists()
+        page.options = page.options + web.copy(id = "late", releaseKey = "h9", releaseTitle = "Late.Copy")
+        waitForIdle()
+        mainClock.advanceTimeBy(400)
+        waitForIdle()
+        onNodeWithText("Late.Copy").assertExists()
+        onNode(isFocused() and hasText(web.releaseTitle)).assertExists("the update took focus back to the first row")
+        press(Key.Enter)
+        assertEquals(listOf("web"), page.picked.toList())
+    }
+
+    @Test
+    fun `the list opens on the stream that is playing, however far down it is`() = runUiTest(1280, 720) {
+        val many = (1..40).map { web.copy(id = "o$it", releaseKey = "k$it", releaseTitle = "Copy.$it.end") }
+        showPage(FormFactor.TV, many, playing = many[34])
+        onNode(isFocused() and hasText("Copy.35.end")).assertIsDisplayed()
     }
 
     @Test

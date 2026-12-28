@@ -27,7 +27,7 @@ class PlayerChromeTest {
         var playPauses = 0
     }
 
-    private fun player(formFactor: FormFactor, loading: Boolean = false, test: DesktopComposeUiTest.(Rig) -> Unit) =
+    private fun player(formFactor: FormFactor, loading: Boolean = false, paused: Boolean = false, test: DesktopComposeUiTest.(Rig) -> Unit) =
         runUiTest(width = 1280, height = 720) {
             val rig = Rig()
             setContent {
@@ -35,6 +35,7 @@ class PlayerChromeTest {
                     PlayerOverlay(
                         title = "Film",
                         isPlaying = false,
+                        paused = paused,
                         pictureShown = false,
                         position = MutableStateFlow(0L),
                         durationMs = 60_000L,
@@ -102,13 +103,21 @@ class PlayerChromeTest {
     }
 
     @Test
-    fun `clicking the picture plays and pauses on desktop only`() {
-        mapOf(FormFactor.Desktop to 1, FormFactor.Phone to 0).forEach { (ff, expected) ->
-            player(ff) { rig ->
-                onRoot().performMouseInput { click(Offset(1000f, 200f)) }
+    fun `one press on the picture plays and pauses`() {
+        data class Press(val formFactor: FormFactor, val x: Float, val paused: Boolean, val toggles: Int)
+        listOf(
+            Press(FormFactor.Desktop, 1000f, paused = false, toggles = 1),
+            Press(FormFactor.Phone, 640f, paused = false, toggles = 1),
+            Press(FormFactor.Phone, 640f, paused = true, toggles = 1),
+            Press(FormFactor.Phone, 1000f, paused = false, toggles = 0),
+            Press(FormFactor.Phone, 1000f, paused = true, toggles = 1),
+        ).forEach { press ->
+            player(press.formFactor, paused = press.paused) { rig ->
+                onRoot().performMouseInput { click(Offset(press.x, 200f)) }
                 mainClock.advanceTimeBy(1_000)
                 waitForIdle()
-                assertEquals(expected, rig.playPauses, "play/pause from a click on the picture on $ff")
+                assertEquals(press.toggles, rig.playPauses, "$press")
+                onNodeWithContentDescription("Seek").assertExists()
             }
         }
     }

@@ -155,11 +155,14 @@ class ReplaceFileTest {
     ) { stub ->
         performAction("Replace file")
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Heat.1995.2160p.mkv").fetchSemanticsNodes().isNotEmpty() }
-        stepTo(Key.Tab) { it?.startsWith("Heat.1995.2160p.mkv") == true }
+        assertTrue(focusedText()?.startsWith("Heat.1995.1080p.mkv") == true, "opened on ${focusedText()}")
+        press(Key.DirectionDown)
+        assertTrue(focusedText()?.startsWith("Heat.1995.2160p.mkv") == true, "DOWN went to ${focusedText()}")
         press(Key.Enter)
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(CONFIRM_TEXT).fetchSemanticsNodes().isNotEmpty() }
         assertEquals("Cancel", focusedText(), "a destructive confirm opens on Cancel")
-        stepTo(Key.Tab) { it == "Replace" }
+        press(Key.DirectionRight)
+        assertEquals("Replace", focusedText())
         press(Key.Enter)
         waitUntil(timeoutMillis = UiTimeoutMs) { replaced(stub, REPLACE_MOVIE) != null }
         assertEquals("f2", replaced(stub, REPLACE_MOVIE))
@@ -195,16 +198,6 @@ class ReplaceFileTest {
         openEpisodeMenu("S3E3 title")
         assertTrue(onAllNodesWithText("Mark earlier episodes watched").fetchSemanticsNodes().isNotEmpty())
         assertTrue(onAllNodesWithText("Replace file").fetchSemanticsNodes().isEmpty())
-    }
-
-    // Tab, not the D-pad: the arrows reach focus through the scaffold on desktop and natively
-    // on Android, and a dialog's window has neither here. Either walks the same focus order.
-    private fun DesktopComposeUiTest.stepTo(key: Key, target: (String?) -> Boolean) {
-        repeat(6) {
-            if (target(focusedText())) return
-            press(key)
-        }
-        assertTrue(target(focusedText()), "focus stopped on ${focusedText()}")
     }
 
     private fun DesktopComposeUiTest.openEpisodeMenu(title: String) {

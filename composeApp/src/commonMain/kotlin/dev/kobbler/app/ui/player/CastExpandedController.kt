@@ -44,6 +44,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.FadeInImage
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.kobChromeInsets
+import dev.kobbler.app.ui.navigation.backInput
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 
@@ -63,6 +64,7 @@ fun CastExpandedController(
     BoxWithConstraints(
         modifier = modifier
             .focusKeyGroup("cast-expanded")
+            .backInput { onCollapse(); true }
             .fillMaxSize()
             .background(colors.bg)
             .pointerInput(Unit) { detectTapGestures {} }

@@ -3,9 +3,11 @@ package dev.kobbler.app.ui.dashboard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,15 +16,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import dev.kobbler.app.data.ReleaseChoices
 import dev.kobbler.app.data.ReleaseFilter
 import dev.kobbler.app.data.ReleasePeriod
 import dev.kobbler.app.data.ReleaseSort
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
 import dev.kobbler.kobfocus.focusKey
@@ -55,7 +64,7 @@ private fun chips(now: ReleaseFilter, offered: ReleaseChoices): List<FilterChip>
 internal fun NewReleasesFilters(filter: ReleaseFilter, offered: ReleaseChoices, accent: Color, onPick: (ReleaseFilter) -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val chips = remember(filter, offered) { chips(filter, offered) }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val shown: @Composable () -> Unit = {
         chips.forEach { chip ->
             KobChip(
                 text = chip.label,
@@ -66,6 +75,16 @@ internal fun NewReleasesFilters(filter: ReleaseFilter, offered: ReleaseChoices, 
             )
         }
     }
+    val spacing = Arrangement.spacedBy(8.dp)
+    if (LocalFormFactor.current == FormFactor.Phone) {
+        val gutter = KobappTheme.dimens.pageGutterPhone
+        Row(
+            Modifier.runPastEnd(gutter).horizontalScroll(rememberScrollState()).padding(end = gutter),
+            horizontalArrangement = spacing,
+        ) { shown() }
+    } else {
+        FlowRow(horizontalArrangement = spacing, verticalArrangement = spacing) { shown() }
+    }
     chips.firstOrNull { it.title == open }?.let { chip ->
         ChoiceDialog(chip, filter, accent, onDismiss = { open = null }) {
             open = null
@@ -74,34 +93,36 @@ internal fun NewReleasesFilters(filter: ReleaseFilter, offered: ReleaseChoices, 
     }
 }
 
+/** Scrolls out to the screen's edge, over the page's gutter, instead of stopping short of it. */
+private fun Modifier.runPastEnd(gutter: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.offset(horizontal = gutter.roundToPx()))
+    layout(constraints.constrainWidth(placeable.width - gutter.roundToPx()), placeable.height) { placeable.placeRelative(0, 0) }
+}
+
 @Composable
 private fun ChoiceDialog(chip: FilterChip, now: ReleaseFilter, accent: Color, onDismiss: () -> Unit, onPick: (ReleaseFilter) -> Unit) {
     val colors = KobappTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(chip.title, color = colors.textHi, style = KobappTheme.type.h3) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                chip.choices.forEach { choice ->
-                    ChoiceRow(
-                        label = choice.label,
-                        detail = null,
-                        selected = choice.filter == now,
-                        accent = accent,
-                        focusKeyName = "choice.${choice.label}",
-                        preferredEntry = choice.filter == now,
-                        onClick = { onPick(choice.filter) },
-                    )
-                }
-            }
-        },
+    KobDialog(
+        title = chip.title,
+        onDismiss = onDismiss,
         confirmButton = {
             KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("choice.cancel")) {
                 Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
             }
         },
-        containerColor = colors.elev1,
-        titleContentColor = colors.textHi,
-        textContentColor = colors.textMd,
-    )
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            chip.choices.forEach { choice ->
+                ChoiceRow(
+                    label = choice.label,
+                    detail = null,
+                    selected = choice.filter == now,
+                    accent = accent,
+                    focusKeyName = "choice.${choice.label}",
+                    preferredEntry = choice.filter == now,
+                    onClick = { onPick(choice.filter) },
+                )
+            }
+        }
+    }
 }

@@ -19,8 +19,10 @@ import dev.kobbler.app.ui.navigation.BackInterceptors
 import dev.kobbler.app.ui.navigation.LocalBackInterceptors
 import dev.kobbler.app.ui.navigation.backInput
 import dev.kobbler.kobfocus.FocusScopeHost
+import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class StreamPicker internal constructor(val onSelect: (StreamOption) -> Unit) {
@@ -43,21 +45,35 @@ class PickedRelease(
  */
 fun GlobalPlayerState.pickStream(
     scope: CoroutineScope,
+    player: Player?,
     release: PickedRelease,
     search: suspend () -> StreamSearchResult,
     play: suspend (StreamOption) -> Unit,
 ) {
     val picker = StreamPicker { option ->
         streamPicker = null
-        beginPreparing(
-            id = release.id,
-            newTitle = release.title,
-            newSubtitle = release.subtitle,
-            newPosterUrl = release.posterUrl,
-        )
-        scope.launch {
+        var playing: Job? = null
+        val cancelSwitch = if (mediaId != null && player != null) {
+            beginSwitching(player, release) { playing?.cancel() }
+        } else {
+            beginPreparing(
+                id = release.id,
+                newTitle = release.title,
+                newSubtitle = release.subtitle,
+                newPosterUrl = release.posterUrl,
+                onCancel = {
+                    playing?.cancel()
+                    cancelPreparing()
+                },
+            )
+            null
+        }
+        playing = scope.launch {
             play(option)
             if (mediaId == null && loadingError == null) cancelPreparing()
+            if (cancelSwitch != null && onPreparingCancel === cancelSwitch) {
+                if (isPreparing) cancelSwitch() else onPreparingCancel = null
+            }
         }
     }
     streamPicker = picker
@@ -112,5 +128,5 @@ internal suspend fun GlobalPlayerState.sendReports(api: KobblerApi, found: Strea
 }
 
 /** A switch of the release already playing picks up at the playhead, not the last save. */
-internal fun GlobalPlayerState.switchFromSec(player: dev.kobbler.kobplayer.Player?, id: String): Int? =
+internal fun GlobalPlayerState.switchFromSec(player: Player?, id: String): Int? =
     player?.takeIf { mediaId == id }?.let { (timeline.toAbsoluteMs(it.currentMs.value) / 1000).toInt() }

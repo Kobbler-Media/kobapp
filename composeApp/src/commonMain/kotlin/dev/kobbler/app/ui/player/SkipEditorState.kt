@@ -40,6 +40,7 @@ internal class SkipEditorState(val target: SkipTarget, val duration: Double, pri
     private var nextKey = 1_000
 
     val part: SkipPart? get() = parts.getOrNull(index)
+    val emptied: Boolean get() = parts.isEmpty() && !saved.isNullOrEmpty()
 
     fun loaded(from: List<SkipPart>) {
         saved = from
