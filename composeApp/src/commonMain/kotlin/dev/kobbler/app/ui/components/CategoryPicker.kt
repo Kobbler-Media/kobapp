@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
@@ -21,24 +22,14 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -52,7 +43,6 @@ import dev.kobbler.app.data.GenreCount
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
-import dev.kobbler.app.ui.navigation.backInput
 import dev.kobbler.kobfocus.focusKey
 
 private const val AllCategories = "All categories"
@@ -102,33 +92,16 @@ fun CategoryPage(
     val colors = KobappTheme.colors
     val compact = LocalFormFactor.current == FormFactor.Phone
     val allArt = remember(genres) { genres.mapNotNull { it.backdropUrl }.randomOrNull() }
-    val entry = remember { FocusRequester() }
     val entryName = selected?.takeIf { s -> genres.any { it.name == s } }
-    LaunchedEffect(genres.isEmpty()) {
-        repeat(10) {
-            if (runCatching { entry.requestFocus() }.isSuccess) return@LaunchedEffect
-            withFrameNanos { }
-        }
-    }
+    val entry = rememberFocusOnAppear(genres.isEmpty())
+    // Focus cannot land on a tile the grid has not composed, so it starts at the one in force.
+    val grid = remember(genres.isEmpty()) { LazyGridState(genres.indexOfFirst { it.name == entryName } + 1) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val focusManager = LocalFocusManager.current
-        // A window of its own is outside the scaffold's key handling, which is what turns
-        // arrows into focus moves on desktop and routes BACK; Android TV does both natively.
         Column(
             Modifier
                 .fillMaxSize()
                 .background(colors.bg)
-                .backInput { onDismiss(); true }
-                .onPreviewKeyEvent { event ->
-                    val direction = when (event.key) {
-                        Key.DirectionLeft -> FocusDirection.Left
-                        Key.DirectionRight -> FocusDirection.Right
-                        Key.DirectionUp -> FocusDirection.Up
-                        Key.DirectionDown -> FocusDirection.Down
-                        else -> null
-                    }
-                    direction != null && event.type == KeyEventType.KeyDown && focusManager.moveFocus(direction)
-                },
+                .dialogKeys(onDismiss),
         ) {
             Text(
                 "Categories",
@@ -137,6 +110,7 @@ fun CategoryPage(
                 modifier = Modifier.padding(start = if (compact) 16.dp else 48.dp, top = if (compact) 20.dp else 36.dp, bottom = 8.dp),
             )
             LazyVerticalGrid(
+                state = grid,
                 columns = GridCells.Adaptive(minSize = if (compact) 160.dp else 260.dp),
                 contentPadding = PaddingValues(horizontal = if (compact) 16.dp else 48.dp, vertical = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (compact) 12.dp else 20.dp),

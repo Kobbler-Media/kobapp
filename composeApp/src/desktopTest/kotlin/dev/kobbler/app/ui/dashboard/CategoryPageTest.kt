@@ -3,7 +3,11 @@ package dev.kobbler.app.ui.dashboard
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.DesktopComposeUiTest
@@ -18,10 +22,12 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.data.AuthState
+import dev.kobbler.app.data.GenreCount
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LocalAuthState
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.CategoryPage
 import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.navigation.DesktopScaffold
 import dev.kobbler.app.ui.navigation.Destination
@@ -111,6 +117,25 @@ class CategoryPageTest {
         waitUntil(timeoutMillis = UiTimeoutMs) { queries.any { "genre=Drama" in it } }
         assertTrue(onAllNodesWithText("Action").fetchSemanticsNodes().isEmpty(), "the page stayed open")
         assertTrue(onAllNodesWithText("Drama").fetchSemanticsNodes().isNotEmpty(), "the picked category is not shown")
+    }
+
+    @Test
+    fun `it opens on the category in force, however far down`() {
+        val many = (1..60).map { GenreCount("Genre $it", 2) }
+        for (arriving in listOf(false, true)) runUiTest(width = 960, height = 540) {
+            var genres by mutableStateOf(if (arriving) emptyList() else many)
+            setContent {
+                KobappTheme(formFactor = FormFactor.TV) {
+                    CategoryPage(genres, selected = "Genre 50", accent = Color.Red, onDismiss = {}, onPick = {})
+                }
+            }
+            waitForIdle()
+            genres = many
+            waitForIdle()
+            assertEquals("Genre 50 2 titles", focusedText(), "arriving=$arriving")
+            press(Key.DirectionUp)
+            assertEquals("Genre 47 2 titles", focusedText(), "arriving=$arriving")
+        }
     }
 
     @Test
