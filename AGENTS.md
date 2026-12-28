@@ -47,10 +47,8 @@ logic being changed, not just the one that surfaced the bug.
 and do not poll it. Resource changes and data-class signature changes need a restart.
 
 **Desktop packaging:** `nativeDistributions` in `composeApp/build.gradle.kts`; user-facing
-install via `./install-desktop.sh`. `:composeApp:createReleaseDistributable` runs ProGuard
-(pinned to 7.10 — the plugin's default 7.7.0 can't read Kotlin's JVM 25 bytecode) shrink-only
-via `composeApp/proguard-desktop.pro`; a class reached only by reflection needs a keep rule
-there.
+install via `./install-desktop.sh`, which builds and installs the native image below. The Linux
+tarball on a GitHub release (`:composeApp:packageLinuxTarball`) is the same image.
 
 **Nucleus:** desktop windows come from [Nucleus](https://nucleusframework.dev) (`nucleus { application { … } }`
 in `composeApp/build.gradle.kts`, `nucleusApplication` in `main.kt`): Tao windows, native Wayland
@@ -63,7 +61,9 @@ swipes stay plain scrolls. Desktop Kotlin targets JVM 25: GraalVM's native-image
 ~5 min, ~6.5 GB RAM) builds `composeApp/build/compose/binaries/main/graalvm-app/kobapp/`. Every
 libVLC, EGL and GL call and callback shape must be listed in kobplayer's
 `META-INF/native-image/dev.kobbler/kobplayer/reachability-metadata.json`; `NativeImageMetadataTest`
-fails on a missing one.
+fails on a missing one. What dbus-java reflects on is listed in composeApp's
+(`META-INF/native-image/dev.kobbler/kobapp/`, `DBusNativeImageTest`). Anything else reached by
+reflection works on the JVM (`run`, tests) and fails only in the image, often silently.
 
 iOS targets are only declared when the build host is a Mac. Declaring them elsewhere makes
 `gradle build` fail on `:compileIosMainKotlinMetadata`.

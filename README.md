@@ -23,8 +23,8 @@ f9eb2181a9f70d167a894cfc92a687da17f8f9a86f46308cfb2af991d75c0351
 
 Linux desktop (x86_64): download `-linux-x86_64.tar.gz` from the same release, extract it and run
 `./install-desktop.sh`. It installs under `~/.local` (set `PREFIX` to change that), adds a menu
-entry, and trains a startup cache on first launch. The bundled libvlc is built on Arch, so video
-playback is only expected to work on Arch and its derivatives.
+entry. The bundled libvlc is built on Arch, so video playback is only expected to work on Arch and
+its derivatives.
 
 The web player needs nothing installed: your Kobbler server serves it at `/player/`.
 
@@ -34,7 +34,7 @@ The web player needs nothing installed: your Kobbler server serves it at `/playe
 |-------------|--------|-------|
 | Android     | yes    | `minSdk` 24, `targetSdk` 36 |
 | Android TV  | yes    | D-pad focus navigation, TV-specific layouts |
-| Desktop     | Linux  | Compose Desktop in [Nucleus](https://nucleusframework.dev) windows (native Wayland), on the JVM or as a GraalVM native image. Video plays through the libvlc [kobvlc](https://github.com/Kobbler-Media/kobvlc) builds, bundled with the app — built on Arch, so it runs on Arch and its derivatives — with optional VA-API GPU decode, MPRIS and screensaver inhibit. macOS and Windows: the app builds, but no libvlc is bundled for them and the player needs VLC 4, not the VLC 3 that VideoLAN's installers ship, so expect no video playback |
+| Desktop     | Linux  | Compose Desktop in [Nucleus](https://nucleusframework.dev) windows (native Wayland), installed as a GraalVM native image. Video plays through the libvlc [kobvlc](https://github.com/Kobbler-Media/kobvlc) builds, bundled with the app — built on Arch, so it runs on Arch and its derivatives — with optional VA-API GPU decode, MPRIS and screensaver inhibit. macOS and Windows: the app builds, but no libvlc is bundled for them and the player needs VLC 4, not the VLC 3 that VideoLAN's installers ship, so expect no video playback |
 | iOS         | builds, playback untested | `iosApp/iosApp.xcodeproj` builds and runs on Apple Silicon simulators (CI smoke-tests it). Plays through libVLC 4 like the other targets, but no one has watched it play yet. Intel Macs can only build for devices: Compose Multiplatform publishes no x86_64 simulator libraries |
 | Web (WASM)  | yes    | `wasmJs` browser target |
 
@@ -149,8 +149,9 @@ Commit the two changed files.
 
 ## Desktop install (Linux)
 
-A standalone install with a bundled JRE, a `Kobbler` entry in your application menu, and a
-`kobapp` launcher on `$PATH`:
+A native build (no JVM) with a `Kobbler` entry in your application menu and a `kobapp` launcher on
+`$PATH`. Building it needs `patchelf`, about 5 minutes and 6.5 GB of RAM; an extracted release
+tarball installs without building:
 
 ```bash
 ./install-desktop.sh

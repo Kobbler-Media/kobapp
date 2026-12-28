@@ -181,7 +181,12 @@ val bundleLibmpv = tasks.register<Sync>("bundleLibmpv") {
     from(project(":kobplayer").tasks.named("unpackLibmpv"))
     into(appResources.map { it.dir("linux-x64/libmpv") })
 }
-tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(bundleLibvlc, bundleLibmpv) }
+// The menu entry install-desktop.sh writes points at it.
+val bundleIcon = tasks.register<Copy>("bundleIcon") {
+    from("src/desktopMain/resources/icon.png") { rename { "kobapp.png" } }
+    into(appResources.map { it.dir("linux-x64") })
+}
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(bundleLibvlc, bundleLibmpv, bundleIcon) }
 tasks.withType<JavaExec>().matching { it.name.startsWith("hotRun") }.configureEach {
     dependsOn(bundleLibvlc, bundleLibmpv)
     systemProperty("kobplayer.libvlc.dir", appResources.get().dir("linux-x64/libvlc/lib").asFile.path)
@@ -227,15 +232,12 @@ tasks.named<Test>("desktopTest") {
         }
 }
 
-// Packaged launcher only: $APPDIR means nothing to `run`/`hotRun`. install-desktop.sh trains
-// this AOT cache (preloaded, linked classes plus method profiles); the jlinked runtime has no
-// base CDS archive, so without the cache the app starts with no class-data sharing at all.
-// A missing or stale cache only costs that speed-up. install-desktop.sh rewrites this exact
-// line for its training runs.
-// afterEvaluate because the Nucleus plugin `set`s launcherJvmArgs from its own afterEvaluate.
-afterEvaluate {
-    tasks.withType<dev.nucleusframework.desktop.application.tasks.AbstractJPackageTask>().configureEach {
-        launcherJvmArgs.add("-XX:AOTCache=\$APPDIR/kobapp.aot")
+// A native image starts without a JVM and is what install-desktop.sh installs. patchelf runs only
+// after minutes of compiling, so look for it first.
+tasks.matching { it.name == "nativeImageCompile" && org.jetbrains.kotlin.konan.target.HostManager.hostIsLinux }.configureEach {
+    doFirst {
+        val found = runCatching { ProcessBuilder("patchelf", "--version").start().waitFor() == 0 }.getOrDefault(false)
+        check(found) { "The native image needs patchelf: install it and build again" }
     }
 }
 
@@ -254,12 +256,6 @@ nucleus {
             imageName = "kobapp"
             // In case Nucleus's scroll router is initialised at build time, before main() can say.
             buildArgs.add("-Dnucleus.tao.trackpadPanEvents=false")
-        }
-
-        buildTypes.release.proguard {
-            // 7.7.0 (the plugin default) cannot read Kotlin's JVM 25 bytecode.
-            version.set("7.10.0")
-            configurationFiles.from(project.file("proguard-desktop.pro"))
         }
 
         nativeDistributions {
@@ -313,23 +309,18 @@ nucleus {
     }
 }
 
-// The Linux download on a GitHub release: the release distributable beside install-desktop.sh,
-// which installs a `kobapp/` it finds next to itself instead of building one. x86_64 only, as the
-// bundled libvlc is.
+// The Linux download on a GitHub release: the native app beside install-desktop.sh, which installs
+// a `kobapp/` it finds next to itself instead of building one. x86_64 only, as the bundled libvlc is.
 tasks.register<Tar>("packageLinuxTarball") {
-    dependsOn("createReleaseDistributable")
+    dependsOn("createGraalvmNativeDistributable")
     val name = "kobbler-$pkgVersion-linux-x86_64"
-    val launcherCfg = layout.buildDirectory.file("compose/binaries/main-release/app/kobapp/lib/app/kobapp.cfg")
-    // install-desktop.sh stops halfway without it.
-    doFirst { check("kobapp.aot" in launcherCfg.get().asFile.readText()) { "The launcher has no AOTCache option" } }
     archiveFileName.set("$name.tar.gz")
     compression = Compression.GZIP
     destinationDirectory.set(layout.buildDirectory.dir("github"))
     into(name) {
         from(rootProject.file("install-desktop.sh"))
-        into("kobapp") { from(layout.buildDirectory.dir("compose/binaries/main-release/app/kobapp")) }
+        into("kobapp") { from(layout.buildDirectory.dir("compose/binaries/main/graalvm-app/kobapp")) }
     }
-    // Archives normalise every mode to 644; the launcher, the jlinked JVM and the installer
-    // must stay executable.
+    // Archives normalise every mode to 644; the app and the installer must stay executable.
     eachFile { if (file.canExecute()) permissions { unix("rwxr-xr-x") } }
 }
