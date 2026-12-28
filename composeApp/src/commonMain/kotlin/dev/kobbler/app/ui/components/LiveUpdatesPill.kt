@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.safeTopPadding
+import dev.kobbler.kobfocus.arrowsMoveFocus
 
 internal const val LiveUpdatesPausedText = "Live updates paused, reconnecting"
 

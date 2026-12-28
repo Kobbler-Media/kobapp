@@ -22,7 +22,7 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
-import dev.kobbler.app.ui.components.moveFocus
+import dev.kobbler.kobfocus.moveFocus
 import dev.kobbler.app.ui.navigation.InterceptBack
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.delay
@@ -159,7 +159,7 @@ internal fun Modifier.readerKeyNav(
             if (state.chromeVisible) state.poke()
             state.perform(currentActionFor(key), act)
         }
-        .onKeyEvent(focusManager::moveFocus)
+        .onKeyEvent { focusManager.moveFocus(it) }
 }
 
 /**

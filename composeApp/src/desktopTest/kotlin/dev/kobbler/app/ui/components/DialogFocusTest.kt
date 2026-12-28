@@ -35,6 +35,11 @@ import dev.kobbler.app.ui.detail.RewatchDialog
 import dev.kobbler.app.ui.detail.ToastState
 import dev.kobbler.app.ui.detail.WantShowDialog
 import dev.kobbler.app.ui.detail.tvshow.press
+import dev.kobbler.app.platform.PlaybackProtocol
+import dev.kobbler.app.platform.PlaybackTarget
+import dev.kobbler.app.platform.PlaybackTargetKind
+import dev.kobbler.app.ui.player.CastControllerDialog
+import dev.kobbler.app.ui.player.CastPickerDialog
 import dev.kobbler.app.ui.player.StubServer
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.runBlocking
@@ -76,6 +81,12 @@ class DialogFocusTest {
         },
         Case("clear pin", hasText("Cancel"), Key.DirectionRight, hasText("Remove")) {
             ProfilePinDialog(ProfilePinMode.Clear, Color.Red, onDismiss = {}, onConfirm = {})
+        },
+        Case("cast to", hasText("TV one"), Key.DirectionDown, hasText("TV two")) {
+            CastPickerDialog(listOf("one", "two").map { PlaybackTarget(it, "TV $it", PlaybackTargetKind.Tv, PlaybackProtocol.GoogleCast) }, onPick = {}, onDismiss = {})
+        },
+        Case("casting", hasText("Close"), Key.DirectionRight, hasText("Stop casting")) {
+            CastControllerDialog("TV", session = null, posterUrl = null, backdropUrl = null, onPlayPause = null, onStop = {}, onDismiss = {})
         },
         Case("confirm", hasText("Cancel"), Key.DirectionRight, hasText("Delete")) {
             ConfirmDialog("Delete it?", "It goes.", "Delete", danger = true, onConfirm = {}, onDismiss = {})

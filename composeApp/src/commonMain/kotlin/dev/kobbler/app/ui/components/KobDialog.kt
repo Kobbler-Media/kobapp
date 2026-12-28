@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.kobfocus.FocusScope
 import dev.kobbler.kobfocus.LocalFocusScope
@@ -18,6 +19,7 @@ internal fun KobDialog(
     onDismiss: () -> Unit,
     confirmButton: @Composable () -> Unit,
     dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     val colors = KobappTheme.colors
@@ -28,7 +30,8 @@ internal fun KobDialog(
         AlertDialog(
             onDismissRequest = onDismiss,
             modifier = Modifier.dialogKeys(onDismiss),
-            title = { Text(title, color = colors.textHi, style = KobappTheme.type.h3) },
+            icon = icon,
+            title = { Text(title, color = colors.textHi, style = KobappTheme.type.h3, maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = content,
             confirmButton = confirmButton,
             dismissButton = dismissButton,

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Text
@@ -115,12 +116,16 @@ private fun ColumnScope.StreamList(
     onFlag: ((StreamOption) -> Unit)?,
 ) {
     val opensOn = (options.firstOrNull { it.sameCopyAs(playing) } ?: options.first()).id
+    val sections = streamSections(options)
+    // Focus needs the row composed, and the one playing can be far down the list.
+    val state = rememberLazyListState(remember { rowOf(opensOn, sections).let { if (it <= 1) 0 else it } })
     LazyColumn(
+        state = state,
         contentPadding = PaddingValues(top = 4.dp, bottom = if (phone) 72.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
         modifier = Modifier.fillMaxWidth().weight(1f),
     ) {
-        streamSections(options).forEach { section ->
+        sections.forEach { section ->
             section.title?.let { item(key = "section.$it") { PanelLabel(it) } }
             items(section.options, key = { it.id }) { option ->
                 StreamOptionRow(
@@ -134,6 +139,17 @@ private fun ColumnScope.StreamList(
             }
         }
     }
+}
+
+private fun rowOf(id: String, sections: List<StreamSection>): Int {
+    var row = 0
+    for (section in sections) {
+        if (section.title != null) row++
+        val at = section.options.indexOfFirst { it.id == id }
+        if (at >= 0) return row + at
+        row += section.options.size
+    }
+    return 0
 }
 
 @Composable

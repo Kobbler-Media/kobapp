@@ -168,6 +168,13 @@ class StreamOptionsPageTest {
     }
 
     @Test
+    fun `the list opens on the stream that is playing, however far down it is`() = runUiTest(1280, 720) {
+        val many = (1..40).map { web.copy(id = "o$it", releaseKey = "k$it", releaseTitle = "Copy.$it.end") }
+        showPage(FormFactor.TV, many, playing = many[34])
+        onNode(isFocused() and hasText("Copy.35.end")).assertIsDisplayed()
+    }
+
+    @Test
     fun `a remote reaches the report button from its row`() = runUiTest(1280, 720) {
         val page = showPage(FormFactor.TV)
         runOnIdle { page.focus.moveFocus(FocusDirection.Right) }

@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.CastConnected
 import androidx.compose.material.icons.outlined.Speaker
 import androidx.compose.material.icons.outlined.SpeakerGroup
 import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -41,6 +40,7 @@ import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.FadeInImage
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.kobfocus.focusKey
 
 private val PlaybackTargetKind.icon: ImageVector
@@ -58,10 +58,10 @@ fun CastPickerDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = KobappTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Play on", color = colors.textHi, style = KobappTheme.type.h3) },
-        text = {
+    KobDialog(
+        title = "Play on",
+        onDismiss = onDismiss,
+        content = {
             if (targets.isEmpty()) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
                     CircularProgressIndicator(Modifier.size(18.dp), color = colors.accCal, strokeWidth = 2.dp)
@@ -93,9 +93,6 @@ fun CastPickerDialog(
                 Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
             }
         },
-        containerColor = colors.elev1,
-        titleContentColor = colors.textHi,
-        textContentColor = colors.textMd,
     )
 }
 
@@ -112,11 +109,11 @@ fun CastControllerDialog(
 ) {
     val colors = KobappTheme.colors
     val type = KobappTheme.type
-    AlertDialog(
-        onDismissRequest = onDismiss,
+    KobDialog(
+        title = deviceName,
+        onDismiss = onDismiss,
         icon = { Icon(Icons.Outlined.CastConnected, null, tint = colors.accCal, modifier = Modifier.size(28.dp)) },
-        title = { Text(deviceName, color = colors.textHi, style = type.h3, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        text = {
+        content = {
             if (session == null) {
                 Text("Nothing playing yet", color = colors.textMd, style = type.body)
             } else {
@@ -179,13 +176,10 @@ fun CastControllerDialog(
                         Text("Play here", color = colors.textHi, style = type.body)
                     }
                 }
-                KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("cast.close")) {
+                KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("cast.close", preferredEntry = true)) {
                     Text("Close", color = colors.textHi, style = type.body)
                 }
             }
         },
-        containerColor = colors.elev1,
-        titleContentColor = colors.textHi,
-        textContentColor = colors.textMd,
     )
 }
