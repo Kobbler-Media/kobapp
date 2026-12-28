@@ -475,6 +475,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
 
     /** A cast this device joined has nothing open here, and still needs its transport. */
     val showsPlayerSurface: Boolean get() = isActive || castSession != null
+    val castCoversPage: Boolean get() = castSession != null && isCastExpanded
     val isVideoPlaying: Boolean get() = isFullscreen || isMiniPlayer
 
     val renderableServerSubtitles: List<dev.kobbler.app.data.PlaybackSubtitleTrackDto>

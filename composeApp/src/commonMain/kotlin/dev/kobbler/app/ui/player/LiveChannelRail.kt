@@ -35,6 +35,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -42,6 +44,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -115,6 +118,9 @@ fun LiveChannelRail(
     var held by remember { mutableStateOf<RailPick?>(null) }
     val phone = formFactor == FormFactor.Phone
     val scope = LocalFocusScope.current
+    val focus = LocalFocusManager.current
+    var onTabs by remember { mutableStateOf(false) }
+    var onGuide by remember { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = sidePanelWidth(formFactor, maxWidth)
@@ -126,18 +132,18 @@ fun LiveChannelRail(
             modifier.onPreviewKeyEvent { event ->
                 if (phone || event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    Key.DirectionLeft -> { if (tab == RailTab.Favs) tab = RailTab.Channels else onDismiss(); true }
-                    Key.DirectionRight -> { if (tab == RailTab.Channels) tab = RailTab.Favs; true }
+                    Key.DirectionLeft -> { if (onGuide) focus.moveFocus(FocusDirection.Left) else if (tab == RailTab.Favs) tab = RailTab.Channels else onDismiss(); true }
+                    Key.DirectionRight -> { if (onTabs) focus.moveFocus(FocusDirection.Right) else if (tab == RailTab.Channels) tab = RailTab.Favs; true }
                     else -> false
                 }
             },
             closeLabel = "Close channels",
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth().onFocusChanged { onTabs = it.hasFocus }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 PanelTab(if (iptv && !phone) "Your channels" else "Channels", tab == RailTab.Channels, "tab.channels", { tab = RailTab.Channels })
                 PanelTab("Favs", tab == RailTab.Favs, "tab.favs", { tab = RailTab.Favs }, Icons.Rounded.Star)
                 Spacer(Modifier.weight(1f))
-                if (onOpenGuide != null && !phone) PanelTab("Full guide", false, "guide", onOpenGuide)
+                if (onOpenGuide != null && !phone) Box(Modifier.onFocusChanged { onGuide = it.hasFocus }) { PanelTab("Full guide", false, "guide", onOpenGuide) }
             }
             val tuners = "$tunersInUse of $tunerCount tuners in use".takeIf { tunerCount > 0 && !iptv }
             if (tuners != null || (phone && onOpenGuide != null)) Row(verticalAlignment = Alignment.CenterVertically) {
@@ -166,9 +172,7 @@ fun LiveChannelRail(
         }
     }
     LaunchedEffect(tab, column == null) {
-        if (phone) return@LaunchedEffect
-        if (tab == RailTab.Channels && column?.channels?.any { it.id == currentChannelId } == true) scope.restore("channelrail.ch.$currentChannelId")
-        else if (tab == RailTab.Favs) scope.restore("channelrail.fav.0", maxFrames = 60)
+        if (!phone && tab == RailTab.Channels && column?.channels?.any { it.id == currentChannelId } == true) scope.restore("channelrail.ch.$currentChannelId")
     }
     held?.let { RailMenu(it, api, follows) { held = null } }
 }
@@ -330,6 +334,9 @@ private fun ColumnScope.FavsList(
         pickFavs(airings.orEmpty().filter { (it.source != LiveFollowAiring.Tuner) == iptv }.mapNotNull { it.toFav() }, emptyList(), now)
     }
     val phone = formFactor == FormFactor.Phone
+    val focus = LocalFocusScope.current
+    val nothing = previous == null && favs.isEmpty()
+    LaunchedEffect(nothing) { if (!phone) focus.restore(if (nothing) "channelrail.tab.favs" else "channelrail.fav.0", maxFrames = 60) }
     LazyColumn(
         verticalArrangement = Arrangement.spacedBy(5.dp, if (phone) Alignment.Bottom else Alignment.Top),
         contentPadding = PaddingValues(vertical = 8.dp),

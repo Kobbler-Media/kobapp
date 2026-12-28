@@ -399,7 +399,10 @@ fun VideoPlayerOverlay(
     // hand it back when they return. A prompt takes that parked focus instead, so OK on the
     // picture is the skip the viewer is looking at.
     val prompted = prompt != null && !loading && !overlaid
-    LaunchedEffect(controlsVisible, loading, seekBarTakesDpad, prompted) {
+    // Over a clear picture no control opened that layer, so nothing else takes focus back when it goes.
+    val pictureCovered = overlaid && !controlsVisible
+    LaunchedEffect(controlsVisible, loading, seekBarTakesDpad, prompted, pictureCovered) {
+        if (pictureCovered) return@LaunchedEffect
         if (!controlsVisible || loading) {
             keysAhead.forget()
             if (prompted) {
@@ -434,6 +437,9 @@ fun VideoPlayerOverlay(
         // needs to hand focus to its neighbour.
         when {
             event.key == Key.Spacebar -> { onPlayPause(); true }
+            volume != null && (surfaceFocused || promptFocused || seekBarFocused) && (event.key == Key.DirectionUp || event.key == Key.DirectionDown) -> {
+                volume.onVolume((volume.volume + if (event.key == Key.DirectionUp) VolumeStep else -VolumeStep).coerceIn(0f, 1f)); true
+            }
             // The prompt stands in for the picture while it holds the parked focus:
             // its own OK is the skip, and the arrows still seek.
             !surfaceFocused && !promptFocused -> false
@@ -443,9 +449,6 @@ fun VideoPlayerOverlay(
             event.key == Key.DirectionRight -> { stepAhead(event.isShiftPressed); true }
             event.key == Key.MoveHome && !tv -> { onSeekNow(0); true }
             event.key == Key.MoveEnd && !tv -> { onSeekNow(durationNow); true }
-            volume != null && (event.key == Key.DirectionUp || event.key == Key.DirectionDown) -> {
-                volume.onVolume((volume.volume + if (event.key == Key.DirectionUp) VolumeStep else -VolumeStep).coerceIn(0f, 1f)); true
-            }
             else -> false
         }
     }
@@ -656,7 +659,7 @@ fun VideoPlayerOverlay(
                                         if (tv && key == able.last().key) buttonFocus[able.first().key]?.let { right = it }
                                         if (tv && key == able.first().key) buttonFocus[able.last().key]?.let { left = it }
                                     }
-                                    .then(if (tv && key == row.first().key) Modifier.focusRequester(playPauseFocus) else Modifier)
+                                    .then(if (tv && key == able.first().key) Modifier.focusRequester(playPauseFocus) else Modifier)
                                     .then(focusDecoration("ctrl.$key"))
                                     .onGloballyPositioned { at -> root[0]?.takeIf { it.isAttached && at.isAttached }?.let { buttonAt[key] = it.localBoundingBoxOf(at, clipBounds = false) } }
                             },

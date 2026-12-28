@@ -25,9 +25,14 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -153,15 +158,14 @@ private fun ChaptersList(
     val listState = rememberLazyListState()
     val activeIdx = chapters.indexOf(currentChapter).takeIf { it >= 0 }
 
-    LaunchedEffect(activeIdx) {
-        if (activeIdx != null && activeIdx >= 0) {
-            listState.animateScrollToItem(activeIdx, scrollOffset = -100)
-        }
+    var choosing by remember { mutableStateOf(false) }
+    LaunchedEffect(activeIdx, choosing) {
+        if (activeIdx != null && !choosing) listState.animateScrollToItem(activeIdx, scrollOffset = -100)
     }
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxWidth().focusKeyGroup("chapters"),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { choosing = it.hasFocus }.focusKeyGroup("chapters"),
         contentPadding = PaddingValues(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -233,15 +237,14 @@ private fun TranscriptList(
     val accent = colors.accAudio
     val listState = rememberLazyListState()
 
-    LaunchedEffect(activeIndex) {
-        if (activeIndex >= 0) {
-            listState.animateScrollToItem(activeIndex, scrollOffset = -120)
-        }
+    var choosing by remember { mutableStateOf(false) }
+    LaunchedEffect(activeIndex, choosing) {
+        if (activeIndex >= 0 && !choosing) listState.animateScrollToItem(activeIndex, scrollOffset = -120)
     }
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxWidth().focusKeyGroup("transcript"),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { choosing = it.hasFocus }.focusKeyGroup("transcript"),
         contentPadding = PaddingValues(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -285,44 +288,27 @@ private fun BookmarksList(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         itemsIndexed(bookmarks, key = { _, bookmark -> bookmark.id }) { _, bookmark ->
-            Row(
-                modifier = Modifier
-                    .focusKey("bookmark.${bookmark.id}")
-                    .fillMaxWidth()
-                    .tvAutoGlow(cornerRadiusDp = 6f, scale = 1.01f)
-                    .clip(KobappTheme.shapes.small)
-                    .clickable { onBookmarkClick(bookmark) }
-                    .padding(vertical = 8.dp, horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.Bookmark,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    bookmark.label,
-                    style = type.bodySm,
-                    color = colors.textHi,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+            // Delete sits beside the row, not inside it: a focused row swallows the arrow meant for it.
+            Row(Modifier.fillMaxWidth().focusKeyGroup("bookmark.${bookmark.id}"), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .focusKey("open")
+                        .tvAutoGlow(cornerRadiusDp = 6f, scale = 1.01f)
+                        .clip(KobappTheme.shapes.small)
+                        .clickable { onBookmarkClick(bookmark) }
+                        .padding(vertical = 8.dp, horizontal = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.Bookmark, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(bookmark.label, style = type.bodySm, color = colors.textHi, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
                 IconButton(
                     onClick = { onBookmarkDelete(bookmark) },
-                    modifier = Modifier
-                        .focusKey("delete")
-                        .size(32.dp)
-                        .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
+                    modifier = Modifier.focusKey("delete").size(32.dp).tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
                 ) {
-                    Icon(
-                        Icons.Outlined.Close,
-                        "Delete",
-                        tint = colors.textLo,
-                        modifier = Modifier.size(16.dp),
-                    )
+                    Icon(Icons.Outlined.Close, "Delete", tint = colors.textLo, modifier = Modifier.size(16.dp))
                 }
             }
         }

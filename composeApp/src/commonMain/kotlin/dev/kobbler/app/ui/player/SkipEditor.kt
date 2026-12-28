@@ -224,10 +224,11 @@ private fun PointedSkipEditor(editor: SkipEditorState, cues: List<ThumbnailCue>,
 private fun editorTitle(editor: SkipEditorState) = if (editor.target is SkipTarget.OfRecording) "Edit ad breaks" else "Edit skip points"
 
 @Composable
-private fun AddRow(editor: SkipEditorState, size: RowSize, onAdd: (String) -> Unit = editor::add) {
+private fun AddRow(editor: SkipEditorState, size: RowSize, first: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        first()
         Text("Add", style = KobappTheme.type.body.copy(fontWeight = FontWeight.SemiBold), color = playerColors().primary, modifier = Modifier.padding(end = 8.dp))
-        for (kind in editor.target.kinds) PillButton(segmentName(kind), { onAdd(kind) }, playerColors(), size, Modifier.focusKey("kind.$kind"), described = false)
+        for (kind in editor.target.kinds) PillButton(segmentName(kind), { editor.add(kind) }, playerColors(), size, Modifier.focusKey("kind.$kind"), described = false)
     }
 }
 
@@ -281,7 +282,7 @@ private fun TvSkipEditor(editor: SkipEditorState, cues: List<ThumbnailCue>, posi
             EditStep.Start, EditStep.End -> repeat(8) { runCatching { hold.requestFocus() }; withFrameNanos { } }
             EditStep.Pick -> scope.restore("skipedit.part.${editor.part?.key}", maxFrames = 60)
             EditStep.Done -> scope.restore("skipedit.save", maxFrames = 60)
-            EditStep.Add -> scope.restore("skipedit.kind.${editor.target.kinds.first()}", maxFrames = 60)
+            EditStep.Add -> scope.restore(if (editor.emptied) "skipedit.save" else "skipedit.kind.${editor.target.kinds.first()}", maxFrames = 60)
         }
     }
     var held by remember { mutableStateOf(false) }
@@ -316,26 +317,29 @@ private fun TvSkipEditor(editor: SkipEditorState, cues: List<ThumbnailCue>, posi
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(editorTitle(editor), style = KobappTheme.type.h3, color = colors.primary, modifier = Modifier.padding(end = 8.dp))
-            editor.parts.forEachIndexed { i, part ->
-                val label = segmentName(part.type)
-                val times = if (step == EditStep.Pick && editor.parts.size < 4) "${exactClock(part.start)} to ${exactClock(part.end)}" else null
-                if (step == EditStep.Pick) PillButton(
-                    label, { editor.focus(i, EditStep.Start) }, colors, size,
-                    Modifier.focusKey("part.${part.key}").onFocusChanged { if (it.hasFocus && editor.index != i) editor.focus(i, EditStep.Pick) }, after = times, described = false,
-                )
-                else Box(Modifier.focusInert(true)) { PillButton(label, {}, colors, size, chosen = i == editor.index && step != EditStep.Add, described = false) }
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                editor.parts.forEachIndexed { i, part ->
+                    val label = segmentName(part.type)
+                    val times = if (step == EditStep.Pick && editor.parts.size < 4) "${exactClock(part.start)} to ${exactClock(part.end)}" else null
+                    if (step == EditStep.Pick) PillButton(
+                        label, { editor.focus(i, EditStep.Start) }, colors, size,
+                        Modifier.focusKey("part.${part.key}").onFocusChanged { if (it.hasFocus && editor.index != i) editor.focus(i, EditStep.Pick) }, after = times, described = false,
+                    )
+                    else Box(Modifier.focusInert(true)) { PillButton(label, {}, colors, size, chosen = i == editor.index && step != EditStep.Add, described = false) }
+                }
+                if (step == EditStep.Pick) PillButton("Add", editor::toggleAdding, colors, size, Modifier.focusKey("add"), Icons.Outlined.Add, described = false)
             }
-            if (step == EditStep.Pick) PillButton("Add", editor::toggleAdding, colors, size, Modifier.focusKey("add"), Icons.Outlined.Add, described = false)
         }
         val part = editor.part
         if (part != null && step != EditStep.Add) {
             SkipFilmStrip(editor, cues, position, 64.dp, handles = false)
             SkipFileMap(editor)
         }
+        val saveButton = @Composable { PillButton("Save", onSave, colors, size, Modifier.focusKey("save"), enabled = !editor.saving, described = false) }
         when (step) {
-            EditStep.Add -> AddRow(editor, size)
+            EditStep.Add -> AddRow(editor, size) { if (editor.emptied) saveButton() }
             EditStep.Done -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PillButton("Save", onSave, colors, size, Modifier.focusKey("save"), enabled = !editor.saving, described = false)
+                saveButton()
                 PillButton("Try the skip", editor::tryIt, colors, size, Modifier.focusKey("try"), described = false)
                 PillButton("Set it again", { editor.focus(editor.index, EditStep.Start) }, colors, size, Modifier.focusKey("again"), described = false)
                 PillButton("Edit another part", { editor.focus(editor.index, EditStep.Pick) }, colors, size, Modifier.focusKey("another"), described = false)

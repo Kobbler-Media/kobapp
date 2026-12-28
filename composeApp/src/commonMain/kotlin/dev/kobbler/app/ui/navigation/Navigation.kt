@@ -47,6 +47,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappColorsDefault
 import dev.kobbler.app.theme.KobappDimensDefault
 import dev.kobbler.kobfocus.FocusScopeHost
+import dev.kobbler.kobfocus.arrowsMoveFocus
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.LocalFocusScopeStore
 import dev.kobbler.app.theme.KobappTheme
@@ -323,7 +324,7 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
     }
 
     CompositionLocalProvider(dev.kobbler.app.ui.player.LocalGlobalPlayerState provides gps) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().then(if (formFactor == FormFactor.Desktop) Modifier.arrowsMoveFocus() else Modifier)) {
             dev.kobbler.app.ui.components.UpdateBanner(update = availableUpdate)
             val liveUpdatesPaused by api.liveUpdatesPaused.collectAsState(false)
             dev.kobbler.app.ui.components.LiveUpdatesPill(
@@ -340,7 +341,7 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
             // Everything the scaffold is covered by, in paint order. A covered layer stays
             // composed (the player must keep running) so it has to leave focus traversal
             // explicitly, or the D-pad walks into controls nobody can see.
-            val scaffoldCovered = gps.isFullscreen || gps.loadingError != null || gps.streamPicker != null
+            val scaffoldCovered = gps.isFullscreen || gps.castCoversPage || gps.loadingError != null || gps.streamPicker != null
             val failureOverPage = gps.loadingError != null && !gps.failureShowsInPlayer(hasPlayer = player != null)
             if (isNonVideoPlayerScreen) {
                 FocusScopeHost(id = nav.current) {
@@ -378,9 +379,9 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
                     nav.current is Destination.Tab &&
                     !gps.isFullscreen
                 ) bottomNavHeight else 0.dp
-                // Only the fullscreen player owns focus; the mini player is a passenger on
+                // Only what fills the screen owns focus; the mini player is a passenger on
                 // whatever screen is behind it and must not steal entry focus from it.
-                FocusScopeHost(id = "video-surface", restoreEnabled = gps.isFullscreen) {
+                FocusScopeHost(id = "video-surface", restoreEnabled = gps.isFullscreen || gps.castCoversPage) {
                     Box(Modifier.focusInert(failureOverPage || gps.streamPicker != null)) {
                         PersistentVideoSurface(
                             player = player,
@@ -1053,7 +1054,7 @@ private fun ScreenContent(
     // The player paints over the whole scaffold and takes it out of focus traversal
     // while it is up. A page that first composed under it never got entry focus, so
     // uncovering has to be a restore trigger as well.
-    val covered = gps.isFullscreen || gps.loadingError != null || gps.streamPicker != null
+    val covered = gps.isFullscreen || gps.castCoversPage || gps.loadingError != null || gps.streamPicker != null
     Box(Modifier.fillMaxSize()) {
         // Only the visible layer is composed. Keeping the tab alive under a detail screen
         // left every card behind it a live D-pad target, and neither containment option
