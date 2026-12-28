@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.navigation
 
 import androidx.compose.foundation.text.input.TextFieldState
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.CardAction
 import dev.kobbler.app.offline.Offline
 import dev.kobbler.app.ui.components.ComicSkeleton
@@ -17,11 +18,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -96,20 +92,20 @@ import dev.kobbler.app.ui.player.playerEngineChoice
 
 sealed interface Destination {
     sealed class Tab(val title: String, val icon: ImageVector, val accentColor: Color) : Destination {
-        data object Home : Tab("Home", Icons.Outlined.Home, KobappColorsDefault.accHome)
-        data object Movies : Tab("Movies", Icons.Outlined.Movie, KobappColorsDefault.accMovies)
-        data object TvShows : Tab("TV Shows", Icons.Outlined.Tv, KobappColorsDefault.accTv)
-        data object Sports : Tab("Sports", Icons.Outlined.SportsScore, KobappColorsDefault.accSports)
-        data object Books : Tab("Books", Icons.AutoMirrored.Outlined.MenuBook, KobappColorsDefault.accBooks)
-        data object Audiobooks : Tab("Audiobooks", Icons.Outlined.Headphones, KobappColorsDefault.accAudio)
-        data object LiveTv : Tab("Live TV", Icons.Outlined.Tv, KobappColorsDefault.accLive)
-        data object Iptv : Tab("IPTV", Icons.Outlined.LiveTv, KobappColorsDefault.accIptv)
-        data object Watchlist : Tab("Watchlist", Icons.AutoMirrored.Outlined.PlaylistAddCheck, KobappColorsDefault.accHome)
-        data object Downloads : Tab("Downloads", Icons.Outlined.Download, KobappColorsDefault.accMovies)
-        data object Offline : Tab("Offline", Icons.Outlined.DownloadForOffline, KobappColorsDefault.ok)
-        data object Calendar : Tab("Calendar", Icons.Outlined.CalendarMonth, KobappColorsDefault.accCal)
-        data object Settings : Tab("Settings", Icons.Outlined.Settings, KobappColorsDefault.accSet)
-        data object Activity : Tab("Activity", Icons.Outlined.History, KobappColorsDefault.accNotif)
+        data object Home : Tab("Home", Lucide.House, KobappColorsDefault.accHome)
+        data object Movies : Tab("Movies", Lucide.Clapperboard, KobappColorsDefault.accMovies)
+        data object TvShows : Tab("TV Shows", Lucide.Tv, KobappColorsDefault.accTv)
+        data object Sports : Tab("Sports", Lucide.Trophy, KobappColorsDefault.accSports)
+        data object Books : Tab("Books", Lucide.BookOpen, KobappColorsDefault.accBooks)
+        data object Audiobooks : Tab("Audiobooks", Lucide.Headphones, KobappColorsDefault.accAudio)
+        data object LiveTv : Tab("Live TV", Lucide.Radio, KobappColorsDefault.accLive)
+        data object Iptv : Tab("IPTV", Lucide.SatelliteDish, KobappColorsDefault.accIptv)
+        data object Watchlist : Tab("Watchlist", Lucide.Bookmark, KobappColorsDefault.accHome)
+        data object Downloads : Tab("Downloads", Lucide.Download, KobappColorsDefault.accMovies)
+        data object Offline : Tab("Offline", Lucide.HardDriveDownload, KobappColorsDefault.ok)
+        data object Calendar : Tab("Calendar", Lucide.Calendar, KobappColorsDefault.accCal)
+        data object Settings : Tab("Settings", Lucide.Settings, KobappColorsDefault.accSet)
+        data object Activity : Tab("Activity", Lucide.History, KobappColorsDefault.accNotif)
     }
 
     data object Profile : Destination

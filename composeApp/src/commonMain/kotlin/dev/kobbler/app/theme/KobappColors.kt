@@ -33,6 +33,7 @@ data class KobappColors(
     val accSet: Color,
 
     val action: Color,
+    val onAction: Color,
 
     val ok: Color,
     val warn: Color,
@@ -73,6 +74,7 @@ val KobappColorsDefault = KobappColors(
     // One colour for the button a page exists for, whatever the section: the section hues
     // are tuned as hints, and filled across a pill the cool ones clashed with the warm surfaces.
     action = Color(0xFFEDBA58),
+    onAction = Color(0xFF241D0A),
 
     ok = Color(0xFF5FCC8A),
     warn = Color(0xFFE3C36C),

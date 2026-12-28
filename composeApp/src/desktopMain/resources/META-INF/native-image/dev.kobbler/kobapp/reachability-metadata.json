@@ -1,4 +1,9 @@
 {
+  "resources": [
+    {
+      "glob": "composeResources/dev.kobbler.app.resources/**"
+    }
+  ],
   "reflection": [
     {
       "type": "dev.kobbler.app.platform.linux.MprisRoot",

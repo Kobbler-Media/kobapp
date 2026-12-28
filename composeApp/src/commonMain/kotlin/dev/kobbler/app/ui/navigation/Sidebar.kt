@@ -4,18 +4,16 @@ import dev.kobbler.app.ui.components.Edge
 import dev.kobbler.app.ui.components.edgeLine
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -35,10 +35,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import dev.kobbler.app.data.Profile
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.Section
-import dev.kobbler.app.theme.accentFor
+import dev.kobbler.app.theme.inMenuFace
+import dev.kobbler.app.theme.wordmarkStyle
+import dev.kobbler.app.resources.Res
+import dev.kobbler.app.resources.brand
+import dev.kobbler.app.ui.components.Lucide
+import org.jetbrains.compose.resources.painterResource
 import dev.kobbler.app.ui.auth.ProfileAvatar
 
 data class SidebarItem(
@@ -47,6 +53,9 @@ data class SidebarItem(
     val icon: ImageVector,
     val badgeCount: Int = 0,
 )
+
+/** What follows the sections of the library, set apart by a line as on the web. */
+private val ExtraSections = setOf(Section.Watchlist, Section.Downloads, Section.Offline, Section.Calendar, Section.Settings, Section.Activity)
 
 private val RailPadStart = 10.dp
 private val RailPadEnd = 10.dp
@@ -106,7 +115,7 @@ fun KobSidebar(
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .background(colors.elev1)
+            .background(lerp(colors.bg, Color.Black, 0.08f))
             .edgeLine(Edge.End, colors.lineSoft)
             // Insets are consumed inside the surface but outside the width, so an edge
             // cutout widens the rail instead of squeezing its rows.
@@ -124,7 +133,6 @@ fun KobSidebar(
                 .width(expandedWidth)
                 .padding(start = RailPadStart, end = RailPadEnd, top = 20.dp, bottom = 14.dp),
         ) {
-            val brandSize = if (tvMode) 32.dp else 28.dp
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
@@ -132,18 +140,12 @@ fun KobSidebar(
                     .padding(top = 6.dp, bottom = 18.dp),
             ) {
                 RailGlyph(collapsedWidth) {
-                    Box(
-                        Modifier.requiredSize(brandSize).clip(RoundedCornerShape(7.dp))
-                            .background(colors.accHome),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text("K", color = colors.bg, style = KobappTheme.type.h3)
-                    }
+                    Image(painterResource(Res.drawable.brand), contentDescription = null, modifier = Modifier.requiredSize(34.dp).clip(CircleShape))
                 }
                 Text(
-                    "kobapp",
+                    "kobbler",
                     color = colors.textHi,
-                    style = KobappTheme.type.reader.copy(fontSize = KobappTheme.type.h3.fontSize),
+                    style = wordmarkStyle(),
                     maxLines = 1,
                     softWrap = false,
                     modifier = Modifier.padding(start = 12.dp).graphicsLayer { alpha = reveal() },
@@ -153,8 +155,7 @@ fun KobSidebar(
             if (onSearchClick != null) {
                 SidebarRow(
                     label = "Search",
-                    icon = Icons.Outlined.Search,
-                    accent = colors.accHome,
+                    icon = Lucide.Search,
                     isActive = searchSelected,
                     reveal = reveal,
                     collapsedWidth = collapsedWidth,
@@ -168,6 +169,7 @@ fun KobSidebar(
             // are not focus targets (the Zone state machine drives selection), so nothing
             // brings the active row into view on its own.
             val listState = rememberLazyListState()
+            val tail = remember(items) { items.indexOfLast { it.section !in ExtraSections } + 1 }
             val activeIdx = items.indexOfFirst { it.section == active }
             LaunchedEffect(activeIdx) {
                 if (activeIdx < 0) return@LaunchedEffect
@@ -187,14 +189,17 @@ fun KobSidebar(
             }
             LazyColumn(
                 state = listState,
+                contentPadding = PaddingValues(bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.weight(1f),
             ) {
-                items(items, key = { it.section }) { item ->
+                itemsIndexed(items, key = { _, item -> item.section }) { i, item ->
+                    if (i == tail && i > 0) {
+                        Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(colors.lineSoft))
+                    }
                     SidebarRow(
                         label = item.label,
                         icon = item.icon,
-                        accent = colors.accentFor(item.section),
                         badgeCount = item.badgeCount,
                         isActive = item.section == active && !searchSelected,
                         reveal = reveal,
@@ -238,7 +243,7 @@ fun KobSidebar(
                     Text(
                         profile?.displayName ?: "—",
                         color = colors.textHi,
-                        style = KobappTheme.type.bodySm,
+                        style = KobappTheme.type.bodySm.inMenuFace(),
                         maxLines = 1,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
                         softWrap = false,
@@ -264,11 +269,11 @@ fun KobSidebar(
                             .padding(8.dp),
                     ) {
                         Icon(
-                            Icons.Outlined.Settings,
+                            Lucide.Settings,
                             "Settings",
                             // Settings has no row of its own here, so the cog carries the
                             // active state for it.
-                            tint = if (active == Section.Settings) colors.accSet else colors.textMd,
+                            tint = if (active == Section.Settings) colors.action else colors.textMd,
                             modifier = Modifier.requiredSize(if (tvMode) 24.dp else 20.dp),
                         )
                     }
@@ -282,7 +287,6 @@ fun KobSidebar(
 private fun SidebarRow(
     label: String,
     icon: ImageVector,
-    accent: Color,
     isActive: Boolean,
     reveal: () -> Float,
     collapsedWidth: Dp,
@@ -291,66 +295,55 @@ private fun SidebarRow(
     badgeCount: Int = 0,
 ) {
     val colors = KobappTheme.colors
-    val iconSize = if (tvMode) 24.dp else 22.dp
+    val tint = if (isActive) colors.onAction else colors.textMd
 
-    // Box wrapper so the active marker can sit absolutely positioned at the
-    // sidebar's left edge without displacing the icon (design uses left: -10
-    // relative to the row).
-    Box(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (isActive) lerp(Color.Transparent, accent, 0.14f) else Color.Transparent)
-                .clickable(onClick = onClick)
-                // Vertical only. The rail's width is clamped by the animating window, so
-                // a trailing pad here comes straight out of the leading glyph slot while
-                // it is narrow — which walked every icon left of the brand mark above.
-                // The label carries its own trailing space instead.
-                .padding(top = 10.dp, bottom = 10.dp),
-        ) {
-            RailGlyph(collapsedWidth) {
-                Icon(
-                    icon, label,
-                    tint = if (isActive) accent else colors.textMd,
-                    modifier = Modifier.requiredSize(iconSize),
-                )
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .drawBehind {
+                if (!isActive) return@drawBehind
+                // The rail only shows the row's first square, so the block grows with it.
+                val square = (collapsedWidth - RailPadStart - RailPadEnd).toPx()
+                drawRoundRect(colors.action, size = size.copy(width = lerp(square, size.width, reveal())), cornerRadius = CornerRadius(10.dp.toPx()))
             }
-            Row(
-                modifier = Modifier.weight(1f).padding(start = 12.dp, end = 12.dp).graphicsLayer { alpha = reveal() },
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    label,
-                    color = if (isActive) accent else colors.textMd,
-                    style = if (tvMode) KobappTheme.type.body else KobappTheme.type.bodySm,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
-                    softWrap = false,
-                    modifier = Modifier.weight(1f),
-                )
-                if (badgeCount > 0) {
-                    Box(
-                        Modifier.clip(KobappTheme.shapes.pill).background(accent)
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
-                    ) {
-                        Text(badgeCount.toString(), color = colors.bg, style = KobappTheme.type.caption)
-                    }
+            .clickable(onClick = onClick)
+            // Vertical only. The rail's width is clamped by the animating window, so
+            // a trailing pad here comes straight out of the leading glyph slot while
+            // it is narrow — which walked every icon left of the brand mark above.
+            // The label carries its own trailing space instead.
+            .padding(top = 10.dp, bottom = 10.dp),
+    ) {
+        RailGlyph(collapsedWidth) {
+            Icon(
+                icon, label,
+                tint = tint,
+                modifier = Modifier.requiredSize(22.dp),
+            )
+        }
+        Row(
+            modifier = Modifier.weight(1f).padding(start = 12.dp, end = 12.dp).graphicsLayer { alpha = reveal() },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                color = tint,
+                style = (if (tvMode) KobappTheme.type.body else KobappTheme.type.bodySm).inMenuFace(),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+                softWrap = false,
+                modifier = Modifier.weight(1f),
+            )
+            if (badgeCount > 0) {
+                Box(
+                    Modifier.clip(KobappTheme.shapes.pill).background(if (isActive) colors.onAction else colors.action)
+                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                ) {
+                    Text(badgeCount.toString(), color = if (isActive) colors.action else colors.onAction, style = KobappTheme.type.caption)
                 }
             }
-        }
-        if (isActive) {
-            Box(
-                Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = (-6).dp)
-                    .width(3.dp)
-                    .height(22.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(accent),
-            )
         }
     }
 }

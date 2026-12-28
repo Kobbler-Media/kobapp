@@ -71,6 +71,7 @@ kotlin {
             }
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
+        androidResources.enable = true
     }
 
     jvm("desktop")
@@ -170,6 +171,10 @@ kotlin {
             }
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "dev.kobbler.app.resources"
 }
 
 val appResources = layout.buildDirectory.dir("appResources")
