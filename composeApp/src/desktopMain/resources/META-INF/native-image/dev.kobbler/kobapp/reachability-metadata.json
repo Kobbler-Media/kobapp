@@ -1,0 +1,42 @@
+{
+  "reflection": [
+    {
+      "type": "dev.kobbler.app.platform.linux.MprisRoot",
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "dev.kobbler.app.platform.linux.MprisPlayer",
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "dev.kobbler.app.platform.linux.ScreenSaver",
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "org.freedesktop.dbus.interfaces.Properties",
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "org.freedesktop.dbus.interfaces.Introspectable",
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "org.freedesktop.dbus.interfaces.Peer",
+      "allDeclaredMethods": true
+    },
+    {
+      "type": "dev.kobbler.app.platform.linux.MprisService"
+    },
+    {
+      "type": "org.freedesktop.dbus.interfaces.Properties$PropertiesChanged",
+      "allDeclaredConstructors": true
+    },
+    {
+      "type": {
+        "proxy": [
+          "dev.kobbler.app.platform.linux.ScreenSaver"
+        ]
+      }
+    }
+  ]
+}
