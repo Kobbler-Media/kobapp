@@ -53,6 +53,9 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import dev.kobbler.app.ui.components.tvFocusGlow
+import dev.kobbler.app.ui.components.rememberTvFocusState
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -578,6 +581,7 @@ private fun SearchBar(
     val colors = KobappTheme.colors
     val focusManager = LocalFocusManager.current
     val keyboardController = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val fieldFocus = rememberTvFocusState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -594,6 +598,7 @@ private fun SearchBar(
             modifier = Modifier
                 .weight(1f)
                 .heightIn(min = if (phone) 40.dp else 48.dp)
+                .then(if (phone) Modifier else Modifier.tvFocusGlow(fieldFocus, cornerRadiusDp = 999f, scale = 1f))
                 .clip(KobappTheme.shapes.pill)
                 .background(colors.elev2)
                 .border(1.dp, colors.lineSoft, KobappTheme.shapes.pill)
@@ -636,6 +641,7 @@ private fun SearchBar(
                                 .fillMaxWidth()
                                 .testTag(SearchFieldTag)
                                 .focusRequester(focusRequester)
+                                .onFocusChanged { fieldFocus.isFocused = it.isFocused }
                                 .onPreviewKeyEvent { event ->
                                     event.type == KeyEventType.KeyDown &&
                                         event.key == Key.DirectionDown &&
