@@ -415,6 +415,17 @@ private fun SearchContent(
         }
     }
 
+    // The row pressed moves away with the rows it brings or takes, and focus would go with it.
+    val onToggle: (SearchSection) -> Unit = { section ->
+        val opening = expandedSections[section.expandKey] != true
+        expandedSections[section.expandKey] = opening
+        if (!phone) coroutineScope.launch {
+            if (!opening) sectionStarts(layout, expandedSections).firstOrNull { it.focusKey == section.firstRowKey }?.let { gridState.scrollToItem(it.itemIndex) }
+            val next = if (opening) section.slice(SearchSectionTopN) else section
+            next.firstRowKey?.let { focusScope.restore(it, maxFrames = 40) }
+        }
+    }
+
     Column(Modifier.fillMaxSize().imePaddingUnlessTv()) {
         SearchBar(
             query = query,
@@ -495,6 +506,7 @@ private fun SearchContent(
                 searchResultSections(
                     layout = layout,
                     expanded = expandedSections,
+                    onToggle = onToggle,
                     apiUrl = apiUrl,
                     colors = colors,
                     onResultClick = onResultClick,

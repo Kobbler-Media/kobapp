@@ -21,7 +21,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +45,8 @@ internal fun LazyGridScope.fullWidthItem(key: Any, content: @Composable LazyGrid
 /** Must emit exactly [SearchLayout.topItemCount] and [SearchSection.itemCount] items, or [searchJumps] lands short. */
 internal fun LazyGridScope.searchResultSections(
     layout: SearchLayout,
-    expanded: SnapshotStateMap<String, Boolean>,
+    expanded: Map<String, Boolean>,
+    onToggle: (SearchSection) -> Unit,
     apiUrl: String,
     colors: KobappColors,
     onResultClick: (SearchHitDto) -> Unit,
@@ -73,7 +73,7 @@ internal fun LazyGridScope.searchResultSections(
                     remaining = section.size - SearchSectionTopN,
                     accent = accent,
                     key = "more.${section.expandKey}",
-                    onClick = { expanded[section.expandKey] = !isExpanded },
+                    onClick = { onToggle(section) },
                 )
             }
         }

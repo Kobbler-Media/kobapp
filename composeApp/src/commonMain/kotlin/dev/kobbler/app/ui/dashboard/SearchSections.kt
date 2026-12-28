@@ -139,8 +139,10 @@ fun SearchSection.itemCount(expanded: Boolean): Int = 1 + visibleCount(expanded)
 fun SearchLayout.topItemCount(): Int = if (top.isEmpty()) 0 else 1 + top.size
 
 /** A jump to every section under the top results. */
-fun searchJumps(layout: SearchLayout, expanded: Map<String, Boolean>): List<SearchJump> {
-    if (layout.top.isEmpty()) return emptyList()
+fun searchJumps(layout: SearchLayout, expanded: Map<String, Boolean>): List<SearchJump> =
+    if (layout.top.isEmpty()) emptyList() else sectionStarts(layout, expanded)
+
+internal fun sectionStarts(layout: SearchLayout, expanded: Map<String, Boolean>): List<SearchJump> {
     var index = SearchLeadingItems + layout.topItemCount()
     return layout.sections.map { section ->
         SearchJump(section.title, index, section.firstRowKey)
