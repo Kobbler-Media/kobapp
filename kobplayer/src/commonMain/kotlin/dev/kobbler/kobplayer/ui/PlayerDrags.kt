@@ -10,10 +10,11 @@ import kotlin.math.abs
 
 /**
  * Brightness and volume drags on the picture. The owner applies the new values and keeps them.
+ * [brightness] is asked at each use: the system moves it under adaptive brightness.
  * [showHint] flashes both meters so a viewer discovers that the drags exist.
  */
 data class SideGestureConfig(
-    val brightness: Float,
+    val brightness: () -> Float,
     val onBrightnessChange: (Float) -> Unit,
     val volume: Float,
     val maxVolume: Float,

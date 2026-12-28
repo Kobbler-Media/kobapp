@@ -23,6 +23,7 @@ actual object PlaybackLifecycle {
     actual fun setKeepScreenOn(on: Boolean) {}
     actual fun setFullscreenMode(enabled: Boolean) {}
     actual fun setBrightnessLock(level: Float) {}
+    actual fun screenBrightness(): Float = 1f
     actual fun setPlayer(player: KobPlayer?) {}
     actual fun releasePlayer(player: KobPlayer) {}
 

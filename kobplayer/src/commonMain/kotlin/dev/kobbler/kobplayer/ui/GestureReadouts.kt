@@ -71,11 +71,12 @@ internal fun BoxScope.SkipBurstReadout(burst: SkipBurst, colors: PlayerColors) {
 
 @Composable
 internal fun BoxScope.SideMeters(config: SideGestureConfig, dragged: DragKind?, hint: Boolean, gutter: androidx.compose.ui.unit.Dp, colors: PlayerColors) {
+    val brightness = config.brightness()
     Meter(
         shown = dragged == DragKind.Brightness || hint,
         icon = Icons.Outlined.BrightnessHigh,
-        fraction = config.brightness,
-        label = "${(config.brightness * 100).toInt()}",
+        fraction = brightness,
+        label = "${(brightness * 100).toInt()}",
         notch = false,
         colors = colors,
         modifier = Modifier.align(Alignment.CenterStart).padding(start = gutter + 72.dp),

@@ -43,7 +43,14 @@ actual object PlaybackLifecycle {
     actual fun setFullscreenMode(enabled: Boolean) {
         fullscreenMode = enabled
     }
-    actual fun setBrightnessLock(level: Float) {}
+    internal var brightnessLock = -1f
+        private set
+    internal var systemBrightness = 1f
+
+    actual fun setBrightnessLock(level: Float) {
+        brightnessLock = level
+    }
+    actual fun screenBrightness(): Float = systemBrightness
     private var registered: KobPlayer? = null
 
     actual fun setPlayer(player: KobPlayer?) {

@@ -37,7 +37,6 @@ internal fun PlayerSessionEffects(
     }
     DisposableEffect(Unit) {
         onDispose {
-            PlaybackLifecycle.setBrightnessLock(-1f)
             PlaybackLifecycle.setKeepScreenOn(false)
             PictureInPicture.disarm()
         }

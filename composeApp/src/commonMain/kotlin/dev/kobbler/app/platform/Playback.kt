@@ -73,6 +73,9 @@ expect object PlaybackLifecycle {
      */
     fun setBrightnessLock(level: Float)
 
+    /** The screen's own brightness, 0f..1f, for a drag to start from. 1f where there is none to read. */
+    fun screenBrightness(): Float
+
     /** Set the active player for the Media3 session bridge (Android). No-op on other platforms. */
     fun setPlayer(player: KobPlayer?)
 

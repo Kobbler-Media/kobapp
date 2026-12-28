@@ -5,6 +5,7 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
+import android.provider.Settings.System
 import dev.kobbler.kobplayer.FocusAction
 import dev.kobbler.kobplayer.FocusResume
 import dev.kobbler.kobplayer.focusChangeOf
@@ -72,6 +73,12 @@ actual object PlaybackLifecycle {
 
     actual fun setBrightnessLock(level: Float) {
         PlaybackBridge.host?.setBrightnessLock(level)
+    }
+
+    // The system keeps this setting current under adaptive brightness too.
+    actual fun screenBrightness(): Float {
+        val resolver = PlaybackBridge.appContext()?.contentResolver ?: return 1f
+        return System.getInt(resolver, System.SCREEN_BRIGHTNESS, 255).coerceIn(0, 255) / 255f
     }
 
     actual fun setPlayer(player: KobPlayer?) {

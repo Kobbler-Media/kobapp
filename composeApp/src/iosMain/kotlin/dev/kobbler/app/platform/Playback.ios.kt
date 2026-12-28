@@ -39,6 +39,7 @@ actual object PlaybackLifecycle {
         // Skipped — iOS doesn't suffer from adaptive brightness during playback the
         // same way; the system pauses auto-dim while video is playing fullscreen.
     }
+    actual fun screenBrightness(): Float = 1f
     actual fun setPlayer(player: KobPlayer?) {}
     actual fun releasePlayer(player: KobPlayer) {}
 

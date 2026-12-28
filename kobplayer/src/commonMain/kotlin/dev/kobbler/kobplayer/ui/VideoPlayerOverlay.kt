@@ -519,7 +519,7 @@ fun VideoPlayerOverlay(
                             val config = sideGesturesNow ?: return@detectPlayerDrags
                             val up = -moved.y / (size.height * 0.7f)
                             when (kind) {
-                                DragKind.Brightness -> config.onBrightnessChange((config.brightness + up).coerceIn(0f, 1f))
+                                DragKind.Brightness -> config.onBrightnessChange((config.brightness() + up).coerceIn(0f, 1f))
                                 DragKind.Volume -> config.onVolumeChange(detent.drag(config.volume, up * config.maxVolume, config.maxVolume))
                                 DragKind.Sideways -> if (config.onSwipeChannel == null) {
                                     val from = scrub?.first ?: positionNow.value

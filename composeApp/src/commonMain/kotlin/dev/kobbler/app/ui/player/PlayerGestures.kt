@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.player
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,20 +16,16 @@ import dev.kobbler.kobplayer.ui.SideGestureConfig
 import dev.kobbler.kobplayer.ui.VolumeControl
 import kotlinx.coroutines.delay
 
-private const val BrightnessKey = "player.brightness"
-private const val BrightnessSettleMs = 500L
 private const val HintCountKey = "player.gesture_hint_count"
 private const val HintsShown = 3
 private const val HintMs = 1_700L
 
-/** The phone's drags on the picture. A held brightness is written down once the finger has settled. */
+/** The phone's drags on the picture. The screen keeps its own brightness until a drag, which holds while the player is up. */
 @Composable
 internal fun rememberPhoneGestures(player: Player, onSwipeChannel: ((next: Boolean) -> Unit)?): SideGestureConfig {
-    var brightness by remember { mutableFloatStateOf(Settings.getString(BrightnessKey)?.toFloatOrNull()?.coerceIn(0f, 1f) ?: 1f) }
-    LaunchedEffect(brightness) {
-        PlaybackLifecycle.setBrightnessLock(brightness)
-        delay(BrightnessSettleMs)
-        Settings.putString(BrightnessKey, brightness.toString())
+    var heldBrightness by remember { mutableStateOf<Float?>(null) }
+    DisposableEffect(Unit) {
+        onDispose { PlaybackLifecycle.setBrightnessLock(-1f) }
     }
     val shown = remember { Settings.getString(HintCountKey)?.toIntOrNull() ?: 0 }
     var hint by remember { mutableStateOf(shown < HintsShown) }
@@ -41,8 +38,11 @@ internal fun rememberPhoneGestures(player: Player, onSwipeChannel: ((next: Boole
     }
     val volume by player.volume.collectAsState()
     return SideGestureConfig(
-        brightness = brightness,
-        onBrightnessChange = { brightness = it },
+        brightness = { heldBrightness ?: PlaybackLifecycle.screenBrightness() },
+        onBrightnessChange = {
+            heldBrightness = it
+            PlaybackLifecycle.setBrightnessLock(it)
+        },
         volume = volume,
         maxVolume = player.maxVolume,
         onVolumeChange = { player.setVolume(it) },
