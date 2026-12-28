@@ -76,7 +76,7 @@ internal fun MovieDetailLayout(
         val asideInline = maxWidth < detailThirdColumnMinWidth
         val pageScroll = rememberScrollState()
         val hero = movie.spotlight().hasBackdrop
-        DetailBackdrop(movie.spotlight(), accent, pageScroll.asPageScroll(), hero = hero)
+        DetailBackdrop(movie.spotlight(), accent, pageScroll.asPageScroll(), hero = hero, stacked = stacked)
         val pageTopHold = rememberPageTopHold(pageScroll.asPageScroll())
         CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec) {
         Column(Modifier.fillMaxSize().scrollWhenFocusIsStuck(pageScroll.asPageScroll()).verticalScroll(pageScroll)) {

@@ -2,9 +2,14 @@ package dev.kobbler.app.ui.detail
 
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import com.sun.net.httpserver.HttpServer
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.DiscoverDetail
@@ -14,6 +19,7 @@ import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.BackdropArtTag
 import io.ktor.client.HttpClient
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
@@ -72,6 +78,16 @@ class TitleHeroTest {
             assertEquals(1, texts("2017"), page)
             assertEquals(0, texts("Raw 2017"), page)
             assertEquals(0, onAllNodesWithTag(DetailPosterTag).fetchSemanticsNodes().size, page)
+        }
+
+    @Test
+    fun `an upright phone shows the whole picture across its top, and other screens fill with it`() =
+        pages("/art/logo.png", backdrop = true) { page ->
+            waitUntil("$page: the picture shows", UiTimeoutMs) { onAllNodesWithTag(BackdropArtTag).fetchSemanticsNodes().isNotEmpty() }
+            val art = onAllNodesWithTag(BackdropArtTag).onFirst().getUnclippedBoundsInRoot()
+            val screen = onRoot().getUnclippedBoundsInRoot()
+            assertEquals(screen.width, art.width, page)
+            if ("Phone" in page) assertEquals(16f / 9f, art.width / art.height, 0.02f, page) else assertEquals(screen.height, art.height, page)
         }
 
     @Test
