@@ -27,6 +27,8 @@ actual class PcmStreamPlayer actual constructor() {
         paused.value = false
         sampleRateHz = sampleRate
         val format = AudioFormat(sampleRate.toFloat(), 16, 1, true, false) // signed, little-endian
+        // Java Sound looks for its optional settings under java.home, which a native image does not have.
+        if (System.getProperty("java.home") == null) System.setProperty("java.home", "")
         val info = DataLine.Info(SourceDataLine::class.java, format)
         val l = AudioSystem.getLine(info) as SourceDataLine
         // Ample buffer (~500ms) so brief jitter doesn't cause underruns mid-paragraph.
