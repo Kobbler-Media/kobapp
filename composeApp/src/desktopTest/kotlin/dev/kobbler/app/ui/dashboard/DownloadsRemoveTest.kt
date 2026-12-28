@@ -1,17 +1,25 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.requestFocus
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.AndroidDpad
+import dev.kobbler.app.ui.detail.tvshow.press
 import dev.kobbler.app.ui.player.StubServer
 import io.ktor.client.HttpClient
 import java.util.concurrent.ConcurrentHashMap
@@ -50,11 +58,13 @@ class DownloadsRemoveTest {
                 )
             }
 
-    private fun page(canDelete: Boolean = true, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = 1000, height = 2400) {
+    private fun page(canDelete: Boolean = true, formFactor: FormFactor = FormFactor.Phone, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = 1000, height = 2400) {
         StubServer(routes).use { stub ->
             setContent {
-                KobappTheme(formFactor = FormFactor.Phone) {
-                    DownloadsScreen(KobblerApi(HttpClient(), stub.url, "token", canDelete = canDelete), formFactor = FormFactor.Phone, sectionSwitch = {}, onItemClick = {})
+                KobappTheme(formFactor = formFactor) {
+                    AndroidDpad {
+                        DownloadsScreen(KobblerApi(HttpClient(), stub.url, "token", canDelete = canDelete), formFactor = formFactor, sectionSwitch = {}, onItemClick = {})
+                    }
                 }
             }
             waitUntil(timeoutMillis = UiTimeoutMs) { has("Grab done1") }
@@ -76,6 +86,18 @@ class DownloadsRemoveTest {
         onAllNodesWithContentDescription("Cancel Grab live").onFirst().performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { !has("Grab live") }
         assertEquals(listOf("POST live/cancel"), calls.toList())
+    }
+
+    @Test
+    fun `on a remote, right from a download reaches its button`() {
+        for ((title, call) in listOf("Grab live" to "POST live/cancel", "Grab done1" to "DELETE done1")) page(formFactor = FormFactor.TV) {
+            onNode(hasAnyDescendant(hasText(title)) and SemanticsMatcher.keyIsDefined(SemanticsActions.RequestFocus)).requestFocus()
+            press(Key.DirectionRight)
+            press(Key.Enter)
+            waitUntil(title, UiTimeoutMs) { calls.isNotEmpty() }
+            assertEquals(listOf(call), calls.toList())
+            calls.clear()
+        }
     }
 
     @Test
