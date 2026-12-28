@@ -76,8 +76,14 @@ object PlaybackBridge {
 
     fun appContext(): Context? = context
 
+    private val _serviceWanted = MutableStateFlow(false)
+
+    /** The service takes itself down once this is false: one stopped from outside before it reached the foreground ends the app. */
+    val serviceWanted: StateFlow<Boolean> = _serviceWanted.asStateFlow()
+
     fun startService() {
         val ctx = context ?: return
+        _serviceWanted.value = true
         try {
             val intent = Intent().apply {
                 setClassName(ctx.packageName, "dev.kobbler.app.PlaybackService")
@@ -87,13 +93,7 @@ object PlaybackBridge {
     }
 
     fun stopService() {
-        val ctx = context ?: return
-        try {
-            val intent = Intent().apply {
-                setClassName(ctx.packageName, "dev.kobbler.app.PlaybackService")
-            }
-            ctx.stopService(intent)
-        } catch (_: Exception) {}
+        _serviceWanted.value = false
     }
 
     fun updateNowPlaying(
