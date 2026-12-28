@@ -283,6 +283,7 @@ fun SearchOverlay(
             onClearRecents = {
                 recents = emptyList()
                 UserSettings.remove(RECENT_KEY)
+                if (formFactor != FormFactor.Phone) focusRequester.requestFocus()
             },
             formFactor = formFactor,
             keyboardShown = keyboardShown,

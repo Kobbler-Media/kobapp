@@ -104,7 +104,7 @@ fun NotificationsScreen(
                     )
                 }
             },
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().focusKeyGroup("inbox"),
         ) {
             if (notifications.isEmpty()) {
                 EmptyState(

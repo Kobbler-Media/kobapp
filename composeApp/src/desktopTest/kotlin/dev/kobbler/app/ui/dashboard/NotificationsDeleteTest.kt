@@ -22,6 +22,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
@@ -116,6 +117,8 @@ class NotificationsDeleteTest {
             press(Key.DirectionCenter)
             waitUntil(timeoutMillis = UiTimeoutMs) { !has("Heat arrived") }
             assertEquals(listOf("DELETE /n1"), calls.toList())
+            mainClock.advanceTimeBy(500)
+            onNode(hasText("Dune arrived") and isFocused()).assertExists("the next notification did not take focus")
         }
     }
 

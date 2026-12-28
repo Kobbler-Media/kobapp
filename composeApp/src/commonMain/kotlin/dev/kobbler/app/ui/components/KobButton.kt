@@ -24,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -101,7 +103,10 @@ fun KobButton(
             .clip(shape)
             .background(if (enabled) bg else bg.copy(alpha = 0.4f))
             .let { if (style == KobButtonStyle.Default) it.border(1.dp, borderColor, shape) else it }
-            .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+            // Turned off while a remote is on it, it keeps focus until the remote moves away:
+            // Compose would drop it to nowhere.
+            .clickable(enabled = enabled || lit, interactionSource = interaction, indication = null) { if (enabled) onClick() }
+            .then(if (enabled) Modifier else Modifier.semantics { disabled() })
             // The touch-target floor has to sit outside the padding: inside it, the
             // floor applies to the content box and the padding stacks on top of it,
             // which is 20dp of dead height on every default-size button.

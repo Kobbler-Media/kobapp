@@ -344,6 +344,7 @@ private fun LiveTvTabs(
 @Composable
 private fun tunerNotice(api: KobblerApi, onNow: LiveOnNow?, compact: Boolean, accent: Color, onRecorded: () -> Unit): (@Composable () -> Unit)? {
     val scope = rememberCoroutineScope()
+    val focus = LocalFocusScope.current
     val notice = onNow?.tunerNotice
     var dismissed by remember(notice?.guide?.id) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -354,13 +355,17 @@ private fun tunerNotice(api: KobblerApi, onNow: LiveOnNow?, compact: Boolean, ac
             busy = busy,
             accent = accent,
             compact = compact,
-            onIgnore = { dismissed = true },
+            onIgnore = {
+                dismissed = true
+                scope.launch { focus.focusFirst() }
+            },
             onRecordAlternative = { guideId ->
                 scope.launch {
                     busy = true
                     runCatching { api.recordLiveGuideEntry(guideId) }.onSuccess {
                         dismissed = true
                         onRecorded()
+                        launch { focus.focusFirst() }
                     }
                     busy = false
                 }

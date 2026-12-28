@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -69,7 +70,7 @@ fun rowSize(chrome: PlayerChrome): RowSize {
 }
 
 /** Lit when a remote or keyboard is on it, or a mouse is over it. */
-class Lit(val source: MutableInteractionSource, val focused: Boolean, val hovered: Boolean) {
+class Lit(val source: MutableInteractionSource, val focused: Boolean, val hovered: Boolean, internal val hasFocus: Boolean) {
     val on get() = focused || hovered
 }
 
@@ -78,11 +79,13 @@ fun rememberLit(): Lit {
     val source = remember { MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val hovered by source.collectIsHoveredAsState()
-    return Lit(source, focused && LocalFocusVisibility.current.visible, hovered)
+    return Lit(source, focused && LocalFocusVisibility.current.visible, hovered, focused)
 }
 
+/** Turned off while a remote is on it, a button keeps focus until the remote moves away: Compose would drop it to nowhere. */
 fun Modifier.press(lit: Lit, enabled: Boolean = true, role: Role = Role.Button, onClick: () -> Unit): Modifier =
-    clickable(interactionSource = lit.source, indication = null, enabled = enabled, role = role, onClick = onClick)
+    clickable(interactionSource = lit.source, indication = null, enabled = enabled || lit.hasFocus, role = role) { if (enabled) onClick() }
+        .then(if (enabled) Modifier else Modifier.semantics { disabled() })
 
 @Composable
 fun PillButton(
