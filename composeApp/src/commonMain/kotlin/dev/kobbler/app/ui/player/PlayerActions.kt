@@ -28,7 +28,7 @@ import dev.kobbler.kobplayer.ui.PlayerChrome
 @Composable
 internal fun playerActions(
     state: GlobalPlayerState,
-    onDiscMenu: ((DiscKey) -> Unit)?,
+    disc: DiscSession?,
     live: LiveView?,
     record: RecordControl?,
     previous: PlayerChannel?,
@@ -54,9 +54,9 @@ internal fun playerActions(
         if (state.mediaType == "iptv" && state.live.streamCount > 1) add(PlayerAction("streams", "Switch stream", Icons.Outlined.SwapHoriz, onStreams, trailing = true))
         return@buildList
     }
-    if (onDiscMenu != null) {
-        add(PlayerAction("popupmenu", "Pop-up menu", Icons.Outlined.Album, { onDiscMenu(DiscKey.PopupMenu) }, wordOnPhone = true))
-        add(PlayerAction("topmenu", "Top menu", Icons.Outlined.Home, { onDiscMenu(DiscKey.TopMenu) }, wordOnPhone = true))
+    if (disc != null) {
+        add(PlayerAction("popupmenu", "Pop-up menu", Icons.Outlined.Album, { disc.ask(DiscKey.PopupMenu) }, wordOnPhone = true))
+        if (disc.offersMenu) add(PlayerAction("discmenu", "Disc menu", Icons.Outlined.Home, { disc.ask(DiscKey.TopMenu) }, wordOnPhone = true))
     }
     if (state.mediaType == CatchupType) add(PlayerAction("live", "Back to live", Icons.Outlined.LiveTv, onLive, wordOnPhone = true))
     state.onSkipNext?.let { add(PlayerAction("next", "Next episode", Icons.Outlined.SkipNext, it, wordOnPhone = true)) }

@@ -51,7 +51,7 @@ internal fun chapterStretch(chapters: List<OverlayChapter>, index: Int, duration
 
 /**
  * Chapters as picture cards above the bar. [lit] is the card raised with its stretch of the bar;
- * the strip opens with the playing one under [anchorX], where the button that opened it is.
+ * the strip runs the width of the screen and opens with the playing one as near its middle as it goes.
  */
 @Composable
 internal fun ChapterStrip(
@@ -64,7 +64,6 @@ internal fun ChapterStrip(
     chrome: PlayerChrome,
     colors: PlayerColors,
     focus: ControlFocus,
-    anchorX: Float?,
 ) {
     val cardWidth = when (chrome) { PlayerChrome.Touch -> 150.dp; PlayerChrome.Pointer -> 176.dp; PlayerChrome.Tv -> 156.dp }
     val entry = remember { FocusRequester() }
@@ -72,11 +71,10 @@ internal fun ChapterStrip(
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val cardPx = with(density) { cardWidth.roundToPx() }
-        val middle = anchorX?.toInt() ?: with(density) { (maxWidth / 2).roundToPx() }
+        val middle = with(density) { (maxWidth / 2).roundToPx() }
         val total = cardWidth * chapters.size + CardGap * (chapters.size - 1).coerceAtLeast(0) + EdgeRoom * 2
         val fits = total <= maxWidth
-        // Under a button, the padding puts a card there and any card can be brought to it.
-        val lead = if (anchorX == null) (middle - cardPx / 2).coerceAtLeast(0) else 0
+        val lead = (middle - cardPx / 2).coerceAtLeast(0)
         val state = rememberLazyListState(if (fits) 0 else opensOn, -lead)
         LaunchedEffect(lit) {
             if (lit == null) return@LaunchedEffect
@@ -88,11 +86,7 @@ internal fun ChapterStrip(
         LazyRow(
             state = state,
             horizontalArrangement = Arrangement.spacedBy(CardGap),
-            contentPadding = if (anchorX == null) PaddingValues(horizontal = EdgeRoom)
-            else with(density) { middle.toDp() - cardWidth / 2 }.let {
-                if (fits) PaddingValues(start = it.coerceIn(EdgeRoom, maxWidth - total + EdgeRoom), end = EdgeRoom)
-                else PaddingValues(start = it.coerceAtLeast(EdgeRoom), end = (maxWidth - it - cardWidth).coerceAtLeast(EdgeRoom))
-            },
+            contentPadding = PaddingValues(horizontal = EdgeRoom),
         ) {
             itemsIndexed(chapters) { i, chapter ->
                 ChapterCard(

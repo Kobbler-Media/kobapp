@@ -6,6 +6,7 @@ import dev.kobbler.app.data.Movie
 import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.PlayerState
+import dev.kobbler.kobplayer.TrackInfo
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
@@ -14,6 +15,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -77,8 +79,11 @@ class DiscPlaybackTest {
         })
         StubServer(disc).use { stub ->
             val gps = GlobalPlayerState()
-            val player = FakePlayer().apply { durationMs.value = 60_000 }
+            val player = FakePlayer().apply { durationMs.value = 60_000; selectedSubtitleTrack.value = TrackInfo("4609", "English") }
             gps.playDiscMenus(player, KobblerApi(HttpClient(), stub.url, "token"), Movie(id = "mov-1", title = "T", year = 2020, posterUrl = ""))
+            withContext(Dispatchers.Main) { repeat(10) { yield() } }
+            assertEquals(false, player.loadedSource?.subtitlesOff, "the disc picks its subtitles")
+            assertEquals("4609", player.selectedSubtitleTrack.value?.id)
             assertEquals(DiscStart.Menus, player.loadedSource?.disc)
             assertEquals(null, player.loadedSource?.startTimeSec)
             assertEquals(emptyList(), gps.chapters)

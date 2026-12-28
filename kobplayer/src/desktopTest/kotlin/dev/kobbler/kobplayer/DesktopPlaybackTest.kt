@@ -271,11 +271,9 @@ class DesktopPlaybackTest {
     fun `a pause while the title opens holds it rather than stopping it`() = withPlayer { player ->
         player.load(MediaSource.Url(served("red_176x100_subtitled.mkv")))
         player.pause()
-        delay(1_500)
-        assertTrue(player.currentMs.value < 300, "played on to ${player.currentMs.value}")
-        assertTrue(player.state.value in setOf(PlayerState.PAUSED, PlayerState.LOADING), "state ${player.state.value}")
+        val held = player.awaitHeld()
         player.play()
-        player.currentMs.await("position advancing after play") { it > 500 }
+        player.currentMs.await("position advancing after play") { it > held + 500 }
         assertEquals(PlayerState.PLAYING, player.state.value)
     }
 
@@ -421,15 +419,21 @@ class DesktopPlaybackTest {
         servers.forEach { it.stop(0) }
     }
 
+    // libVLC reports a held title's clock once if its first picture took over 250 ms, and on the
+    // subtitled clip, whose pictures are far out of order, that clock starts about a second ahead.
+    private suspend fun DesktopPlayer.awaitHeld(): Long {
+        state.await("held") { it == PlayerState.PAUSED }
+        delay(1_000)
+        val held = currentMs.value
+        delay(500)
+        assertEquals(PlayerState.PAUSED to held, state.value to currentMs.value)
+        return held
+    }
+
     private fun preloads(url: String) = withPlayer { player ->
         player.setPreloading(true)
         player.load(MediaSource.Url(url))
-        player.state.await("paused while preloading") { it == PlayerState.PAUSED }
-        val held = player.currentMs.value
-        delay(1_000)
-        assertEquals(PlayerState.PAUSED, player.state.value)
-        assertTrue(player.currentMs.value - held < 300, "advanced from $held to ${player.currentMs.value}")
-
+        val held = player.awaitHeld()
         player.setPreloading(false)
         player.play()
         player.currentMs.await("position advancing after play") { it > held + 500 }

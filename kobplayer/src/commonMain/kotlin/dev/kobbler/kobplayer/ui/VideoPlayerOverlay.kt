@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Replay10
+import androidx.compose.material.icons.outlined.SettingsRemote
 import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewCarousel
@@ -259,6 +260,9 @@ fun VideoPlayerOverlay(
         controls.interactions++
     }
 
+    var remoteShown by remember { mutableStateOf(true) }
+    val remoteOffset = remember { mutableStateOf(Offset.Zero) }
+
     val pointer = remember { PointerActivity() }
     fun pointerMoved(at: Offset?) {
         val counts = pointer.counts(at, controls.visible)
@@ -280,14 +284,15 @@ fun VideoPlayerOverlay(
 
     // A headset, the notification or the lock screen pauses through the media session,
     // and the picture stopped with nothing on it to resume from.
-    LaunchedEffect(paused) {
-        if (paused) controls.show()
+    val pausedForThem = paused && !(disc != null && disc.paused && disc.hasInput)
+    LaunchedEffect(pausedForThem) {
+        if (pausedForThem) controls.show()
     }
 
     // The picture may not survive the app being away: with the controls tapped off as well,
     // coming back to a paused title was a black screen.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (paused) controls.show()
+        if (pausedForThem) controls.show()
     }
 
     var skipBurst by remember { mutableStateOf<SkipBurst?>(null) }
@@ -335,12 +340,10 @@ fun VideoPlayerOverlay(
     val detent = remember { VolumeDetent() }
     var scrub by remember { mutableStateOf<Pair<Long, Long>?>(null) }
     var hintVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(sideGestures?.showHint) {
-        if (sideGestures?.showHint == true) {
-            hintVisible = true
-            delay(1500)
-            hintVisible = false
-        }
+    LaunchedEffect(sideGestures?.showHint, disc?.hasInput) {
+        hintVisible = sideGestures?.showHint == true && disc?.hasInput != true
+        delay(1500)
+        hintVisible = false
     }
 
     val sound = SoundOptions(
@@ -548,7 +551,7 @@ fun VideoPlayerOverlay(
                 },
             ),
     ) {
-        sideGestures?.let { SideMeters(it, dragged, hintVisible, EdgeGutter, colors) }
+        sideGestures?.let { SideMeters(it, dragged, hintVisible && !discHolds, EdgeGutter, colors) }
         scrub?.let { (from, to) -> ScrubReadout(from, to, durationMs, thumbnailPreview, colors) }
         skipBurst?.let { SkipBurstReadout(it, colors) }
 
@@ -603,7 +606,6 @@ fun VideoPlayerOverlay(
                                 chapters, playing, lit = litChapter ?: playing, onLit = { litChapter = it },
                                 onSelect = { onSeek(it.startMs); if (tv) controls.closeMenu() else controls.show() },
                                 thumbnail = chapterThumbnail, chrome = chrome, colors = colors, focus = focusDecoration,
-                                anchorX = buttonAt[PlayerMenu.Chapters.key]?.center?.x?.minus(with(LocalDensity.current) { gutter(chrome).toPx() })?.takeIf { touch },
                             )
                         }
 
@@ -709,6 +711,8 @@ fun VideoPlayerOverlay(
 
         BrandingOverlay(visible = !pictureShown, logoUrl = logoUrl, title = title, status = startStatus, colors = colors, backdrop = startBackdrop)
 
+        if (touch && discHolds && remoteShown) DiscRemote(disc, colors, remoteOffset, onHide = { remoteShown = false })
+
         AnimatedVisibility(
             visible = (loading || discHolds) && exitVisible,
             enter = fadeIn(tween(150)),
@@ -721,6 +725,7 @@ fun VideoPlayerOverlay(
                 if (!tv) TopRow(colors, onBack, touch, focusDecoration, Modifier.align(Alignment.TopCenter), fill, middle = { Spacer(Modifier.weight(1f)) }) {
                     Row(Modifier.background(fill, RoundedCornerShape(50)), verticalAlignment = Alignment.CenterVertically) {
                         if (discHolds) PillButton("Player controls", { controls.show() }, colors, rowSize(chrome), focusDecoration("playercontrols"), Icons.Outlined.PlayCircle, fill = Color.Transparent)
+                        if (touch && discHolds && !remoteShown) RoundButton("Show remote", Icons.Outlined.SettingsRemote, { remoteShown = true }, colors, 48.dp, 24.dp)
                         topEndControls()
                     }
                 }

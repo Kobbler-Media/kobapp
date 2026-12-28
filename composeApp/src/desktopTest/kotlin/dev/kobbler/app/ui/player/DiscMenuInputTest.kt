@@ -15,15 +15,21 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.platform.Settings
 import dev.kobbler.app.runUiTest
+import dev.kobbler.kobplayer.AspectRatio
 import dev.kobbler.kobplayer.DiscMenu
 import dev.kobbler.kobplayer.DiscStart
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Who gets the keys and the pointer while a disc plays with its own menus; the rules are DiscControls'. */
 @OptIn(ExperimentalTestApi::class)
@@ -33,11 +39,12 @@ class DiscMenuInputTest {
     private val asDiscKeys = listOf("disc:Up", "disc:Down", "disc:Left", "disc:Right", "disc:Select")
     private val everywhere = listOf(FormFactor.TV, FormFactor.Desktop, FormFactor.Phone)
 
-    private fun playing(formFactor: FormFactor, menu: DiscMenu, lengthMs: Long = 3_240_000, film: Boolean = false, onBack: () -> Unit = {}, check: ComposeUiTest.(FakePlayer) -> Unit) =
+    private fun playing(formFactor: FormFactor, menu: DiscMenu, lengthMs: Long = 3_240_000, film: Boolean = false, topMenu: Boolean = true, settleMs: Long = 6_000, onBack: () -> Unit = {}, check: ComposeUiTest.(FakePlayer) -> Unit) =
         StubServer(SceneRoutes).use { stub ->
             runUiTest(width = 960, height = 600) {
                 val player = scenePlayer(Scene.Film).apply {
                     discMenu.value = menu
+                    discTopMenu.value = topMenu
                     durationMs.value = lengthMs
                     videoSize.value = 1920 to 1080
                 }
@@ -47,7 +54,7 @@ class DiscMenuInputTest {
                     skipSegments = emptyList()
                 }
                 setContent { ScenePlayer(Scene.Film, state, stub.url, formFactor, player, onBack = onBack) }
-                mainClock.advanceTimeBy(6_000)
+                mainClock.advanceTimeBy(settleMs)
                 waitForIdle()
                 player.calls.clear()
                 check(player)
@@ -97,11 +104,27 @@ class DiscMenuInputTest {
     @Test
     fun `the player's controls come up over a menu when asked and take the keys`() = playing(FormFactor.TV, DiscMenu.Showing) { player ->
         press(listOf(Key.K))
-        onNodeWithContentDescription("Top menu").assertIsDisplayed()
+        onNodeWithContentDescription("Pop-up menu").assertIsDisplayed()
         onAllNodesWithText("left", substring = true).assertCountEquals(0)
         player.calls.clear()
         press(listOf(Key.DirectionLeft))
         assertEquals(emptyList(), player.discCalls())
+    }
+
+    @Test
+    fun `the controls stay off a menu that paused its film, and come up for any other pause`() = everywhere.forEach { formFactor ->
+        for (byDisc in listOf(true, false)) playing(formFactor, DiscMenu.Showing, film = true) { player ->
+            player.discPaused.value = byDisc
+            player.pause()
+            waitForIdle()
+            onAllNodesWithContentDescription("Subtitles and sound").assertCountEquals(if (byDisc) 0 else 1)
+            player.calls.clear()
+            if (byDisc) press(listOf(Key.Enter))
+            assertEquals(if (byDisc) listOf("disc:Select") else emptyList(), player.discCalls(), "$formFactor")
+            player.discMenu.value = DiscMenu.Hidden
+            waitForIdle()
+            onAllNodesWithContentDescription("Subtitles and sound").assertCountEquals(1)
+        }
     }
 
     private fun leavingWith(formFactor: FormFactor, menu: DiscMenu, film: Boolean = false, check: ComposeUiTest.(FakePlayer, left: () -> Int) -> Unit) {
@@ -176,7 +199,7 @@ class DiscMenuInputTest {
     @Test
     fun `a menu the disc will not open here is said to be missing`() = listOf(
         Key.D to "This disc has no pop-up menu here",
-        Key.T to "This disc doesn't open its top menu here",
+        Key.T to "This disc doesn't open its menu here",
     ).forEach { (key, words) ->
         for (opens in listOf(false, true)) playing(FormFactor.TV, DiscMenu.Hidden, film = true) { player ->
             press(listOf(key))
@@ -185,6 +208,29 @@ class DiscMenuInputTest {
             mainClock.advanceTimeBy(4_500)
             onAllNodesWithText(words).assertCountEquals(if (opens) 0 else 1)
         }
+    }
+
+    @Test
+    fun `going to the disc's menu is offered only where the disc allows it and it is not up`() {
+        fun offered(menu: DiscMenu, film: Boolean, topMenu: Boolean, count: Int) = playing(FormFactor.TV, menu, film = film, topMenu = topMenu) { player ->
+            press(listOf(Key.K))
+            onNodeWithContentDescription("Pop-up menu").assertIsDisplayed()
+            onAllNodesWithContentDescription("Disc menu").assertCountEquals(count)
+            player.discTopMenu.value = !topMenu
+            waitForIdle()
+            if (menu == DiscMenu.Hidden) onAllNodesWithContentDescription("Disc menu").assertCountEquals(1 - count)
+        }
+        offered(DiscMenu.Hidden, film = true, topMenu = true, count = 1)
+        offered(DiscMenu.Hidden, film = true, topMenu = false, count = 0)
+        offered(DiscMenu.Showing, film = true, topMenu = true, count = 1)
+        offered(DiscMenu.Showing, film = false, topMenu = true, count = 0)
+    }
+
+    @Test
+    fun `a forbidden menu is refused at once and never asked for`() = playing(FormFactor.TV, DiscMenu.Hidden, film = true, topMenu = false) { player ->
+        press(listOf(Key.T))
+        onAllNodesWithText("This disc doesn't open its menu here").assertCountEquals(1)
+        assertEquals(emptyList(), player.discCalls())
     }
 
     // 960 by 600 letterboxes 16:9 to 540 lines, 30 down.
@@ -201,6 +247,102 @@ class DiscMenuInputTest {
     }
 
     @Test
+    fun `the hint about drags goes away though a menu comes up over it`() {
+        val hint = "Drag up or down on either side"
+        val count = "player.gesture_hint_count"
+        val before = Settings.getString(count)
+        Settings.putString(count, "0")
+        try {
+            playing(FormFactor.Phone, DiscMenu.Hidden, settleMs = 500) { player ->
+                onAllNodesWithText(hint).assertCountEquals(1)
+                player.discMenu.value = DiscMenu.Showing
+                mainClock.advanceTimeBy(5_000)
+                player.discMenu.value = DiscMenu.Hidden
+                mainClock.advanceTimeBy(5_000)
+                waitForIdle()
+                onAllNodesWithText(hint).assertCountEquals(0)
+            }
+        } finally {
+            Settings.putString(count, before ?: "0")
+        }
+    }
+
+    @Test
+    fun `a phone has a remote on screen over a menu, and none over the film`() {
+        playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+            listOf("Up", "Down", "Left", "Right", "OK", "Pop-up menu").forEach { onNodeWithContentDescription(it).performClick() }
+            waitForIdle()
+            assertEquals(asDiscKeys + "disc:PopupMenu", player.discCalls())
+            assertEquals(emptyList(), player.calls.filter { it.startsWith("point") }, "a press on the remote is not a tap on the menu")
+        }
+        playing(FormFactor.Phone, DiscMenu.Hidden) { onAllNodesWithContentDescription("OK").assertCountEquals(0) }
+        listOf(FormFactor.Desktop, FormFactor.TV).forEach { formFactor ->
+            playing(formFactor, DiscMenu.Showing) { onAllNodesWithContentDescription("OK").assertCountEquals(0) }
+        }
+    }
+
+    @Test
+    fun `the remote on screen can be put away and brought back`() = playing(FormFactor.Phone, DiscMenu.Showing) {
+        onNodeWithContentDescription("Hide remote").performClick()
+        waitForIdle()
+        onAllNodesWithContentDescription("OK").assertCountEquals(0)
+        onRoot().performTouchInput { click(Offset(240f, 300f)) }
+        waitForIdle()
+        onNodeWithContentDescription("Show remote").performClick()
+        waitForIdle()
+        onNodeWithContentDescription("OK").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the remote can be dragged off what it covers, but not off the screen`() = playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+        val before = onNodeWithContentDescription("OK").getUnclippedBoundsInRoot()
+        onNodeWithContentDescription("OK").performTouchInput { swipe(center, center + Offset(-300f, -100f)) }
+        waitForIdle()
+        val after = onNodeWithContentDescription("OK").getUnclippedBoundsInRoot()
+        assertTrue(after.left < before.left - 200.dp && after.top < before.top - 50.dp, "$before to $after")
+        assertEquals(emptyList(), player.discCalls(), "a drag presses nothing")
+        onNodeWithContentDescription("OK").performTouchInput { swipe(center, center + Offset(-3_000f, 0f)) }
+        waitForIdle()
+        assertTrue(onNodeWithContentDescription("Left").getUnclippedBoundsInRoot().left >= 0.dp)
+    }
+
+    @Test
+    fun `a press between the remote's keys goes to the nearest one and not to the menu`() = playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+        val ok = onNodeWithContentDescription("OK").getUnclippedBoundsInRoot()
+        val (x, y) = (ok.left + ok.right) / 2 to (ok.top + ok.bottom) / 2
+        for ((dx, dy) in listOf(-38 to -32, -32 to -38, 38 to 32, 32 to 38)) {
+            onRoot().performTouchInput { click(Offset((x + dx.dp).toPx(), (y + dy.dp).toPx())) }
+            waitForIdle()
+        }
+        assertEquals(listOf("disc:Left", "disc:Up", "disc:Right", "disc:Down"), player.discCalls())
+        assertEquals(emptyList(), player.calls.filter { it.startsWith("point") })
+    }
+
+    @Test
+    fun `the remote stays where it was dragged when the next menu comes up`() = playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+        onNodeWithContentDescription("OK").performTouchInput { swipe(center, center + Offset(-300f, -100f)) }
+        waitForIdle()
+        val dragged = onNodeWithContentDescription("OK").getUnclippedBoundsInRoot()
+        player.discMenu.value = DiscMenu.Hidden
+        waitForIdle()
+        onAllNodesWithContentDescription("OK").assertCountEquals(0)
+        player.discMenu.value = DiscMenu.Showing
+        waitForIdle()
+        assertEquals(dragged, onNodeWithContentDescription("OK").getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun `a tap falls on the whole menu whatever shape was picked for the film`() = AspectRatio.entries.forEach { shape ->
+        playing(FormFactor.Phone, DiscMenu.Showing) { player ->
+            player.aspectRatio.value = shape
+            waitForIdle()
+            onRoot().performTouchInput { click(Offset(240f, 435f)) }
+            waitForIdle()
+            assertEquals(listOf("point:0.25,0.75:press"), player.calls.filter { it.startsWith("point") }, "$shape")
+        }
+    }
+
+    @Test
     fun `the mouse moves the highlight and a click selects`() = playing(FormFactor.Desktop, DiscMenu.Showing) { player ->
         onRoot().performMouseInput { moveTo(Offset(480f, 300f)) }
         waitForIdle()
@@ -213,11 +355,11 @@ class DiscMenuInputTest {
 
     @Test
     fun `a tap over the film is the player's`() = playing(FormFactor.Phone, DiscMenu.Hidden) { player ->
-        onAllNodesWithContentDescription("Top menu").assertCountEquals(0)
+        onAllNodesWithContentDescription("Disc menu").assertCountEquals(0)
         onRoot().performTouchInput { click(Offset(480f, 300f)) }
         mainClock.advanceTimeBy(500)
         waitForIdle()
-        onNodeWithContentDescription("Top menu").assertIsDisplayed()
+        onNodeWithContentDescription("Disc menu").assertIsDisplayed()
         assertEquals(emptyList(), player.calls.filter { it.startsWith("point") })
     }
 }

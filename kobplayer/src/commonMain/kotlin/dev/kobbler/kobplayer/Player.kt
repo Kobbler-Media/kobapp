@@ -283,6 +283,10 @@ interface Player {
     fun setChapter(chapter: Chapter)
     /** Whether a disc started with [DiscStart.Menus] has a menu of its own on screen. */
     val discMenu: StateFlow<DiscMenu> get() = NoDiscMenu
+    /** Whether [DiscKey.TopMenu] would be answered: the disc has a top menu and allows it where it is. */
+    val discTopMenu: StateFlow<Boolean> get() = Never
+    /** The disc paused its film itself, from a menu of its own that lets it go on. */
+    val discPaused: StateFlow<Boolean> get() = Never
     fun sendDiscKey(key: DiscKey) {}
     /** The mouse over a disc's menu, in fractions of the whole picture; see [pointDiscAt]. */
     fun pointDisc(x: Float, y: Float, press: Boolean) {}
@@ -439,6 +443,7 @@ fun stateAfterClockAdvance(current: PlayerState, preloading: Boolean = false): P
 
 private val AlwaysReady: StateFlow<Boolean> = MutableStateFlow(true)
 private val NoDiscMenu: StateFlow<DiscMenu> = MutableStateFlow(DiscMenu.None)
+private val Never: StateFlow<Boolean> = MutableStateFlow(false)
 
 // Android's libVLC reports the clock with every picture; each report recomposes whatever
 // shows the position. A step this size still moves a seconds readout on time.
