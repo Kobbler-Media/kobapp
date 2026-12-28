@@ -23,6 +23,8 @@ enum class ReleasePeriod(val label: String, val days: Int) {
     Month("Past month", 30),
     Quarter("Past 3 months", 90),
     Year("Past year", 365),
+    // Further back than film goes; a server that caps it at a year still answers.
+    All("All time", 55_000),
 }
 
 @Immutable

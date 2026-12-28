@@ -9,19 +9,20 @@ import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.WideCard
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.ui.detail.tvshow.monthDay
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.monthsUntil
 
 internal fun releasedLabel(date: LocalDate, today: LocalDate): String = when {
+    date > today -> monthDay(date)
     date == today -> "Today"
-    today.toEpochDays() - date.toEpochDays() == 1L -> "Yesterday"
-    date.year == today.year -> monthDay(date)
-    else -> "${monthDay(date)}, ${date.year}"
+    date.daysUntil(today) == 1 -> "Yesterday"
+    date.monthsUntil(today) == 0 -> "${date.daysUntil(today)} days ago"
+    date.monthsUntil(today) == 1 -> "1 month ago"
+    date.monthsUntil(today) < 12 -> "${date.monthsUntil(today)} months ago"
+    else -> "${date.year}"
 }
-
-private fun released(date: LocalDate, rating: Float?): String =
-    listOfNotNull(releasedLabel(date, localToday()), rating?.takeIf { it > 0 }?.let { "${(it * 10).roundToInt() / 10.0}" }).joinToString(" · ")
 
 @Composable
 internal fun DiscoverPoster(
@@ -38,8 +39,9 @@ internal fun DiscoverPoster(
         imageUrl = item.posterUrl,
         subtitle = when (item.mediaType) {
             "book" -> item.authors.firstOrNull() ?: ""
-            else -> item.releaseDate?.let { released(it, item.rating) } ?: item.year?.toString() ?: ""
+            else -> item.releaseDate?.let { releasedLabel(it, localToday()) } ?: item.year?.toString() ?: ""
         },
+        score = item.rating.takeIf { item.mediaType != "book" && item.releaseDate != null },
         accentColor = KobappTheme.colors.accentForSection(sectionKey),
         statusBadge = card.status,
         contextMenuItems = card.menu,

@@ -2,10 +2,13 @@ package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
@@ -19,8 +22,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.unit.dp
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.AuthState
@@ -28,8 +33,10 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LocalAuthState
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
+import dev.kobbler.app.theme.KobappColorsDefault
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.DataCache
+import dev.kobbler.app.ui.components.ratedLine
 import dev.kobbler.app.ui.dashboard.home.releasedLabel
 import dev.kobbler.app.ui.navigation.DesktopScaffold
 import dev.kobbler.app.ui.navigation.Destination
@@ -107,7 +114,7 @@ class NewReleasesTest {
                     }
                 }
                 await("Trendy")
-                assertTrue(shown("Dec 22, 2020 · 7.1"), "$formFactor: the card says when it came out")
+                assertTrue(shown("2020 · 7.1"), "$formFactor: the card says when it came out")
                 onNodeWithText("See all").performClick()
                 waitForIdle()
                 assertEquals(1, opened, "$formFactor")
@@ -149,6 +156,57 @@ class NewReleasesTest {
     }
 
     @Test
+    fun `a phone's filters and their options take a fingertip`() = app(FormFactor.Phone, width = 412) { nav ->
+        nav.openNewReleases()
+        await("Fresh 1")
+        val chip = onNodeWithText("Any score")
+        val drawn = chip.getUnclippedBoundsInRoot()
+        val slack = (48.dp - (drawn.bottom - drawn.top)) / 2 - 1.dp
+        for (off in listOf(-slack, drawn.bottom - drawn.top + slack)) {
+            chip.performTouchInput { click(Offset(centerX, off.toPx())) }
+            await("7+")
+            val option = onNodeWithText("7+").getUnclippedBoundsInRoot()
+            assertTrue(option.bottom - option.top >= 48.dp, "an option is ${option.bottom - option.top} high")
+            onNodeWithText("7+").performTouchInput { click(Offset(right - 2f, bottom - 2f)) }
+            waitUntil("7+ is asked for", UiTimeoutMs) { asked.last()["min_score"] == "7" }
+            onNodeWithText("7+").performClick()
+            await("Any score")
+            onNodeWithText("Any score").performClick()
+            waitUntil("any score is asked for", UiTimeoutMs) { "min_score" !in asked.last() }
+        }
+    }
+
+    @Test
+    fun `posters scroll away below the filters, not against them`() {
+        for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
+            nav.openNewReleases()
+            await("Fresh 1")
+            val filters = onNodeWithText("Genre").getUnclippedBoundsInRoot().bottom
+            val posters = onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Fresh ", substring = true))).getUnclippedBoundsInRoot().top
+            assertTrue(posters - filters >= 8.dp, "$formFactor: ${posters - filters} between them")
+        }
+    }
+
+    @Test
+    fun `all time asks for everything there is`() = app(FormFactor.Phone, width = 412) { nav ->
+        nav.openNewReleases()
+        await("Fresh 1")
+        onNodeWithText("Past 3 months").performClick()
+        await("All time")
+        onNodeWithText("All time").performClick()
+        waitUntil("a century and more", UiTimeoutMs) { asked.last()["days"] == "55000" }
+    }
+
+    @Test
+    fun `a score is tinted by how good it is`() {
+        val colors = KobappColorsDefault
+        val tints = listOf(8f, 6f, 3f).map { ratedLine("Dec 8", it, colors).spanStyles.single().item.color }
+        assertEquals(listOf(colors.ok, colors.warn, colors.err).map { lerp(colors.textLo, it, 0.7f) }, tints)
+        assertEquals("Dec 8 · 7.1", ratedLine("Dec 8", 7.14f, colors).text)
+        for (none in listOf(null, 0f)) assertEquals("Dec 8", ratedLine("Dec 8", none, colors).text)
+    }
+
+    @Test
     fun `scrolling on brings the next page and no title twice`() = app(FormFactor.Desktop) { nav ->
         nav.openNewReleases()
         await("Fresh 1")
@@ -178,8 +236,18 @@ class NewReleasesTest {
     @Test
     fun `a release is dated by how long ago it was`() {
         val today = LocalDate(2026, 12, 25)
-        val labels = listOf(LocalDate(2026, 12, 25), LocalDate(2026, 12, 24), LocalDate(2026, 10, 6), LocalDate(2025, 12, 26)).map { releasedLabel(it, today) }
-        assertEquals(listOf("Today", "Yesterday", "Oct 6", "Dec 26, 2025"), labels)
+        for ((date, label) in listOf(
+            LocalDate(2027, 1, 8) to "Jan 8",
+            LocalDate(2026, 12, 25) to "Today",
+            LocalDate(2026, 12, 24) to "Yesterday",
+            LocalDate(2026, 12, 17) to "8 days ago",
+            LocalDate(2026, 11, 26) to "29 days ago",
+            LocalDate(2026, 11, 25) to "1 month ago",
+            LocalDate(2026, 9, 26) to "2 months ago",
+            LocalDate(2025, 12, 26) to "11 months ago",
+            LocalDate(2025, 12, 25) to "2025",
+            LocalDate(1994, 9, 23) to "1994",
+        )) assertEquals(label, releasedLabel(date, today), "$date")
     }
 
     private fun DesktopComposeUiTest.press(key: Key) {

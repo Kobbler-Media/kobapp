@@ -1,14 +1,19 @@
 package dev.kobbler.app.ui.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
@@ -25,6 +30,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.kobfocus.focusKey
+
+/** Scrolls when the choices outgrow the dialog, without cutting the focus ring off at its ends. */
+@Composable
+fun ChoiceList(content: @Composable ColumnScope.() -> Unit) = FocusEdgeSlack {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).padding(vertical = FocusRingRoom),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        content = content,
+    )
+}
 
 /** One option in a pick-one dialog: D-pad focusable, ticked when it is the current choice. */
 @Composable
@@ -48,6 +63,7 @@ fun ChoiceRow(
             .clip(RoundedCornerShape(10.dp))
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick)
+            .defaultMinSize(minHeight = KobappTheme.dimens.minTouchTarget)
             .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
         if (icon != null) {

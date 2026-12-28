@@ -8,7 +8,10 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
@@ -118,6 +121,21 @@ class DialogFocusTest {
     @Test
     fun `every dialog opens on its choice and answers the arrows`() {
         for (formFactor in steered) for (case in cases) runUiTest(width = 960, height = 720) { walk(case, formFactor) }
+    }
+
+    @Test
+    fun `the ring around the first and last choice is drawn whole`() {
+        for (formFactor in steered) runUiTest(width = 960, height = 720) {
+            setContent {
+                KobappTheme(formFactor = formFactor) { NewReleasesFilters(ReleaseFilter(), ReleaseChoices(), Color.Red, onPick = {}) }
+            }
+            onNodeWithText("Past 3 months").performClick()
+            waitForIdle()
+            val list = onNode(hasScrollAction() and hasAnyDescendant(hasText("Past year"))).getUnclippedBoundsInRoot()
+            val first = onNodeWithText("Past month").getUnclippedBoundsInRoot()
+            val last = onNodeWithText("All time").getUnclippedBoundsInRoot()
+            assertTrue(first.top - list.top >= FocusRingRoom && list.bottom - last.bottom >= FocusRingRoom, "$formFactor: the list cuts it off")
+        }
     }
 
     @Test

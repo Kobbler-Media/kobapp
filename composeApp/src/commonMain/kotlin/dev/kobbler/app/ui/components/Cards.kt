@@ -29,6 +29,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -58,6 +59,7 @@ fun PosterCard(
     offline: Boolean = false,
     watched: Boolean = false,
     checked: Boolean? = null,
+    score: Float? = null,
 ) {
     val dimens = KobappTheme.dimens
     val colors = KobappTheme.colors
@@ -154,7 +156,8 @@ fun PosterCard(
         // Reserved even when absent: a card without a subtitle is shorter, which makes grid
         // rows ragged and shifts the row's centre as focus moves along it.
         Spacer(Modifier.height(2.dp))
-        MarqueeLine(subtitle.orEmpty(), KobappTheme.type.caption, colors.textLo, focus, Modifier.padding(horizontal = 2.dp))
+        val facts = remember(subtitle, score, colors) { ratedLine(subtitle.orEmpty(), score, colors) }
+        MarqueeLine(facts, KobappTheme.type.caption, colors.textLo, focus, Modifier.padding(horizontal = 2.dp))
         Spacer(Modifier.height(dimens.s1))
     }
 }
@@ -333,11 +336,15 @@ fun BookCover(
     }
 }
 
+@Composable
+internal fun MarqueeLine(text: String, style: TextStyle, color: Color, focus: TvFocusState, modifier: Modifier = Modifier) =
+    MarqueeLine(remember(text) { AnnotatedString(text) }, style, color, focus, modifier)
+
 // Its own restart scope, so focus moving on or off a card recomposes the line that
 // scrolls rather than the whole card.
 @Composable
 internal fun MarqueeLine(
-    text: String,
+    text: AnnotatedString,
     style: TextStyle,
     color: Color,
     focus: TvFocusState,

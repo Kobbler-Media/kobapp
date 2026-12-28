@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.CastConnected
@@ -36,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.PlaybackTarget
 import dev.kobbler.app.platform.PlaybackTargetKind
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.ChoiceList
 import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.FadeInImage
 import dev.kobbler.app.ui.components.KobButton
@@ -69,10 +68,7 @@ fun CastPickerDialog(
                     Text("Looking for devices…", color = colors.textMd, style = KobappTheme.type.body)
                 }
             } else {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                ) {
+                ChoiceList {
                     targets.forEachIndexed { i, target ->
                         ChoiceRow(
                             label = target.name,

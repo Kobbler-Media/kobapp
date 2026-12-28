@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.MenuEntry
@@ -74,7 +76,7 @@ internal fun NewReleasesScreen(
     LaunchedEffect(nearEnd) { if (nearEnd != null) browse.loadMore(api) }
 
     Column(modifier.fillMaxSize().safeTopPadding().safeBottomPadding()) {
-        KobBackHeader(onBack, formFactor, gutter) {
+        KobBackHeader(onBack, formFactor, gutter, Modifier.padding(bottom = if (phone) 0.dp else dimens.s3)) {
             BrowseHeader(
                 title = "New releases",
                 accent = accent,

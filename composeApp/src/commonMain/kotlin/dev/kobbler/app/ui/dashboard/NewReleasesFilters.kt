@@ -1,14 +1,13 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +27,7 @@ import dev.kobbler.app.data.ReleaseSort
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.ChoiceList
 import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
@@ -64,19 +64,21 @@ private fun chips(now: ReleaseFilter, offered: ReleaseChoices): List<FilterChip>
 internal fun NewReleasesFilters(filter: ReleaseFilter, offered: ReleaseChoices, accent: Color, onPick: (ReleaseFilter) -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val chips = remember(filter, offered) { chips(filter, offered) }
+    val phone = LocalFormFactor.current == FormFactor.Phone
     val shown: @Composable () -> Unit = {
         chips.forEach { chip ->
             KobChip(
                 text = chip.label,
                 style = if (chip.narrowed) KobChipStyle.AccentTint else KobChipStyle.Default,
                 accent = accent,
-                modifier = Modifier.focusKey("filter.${chip.title}", entryEligible = false),
+                modifier = (if (phone) Modifier.minimumInteractiveComponentSize() else Modifier)
+                    .focusKey("filter.${chip.title}", entryEligible = false),
                 onClick = { open = chip.title },
             )
         }
     }
     val spacing = Arrangement.spacedBy(8.dp)
-    if (LocalFormFactor.current == FormFactor.Phone) {
+    if (phone) {
         val gutter = KobappTheme.dimens.pageGutterPhone
         Row(
             Modifier.runPastEnd(gutter).horizontalScroll(rememberScrollState()).padding(end = gutter),
@@ -111,7 +113,7 @@ private fun ChoiceDialog(chip: FilterChip, now: ReleaseFilter, accent: Color, on
             }
         },
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ChoiceList {
             chip.choices.forEach { choice ->
                 ChoiceRow(
                     label = choice.label,
