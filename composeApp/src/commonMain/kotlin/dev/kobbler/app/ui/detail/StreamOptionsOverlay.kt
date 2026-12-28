@@ -76,8 +76,9 @@ fun StreamOptionsOverlay(
 
     val focus = remember { FocusRequester() }
     // A touch screen draws focus as a ring, which on a phone reads as a selection.
-    LaunchedEffect(options, loading) {
-        if (!loading && options.isNotEmpty() && !phone) {
+    val ready = !loading && options.isNotEmpty()
+    LaunchedEffect(ready) {
+        if (ready && !phone) {
             delay(100)
             runCatching { focus.requestFocus() }
         }
