@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.reader
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -13,7 +14,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -28,7 +31,7 @@ import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-private const val CHROME_IDLE_MS = 3000L
+private const val CHROME_IDLE_MS = 5000L
 private const val FOCUS_RETRY_FRAMES = 8
 
 @Stable
@@ -128,8 +131,15 @@ internal fun rememberReaderNavState(
     return state
 }
 
-internal fun Modifier.readerZone(state: ReaderNavState, zone: ReaderZone): Modifier =
-    onFocusChanged { if (it.hasFocus) state.zone = zone }
+/** The bars lie across the screen one above another, so a search sideways off the end of one finds the next. */
+internal fun Modifier.readerZone(state: ReaderNavState, zone: ReaderZone): Modifier = this
+    .onFocusChanged { if (it.hasFocus) state.zone = zone }
+    .focusProperties {
+        onExit = {
+            if (requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Right) cancelFocusChange()
+        }
+    }
+    .focusGroup()
 
 /**
  * The reader root: an invisible focus holder that owns the D-pad while reading.

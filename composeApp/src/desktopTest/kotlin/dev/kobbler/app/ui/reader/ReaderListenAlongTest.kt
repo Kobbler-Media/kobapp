@@ -175,6 +175,26 @@ class ReaderListenAlongTest {
     }
 
     @Test
+    fun `left and right never leave the bar they are pressed on`() {
+        for (formFactor in listOf(FormFactor.TV, FormFactor.Desktop)) tvReader(formFactor) { rig ->
+            startListening(rig)
+            press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionDown, Key.DirectionRight))
+            assertOn(position)
+            press(listOf(Key.DirectionLeft))
+            assertOn(position)
+            press(listOf(Key.DirectionUp, Key.DirectionLeft, Key.DirectionLeft))
+            assertOn(back)
+            press(List(5) { Key.DirectionRight })
+            assertOn(hasContentDescription("Stop"))
+            press(listOf(Key.DirectionUp, Key.DirectionUp))
+            press(List(8) { Key.DirectionLeft })
+            assertOn(hasContentDescription(if (formFactor == FormFactor.TV) "Listen Along" else "Back"))
+            press(List(8) { Key.DirectionRight })
+            assertOn(hasContentDescription("Settings"))
+        }
+    }
+
+    @Test
     fun `the audio skips back and forward from the bar, never past its ends`() {
         for (formFactor in listOf(FormFactor.TV, FormFactor.Desktop)) tvReader(formFactor) { rig ->
             val player = startListening(rig)
