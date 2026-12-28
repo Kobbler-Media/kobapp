@@ -9,6 +9,9 @@ enum class DiscMenu { None, Hidden, Showing }
 
 enum class DiscKey { Up, Down, Left, Right, Select, PopupMenu, TopMenu }
 
+/** The top menu is another title, and a paused player reads nothing of it. */
+internal val DiscKey.needsPlayback: Boolean get() = this == DiscKey.TopMenu
+
 /** Whether [engine] runs a disc's menus here ([DiscStart.Menus]): each engine that plays discs does. */
 fun playsDiscMenus(engine: PlayerEngine): Boolean = "bluray" in deviceDiscFormats(engine)
 

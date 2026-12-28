@@ -123,6 +123,20 @@ abstract class DiscMenuCases {
         player.discMenu.await("the top menu") { it == DiscMenu.Showing }
     }
 
+    @Test
+    fun `the top menu opens from a paused film`() = withDisc("hdmv-pages") { player ->
+        player.awaitYellow("PLAY", 240, 400)
+        player.sendDiscKey(DiscKey.Select)
+        player.discMenu.await("the film") { it == DiscMenu.Hidden }
+        player.currentMs.await("the film under way") { it > 500 }
+        player.pause()
+        player.awaitState(PlayerState.PAUSED, "the player's pause")
+        player.sendDiscKey(DiscKey.TopMenu)
+        player.discMenu.await("the top menu") { it == DiscMenu.Showing }
+        player.awaitYellow("PLAY of the top menu", 240, 400)
+        player.awaitState(PlayerState.PLAYING, "going to the menu")
+    }
+
     private suspend fun DesktopVideoPlayer.openPopup(firstItemY: Int) {
         currentMs.await("the film under way") { it > 500 }
         sendDiscKey(DiscKey.PopupMenu)

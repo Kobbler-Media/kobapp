@@ -661,7 +661,10 @@ internal abstract class MpvPlayerBase(
         call { if (fileOpen) seekFile(clamped) else heldSeekMs = clamped }
     }
 
-    override fun sendDiscKey(key: DiscKey) = discNav(mpvDiscAction(key))
+    override fun sendDiscKey(key: DiscKey) {
+        if (disc.runsMenus && key.needsPlayback && _state.value == PlayerState.PAUSED) play()
+        discNav(mpvDiscAction(key))
+    }
 
     override fun pointDisc(x: Float, y: Float, press: Boolean) =
         discNav(if (press) "mouse-click" else "mouse-move", x.toString(), y.toString())

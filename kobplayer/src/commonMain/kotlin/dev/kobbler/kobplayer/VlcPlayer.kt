@@ -502,7 +502,9 @@ internal abstract class VlcPlayer<B : VlcBinding>(
     }
 
     override fun sendDiscKey(key: DiscKey) {
-        if (disc.runsMenus) vlc { sendDiscKey(key) }
+        if (!disc.runsMenus) return
+        if (key.needsPlayback && _state.value == PlayerState.PAUSED) play()
+        vlc { sendDiscKey(key) }
     }
 
     override fun seekTo(ms: Long) {
