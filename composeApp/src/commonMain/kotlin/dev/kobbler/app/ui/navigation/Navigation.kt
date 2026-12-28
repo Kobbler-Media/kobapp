@@ -788,6 +788,9 @@ internal fun DesktopScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .focusRequester(rootFocus)
+                    // Focus coming in from above the scaffold stops at this box, which shows
+                    // nothing and leads nowhere: the page takes it from there.
+                    .onFocusChanged { if (it.isFocused && zone == Zone.Content) keyScope.launch { pageFocus.returnFocus() } }
                     .focusable()
                     .backInput(handleBack)
                     .onPreviewKeyEvent { event ->

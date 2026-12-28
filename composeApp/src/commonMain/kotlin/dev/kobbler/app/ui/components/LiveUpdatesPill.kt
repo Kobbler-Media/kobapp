@@ -18,9 +18,17 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.safeTopPadding
@@ -31,11 +39,16 @@ internal const val LiveUpdatesPausedText = "Live updates paused, reconnecting"
 @Composable
 fun LiveUpdatesPill(paused: Boolean, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val colors = KobappTheme.colors
+    val focusManager = LocalFocusManager.current
+    var focused by remember { mutableStateOf(false) }
+    LaunchedEffect(paused) {
+        if (!paused && focused) focusManager.moveFocus(FocusDirection.Down)
+    }
     AnimatedVisibility(
         visible = paused,
         enter = expandVertically() + fadeIn(),
         exit = shrinkVertically() + fadeOut(),
-        modifier = modifier,
+        modifier = modifier.onFocusChanged { focused = it.hasFocus }.arrowsMoveFocus(),
     ) {
         Box(Modifier.fillMaxWidth().safeTopPadding().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
             Row(
