@@ -344,21 +344,24 @@ private fun EpisodeRow(
                         style = KobappTheme.type.bodySm,
                         color = if (isCurrent) accent else colors.textXlo,
                     )
+                    if (synopsis == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
                 }
             }
 
+            // Not beside the title: four of them there left it a word wide.
             if (synopsis != null) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    synopsis,
-                    style = KobappTheme.type.caption,
-                    color = colors.textLo,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        synopsis,
+                        style = KobappTheme.type.caption,
+                        color = colors.textLo,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    )
+                    actions()
+                }
             }
-            // On a line of their own: four of them beside the title left it a word wide.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
         }
         return
     }
