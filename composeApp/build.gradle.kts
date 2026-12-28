@@ -294,6 +294,7 @@ nucleus {
                 appCategory = "AudioVideo"
                 debMaintainer = "kobbler@localhost"
                 menuGroup = "Kobbler"
+                startupWMClass = "kobapp"
             }
             macOS {
                 bundleID = "dev.kobbler.app"

@@ -48,7 +48,8 @@ and do not poll it. Resource changes and data-class signature changes need a res
 
 **Desktop packaging:** `nativeDistributions` in `composeApp/build.gradle.kts`; user-facing
 install via `./install-desktop.sh`, which builds and installs the native image below. The Linux
-tarball on a GitHub release (`:composeApp:packageLinuxTarball`) is the same image.
+tarball on a GitHub release (`:composeApp:packageLinuxTarball`) and the `packageGraalvm*` installers
+hold the same image; `packageDeb` and its siblings would bundle a JVM.
 
 **Nucleus:** desktop windows come from [Nucleus](https://nucleusframework.dev) (`nucleus { application { … } }`
 in `composeApp/build.gradle.kts`, `nucleusApplication` in `main.kt`): Tao windows, native Wayland

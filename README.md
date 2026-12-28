@@ -163,20 +163,20 @@ with `PREFIX=/opt/kobapp ./install-desktop.sh`.
 
 ## Building installers for distribution
 
-`compose.desktop.nativeDistributions` is wired up. Each command builds an installer for the
-host OS only (a jpackage limitation):
+Every package holds the same native image, and native-image cannot cross-compile, so each command
+runs only on its own OS:
 
 ```bash
-./gradlew :composeApp:packageDeb        # .deb     (Linux host)
-./gradlew :composeApp:packageRpm        # .rpm     (Linux host)
-./gradlew :composeApp:packageDmg        # .dmg     (macOS host)
-./gradlew :composeApp:packagePkg        # .pkg     (macOS host)
-./gradlew :composeApp:packageMsi        # .msi     (Windows host)
-./gradlew :composeApp:packageExe        # .exe     (Windows host)
+./gradlew :composeApp:packageGraalvmDeb        # .deb       (Linux host)
+./gradlew :composeApp:packageGraalvmRpm        # .rpm       (Linux host, needs rpmbuild)
+./gradlew :composeApp:packageGraalvmAppImage   # .AppImage  (Linux host)
+./gradlew :composeApp:packageGraalvmDmg        # .dmg       (macOS host)
+./gradlew :composeApp:packageGraalvmMsi        # .msi       (Windows host)
 ```
 
-Output lands in `composeApp/build/compose/binaries/main/`. The version comes from
-`version.properties` (`versionName`, with any `+sha` suffix stripped).
+Output lands in `composeApp/build/compose/binaries/main/graalvm-*/`. The version comes from
+`version.properties` (`versionName`, with any `+sha` suffix stripped). Nucleus also registers
+`packageDeb` and the like, which bundle a JVM; we don't ship those.
 
 The Linux packages carry kobvlc's libvlc in the app's resources rather than depending on a
 system VLC. That libvlc is built against Arch's libraries, so the packages target Arch and its

@@ -34,7 +34,7 @@ Exec=$APP_DIR/kobapp
 Icon=$APP_DIR/kobapp.png
 Categories=AudioVideo;Player;
 Terminal=false
-StartupWMClass=Kobbler
+StartupWMClass=kobapp
 EOF
 
 if command -v update-desktop-database >/dev/null 2>&1; then
