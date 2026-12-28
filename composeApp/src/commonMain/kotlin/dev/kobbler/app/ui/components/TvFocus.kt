@@ -32,6 +32,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.kobbler.app.theme.LocalKobappColors
 import dev.kobbler.app.theme.LocalSection
@@ -51,6 +52,9 @@ private const val RingDp = 2f
 private const val RingAlpha = 0.95f
 private const val HaloDp = 3f
 private const val HaloAlpha = 0.22f
+
+/** The ring is drawn outside its element, so a scroller that clips needs this much room at its ends. */
+val FocusRingRoom = (RingDp + HaloDp).dp
 
 private const val FocusInMillis = 150
 private const val FocusOutMillis = 250
@@ -228,6 +232,8 @@ private class TvAutoGlowNode(
 
     private var progress = Animatable(0f)
     private var animation: Job? = null
+    // Kept here because an animation launched this frame has not told progress its target yet.
+    private var target = 0f
     private var focused = false
     private var decorate = true
 
@@ -253,6 +259,7 @@ private class TvAutoGlowNode(
     override fun onDetach() {
         animation?.cancel()
         animation = null
+        target = progress.value
     }
 
     // Lazy rails hand a node to a different item rather than recreating it, and the new
@@ -262,6 +269,7 @@ private class TvAutoGlowNode(
         animation = null
         focused = source?.isFocused ?: false
         progress = Animatable(0f)
+        target = 0f
         if (isAttached) invalidateDraw()
     }
 
@@ -272,13 +280,14 @@ private class TvAutoGlowNode(
     }
 
     private fun retarget() {
-        val target = if (focused && decorate) 1f else 0f
-        if (target == progress.targetValue) return
+        val wanted = if (focused && decorate) 1f else 0f
+        if (wanted == target) return
+        target = wanted
         animation?.cancel()
         animation = coroutineScope.launch {
             progress.animateTo(
-                targetValue = target,
-                animationSpec = tween(if (target == 1f) FocusInMillis else FocusOutMillis),
+                targetValue = wanted,
+                animationSpec = tween(if (wanted == 1f) FocusInMillis else FocusOutMillis),
             ) {
                 this@TvAutoGlowNode.invalidateDraw()
             }
