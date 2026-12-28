@@ -81,6 +81,7 @@ import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.app.ui.components.kobFocusRing
+import dev.kobbler.app.ui.components.rememberFocusAfterEdit
 import kotlinx.coroutines.launch
 import dev.kobbler.app.ui.safeBottomPadding
 import dev.kobbler.app.ui.safeTopPadding
@@ -158,6 +159,7 @@ fun ProfileScreen(
                         ProfileTextInputRow(
                             icon = Icons.Outlined.Person,
                             title = "Display name",
+                            key = "display-name",
                             // The stored name, not `displayName` — showing the email-derived
                             // fallback in the editor would save that guess as a real name the
                             // first time anyone opened the field.
@@ -176,6 +178,7 @@ fun ProfileScreen(
                         ProfileTextInputRow(
                             icon = Icons.Outlined.Image,
                             title = "Avatar URL",
+                            key = "avatar-url",
                             value = profile.avatarUrl.orEmpty(),
                             placeholder = "https://...",
                             keyboardType = KeyboardType.Uri,
@@ -414,6 +417,7 @@ private fun ProfileRow(
 private fun ProfileTextInputRow(
     icon: ImageVector,
     title: String,
+    key: String,
     value: String,
     placeholder: String,
     readOnly: Boolean,
@@ -425,6 +429,7 @@ private fun ProfileTextInputRow(
     var editing by remember { mutableStateOf(false) }
     var text by remember(value) { mutableStateOf(value) }
     val fieldFocus = remember { FocusRequester() }
+    val rowFocus = rememberFocusAfterEdit(editing)
 
     // Avatar has no client-side upload yet, so it stays read-only; the display name is
     // editable and saves through /api/v1/admin/me/display-name.
@@ -435,7 +440,7 @@ private fun ProfileTextInputRow(
                 .heightIn(min = 52.dp)
                 .let {
                     if (!readOnly) {
-                        it.pointerHoverIcon(PointerIcon.Hand).clickable {
+                        it.focusKey(key, focusRequester = rowFocus).pointerHoverIcon(PointerIcon.Hand).clickable {
                             text = value
                             editing = true
                         }

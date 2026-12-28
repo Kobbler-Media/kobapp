@@ -2,7 +2,10 @@ package dev.kobbler.app.ui.components
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -17,6 +20,17 @@ internal fun rememberFocusOnAppear(key: Any? = Unit): FocusRequester {
     val requester = remember { FocusRequester() }
     LaunchedEffect(requester, key) { requester.focusOnceAttached() }
     return requester
+}
+
+/** For a row that an inline editor replaces while [editing]: takes focus back when the editor goes. */
+@Composable
+internal fun rememberFocusAfterEdit(editing: Boolean): FocusRequester {
+    val row = remember { FocusRequester() }
+    var edited by remember { mutableStateOf(false) }
+    LaunchedEffect(editing) {
+        if (editing) edited = true else if (edited) row.focusOnceAttached()
+    }
+    return row
 }
 
 // A dialog's content attaches a frame or more after it opens, and a requester with

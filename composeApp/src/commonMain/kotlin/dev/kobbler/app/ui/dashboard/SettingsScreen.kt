@@ -110,6 +110,7 @@ import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.TvFocusScale
+import dev.kobbler.app.ui.components.rememberFocusAfterEdit
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.components.ConfirmDialog
 import dev.kobbler.app.ui.components.FocusEdgeSlack
@@ -901,6 +902,7 @@ private fun SettingsTextInputRow(
     var editing by remember { mutableStateOf(false) }
     var text by remember(value) { mutableStateOf(value) }
     val fieldFocus = remember { FocusRequester() }
+    val rowFocus = rememberFocusAfterEdit(editing)
 
     if (editing) {
         Row(
@@ -944,7 +946,7 @@ private fun SettingsTextInputRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
-                .focusKey(key)
+                .focusKey(key, focusRequester = rowFocus)
                 .tvAutoGlow(cornerRadiusDp = 8f, scale = TvFocusScale.None)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable {
