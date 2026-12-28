@@ -3,7 +3,6 @@ package dev.kobbler.app.ui.detail
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,6 +13,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.kobfocus.focusKey
 
 /**
@@ -41,53 +41,50 @@ internal fun WantShowDialog(
         Triple("new_only", "New episodes", "Only episodes around their air date"),
         Triple("fill_gaps", "Gaps only", "Missing episodes between the ones you have"),
     )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Want this show", color = colors.textHi, style = KobappTheme.type.h3) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                options.forEach { (mode, label, detail) ->
-                    ChoiceRow(
-                        label = label,
-                        detail = detail,
-                        selected = currentMode == mode,
-                        accent = accent,
-                        focusKeyName = "wantmode.$mode",
-                        onClick = { onPickMode(mode) },
-                    )
-                }
-                if (onWantMissingOnce != null) {
-                    HorizontalDivider(color = colors.lineSoft, modifier = Modifier.padding(vertical = 6.dp))
-                    ChoiceRow(
-                        label = "Just the missing ones, once",
-                        detail = "Ask for what is missing now without changing what this show wants",
-                        selected = false,
-                        accent = accent,
-                        focusKeyName = "wantmode.once",
-                        onClick = onWantMissingOnce,
-                    )
-                }
-                if (currentMode != "none") {
-                    ChoiceRow(
-                        label = "Stop wanting",
-                        detail = "Keep what you have and ask for nothing more",
-                        selected = false,
-                        accent = accent,
-                        focusKeyName = "wantmode.none",
-                        onClick = { onPickMode("none") },
-                    )
-                }
-            }
-        },
+    KobDialog(
+        title = "Want this show",
+        onDismiss = onDismiss,
         confirmButton = {
             KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("wantmode.cancel")) {
                 Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
             }
         },
-        containerColor = colors.elev1,
-        titleContentColor = colors.textHi,
-        textContentColor = colors.textMd,
-    )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            options.forEach { (mode, label, detail) ->
+                ChoiceRow(
+                    label = label,
+                    detail = detail,
+                    selected = currentMode == mode,
+                    accent = accent,
+                    focusKeyName = "wantmode.$mode",
+                    preferredEntry = currentMode == mode,
+                    onClick = { onPickMode(mode) },
+                )
+            }
+            if (onWantMissingOnce != null) {
+                HorizontalDivider(color = colors.lineSoft, modifier = Modifier.padding(vertical = 6.dp))
+                ChoiceRow(
+                    label = "Just the missing ones, once",
+                    detail = "Ask for what is missing now without changing what this show wants",
+                    selected = false,
+                    accent = accent,
+                    focusKeyName = "wantmode.once",
+                    onClick = onWantMissingOnce,
+                )
+            }
+            if (currentMode != "none") {
+                ChoiceRow(
+                    label = "Stop wanting",
+                    detail = "Keep what you have and ask for nothing more",
+                    selected = false,
+                    accent = accent,
+                    focusKeyName = "wantmode.none",
+                    onClick = { onPickMode("none") },
+                )
+            }
+        }
+    }
 }
 
 internal fun wantModeLabel(mode: String): String = when (mode) {

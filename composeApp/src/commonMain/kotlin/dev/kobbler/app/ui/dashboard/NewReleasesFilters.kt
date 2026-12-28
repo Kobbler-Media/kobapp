@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,6 +22,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
 import dev.kobbler.kobfocus.focusKey
@@ -77,31 +77,27 @@ internal fun NewReleasesFilters(filter: ReleaseFilter, offered: ReleaseChoices, 
 @Composable
 private fun ChoiceDialog(chip: FilterChip, now: ReleaseFilter, accent: Color, onDismiss: () -> Unit, onPick: (ReleaseFilter) -> Unit) {
     val colors = KobappTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(chip.title, color = colors.textHi, style = KobappTheme.type.h3) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                chip.choices.forEach { choice ->
-                    ChoiceRow(
-                        label = choice.label,
-                        detail = null,
-                        selected = choice.filter == now,
-                        accent = accent,
-                        focusKeyName = "choice.${choice.label}",
-                        preferredEntry = choice.filter == now,
-                        onClick = { onPick(choice.filter) },
-                    )
-                }
-            }
-        },
+    KobDialog(
+        title = chip.title,
+        onDismiss = onDismiss,
         confirmButton = {
             KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("choice.cancel")) {
                 Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
             }
         },
-        containerColor = colors.elev1,
-        titleContentColor = colors.textHi,
-        textContentColor = colors.textMd,
-    )
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            chip.choices.forEach { choice ->
+                ChoiceRow(
+                    label = choice.label,
+                    detail = null,
+                    selected = choice.filter == now,
+                    accent = accent,
+                    focusKeyName = "choice.${choice.label}",
+                    preferredEntry = choice.filter == now,
+                    onClick = { onPick(choice.filter) },
+                )
+            }
+        }
+    }
 }

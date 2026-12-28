@@ -1,11 +1,10 @@
 package dev.kobbler.app.ui.components
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.kobfocus.focusKey
 
 @Composable
 internal fun ConfirmDialog(
@@ -17,14 +16,14 @@ internal fun ConfirmDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = KobappTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title, color = colors.textHi, style = KobappTheme.type.h3) },
-        text = { Text(body, color = colors.textMd, style = KobappTheme.type.body) },
+    KobDialog(
+        title = title,
+        onDismiss = onDismiss,
         confirmButton = {
             KobButton(
                 onClick = onConfirm,
                 style = KobButtonStyle.Accent,
+                modifier = Modifier.focusKey("confirm.action"),
                 accent = if (danger) colors.err else colors.accSet,
             ) { Text(confirmLabel, color = colors.bg, style = KobappTheme.type.body) }
         },
@@ -33,11 +32,8 @@ internal fun ConfirmDialog(
             KobButton(
                 onClick = onDismiss,
                 style = KobButtonStyle.Ghost,
-                modifier = Modifier.focusRequester(rememberFocusOnAppear()),
+                modifier = Modifier.focusKey("confirm.cancel", preferredEntry = true),
             ) { Text("Cancel", color = colors.textHi, style = KobappTheme.type.body) }
         },
-        containerColor = colors.elev1,
-        titleContentColor = colors.textHi,
-        textContentColor = colors.textMd,
-    )
+    ) { Text(body, color = colors.textMd, style = KobappTheme.type.body) }
 }

@@ -10,7 +10,6 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +33,7 @@ import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.app.ui.components.playIcon
 import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
@@ -254,18 +254,11 @@ internal fun ShowActions(
 }
 
 @Composable
-private fun RewatchDialog(title: String, accent: Color, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun RewatchDialog(title: String, accent: Color, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val colors = KobappTheme.colors
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Rewatch $title?", color = colors.textHi, style = KobappTheme.type.h3) },
-        text = {
-            Text(
-                "Every episode goes back to unwatched and Resume starts again from the first episode.",
-                color = colors.textMd,
-                style = KobappTheme.type.body,
-            )
-        },
+    KobDialog(
+        title = "Rewatch $title?",
+        onDismiss = onDismiss,
         confirmButton = {
             KobButton(
                 text = "Start over",
@@ -278,10 +271,13 @@ private fun RewatchDialog(title: String, accent: Color, onDismiss: () -> Unit, o
         dismissButton = {
             KobButton(text = "Cancel", onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("rewatch.cancel"))
         },
-        containerColor = colors.elev1,
-        titleContentColor = colors.textHi,
-        textContentColor = colors.textMd,
-    )
+    ) {
+        Text(
+            "Every episode goes back to unwatched and Resume starts again from the first episode.",
+            color = colors.textMd,
+            style = KobappTheme.type.body,
+        )
+    }
 }
 
 internal fun TvShow.restartPoint(): ContinueEpisode? {

@@ -8,19 +8,22 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 
 /**
- * A requester that takes focus as soon as what it is attached to can hold it. A dialog is its own
- * window, and on desktop a remote's keys reach nothing in it until something there is focused.
+ * A requester that takes focus as soon as what it is attached to can hold it, and again whenever
+ * [key] changes. A dialog is its own window, and on desktop a remote's keys reach nothing in it
+ * until something there is focused.
  */
 @Composable
-internal fun rememberFocusOnAppear(): FocusRequester {
+internal fun rememberFocusOnAppear(key: Any? = Unit): FocusRequester {
     val requester = remember { FocusRequester() }
-    LaunchedEffect(requester) {
-        // A dialog's content attaches a frame or more after it opens, and a requester with
-        // nothing attached yet neither throws nor focuses: only the result says it took.
-        repeat(10) {
-            if (runCatching { requester.requestFocus(FocusDirection.Enter) }.getOrDefault(false)) return@LaunchedEffect
-            withFrameNanos { }
-        }
-    }
+    LaunchedEffect(requester, key) { requester.focusOnceAttached() }
     return requester
+}
+
+// A dialog's content attaches a frame or more after it opens, and a requester with
+// nothing attached yet neither throws nor focuses: only the result says it took.
+private suspend fun FocusRequester.focusOnceAttached() {
+    repeat(10) {
+        if (runCatching { requestFocus(FocusDirection.Enter) }.getOrDefault(false)) return
+        withFrameNanos { }
+    }
 }

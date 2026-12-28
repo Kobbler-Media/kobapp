@@ -3,7 +3,6 @@ package dev.kobbler.app.ui.detail
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FindReplace
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -13,7 +12,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.ApiException
 import dev.kobbler.app.data.KobblerApi
@@ -24,7 +22,7 @@ import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.ConfirmDialog
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
-import dev.kobbler.app.ui.components.rememberFocusOnAppear
+import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.app.ui.player.formatBytes
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.CancellationException
@@ -118,34 +116,30 @@ internal fun replaceFileAction(state: ReplaceFileState) =
 internal fun ReplaceFileDialogs(state: ReplaceFileState, accent: Color) {
     val colors = KobappTheme.colors
     if (state.choices.isNotEmpty()) {
-        AlertDialog(
-            onDismissRequest = state::dismiss,
-            title = { Text("Which file?", color = colors.textHi, style = KobappTheme.type.h3) },
-            text = {
-                Column(Modifier.focusRequester(rememberFocusOnAppear())) {
-                    state.choices.forEachIndexed { i, file ->
-                        ChoiceRow(
-                            label = file.releaseTitle ?: file.name,
-                            detail = listOfNotNull(file.kind, file.sizeBytes?.takeIf { it > 0 }?.let(::formatBytes))
-                                .joinToString(" · ").ifEmpty { null },
-                            selected = false,
-                            accent = accent,
-                            focusKeyName = "replace.${file.id}",
-                            preferredEntry = i == 0,
-                            onClick = { state.pick(file) },
-                        )
-                    }
-                }
-            },
+        KobDialog(
+            title = "Which file?",
+            onDismiss = state::dismiss,
             confirmButton = {
                 KobButton(onClick = state::dismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("replace.cancel")) {
                     Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
                 }
             },
-            containerColor = colors.elev1,
-            titleContentColor = colors.textHi,
-            textContentColor = colors.textMd,
-        )
+        ) {
+            Column {
+                state.choices.forEachIndexed { i, file ->
+                    ChoiceRow(
+                        label = file.releaseTitle ?: file.name,
+                        detail = listOfNotNull(file.kind, file.sizeBytes?.takeIf { it > 0 }?.let(::formatBytes))
+                            .joinToString(" · ").ifEmpty { null },
+                        selected = false,
+                        accent = accent,
+                        focusKeyName = "replace.${file.id}",
+                        preferredEntry = i == 0,
+                        onClick = { state.pick(file) },
+                    )
+                }
+            }
+        }
     }
     if (state.confirming != null) {
         ConfirmDialog(
