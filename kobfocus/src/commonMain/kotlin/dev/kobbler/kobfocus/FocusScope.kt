@@ -61,28 +61,39 @@ class FocusScope {
     }
 
     // Removing the focused node — a "Want" button that is replaced by a marker once
-    // pressed — drops focus to nowhere, and nothing in Compose hands it on. Only its own
-    // group is a sensible heir: the next control along takes its place on screen.
+    // pressed — drops focus to nowhere, and nothing in Compose hands it on. The next control
+    // along in its group takes its place on screen, then the next group along in the one
+    // around it. It stops short of keys with no group: a closing dialog's are among those,
+    // and its heirs would be the page's, which has its own focus back by then.
     // "Along" is first-seen order: nodes re-register whenever their modifier chain is
     // rebuilt, so the live registry's order drifts away from the layout's.
     private val firstSeen = LinkedHashSet<String>()
-    private val vanished = mutableStateOf<List<String>?>(null)
-    internal val vanishedHeirs: List<String>? get() = vanished.value
+    private val vanished = mutableStateOf<String?>(null)
+    internal val vanishedHeirs: List<String>? get() = vanished.value?.let(::heirsOf)
 
     internal fun onVanished(key: String) {
-        val parent = key.substringBeforeLast('.', "")
-        if (parent.isEmpty()) return
-        val siblings = firstSeen.filter { it.substringBeforeLast('.', "") == parent }
-        val at = siblings.indexOf(key)
-        vanished.value = if (at < 0) listOf(key) + siblings else listOf(key) + siblings.drop(at + 1) + siblings.take(at).reversed()
+        if ('.' in key) vanished.value = key
+    }
+
+    private fun heirsOf(key: String): List<String> {
+        val heirs = linkedSetOf(key)
+        var group = key.substringBeforeLast('.', "")
+        while (group.isNotEmpty()) {
+            val inside = firstSeen.filter { it.startsWith("$group.") }
+            val at = inside.indexOf(key)
+            heirs += inside.drop(at + 1)
+            heirs += inside.take(at.coerceAtLeast(0)).reversed()
+            group = group.substringBeforeLast('.', "")
+        }
+        return heirs.toList()
     }
 
     internal suspend fun handOffVanished() {
-        val heirs = vanished.value ?: return
+        val gone = vanished.value ?: return
         vanished.value = null
         withFrameNanos { }
         if (focusedKey != null) return
-        for (key in heirs) {
+        for (key in heirsOf(gone)) {
             if (requesters[key]?.takesFocus(key) == true) return
         }
     }
