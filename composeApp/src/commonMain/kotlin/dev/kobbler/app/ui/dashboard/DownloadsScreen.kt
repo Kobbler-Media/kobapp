@@ -47,7 +47,7 @@ import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.ConfirmDialog
 import dev.kobbler.app.ui.components.KobChip
-import dev.kobbler.app.ui.detail.tvshow.IconBtn
+import dev.kobbler.app.ui.components.IconBtn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray

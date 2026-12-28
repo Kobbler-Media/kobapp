@@ -23,7 +23,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
-import dev.kobbler.app.ui.detail.tvshow.IconBtn
+import dev.kobbler.app.ui.components.IconBtn
 import dev.kobbler.app.ui.offline.rememberOnline
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.CancellationException

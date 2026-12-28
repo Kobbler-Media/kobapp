@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.player
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import dev.kobbler.app.ui.player.audiobook.ChapterListPanel
 import dev.kobbler.app.ui.player.audiobook.PanelTab
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.FocusScopeStore
+import dev.kobbler.kobfocus.LocalFocusScope
 import dev.kobbler.kobfocus.arrowsMoveFocus
 import io.ktor.client.HttpClient
 import kotlin.test.Test
@@ -91,6 +93,25 @@ class AudiobookRemoteTest {
             }
         }
         settle()
+    }
+
+    @Test
+    fun `the player opens on play and pause`() {
+        for ((width, height) in listOf(960 to 540, 540 to 960)) runUiTest(width = width, height = height) {
+            val state = listeningBook(KobblerApi(HttpClient(), "http://127.0.0.1:1", "token"), FakePlayer())
+            setContent {
+                FocusScopeHost(id = "test", store = FocusScopeStore()) {
+                    val scope = LocalFocusScope.current
+                    LaunchedEffect(Unit) { scope.focusFirst() }
+                    KobappTheme(formFactor = FormFactor.TV) {
+                        AudiobookPlayerContent(Book(id = "b1", title = "Treehouse", author = "Andy", coverUrl = ""), state, onBack = {}, onOpenReader = null)
+                    }
+                }
+            }
+            settle()
+            val transport = hasContentDescription("Play") or hasContentDescription("Pause")
+            assertEquals(1, onAllNodes(isFocused() and transport).fetchSemanticsNodes().size, "${width}x$height")
+        }
     }
 
     @Test

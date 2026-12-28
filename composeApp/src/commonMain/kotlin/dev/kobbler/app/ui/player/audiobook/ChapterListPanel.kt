@@ -21,7 +21,6 @@ import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +40,7 @@ import dev.kobbler.app.data.Bookmark
 import dev.kobbler.app.data.TranscriptSegmentDto
 import dev.kobbler.app.data.UnifiedChapterDto
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.IconBtn
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.kobfocus.focusKey
@@ -304,12 +304,7 @@ private fun BookmarksList(
                     Spacer(Modifier.width(10.dp))
                     Text(bookmark.label, style = type.bodySm, color = colors.textHi, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(
-                    onClick = { onBookmarkDelete(bookmark) },
-                    modifier = Modifier.focusKey("delete").size(32.dp).tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
-                ) {
-                    Icon(Icons.Outlined.Close, "Delete", tint = colors.textLo, modifier = Modifier.size(16.dp))
-                }
+                IconBtn(Icons.Outlined.Close, "Delete", "delete", colors.textLo, onClick = { onBookmarkDelete(bookmark) })
             }
         }
     }

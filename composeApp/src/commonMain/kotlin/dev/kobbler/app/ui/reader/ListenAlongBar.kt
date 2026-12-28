@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Forward10
@@ -26,16 +25,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.IconBtn
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.player.audiobook.AUDIOBOOK_SKIP_BACK_MS
 import dev.kobbler.app.ui.player.audiobook.AUDIOBOOK_SKIP_FORWARD_MS
@@ -63,17 +60,16 @@ internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, entryFocus: Foc
     ) {
         Icon(Icons.Outlined.Headphones, null, tint = theme.linkColor, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
-        BarButton("skipback", Icons.Outlined.Replay30, "Back 30s", theme) {
+        IconBtn(Icons.Outlined.Replay30, "Back 30s", "skipback", theme.textColor, onClick = {
             player.seekTo((spMs - AUDIOBOOK_SKIP_BACK_MS).coerceAtLeast(0))
-        }
-        BarButton(
-            "playpause",
+        })
+        IconBtn(
             if (spState == PlayerState.PLAYING) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-            "Play/Pause", theme, focusRequester = entryFocus,
-        ) { player.togglePlayPause() }
-        BarButton("skipforward", Icons.Outlined.Forward10, "Forward 10s", theme) {
+            "Play/Pause", "playpause", theme.textColor, onClick = { player.togglePlayPause() }, modifier = Modifier.focusRequester(entryFocus),
+        )
+        IconBtn(Icons.Outlined.Forward10, "Forward 10s", "skipforward", theme.textColor, onClick = {
             if (spDur > 0) player.seekTo((spMs + AUDIOBOOK_SKIP_FORWARD_MS).coerceAtMost(spDur))
-        }
+        })
         Slider(
             state = controlledSliderState(if (spDur > 0) spMs.toFloat() / spDur else 0f),
             onValueChange = { player.seekTo((it * spDur).toLong()) },
@@ -96,30 +92,6 @@ internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, entryFocus: Foc
         ) {
             Text("${spSpeed}x", style = KobappTheme.type.caption.copy(color = theme.textColor))
         }
-        BarButton("stop", Icons.Outlined.Close, "Stop", theme, onClick = onStop)
-    }
-}
-
-@Composable
-private fun BarButton(
-    key: String,
-    icon: ImageVector,
-    label: String,
-    theme: ReaderTheme,
-    focusRequester: FocusRequester = remember { FocusRequester() },
-    onClick: () -> Unit,
-) {
-    // Not an IconButton: that is 48dp whatever size it is given, so its ring covered the buttons beside it.
-    Box(
-        Modifier
-            .focusKey(key, focusRequester = focusRequester)
-            .padding(horizontal = 2.dp)
-            .size(32.dp)
-            .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f)
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, label, tint = theme.textColor, modifier = Modifier.size(20.dp))
+        IconBtn(Icons.Outlined.Close, "Stop", "stop", theme.textColor, onClick = onStop)
     }
 }
