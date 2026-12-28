@@ -140,6 +140,8 @@ class ReaderListenAlongTest {
     private fun ComposeUiTest.assertOn(what: SemanticsMatcher) = onNode(isFocused() and what).assertExists()
 
     private val playPause = hasContentDescription("Play/Pause")
+    private val back = hasContentDescription("Back 30s")
+    private val forward = hasContentDescription("Forward 10s")
     private val speed = hasText("1.0x")
     private val position = hasText("Ch 1/1", substring = true)
 
@@ -147,9 +149,13 @@ class ReaderListenAlongTest {
     fun `the listening controls are walked with the arrows`() {
         val walk = listOf(
             Key.DirectionDown to playPause,
+            Key.DirectionLeft to back,
+            Key.DirectionRight to playPause,
+            Key.DirectionRight to forward,
             Key.DirectionRight to speed,
             Key.DirectionRight to hasContentDescription("Stop"),
             Key.DirectionLeft to speed,
+            Key.DirectionLeft to forward,
             Key.DirectionLeft to playPause,
             Key.DirectionDown to position,
             Key.DirectionUp to playPause,
@@ -169,10 +175,30 @@ class ReaderListenAlongTest {
     }
 
     @Test
+    fun `the audio skips back and forward from the bar, never past its ends`() {
+        for (formFactor in listOf(FormFactor.TV, FormFactor.Desktop)) tvReader(formFactor) { rig ->
+            val player = startListening(rig)
+            fun skip(vararg keys: String, from: Long, to: Long) {
+                player.currentMs.value = from
+                waitForIdle()
+                press(keys.map { if (it == "ok") Key.Enter else if (it == "left") Key.DirectionLeft else Key.DirectionRight })
+                assertEquals(to, player.currentMs.value, "$formFactor: skipped from $from")
+            }
+            press(listOf(Key.DirectionDown, Key.DirectionDown, Key.Enter))
+            waitUntil(timeoutMillis = UiTimeoutMs) { !player.isPlaying.value }
+            player.durationMs.value = 600_000
+            skip("left", "ok", from = 100_000, to = 70_000)
+            skip("ok", from = 20_000, to = 0)
+            skip("right", "right", "ok", from = 100_000, to = 110_000)
+            skip("ok", from = 595_000, to = 600_000)
+        }
+    }
+
+    @Test
     fun `stopping from the bar gives the page its keys back`() {
         for (formFactor in listOf(FormFactor.TV, FormFactor.Desktop)) tvReader(formFactor) { rig ->
             startListening(rig)
-            press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionRight, Key.DirectionRight, Key.Enter))
+            press(listOf(Key.DirectionDown, Key.DirectionDown, Key.DirectionRight, Key.DirectionRight, Key.DirectionRight, Key.Enter))
             waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodes(playPause).fetchSemanticsNodes().isEmpty() }
             press(listOf(Key.DirectionDown))
             if (formFactor == FormFactor.TV) onNodeWithText("Table of Contents").assertExists() else assertOn(position)

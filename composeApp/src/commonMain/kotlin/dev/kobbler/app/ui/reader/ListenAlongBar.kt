@@ -13,9 +13,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Forward10
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Replay30
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -24,13 +26,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.tvAutoGlow
+import dev.kobbler.app.ui.player.audiobook.AUDIOBOOK_SKIP_BACK_MS
+import dev.kobbler.app.ui.player.audiobook.AUDIOBOOK_SKIP_FORWARD_MS
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.kobplayer.Player
@@ -55,17 +61,16 @@ internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, entryFocus: Foc
     ) {
         Icon(Icons.Outlined.Headphones, null, tint = theme.linkColor, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
-        IconButton(
-            onClick = { player.togglePlayPause() },
-            modifier = Modifier
-                .focusKey("playpause", focusRequester = entryFocus)
-                .size(32.dp)
-                .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
-        ) {
-            Icon(
-                if (spState == PlayerState.PLAYING) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
-                "Play/Pause", tint = theme.textColor, modifier = Modifier.size(20.dp),
-            )
+        BarButton("skipback", Icons.Outlined.Replay30, "Back 30s", theme) {
+            player.seekTo((spMs - AUDIOBOOK_SKIP_BACK_MS).coerceAtLeast(0))
+        }
+        BarButton(
+            "playpause",
+            if (spState == PlayerState.PLAYING) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+            "Play/Pause", theme, focusRequester = entryFocus,
+        ) { player.togglePlayPause() }
+        BarButton("skipforward", Icons.Outlined.Forward10, "Forward 10s", theme) {
+            if (spDur > 0) player.seekTo((spMs + AUDIOBOOK_SKIP_FORWARD_MS).coerceAtMost(spDur))
         }
         Slider(
             state = controlledSliderState(if (spDur > 0) spMs.toFloat() / spDur else 0f),
@@ -89,14 +94,26 @@ internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, entryFocus: Foc
         ) {
             Text("${spSpeed}x", style = KobappTheme.type.caption.copy(color = theme.textColor))
         }
-        IconButton(
-            onClick = onStop,
-            modifier = Modifier
-                .focusKey("stop")
-                .size(32.dp)
-                .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
-        ) {
-            Icon(Icons.Outlined.Close, "Stop", tint = theme.textColor, modifier = Modifier.size(18.dp))
-        }
+        BarButton("stop", Icons.Outlined.Close, "Stop", theme, onClick = onStop)
+    }
+}
+
+@Composable
+private fun BarButton(
+    key: String,
+    icon: ImageVector,
+    label: String,
+    theme: ReaderTheme,
+    focusRequester: FocusRequester = remember { FocusRequester() },
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier
+            .focusKey(key, focusRequester = focusRequester)
+            .size(32.dp)
+            .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
+    ) {
+        Icon(icon, label, tint = theme.textColor, modifier = Modifier.size(20.dp))
     }
 }
