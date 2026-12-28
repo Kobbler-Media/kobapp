@@ -38,8 +38,9 @@ import androidx.compose.ui.unit.dp
 private val CardGap = 10.dp
 private val EdgeRoom = 4.dp
 
-internal fun chapterAt(chapters: List<OverlayChapter>, ms: Long): Int =
-    chapters.indexOfLast { it.startMs <= ms }.coerceAtLeast(0)
+/** Null before the first chapter: a file may mark only its credits. */
+internal fun chapterAt(chapters: List<OverlayChapter>, ms: Long): Int? =
+    chapters.indexOfLast { it.startMs <= ms }.takeIf { it >= 0 }
 
 internal fun chapterStretch(chapters: List<OverlayChapter>, index: Int, durationMs: Long): ClosedFloatingPointRange<Float>? {
     if (durationMs <= 0) return null
@@ -55,8 +56,8 @@ internal fun chapterStretch(chapters: List<OverlayChapter>, index: Int, duration
 @Composable
 internal fun ChapterStrip(
     chapters: List<OverlayChapter>,
-    playing: Int,
-    lit: Int,
+    playing: Int?,
+    lit: Int?,
     onLit: (Int) -> Unit,
     onSelect: (OverlayChapter) -> Unit,
     thumbnail: (@Composable (startMs: Long) -> Unit)?,
@@ -67,7 +68,7 @@ internal fun ChapterStrip(
 ) {
     val cardWidth = when (chrome) { PlayerChrome.Touch -> 150.dp; PlayerChrome.Pointer -> 176.dp; PlayerChrome.Tv -> 156.dp }
     val entry = remember { FocusRequester() }
-    val opensOn = remember { playing }
+    val opensOn = remember { playing ?: 0 }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val cardPx = with(density) { cardWidth.roundToPx() }
@@ -78,6 +79,7 @@ internal fun ChapterStrip(
         val lead = if (anchorX == null) (middle - cardPx / 2).coerceAtLeast(0) else 0
         val state = rememberLazyListState(if (fits) 0 else opensOn, -lead)
         LaunchedEffect(lit) {
+            if (lit == null) return@LaunchedEffect
             val seen = state.layoutInfo
             val card = seen.visibleItemsInfo.firstOrNull { it.index == lit }
             val inView = card != null && card.offset >= seen.viewportStartOffset && card.offset + card.size <= seen.viewportEndOffset

@@ -579,7 +579,7 @@ fun VideoPlayerOverlay(
                     Column(Modifier.fillMaxWidth().padding(horizontal = gutter(chrome)).padding(bottom = if (touch) 10.dp else if (tv) 27.dp else 20.dp)) {
                         val stretchOf = { index: Int -> chapterStretch(chapters, index, durationMs) }
                         val bar: @Composable (Modifier) -> Unit = { focus ->
-                            val raised = if (menu == PlayerMenu.Chapters) stretchOf(litChapter ?: chapterAt(chapters, position.value)) else null
+                            val raised = if (menu == PlayerMenu.Chapters) (litChapter ?: chapterAt(chapters, position.value))?.let(stretchOf) else null
                             PlayerBar(
                                 position = position, durationMs = durationMs, range = range,
                                 seekingTo = { seekingTo },
@@ -748,7 +748,7 @@ private fun gutter(chrome: PlayerChrome): Dp = when (chrome) {
 
 /** Moves only when playback crosses into another chapter, not with every tick of the clock. */
 @Composable
-private fun rememberPlayingChapter(chapters: List<OverlayChapter>, position: StateFlow<Long>): Int {
+private fun rememberPlayingChapter(chapters: List<OverlayChapter>, position: StateFlow<Long>): Int? {
     val ms = position.collectAsState()
     val playing by remember(chapters, position) { derivedStateOf { chapterAt(chapters, ms.value) } }
     return playing
@@ -828,7 +828,7 @@ private fun BoxScope.BarPreview(
             ) {
                 if (thumbnail != null) Box(Modifier.padding(bottom = 5.dp)) { thumbnail(if (durationMs > 0) (ms.toFloat() / durationMs).coerceIn(0f, 1f) else 0f) }
                 val style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-                if (chapters.isNotEmpty()) Text(chapters[chapterAt(chapters, ms)].title, style = style, color = colors.primaryDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 280.dp).padding(horizontal = 10.dp))
+                chapterAt(chapters, ms)?.let { Text(chapters[it].title, style = style, color = colors.primaryDim, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 280.dp).padding(horizontal = 10.dp)) }
                 if (range == null) Text(formatTime(ms), style = style, color = colors.primary, modifier = Modifier.padding(horizontal = 10.dp))
             }
         },
