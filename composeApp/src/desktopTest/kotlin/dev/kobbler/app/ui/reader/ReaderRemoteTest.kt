@@ -1,17 +1,10 @@
 package dev.kobbler.app.ui.reader
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
@@ -32,15 +25,20 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.runtime.CompositionLocalProvider
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.Book
+import dev.kobbler.app.data.Bookmark as BookmarkData
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.platform.CastRouter
 import dev.kobbler.app.platform.PlaybackProtocol
+import dev.kobbler.app.ui.AndroidDpad
 import dev.kobbler.app.ui.player.FakeBackend
 import dev.kobbler.app.ui.player.LocalCastRouter
 import dev.kobbler.app.ui.player.StubServer
+import dev.kobbler.app.ui.reader.pack.Block
+import dev.kobbler.app.ui.reader.pack.BlockKind
+import dev.kobbler.app.ui.reader.pack.Span
 import io.ktor.client.HttpClient
 import java.util.UUID
 import kotlin.test.Test
@@ -234,21 +232,57 @@ class ReaderRemoteTest {
         assertTrue(onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).fetchSemanticsNodes().isEmpty())
     }
 
-    /** Desktop leaves an unconsumed arrow alone; Android turns it into a focus move. */
-    @Composable
-    private fun AndroidDpad(content: @Composable () -> Unit) {
-        val focus = LocalFocusManager.current
-        Box(
-            Modifier.onKeyEvent { event ->
-                val direction = when (event.key) {
-                    Key.DirectionUp -> FocusDirection.Up
-                    Key.DirectionDown -> FocusDirection.Down
-                    Key.DirectionLeft -> FocusDirection.Left
-                    Key.DirectionRight -> FocusDirection.Right
-                    else -> return@onKeyEvent false
+    @Test
+    fun `a bookmark is deleted with right and OK, and the row under it still opens`() = runUiTest {
+        val bookmarks = mutableStateListOf(*(1..2).map { BookmarkData("m$it", "b", "Mark $it", createdAt = 0, chapterIndex = 0) }.toTypedArray())
+        val opened = mutableListOf<String>()
+        setContent {
+            KobappTheme(formFactor = FormFactor.TV) {
+                AndroidDpad {
+                    ReaderTocPanel(
+                        entries = listOf(TocEntry("One", 0)),
+                        currentChapter = 0,
+                        bookmarks = bookmarks,
+                        onEntrySelect = {},
+                        onBookmarkSelect = { opened += it.id },
+                        onBookmarkDelete = { bookmarks.remove(it) },
+                        onDismiss = {},
+                        theme = ReaderTheme.Dark,
+                    )
                 }
-                event.type == KeyEventType.KeyDown && focus.moveFocus(direction)
+            }
+        }
+        waitForIdle()
+        assertFocusedText("One")
+        press(listOf(Key.DirectionUp, Key.DirectionRight, Key.Enter, Key.DirectionDown))
+        assertFocusedText("Mark 1")
+        press(listOf(Key.DirectionRight, Key.Enter))
+        assertEquals(listOf("m2"), bookmarks.map { it.id })
+        assertFocusedText("Mark 2")
+        press(Key.Enter)
+        assertEquals(listOf("m2"), opened)
+        press(listOf(Key.DirectionRight, Key.Enter))
+        assertTrue(bookmarks.isEmpty())
+        assertFocusedText("One")
+    }
+
+    @Test
+    fun `a sheet opens on its first action`() {
+        val block = Block(kind = BlockKind.Text, spans = listOf(Span("Words"), Span("1", note = "n1")))
+        val pressed = mutableListOf<String>()
+        val sheets = listOf<Pair<String, @Composable () -> Unit>>(
+            "Close" to { ReaderNoteSheet(listOf(block), ReaderTheme.Dark, onDismiss = { pressed += "Close" }) },
+            "Read aloud from here" to {
+                ReaderBlockActions(block, ReaderTheme.Dark, onRead = { pressed += "Read aloud from here" }, onNote = {}, onLink = {}, onDismiss = {})
             },
-        ) { content() }
+        )
+        for ((first, sheet) in sheets) runUiTest {
+            pressed.clear()
+            setContent { KobappTheme(formFactor = FormFactor.TV) { sheet() } }
+            waitForIdle()
+            assertFocusedText(first)
+            press(Key.Enter)
+            assertEquals(listOf(first), pressed)
+        }
     }
 }

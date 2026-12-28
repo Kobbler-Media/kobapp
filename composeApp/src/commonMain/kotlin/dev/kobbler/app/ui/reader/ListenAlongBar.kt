@@ -26,6 +26,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.tvAutoGlow
@@ -36,7 +38,7 @@ import dev.kobbler.kobplayer.PlayerState
 import dev.kobbler.app.ui.components.controlledSliderState
 
 @Composable
-internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, onStop: () -> Unit) {
+internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, entryFocus: FocusRequester, onStop: () -> Unit) {
     if (player == null) return
     val spState by player.state.collectAsState()
     val spMs by player.currentMs.collectAsState()
@@ -56,7 +58,7 @@ internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, onStop: () -> U
         IconButton(
             onClick = { player.togglePlayPause() },
             modifier = Modifier
-                .focusKey("playpause")
+                .focusKey("playpause", focusRequester = entryFocus)
                 .size(32.dp)
                 .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
         ) {
@@ -68,7 +70,8 @@ internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, onStop: () -> U
         Slider(
             state = controlledSliderState(if (spDur > 0) spMs.toFloat() / spDur else 0f),
             onValueChange = { player.seekTo((it * spDur).toLong()) },
-            modifier = Modifier.weight(1f).height(24.dp),
+            // A focused slider keeps Left and Right for itself, cutting off the buttons past it.
+            modifier = Modifier.weight(1f).height(24.dp).focusProperties { canFocus = false },
             colors = SliderDefaults.colors(thumbColor = theme.linkColor, activeTrackColor = theme.linkColor),
         )
         Box(

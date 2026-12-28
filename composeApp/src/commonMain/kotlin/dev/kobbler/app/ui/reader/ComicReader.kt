@@ -4,29 +4,18 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,43 +23,33 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import dev.kobbler.app.data.Book
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.rememberZoomState
 import dev.kobbler.app.ui.components.zoomable
 import dev.kobbler.app.ui.components.zoomed
-import dev.kobbler.app.ui.safeBottomPadding
-import dev.kobbler.app.ui.safeTopPadding
+import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private const val PAGE_PREFETCH = 2
 private const val PAGE_CACHE_SIZE = 2 * PAGE_PREFETCH + 3
-private const val THUMB_CACHE_SIZE = 24
+private const val SCROLL_STEP = 0.8f
 private const val FALLBACK_PAGE_ASPECT = 2f / 3f
 
 @Composable
@@ -127,7 +106,7 @@ fun ComicReader(
                 ) {
                     Text(error!!, color = colors.textHi, style = type.body)
                     Spacer(Modifier.height(dimens.s4))
-                    KobButton(text = "Go Back", onClick = onBack, style = KobButtonStyle.Default)
+                    KobButton(text = "Go Back", onClick = onBack, style = KobButtonStyle.Default, modifier = Modifier.focusKey("back"))
                 }
             }
             current != null -> ComicPager(book = book, source = current, onBack = onBack)
@@ -136,39 +115,26 @@ fun ComicReader(
 }
 
 @Composable
-private fun ComicPager(
+internal fun ComicPager(
     book: Book,
     source: ComicSource,
     onBack: () -> Unit,
 ) {
     val colors = KobappTheme.colors
-    val type = KobappTheme.type
-    val dimens = KobappTheme.dimens
-    val accent = KobappTheme.accent
-
+    val formFactor = LocalFormFactor.current
     val listState = rememberLazyListState()
-    val thumbState = rememberLazyListState()
-
     val pageCache = remember(source) { ComicPageCache(source, PAGE_CACHE_SIZE) }
-    val thumbCache = remember(source) { ComicPageCache(source, THUMB_CACHE_SIZE) }
     // Learned from the first decoded page and then left alone: comics are uniform, and a
     // spread that disagrees must not be allowed to relayout the whole list.
     var pageAspect by remember(source) { mutableFloatStateOf(0f) }
 
     val zoom = rememberZoomState()
-    var chromeVisible by remember { mutableStateOf(true) }
-    var activityTick by remember { mutableIntStateOf(0) }
-
-    // Collected rather than keyed: a pinch bumps the tick every frame, and a key read
-    // here would recompose the whole pager for each one.
-    LaunchedEffect(Unit) {
-        snapshotFlow { activityTick to chromeVisible }.collectLatest { (_, visible) ->
-            if (visible) {
-                delay(3000)
-                chromeVisible = false
-            }
-        }
-    }
+    val nav = rememberReaderNavState(
+        keyNav = formFactor != FormFactor.Phone,
+        immersive = true,
+        holdChrome = false,
+        startsWithChrome = formFactor != FormFactor.TV,
+    )
 
     val currentPage by remember(source) {
         derivedStateOf { listState.firstVisibleItemIndex.coerceIn(0, (source.pageCount - 1).coerceAtLeast(0)) }
@@ -179,27 +145,29 @@ private fun ComicPager(
     LaunchedEffect(pageCache, currentPage) {
         pageCache.load(((currentPage - PAGE_PREFETCH)..(currentPage + PAGE_PREFETCH)).toList(), currentPage)
     }
-    LaunchedEffect(thumbCache, thumbState) {
-        snapshotFlow { thumbState.layoutInfo.visibleItemsInfo.map { it.index } }
-            .distinctUntilChanged()
-            .collect { visible -> thumbCache.load(visible) }
-    }
+    LaunchedEffect(nav) { nav.focusPage() }
 
-    LaunchedEffect(currentPage) {
-        thumbState.animateScrollToItem(currentPage.coerceAtLeast(0))
+    val hasThumbnails = source.pageCount > 1
+    val actionFor = { key: ReaderKey -> comicKeyAction(key, nav.zone, nav.chromeVisible, hasThumbnails) }
+    val onAction: (ReaderKeyAction) -> Boolean = { action ->
+        // Turned at once, not animated: a second press mid-animation would count from the old page.
+        fun turn(to: Int) = scope.launch { listState.scrollToItem(to.coerceIn(0, source.pageCount - 1)) }
+        fun scroll(by: Float) = scope.launch { listState.animateScrollBy(by * listState.layoutInfo.viewportSize.height) }
+        when (action) {
+            ReaderKeyAction.PrevPage -> { turn(currentPage - 1); true }
+            ReaderKeyAction.NextPage -> { turn(currentPage + 1); true }
+            ReaderKeyAction.ScrollUp -> { scroll(-SCROLL_STEP); true }
+            ReaderKeyAction.ScrollDown -> { scroll(SCROLL_STEP); true }
+            else -> false
+        }
     }
+    ReaderBackHandler(nav, actionFor, onAction)
 
     Box(
         Modifier
             .fillMaxSize()
-            .zoomable(
-                zoom,
-                onTap = {
-                    chromeVisible = !chromeVisible
-                    activityTick++
-                },
-                onChange = { activityTick++ },
-            )
+            .readerKeyNav(nav, actionFor, onAction)
+            .zoomable(zoom, onTap = { nav.toggleChrome() }, onChange = nav::poke)
     ) {
         LazyColumn(
             state = listState,
@@ -210,16 +178,13 @@ private fun ComicPager(
         ) {
             items(source.pageCount, key = { it }) { index ->
                 val bytes = pageCache[index]
+                // Until it is decoded a page takes a page-shaped slot, so streaming does not make
+                // the list jump under the reader's thumb.
+                val slot = Modifier.fillMaxWidth().aspectRatio(if (pageAspect > 0f) pageAspect else FALLBACK_PAGE_ASPECT)
                 if (bytes == null) {
-                    // Placeholders take a page-shaped slot so streaming does not make the
-                    // list jump under the reader's thumb.
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(if (pageAspect > 0f) pageAspect else FALLBACK_PAGE_ASPECT)
-                            .background(colors.elev1)
-                    )
+                    Box(slot.background(colors.elev1))
                 } else {
+                    var decoded by remember(bytes) { mutableStateOf(false) }
                     val context = LocalPlatformContext.current
                     val request = remember(bytes) {
                         ImageRequest.Builder(context).data(bytes).memoryCacheKey("comic:${book.id}:$index").build()
@@ -228,8 +193,9 @@ private fun ComicPager(
                         model = request,
                         contentDescription = null,
                         contentScale = ContentScale.FillWidth,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = if (decoded) Modifier.fillMaxWidth() else slot,
                         onSuccess = { state ->
+                            decoded = true
                             if (pageAspect <= 0f) {
                                 val size = state.painter.intrinsicSize
                                 if (size.width > 0f && size.height > 0f) pageAspect = size.width / size.height
@@ -241,161 +207,30 @@ private fun ComicPager(
         }
 
         AnimatedVisibility(
-            visible = chromeVisible,
+            visible = nav.chromeVisible,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier.align(Alignment.TopCenter).readerZone(nav, ReaderZone.TopBar),
         ) {
-            TopChrome(
-                title = book.title,
-                page = currentPage + 1,
-                total = source.pageCount,
-                onBack = onBack,
-                bgColor = colors.bg.copy(alpha = 0.8f),
-                titleColor = colors.textHi,
-                counterColor = colors.textMd,
-                counterStyle = type.bodySm,
-                titleStyle = type.h3,
-                gutter = dimens.s4,
-            )
+            ComicTopBar(book.title, currentPage + 1, source.pageCount, entryFocus = nav.topBarFocus, onBack = onBack)
         }
 
         AnimatedVisibility(
-            visible = chromeVisible && source.pageCount > 1,
+            visible = nav.chromeVisible && hasThumbnails,
             enter = fadeIn(),
             exit = fadeOut(),
-            modifier = Modifier.align(Alignment.BottomCenter),
+            modifier = Modifier.align(Alignment.BottomCenter).readerZone(nav, ReaderZone.BottomBar),
         ) {
-            ThumbnailStrip(
-                pageCount = source.pageCount,
-                thumbnail = { thumbCache[it] },
+            ComicThumbnails(
+                source = source,
                 cacheKey = { "comic:${book.id}:$it:thumb" },
                 currentPage = currentPage,
-                state = thumbState,
-                onSelect = { idx ->
-                    scope.launch { listState.animateScrollToItem(idx) }
-                    activityTick++
+                entryFocus = nav.bottomBarFocus,
+                onSelect = { page ->
+                    scope.launch { listState.animateScrollToItem(page) }
+                    nav.poke()
                 },
-                bgColor = colors.bg.copy(alpha = 0.8f),
-                borderColor = accent,
-                idleBorder = colors.lineSoft,
-                gutter = dimens.s4,
-                gap = dimens.s2,
             )
         }
     }
 }
-
-@Composable
-private fun TopChrome(
-    title: String,
-    page: Int,
-    total: Int,
-    onBack: () -> Unit,
-    bgColor: Color,
-    titleColor: Color,
-    counterColor: Color,
-    counterStyle: TextStyle,
-    titleStyle: TextStyle,
-    gutter: Dp,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(bgColor)
-            .safeTopPadding()
-            .padding(horizontal = gutter, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(999.dp))
-                .background(Color.Transparent)
-                .pointerInput(onBack) { detectTapGestures(onTap = { onBack() }) },
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back", tint = titleColor)
-        }
-        Spacer(Modifier.width(gutter))
-        Text(
-            text = title,
-            style = titleStyle,
-            color = titleColor,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = "$page / $total",
-            style = counterStyle,
-            color = counterColor,
-        )
-    }
-}
-
-@Composable
-private fun ThumbnailStrip(
-    pageCount: Int,
-    thumbnail: (Int) -> ByteArray?,
-    cacheKey: (Int) -> String,
-    currentPage: Int,
-    state: LazyListState,
-    onSelect: (Int) -> Unit,
-    bgColor: Color,
-    borderColor: Color,
-    idleBorder: Color,
-    gutter: Dp,
-    gap: Dp,
-) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .background(bgColor)
-            .safeBottomPadding()
-            .padding(horizontal = gutter, vertical = 10.dp),
-    ) {
-        LazyRow(
-            state = state,
-            horizontalArrangement = Arrangement.spacedBy(gap),
-            modifier = Modifier.fillMaxWidth().height(64.dp),
-        ) {
-            items(pageCount, key = { it }) { index ->
-                val active = index == currentPage
-                Box(
-                    Modifier
-                        .height(64.dp)
-                        .width(48.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .border(
-                            width = if (active) 2.dp else 1.dp,
-                            color = if (active) borderColor else idleBorder,
-                            shape = RoundedCornerShape(4.dp),
-                        )
-                        .pointerInput(index) { detectTapGestures(onTap = { onSelect(index) }) },
-                ) {
-                    val bytes = thumbnail(index)
-                    if (bytes != null) {
-                        val context = LocalPlatformContext.current
-                        val request = remember(bytes) {
-                            ImageRequest.Builder(context)
-                                .data(bytes)
-                                .memoryCacheKey(cacheKey(index))
-                                .size(ThumbDecodeWidthPx, ThumbDecodeHeightPx)
-                                .build()
-                        }
-                        AsyncImage(
-                            model = request,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// 48x64dp thumbnails at up to 2x density; the pages behind them are full scans.
-private const val ThumbDecodeWidthPx = 96
-private const val ThumbDecodeHeightPx = 128

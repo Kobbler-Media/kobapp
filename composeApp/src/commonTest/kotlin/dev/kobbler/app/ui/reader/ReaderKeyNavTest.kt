@@ -12,14 +12,15 @@ class ReaderKeyNavTest {
         chromeVisible: Boolean = false,
         panelOpen: Boolean = false,
         listening: Boolean = false,
-    ) = readerKeyAction(key, zone, cursorActive, chromeVisible, immersive = true, panelOpen = panelOpen, chaptersOnDown = !listening)
+    ) = readerKeyAction(key, zone, cursorActive, chromeVisible, immersive = true, panelOpen = panelOpen, listening = listening)
 
     private fun desktop(
         key: ReaderKey,
         zone: ReaderZone = ReaderZone.Body,
         cursorActive: Boolean = false,
         panelOpen: Boolean = false,
-    ) = readerKeyAction(key, zone, cursorActive, chromeVisible = true, immersive = false, panelOpen = panelOpen, chaptersOnDown = false)
+        listening: Boolean = false,
+    ) = readerKeyAction(key, zone, cursorActive, chromeVisible = true, immersive = false, panelOpen = panelOpen, listening = listening)
 
     @Test
     fun readingPages() {
@@ -40,7 +41,8 @@ class ReaderKeyNavTest {
     fun verticalRevealsChromeWhileTheCursorIsInactive() {
         assertEquals(ReaderKeyAction.FocusTopBar, tv(ReaderKey.Up))
         assertEquals(ReaderKeyAction.OpenChapters, tv(ReaderKey.Down))
-        assertEquals(ReaderKeyAction.FocusBottomBar, tv(ReaderKey.Down, listening = true))
+        assertEquals(ReaderKeyAction.FocusListenBar, tv(ReaderKey.Down, listening = true))
+        assertEquals(ReaderKeyAction.FocusListenBar, desktop(ReaderKey.Down, listening = true))
         assertEquals(ReaderKeyAction.FocusTopBar, desktop(ReaderKey.Up))
         assertEquals(ReaderKeyAction.FocusBottomBar, desktop(ReaderKey.Down))
     }
@@ -70,7 +72,7 @@ class ReaderKeyNavTest {
 
     @Test
     fun chromeKeepsItsOwnTraversal() {
-        for (zone in listOf(ReaderZone.TopBar, ReaderZone.BottomBar)) {
+        for (zone in ReaderZone.entries - ReaderZone.Body) {
             for (key in listOf(ReaderKey.Left, ReaderKey.Right, ReaderKey.Center, ReaderKey.Space, ReaderKey.PageDown)) {
                 assertEquals(ReaderKeyAction.Pass, tv(key, zone = zone, chromeVisible = true), "$zone $key")
                 assertEquals(ReaderKeyAction.Pass, desktop(key, zone = zone), "$zone $key")

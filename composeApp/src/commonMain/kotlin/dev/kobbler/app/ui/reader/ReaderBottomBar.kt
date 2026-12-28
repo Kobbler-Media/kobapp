@@ -35,10 +35,11 @@ internal fun ReaderBottomBar(
     theme: ReaderTheme,
     entryFocus: FocusRequester,
     onChapters: (() -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     var showSlider by remember { mutableStateOf(false) }
     Column(
-        Modifier
+        modifier
             .focusKeyGroup("bottombar")
             .fillMaxWidth()
             .background(theme.backgroundColor)

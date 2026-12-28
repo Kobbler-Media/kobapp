@@ -176,7 +176,14 @@ internal fun ReaderLoaded(
             else -> false
         }
     }
-    ReaderBackHandler(state = nav, panelOpen = panelOpen, cursorActive = cursor.block != null, onAction = onKeyAction)
+    val listening = syncMode == SyncMode.SYNCING
+    val actionFor = { key: ReaderKey ->
+        readerKeyAction(key, nav.zone, cursor.block != null, nav.chromeVisible, immersive, panelOpen, listening)
+    }
+    ReaderBackHandler(nav, actionFor, onKeyAction)
+    LaunchedEffect(listening) {
+        if (!listening && nav.zone == ReaderZone.ListenBar) nav.returnToBody()
+    }
 
     // Entry focus, and the way back after a panel that stole it closes. Reading must never
     // be left with nothing focused — Compose only delivers keys into the focused subtree.
@@ -250,11 +257,14 @@ internal fun ReaderLoaded(
     }
 
     val bottomBar = @Composable {
-        Column(Modifier.readerZone(nav, ReaderZone.BottomBar)) {
-            if (syncMode == SyncMode.SYNCING) {
-                ListenAlongBar(player = syncPlayer.value, theme = theme, onStop = ::stopListening)
+        Column {
+            if (listening) {
+                Box(Modifier.readerZone(nav, ReaderZone.ListenBar)) {
+                    ListenAlongBar(syncPlayer.value, theme, entryFocus = nav.listenBarFocus, onStop = ::stopListening)
+                }
             }
             ReaderBottomBar(
+                modifier = Modifier.readerZone(nav, ReaderZone.BottomBar),
                 pages = { paging.counter },
                 currentChapter = currentChapter,
                 totalChapters = readerBook.chapterCount,
@@ -271,13 +281,7 @@ internal fun ReaderLoaded(
     Box(
         Modifier
             .fillMaxSize()
-            .readerKeyNav(
-                state = nav,
-                panelOpen = panelOpen,
-                cursorActive = cursor.block != null,
-                chaptersOnDown = immersive && syncMode != SyncMode.SYNCING,
-                onAction = onKeyAction,
-            )
+            .readerKeyNav(nav, actionFor, onKeyAction)
     ) {
         Column(Modifier.fillMaxSize()) {
             if (!immersive) topBar()
@@ -413,7 +417,7 @@ internal fun ReaderLoaded(
                     currentChapter = currentChapter,
                     totalChapters = readerBook.chapterCount,
                     cursorActive = cursor.block != null,
-                    downOpensChapters = syncMode != SyncMode.SYNCING,
+                    downOpensChapters = !listening,
                     theme = theme,
                 )
             }
