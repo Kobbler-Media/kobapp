@@ -130,8 +130,7 @@ fun TvShow.withReportedProgress(reported: Map<String, WatchedPoint>, today: Loca
  * Left as fetched, Resume kept naming the episode just finished, and pressing it handed
  * back to the player still holding that episode at its last frame. Same pick as the
  * server's `compute_continue_episode`: the next unwatched episode after the furthest
- * one finished that has a file, has aired or was fetched early. A wanted one has its
- * release day to arrive first.
+ * one finished that has a file or a streamed copy, or has aired without being wanted.
  */
 private fun continueAfter(
     seasons: List<Season>,
@@ -152,4 +151,4 @@ private fun continueAfter(
 }
 
 private fun Episode.isPlayable(today: LocalDate): Boolean =
-    filePath != null || copyOnDisk || (airDate != null && if (isWanted) airDate < today else airDate <= today)
+    filePath != null || copyOnDisk || (!isWanted && airDate != null && airDate <= today)
