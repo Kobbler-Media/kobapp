@@ -121,7 +121,7 @@ way, and draws through mpv's render API on OpenGL ES (`MpvGlRenderer`, a `CAEAGL
 - "Disc menu" on a film the server calls a disc image (`is_disc_image`) plays the disc as a disc player would
   (`DiscStart.Menus`: `bluray-menu`, no playlist); every other play opens the title the server
   named (`DiscStart.Title`). VLC and mpv both run menus, with [bodyjar](https://github.com/Kobbler-Media/bodyjar)
-  linked into each. What a disc changes about playing is one class for both, `DiscPlayback`.
+  linked into each; on Android they share one `libbodyjar.so`, a dependency of both AARs. What a disc changes about playing is one class for both, `DiscPlayback`.
 - Who gets which key, click and tap is written in one place, `DiscControls` (`ui/DiscInput.kt`),
   for every platform, and `DiscSession` keeps to it, Back included. libVLC has no event for a menu on screen: kobvlc's patch flags the
   current title as a menu exactly while one shows, and `Player.discMenu` reads that. mpv has `disc-menu-active`.

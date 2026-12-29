@@ -111,6 +111,9 @@ offers under Settings → Player) works the same way:
 ./gradlew :androidApp:installDebug -Pkobmpv.maven=<kobmpv>/work/maven   # android/build.sh output
 ```
 
+On Android both read Blu-ray discs through one library, [bodyjar](https://github.com/Kobbler-Media/bodyjar)'s own AAR:
+`-Pbodyjar.maven=<bodyjar>/target/android/maven` takes a local build of it.
+
 ## Test
 
 ```bash

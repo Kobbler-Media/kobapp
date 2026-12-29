@@ -23,6 +23,18 @@ dependencyResolutionManagement {
             metadataSources { ivyDescriptor() }
             content { includeModule("dev.kobbler.vlc", "libvlc-all") }
         }
+        providers.gradleProperty("bodyjar.maven").orNull?.let {
+            maven(it) { content { includeGroup("dev.kobbler.bodyjar") } }
+        }
+        // The Blu-ray library libvlc and libmpv share on Android, from github.com/Kobbler-Media/bodyjar's releases.
+        ivy("https://github.com/Kobbler-Media/bodyjar/releases/download") {
+            patternLayout {
+                artifact("v[revision]/[artifact]-[revision].[ext]")
+                ivy("v[revision]/ivy-[revision].xml")
+            }
+            metadataSources { ivyDescriptor() }
+            content { includeModule("dev.kobbler.bodyjar", "bodyjar-android") }
+        }
         providers.gradleProperty("kobmpv.maven").orNull?.let {
             maven(it) { content { includeGroup("dev.kobbler.mpv") } }
         }
