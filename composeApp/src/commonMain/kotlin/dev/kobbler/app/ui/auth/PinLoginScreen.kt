@@ -1,8 +1,10 @@
 package dev.kobbler.app.ui.auth
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
@@ -15,11 +17,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.AuthState
 import dev.kobbler.app.data.PinLoginMode
+import dev.kobbler.app.resources.Res
+import dev.kobbler.app.resources.brand
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonSize
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.kobfocus.focusKey
+import org.jetbrains.compose.resources.painterResource
 
 @Composable
 fun PinLoginScreen(auth: AuthState, mode: PinLoginMode = PinLoginMode.Replace) {
@@ -28,7 +33,7 @@ fun PinLoginScreen(auth: AuthState, mode: PinLoginMode = PinLoginMode.Replace) {
     val accent = colors.accHome
 
     AuthCenteredColumn(accent = accent, maxWidth = 520.dp) {
-        BrandMark(accent)
+        BrandMark()
 
         Spacer(Modifier.height(48.dp))
 
@@ -93,16 +98,11 @@ fun PinLoginScreen(auth: AuthState, mode: PinLoginMode = PinLoginMode.Replace) {
 }
 
 @Composable
-private fun BrandMark(accent: Color) {
+private fun BrandMark() {
     val colors = KobappTheme.colors
     val type = KobappTheme.type
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Box(
-            modifier = Modifier.size(64.dp).clip(RoundedCornerShape(16.dp)).background(accent),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("K", color = colors.bg, style = type.display.copy(fontSize = type.h1.fontSize))
-        }
+        Image(painterResource(Res.drawable.brand), contentDescription = null, modifier = Modifier.size(64.dp).clip(CircleShape))
         Column {
             Text("Kobbler", color = colors.textHi, style = type.display.copy(fontSize = type.h1.fontSize))
             Text(
