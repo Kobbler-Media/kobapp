@@ -36,7 +36,13 @@ import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.GridSkeleton
 import dev.kobbler.app.ui.components.KobBackHeader
+import dev.kobbler.app.ui.components.LocalPageBackdrop
+import dev.kobbler.app.ui.components.PageBackdropHost
 import dev.kobbler.app.ui.components.SegmentedFilter
+import dev.kobbler.app.ui.components.rememberSpotlightState
+import dev.kobbler.app.ui.components.showingBadge
+import dev.kobbler.app.ui.components.spotlight
+import dev.kobbler.app.ui.components.spotlightOn
 import dev.kobbler.app.ui.dashboard.home.DiscoverPoster
 import dev.kobbler.app.ui.safeBottomPadding
 import dev.kobbler.app.ui.safeTopPadding
@@ -75,60 +81,76 @@ internal fun NewReleasesScreen(
     }
     LaunchedEffect(nearEnd) { if (nearEnd != null) browse.loadMore(api) }
 
-    Column(modifier.fillMaxSize().safeTopPadding().safeBottomPadding()) {
-        KobBackHeader(onBack, formFactor, gutter, Modifier.padding(bottom = if (phone) 0.dp else dimens.s3)) {
-            BrowseHeader(
-                title = "New releases",
-                accent = accent,
-                compact = phone,
-                trailing = if (!menu.shows("movies") || !menu.shows("tv")) null else {
-                    {
-                        SegmentedFilter(
-                            options = ReleaseKind.entries.map { it.label },
-                            selectedIndex = browse.filter.kind.ordinal,
-                            accent = accent,
-                            onSelected = { browse.narrow(browse.filter.copy(kind = ReleaseKind.entries[it])) },
-                        )
-                    }
-                },
-                secondaryRow = { NewReleasesFilters(browse.filter, browse.choices, accent, browse::narrow) },
-            )
-        }
-        val state = when {
-            browse.items.isNotEmpty() -> Async.Ready(Unit)
-            browse.failed -> Async.Error("Couldn't load new releases")
-            browse.loading -> Async.Loading
-            else -> Async.Ready(Unit)
-        }
-        AsyncContent(state, skeleton = { GridSkeleton() }, onRetry = { attempt++ }, modifier = Modifier.weight(1f)) {
-            if (browse.items.isEmpty()) {
-                EmptyState(Icons.Outlined.NewReleases, "Nothing matches", "Try a longer period, a lower score or fewer votes.")
-                return@AsyncContent
+    val first = browse.items.firstOrNull()?.spotlight()
+    val spotlight = rememberSpotlightState(first)
+    LaunchedEffect(first) { spotlight.goHome() }
+    val lit by remember(spotlight) { derivedStateOf { spotlight.shown != null } }
+
+    val page: @Composable (Modifier) -> Unit = { pageModifier ->
+        if (lit) {
+            BrowseBackdrop(spotlight, accent, browse.grid, touch = phone) { key ->
+                browse.items.filter { it.listKey == key }.map { it.spotlight() }
             }
-            Box(Modifier.fillMaxSize()) {
-                FocusEdgeSlack {
-                    LazyVerticalGrid(
-                        state = browse.grid,
-                        columns = GridCells.Adaptive(dimens.posterWidth),
-                        contentPadding = PaddingValues(start = gutter, end = gutter, top = dimens.s4, bottom = dimens.s6),
-                        horizontalArrangement = Arrangement.spacedBy(dimens.s3),
-                        verticalArrangement = Arrangement.spacedBy(dimens.s4),
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        items(browse.items, key = { it.listKey }) { item ->
-                            DiscoverPoster(
-                                item = item,
-                                sectionKey = item.mediaType,
-                                api = api,
-                                wantScope = wantScope,
-                                onClick = onItemClick,
-                                modifier = Modifier.focusKey("release.${item.listKey}"),
+        }
+        Column(pageModifier.fillMaxSize().safeTopPadding().safeBottomPadding()) {
+            KobBackHeader(onBack, formFactor, gutter, Modifier.padding(bottom = if (phone) 0.dp else dimens.s3)) {
+                BrowseHeader(
+                    title = "New releases",
+                    accent = accent,
+                    compact = phone,
+                    trailing = if (!menu.shows("movies") || !menu.shows("tv")) null else {
+                        {
+                            SegmentedFilter(
+                                options = ReleaseKind.entries.map { it.label },
+                                selectedIndex = browse.filter.kind.ordinal,
+                                accent = accent,
+                                onSelected = { browse.narrow(browse.filter.copy(kind = ReleaseKind.entries[it])) },
                             )
                         }
-                    }
+                    },
+                    secondaryRow = { NewReleasesFilters(browse.filter, browse.choices, accent, browse::narrow) },
+                )
+            }
+            val state = when {
+                browse.items.isNotEmpty() -> Async.Ready(Unit)
+                browse.failed -> Async.Error("Couldn't load new releases")
+                browse.loading -> Async.Loading
+                else -> Async.Ready(Unit)
+            }
+            AsyncContent(state, skeleton = { GridSkeleton() }, onRetry = { attempt++ }, modifier = Modifier.weight(1f)) {
+                if (browse.items.isEmpty()) {
+                    EmptyState(Icons.Outlined.NewReleases, "Nothing matches", "Try a longer period, a lower score or fewer votes.")
+                    return@AsyncContent
                 }
-                LoadingMoreIndicator({ browse.loading }, accent)
+                Box(Modifier.fillMaxSize()) {
+                    FocusEdgeSlack {
+                        LazyVerticalGrid(
+                            state = browse.grid,
+                            columns = GridCells.Adaptive(dimens.posterWidth),
+                            contentPadding = PaddingValues(start = gutter, end = gutter, top = dimens.s4, bottom = dimens.s6),
+                            horizontalArrangement = Arrangement.spacedBy(dimens.s3),
+                            verticalArrangement = Arrangement.spacedBy(dimens.s4),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(browse.items, key = { it.listKey }) { item ->
+                                DiscoverPoster(
+                                    item = item,
+                                    sectionKey = item.mediaType,
+                                    api = api,
+                                    wantScope = wantScope,
+                                    onClick = onItemClick,
+                                    modifier = Modifier
+                                        .spotlightOn(spotlight.takeUnless { phone }) { item.spotlight() }
+                                        .showingBadge(spotlight.takeIf { phone }, item.spotlight())
+                                        .focusKey("release.${item.listKey}"),
+                                )
+                            }
+                        }
+                    }
+                    LoadingMoreIndicator({ browse.loading }, accent)
+                }
             }
         }
     }
+    if (LocalPageBackdrop.current == null) PageBackdropHost(modifier) { page(Modifier) } else page(modifier)
 }

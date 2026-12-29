@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
@@ -56,10 +57,11 @@ import kotlinx.datetime.LocalDate
 @OptIn(ExperimentalTestApi::class)
 class NewReleasesTest {
 
+    private lateinit var stub: StubServer
     private val asked = CopyOnWriteArrayList<Map<String, String>>()
 
     private fun title(id: Int, name: String = "Fresh $id") =
-        """{"provider":"tmdb","provider_id":"$id","media_type":"movie","title":"$name","release_date":"2020-12-22","rating":7.14}"""
+        """{"provider":"tmdb","provider_id":"$id","media_type":"movie","title":"$name","release_date":"2020-12-22","rating":7.14,"backdrop_url":"/img/$id"}"""
 
     private val home =
         """{"watch_next":[],"recently_added":[],"sections":[""" +
@@ -84,10 +86,22 @@ class NewReleasesTest {
     private fun DesktopComposeUiTest.shown(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun DesktopComposeUiTest.await(text: String) = waitUntil(text, UiTimeoutMs) { shown(text) }
 
+    private fun DesktopComposeUiTest.settle() {
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+    }
+
+    // The picture changes on virtual time, which waitUntil alone does not move.
+    private fun DesktopComposeUiTest.awaitBackdrop(vararg ids: Int) = waitUntil("a backdrop of ${ids.first()}", UiTimeoutMs) {
+        settle()
+        ids.any { "/img/$it" in stub.requestBodies.keys }
+    }
+
     private fun app(formFactor: FormFactor, width: Int = 1280, test: DesktopComposeUiTest.(NavigationState) -> Unit) = runUiTest(width = width, height = 900) {
         DataCache.clear()
         asked.clear()
-        StubServer(routes).use { stub ->
+        StubServer(routes).use { server ->
+            stub = server
             val nav = NavigationState()
             val api = KobblerApi(HttpClient(), stub.url, "token")
             setContent {
@@ -126,9 +140,9 @@ class NewReleasesTest {
     fun `choices narrow the list and are asked of the server`() = app(FormFactor.Desktop) { nav ->
         nav.openNewReleases()
         await("Fresh 1")
-        assertEquals(mapOf("sort" to "newest", "days" to "90", "min_votes" to "10"), asked.first())
+        assertEquals(mapOf("sort" to "newest", "days" to "55000", "min_votes" to "10"), asked.first())
 
-        for ((chip, choice) in listOf("Genre" to "Horror", "Any score" to "7+", "Any service" to "Netflix", "Past 3 months" to "Past year", "Newest" to "Highest rated")) {
+        for ((chip, choice) in listOf("Genre" to "Horror", "Any score" to "7+", "Any service" to "Netflix", "All time" to "Past year", "Newest" to "Highest rated")) {
             await(chip)
             onNodeWithText(chip).performClick()
             await(choice)
@@ -149,7 +163,7 @@ class NewReleasesTest {
     fun `a phone keeps its filters on one line that scrolls`() = app(FormFactor.Phone, width = 412) { nav ->
         nav.openNewReleases()
         await("Fresh 1")
-        val tops = listOf("Genre", "Past 3 months", "Any score", "10+ votes", "Any service", "Newest").map { onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        val tops = listOf("Genre", "All time", "Any score", "10+ votes", "Any service", "Newest").map { onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertEquals(1, tops.toSet().size, "the filters start at $tops")
         onNodeWithText("Newest").performScrollTo().assertIsDisplayed().performClick()
         await("Highest rated")
@@ -188,13 +202,36 @@ class NewReleasesTest {
     }
 
     @Test
-    fun `all time asks for everything there is`() = app(FormFactor.Phone, width = 412) { nav ->
+    fun `the backdrop follows the title pointed at`() = app(FormFactor.TV) { nav ->
         nav.openNewReleases()
         await("Fresh 1")
-        onNodeWithText("Past 3 months").performClick()
-        await("All time")
-        onNodeWithText("All time").performClick()
-        waitUntil("a century and more", UiTimeoutMs) { asked.last()["days"] == "55000" }
+        awaitBackdrop(1)
+        onNodeWithText("Fresh 3").requestFocus()
+        awaitBackdrop(3)
+    }
+
+    @Test
+    fun `a narrowed list opens on a backdrop of its own`() = app(FormFactor.Desktop) { nav ->
+        nav.openNewReleases()
+        await("Fresh 1")
+        awaitBackdrop(1)
+        onNodeWithText("Genre").performClick()
+        await("Horror")
+        onNodeWithText("Horror").performClick()
+        await("Scary")
+        awaitBackdrop(900)
+    }
+
+    @Test
+    fun `on a phone the backdrop moves to the row a scroll stops on`() = app(FormFactor.Phone, width = 412) { nav ->
+        nav.openNewReleases()
+        await("Fresh 1")
+        awaitBackdrop(1)
+        repeat(3) {
+            onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Fresh ", substring = true))).performTouchInput { swipeUp() }
+            settle()
+        }
+        awaitBackdrop(*(2..60).toList().toIntArray())
     }
 
     @Test

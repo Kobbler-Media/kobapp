@@ -9,6 +9,7 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -129,11 +130,11 @@ class DialogFocusTest {
             setContent {
                 KobappTheme(formFactor = formFactor) { NewReleasesFilters(ReleaseFilter(), ReleaseChoices(), Color.Red, onPick = {}) }
             }
-            onNodeWithText("Past 3 months").performClick()
+            onNodeWithText("All time").performClick()
             waitForIdle()
             val list = onNode(hasScrollAction() and hasAnyDescendant(hasText("Past year"))).getUnclippedBoundsInRoot()
-            val first = onNodeWithText("Past month").getUnclippedBoundsInRoot()
-            val last = onNodeWithText("All time").getUnclippedBoundsInRoot()
+            val first = onNode(hasText("All time") and hasAnyAncestor(hasScrollAction())).getUnclippedBoundsInRoot()
+            val last = onNodeWithText("Past year").getUnclippedBoundsInRoot()
             assertTrue(first.top - list.top >= FocusRingRoom && list.bottom - last.bottom >= FocusRingRoom, "$formFactor: the list cuts it off")
         }
     }

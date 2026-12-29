@@ -20,11 +20,11 @@ enum class ReleaseSort(val label: String, val param: String) {
 }
 
 enum class ReleasePeriod(val label: String, val days: Int) {
+    // Further back than film goes; a server that caps it at a year still answers.
+    All("All time", 55_000),
     Month("Past month", 30),
     Quarter("Past 3 months", 90),
     Year("Past year", 365),
-    // Further back than film goes; a server that caps it at a year still answers.
-    All("All time", 55_000),
 }
 
 @Immutable
@@ -43,7 +43,7 @@ data class ReleaseChoices(
 data class ReleaseFilter(
     val kind: ReleaseKind = ReleaseKind.All,
     val sort: ReleaseSort = ReleaseSort.Newest,
-    val period: ReleasePeriod = ReleasePeriod.Quarter,
+    val period: ReleasePeriod = ReleasePeriod.All,
     val minVotes: Int = DefaultMinVotes,
     val minScore: Int? = null,
     val genre: String? = null,
