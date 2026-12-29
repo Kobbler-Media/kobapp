@@ -145,13 +145,24 @@ class ReportedProgressTest {
         val show = binge(
             owned("e1", 1),
             owned("e2", 2).copy(isWatched = true),
-            Episode(id = "e3", number = 3, title = "wanted", wantStatus = "wanted", airDate = LocalDate(2026, 9, 1)),
+            Episode(id = "e3", number = 3, title = "wanted, out today", wantStatus = "wanted", airDate = today),
             Episode(id = "e4", number = 4, title = "unaired", wantStatus = "none", airDate = LocalDate(2026, 10, 1)),
             Episode(id = "e5", number = 5, title = "streamable", wantStatus = "none", airDate = LocalDate(2026, 9, 20)),
             cont = "e1",
         )
         val cont = show.withReportedProgress(mapOf("e1" to WatchedPoint(3600, finished = true)), today).continueEpisode!!
         assertEquals("e5", cont.episodeId)
+    }
+
+    @Test
+    fun `the next pick streams a wanted episode that did not arrive on its release day`() {
+        val show = binge(
+            owned("e1", 1),
+            Episode(id = "e2", number = 2, title = "late", wantStatus = "watching", airDate = today.plus(-1, DateTimeUnit.DAY)),
+            cont = "e1",
+        )
+        val cont = show.withReportedProgress(mapOf("e1" to WatchedPoint(3600, finished = true)), today).continueEpisode!!
+        assertEquals("e2", cont.episodeId)
     }
 
     @Test
