@@ -70,7 +70,7 @@ fun ProgressLine(progress: Float, accent: Color, height: Dp = 3.dp) {
     }
 }
 
-const val StremioContinueTitle = "Continue Watching on Stremio"
+const val StremioContinueTitle = "Continue Watching from Stremio"
 
 @Composable
 fun StremioContinueCard(

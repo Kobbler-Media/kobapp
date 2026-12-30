@@ -47,7 +47,7 @@ class HomeForYouRowTest {
                     }
                     // A phone card is too narrow for the sentence, so it names only the title.
                     onNodeWithText(if (formFactor == FormFactor.Phone) "Like Show A" else "Because you watched Show A +1").assertExists()
-                    val stremioTop = onNodeWithText("Continue Watching on Stremio").getUnclippedBoundsInRoot().top
+                    val stremioTop = onNodeWithText("Continue Watching from Stremio").getUnclippedBoundsInRoot().top
                     val forYouTop = onNodeWithText("For You").getUnclippedBoundsInRoot().top
                     assertTrue(forYouTop > stremioTop, "$formFactor: For You at $forYouTop, Stremio at $stremioTop")
 
