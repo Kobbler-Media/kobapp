@@ -16,6 +16,7 @@ internal fun GlobalPlayerState.beginSwitching(player: Player, release: PickedRel
     val cancel = {
         abandon()
         onPreparingCancel = null
+        onChooseRelease = null
         preparingNote = null
         isPreparing = false
         isFullscreen = wasFullscreen

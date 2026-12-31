@@ -50,11 +50,12 @@ fun GlobalPlayerState.pickStream(
     search: suspend () -> StreamSearchResult,
     play: suspend (StreamOption) -> Unit,
 ) {
+    val chooseAgain = { pickStream(scope, player, release, search, play) }
     val picker = StreamPicker { option ->
         streamPicker = null
         var playing: Job? = null
         val cancelSwitch = if (mediaId != null && player != null) {
-            beginSwitching(player, release) { playing?.cancel() }
+            beginSwitching(player, release) { playing?.cancel() }.also { onChooseRelease = chooseAgain }
         } else {
             beginPreparing(
                 id = release.id,
@@ -65,12 +66,13 @@ fun GlobalPlayerState.pickStream(
                     playing?.cancel()
                     cancelPreparing()
                 },
+                onChooseRelease = chooseAgain,
             )
             null
         }
         playing = scope.launch {
             play(option)
-            if (mediaId == null && loadingError == null) cancelPreparing()
+            lowerIdleShell()
             if (cancelSwitch != null && onPreparingCancel === cancelSwitch) {
                 if (isPreparing) cancelSwitch() else onPreparingCancel = null
             }

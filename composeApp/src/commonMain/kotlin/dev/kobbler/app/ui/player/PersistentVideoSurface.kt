@@ -58,6 +58,7 @@ fun GlobalPlayerState.back(player: Player, api: KobblerApi, formFactor: FormFact
 }
 
 fun GlobalPlayerState.cancelStart(player: Player, api: KobblerApi, scope: CoroutineScope) {
+    attempts.leave()
     val cancel = onPreparingCancel
     when {
         cancel != null -> cancel()

@@ -72,7 +72,7 @@ fun FullscreenVideoPlayer(
     val mediaType = state.mediaType
     // Raised by beginPreparing before there is a session: the stream is still being found.
     if (mediaId == null || mediaType == null) {
-        if (state.isPreparing) PendingStart(state, KobappTheme.colors.accentFor(section))
+        if (state.isPreparing) PendingStart(state, KobappTheme.colors.accentFor(section)) { state.chooseAnotherStream(player, api, scope) }
         return
     }
     val colors = KobappTheme.colors
@@ -212,7 +212,9 @@ fun FullscreenVideoPlayer(
     // than timing out — the control a layer was opened from has to still be there when it
     // closes. A tune's own preparing shell counts: it covers the player too.
     val busy = state.live.busy
-    val overlaid = pane != null || state.isPreparing || playOnOpen || state.loadingError != null || busy != null || editing
+    val choosesStream = rememberStreamChoice(state.isStarting && !state.isPreparing && state.canChooseStream && !isLive)
+    val overlaid = pane != null || state.isPreparing || playOnOpen || state.loadingError != null || busy != null || editing ||
+        (choosesStream && formFactor == FormFactor.TV)
     // A panel registers into this same scope rather than hosting its own, so entry focus
     // for it is this scope's preferred pass — which lands on the current channel's or
     // episode's card.
@@ -370,8 +372,13 @@ fun FullscreenVideoPlayer(
         )
         if (editing) SkipEditor(player, state, api, formFactor, durationMs, cues) { editing = false }
         if (busy != null) BusyTuners(busy, dial.column, formFactor, onPick = changeTo) { state.live.busy = null }
+        if (choosesStream) ChooseStreamButton { state.chooseAnotherStream(player, api, scope) }
         if (state.isPreparing) {
-            PreparingShell(state = state, accent = accent, inert = pane != null, onCancel = { state.cancelStart(player, api, scope) })
+            PreparingShell(
+                state = state, accent = accent, inert = pane != null,
+                onCancel = { state.cancelStart(player, api, scope) },
+                onChooseStream = { state.chooseAnotherStream(player, api, scope) },
+            )
         }
     }
 }
