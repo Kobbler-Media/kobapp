@@ -11,14 +11,20 @@ import dev.kobbler.app.data.NamedChoice
 import dev.kobbler.app.data.TitleChoices
 import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.data.TitleList
+import dev.kobbler.app.ui.components.DataCache
 import kotlinx.coroutines.CancellationException
+
+private const val ChoicesKey = "title-choices"
+
+/** Kept for the next page, which can then name what it was opened for at once. */
+internal suspend fun KobblerApi.titleChoices(): TitleChoices = getTitleChoices().also { DataCache.put(ChoicesKey, it) }
 
 /** A page of films and shows, what narrows it, and what it can be narrowed by. */
 @Stable
 abstract class TitleBrowse(start: TitleFilter) {
     var filter by mutableStateOf(start)
         private set
-    internal var choices by mutableStateOf(TitleChoices())
+    internal var choices by mutableStateOf(DataCache.get<TitleChoices>(ChoicesKey) ?: TitleChoices())
         private set
     internal var choicesAsked by mutableStateOf(false)
         private set
@@ -28,13 +34,14 @@ abstract class TitleBrowse(start: TitleFilter) {
     protected abstract fun onNarrowed()
 
     internal fun narrow(to: TitleFilter) {
-        if (to == filter) return
-        filter = to
+        val next = to.copy(genre = to.genre?.takeIf { choices.hasGenre(it, to.kind) })
+        if (next == filter) return
+        filter = next
         onNarrowed()
     }
 
     internal suspend fun loadChoices(api: KobblerApi) {
-        if (choices.genres.isEmpty()) attempt { choices = api.getTitleChoices() }
+        if (choices.genres.isEmpty() || !DataCache.isFresh(ChoicesKey)) attempt { choices = api.titleChoices() }
         choicesAsked = true
     }
 

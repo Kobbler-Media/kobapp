@@ -57,13 +57,19 @@ data class LanguageChoice(val id: String, val name: String)
 data class TitleChoices(
     val genres: List<String> = emptyList(),
     @SerialName("genre_art") val genreArt: Map<String, String> = emptyMap(),
+    /** Which of movie and tv a genre has; one it leaves out has both. */
+    @SerialName("genre_kinds") val genreKinds: Map<String, List<String>> = emptyMap(),
     val services: List<NamedChoice> = emptyList(),
     val networks: List<NamedChoice> = emptyList(),
     val studios: List<NamedChoice> = emptyList(),
     val languages: List<LanguageChoice> = emptyList(),
     val certificates: List<String> = emptyList(),
     @SerialName("hides_owned") val hidesOwned: Boolean = false,
-)
+) {
+    fun genresFor(kind: TitleKind): List<String> = genres.filter { hasGenre(it, kind) }
+
+    fun hasGenre(genre: String, kind: TitleKind): Boolean = kind.param == null || genreKinds[genre]?.contains(kind.param) != false
+}
 
 /** Things too many to list, found by part of their name. */
 enum class Lookup(val param: String) { Keywords("keywords"), Studios("studios") }

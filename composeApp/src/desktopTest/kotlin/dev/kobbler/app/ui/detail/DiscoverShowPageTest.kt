@@ -100,7 +100,7 @@ class DiscoverShowPageTest {
 
     @Test
     fun `entry focus is the stream action, naming the first episode`() = discoverPage {
-        waitUntil(timeoutMillis = UiTimeoutMs) { focusedText() == "Stream S01 E01" }
+        waitUntil(timeoutMillis = UiTimeoutMs) { focusedText() == "Stream S1 E1" }
     }
 
     @Test
@@ -112,8 +112,8 @@ class DiscoverShowPageTest {
 
     @Test
     fun `the stream action searches for that episode`() = discoverPage { stub ->
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("S01 E01").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("S01 E01").performClick()
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("S1 E1").fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithText("S1 E1").performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { "/api/v1/admin/stream/search" in stub.requestBodies }
         val search = Json.parseToJsonElement(stub.requestBodies.getValue("/api/v1/admin/stream/search")).jsonObject
         assertEquals(1, search["season"]?.jsonPrimitive?.int)
@@ -159,12 +159,32 @@ class DiscoverShowPageTest {
     }
 
     @Test
-    fun `an episode can be wanted from its row`() = discoverPage(mapOf("/api/v1/admin/discover/want-episode" to { _ -> "{}" })) { stub ->
+    fun `an episode can be wanted from its row`() = discoverPage(mapOf("/api/v1/admin/discover/want-episode" to { _ -> """{"episode_id":"lib-2"}""" })) { stub ->
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == 2 }
         onAllNodesWithContentDescription("Want episode")[1].performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { "/api/v1/admin/discover/want-episode" in stub.requestBodies }
         val want = Json.parseToJsonElement(stub.requestBodies.getValue("/api/v1/admin/discover/want-episode")).jsonObject
         assertEquals(1 to 2, want["season_number"]?.jsonPrimitive?.int to want["episode_number"]?.jsonPrimitive?.int)
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == 1 }
+    }
+
+    @Test
+    fun `an episode wanted from its row can be let go of again`() {
+        val bulk = "/api/v1/admin/tv/episodes/bulk"
+        for (refused in listOf(false, true)) discoverPage(
+            mapOf(
+                "/api/v1/admin/discover/want-episode" to { _ -> """{"show_id":"s1","season_id":"se1","episode_id":"lib-2"}""" },
+                *(if (refused) emptyArray() else arrayOf(bulk to { _: HttpExchange -> """{"updated":1}""" })),
+            ),
+        ) { stub ->
+            waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == 2 }
+            onAllNodesWithContentDescription("Want episode")[1].performClick()
+            waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Added to wanted").fetchSemanticsNodes().isNotEmpty() }
+            onAllNodesWithContentDescription("Stop wanting episode")[0].performClick()
+            waitUntil("asked, refused $refused", UiTimeoutMs) { stub.requestBodies[bulk]?.contains("lib-2") == true }
+            waitUntil("shown, refused $refused", UiTimeoutMs) {
+                onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == if (refused) 1 else 2
+            }
+        }
     }
 }

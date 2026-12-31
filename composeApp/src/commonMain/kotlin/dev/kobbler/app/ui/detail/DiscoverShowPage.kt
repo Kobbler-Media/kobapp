@@ -33,6 +33,7 @@ import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.detail.tvshow.episodeList
+import dev.kobbler.app.ui.detail.tvshow.setEpisodeWanted
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -56,7 +57,8 @@ internal fun DiscoverShowPage(
 ) {
     val colors = KobappTheme.colors
     val episodes = remember(detail.providerId) { mutableStateMapOf<Int, List<DiscoverEpisode>>() }
-    var wanted by remember(detail.providerId) { mutableStateOf(emptySet<DiscoverEpisodeRef>()) }
+    // The library id each one was given, null until the server has answered.
+    val wanted = remember(detail.providerId) { mutableStateMapOf<DiscoverEpisodeRef, String?>() }
     val listed = detail.asTvShow(episodes)
     val show = listed.copy(
         seasons = listed.seasons.map { s ->
@@ -65,18 +67,31 @@ internal fun DiscoverShowPage(
     )
     val scope = rememberCoroutineScope()
     val toast = rememberToastState()
-    val wantEpisode: (DiscoverEpisodeRef) -> Unit = { ref ->
-        if (ref !in wanted) {
-            wanted = wanted + ref
+    val setWanted: (DiscoverEpisodeRef, Boolean) -> Unit = { ref, want ->
+        val id = wanted[ref]
+        if (want && ref !in wanted) {
+            wanted[ref] = null
             scope.launch {
                 try {
-                    api.wantDiscoverEpisode(detail, ref)
+                    wanted[ref] = api.wantDiscoverEpisode(detail, ref)
                     toast.show("Added to wanted")
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
-                    wanted = wanted - ref
+                    wanted -= ref
                     toast.show("Could not want that episode")
+                }
+            }
+        } else if (!want && id != null) {
+            wanted -= ref
+            scope.launch {
+                try {
+                    api.setEpisodeWanted(id, false, toast)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    wanted[ref] = id
+                    toast.show("Could not stop looking for it")
                 }
             }
         }
@@ -149,7 +164,7 @@ internal fun DiscoverShowPage(
                     onPlayEpisode = { s, e, _ -> refAt(s, e)?.let { onStreamEpisode?.invoke(it) } },
                     onStreamEpisode = onStreamEpisode?.let { stream -> { s, e -> refAt(s, e)?.let(stream) } },
                     onStreamEpisodePick = onStreamEpisodePick?.let { pick -> { s, e -> refAt(s, e)?.let(pick) } },
-                    onWantUnlisted = if (api.canWant) { ep -> wantEpisode(DiscoverEpisodeRef(n, ep.number)) } else null,
+                    onWantUnlisted = if (api.canWant) { ep, want -> setWanted(DiscoverEpisodeRef(n, ep.number), want) } else null,
                     seasonFocus = seasonFocus,
                     // Nothing here is held, so being unplayable says nothing about airing.
                     isUpcoming = { ep -> ep.airDate?.let { it > today } ?: false },

@@ -55,7 +55,7 @@ internal fun commonFields(now: TitleFilter, offered: TitleChoices): List<FilterF
     return listOfNotNull(
         FilterField.Pick(
             "Genre", now.genre ?: "Genre", now.genre != null,
-            listOf(Choice("All genres", now.copy(genre = null))) + offered.genres.map { Choice(it, now.copy(genre = it)) },
+            listOf(Choice("All genres", now.copy(genre = null))) + offered.genresFor(now.kind).map { Choice(it, now.copy(genre = it)) },
         ),
         picks("Trending", now.today, false, listOf(false, true), { if (it) "Today" else "This week" }) { now.copy(today = it) }
             .takeIf { now.list == TitleList.Trending },

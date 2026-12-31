@@ -1177,7 +1177,7 @@ private data class UpcomingItemDto(
             else -> MediaType.TvShow
         },
         title = title,
-        subtitle = subtitle,
+        subtitle = subtitle?.let(::episodeLabel),
         imageUrl = resolveUrlOrNull(base, imageUrl),
         backdropUrl = resolveUrlOrNull(base, backdropUrl),
         date = LocalDate.parse(date.take(10)),
@@ -1881,6 +1881,9 @@ data class PlaybackSubtitleTrackDto(
 internal data class CreateDiscoverSeasonWant(@SerialName("show_id") val showId: String)
 
 @Serializable
+internal data class CreateDiscoverEpisodeWant(@SerialName("episode_id") val episodeId: String)
+
+@Serializable
 internal data class DiscoverWatchlistResponse(@SerialName("media_id") val mediaId: String)
 
 @Serializable
@@ -2307,7 +2310,7 @@ private fun kotlinx.serialization.json.JsonObject.toStremioContinueItem(base: St
     val extras = json.decodeFromJsonElement(StremioContinueExtrasDto.serializer(), this)
     return StremioContinueItem(
         item = json.decodeFromJsonElement(DiscoverItemDto.serializer(), this).toDiscoverItem(base),
-        subtitle = extras.subtitle,
+        subtitle = extras.subtitle?.let(::episodeLabel),
         season = extras.season,
         progress = extras.progressPercent?.div(100.0)?.toFloat(),
     )
@@ -2332,7 +2335,7 @@ private fun InProgressItem.toContinueItem(base: String): ContinueItem = Continue
         else -> MediaType.Movie
     },
     title = title,
-    subtitle = subtitle,
+    subtitle = subtitle?.let(::episodeLabel),
     imageUrl = resolveUrl(base, imageUrl),
     backdropUrl = resolveUrlOrNull(base, backdropUrl),
     logoUrl = resolveUrlOrNull(base, logoUrl),
@@ -2347,7 +2350,7 @@ private fun RecentItem.toRecentlyAddedItem(base: String): RecentlyAddedItem = Re
     itemType = itemType,
     id = id,
     title = title,
-    subtitle = subtitle,
+    subtitle = episodeLabel(subtitle),
     imageUrl = resolveUrl(base, imageUrl),
     backdropUrl = resolveUrlOrNull(base, backdropUrl),
     link = link,
@@ -4596,11 +4599,12 @@ class KobblerApi(
         }
     }
 
-    /** Want one episode of a show the library may not have yet; the server creates what is missing. */
-    suspend fun wantDiscoverEpisode(detail: DiscoverDetail, episode: DiscoverEpisodeRef) {
+    /** Want one episode of a show the library may not have yet; the server creates what is missing. The episode's library id. */
+    suspend fun wantDiscoverEpisode(detail: DiscoverDetail, episode: DiscoverEpisodeRef): String {
         val body = discoverShowSpec(detail, episode.season) { put("episode_number", episode.episode) }
-        post("/api/v1/admin/discover/want-episode", body.toString())
+        val resp = decode<CreateDiscoverEpisodeWant>(post("/api/v1/admin/discover/want-episode", body.toString()))
         invalidateTvShows()
+        return resp.episodeId
     }
 
     /** The show's library id: wanting the season added the show. */

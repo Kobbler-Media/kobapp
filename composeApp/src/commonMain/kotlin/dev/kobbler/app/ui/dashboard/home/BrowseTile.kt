@@ -37,14 +37,19 @@ internal enum class BrowseKind(val title: String) { Genre("Genres"), Network("Ne
 @Immutable
 internal data class BrowseTile(val kind: BrowseKind, val name: String, val filter: TitleFilter, val art: String? = null)
 
-internal fun genreTiles(choices: TitleChoices, kind: TitleKind = TitleKind.All): List<BrowseTile> = choices.genres.map {
+internal fun genreTiles(choices: TitleChoices, kind: TitleKind = TitleKind.All): List<BrowseTile> = choices.genresFor(kind).map {
     BrowseTile(BrowseKind.Genre, it, TitleFilter(TitleList.Popular, kind = kind, genre = it), choices.genreArt[it])
 }
 
 /** Networks only have shows and studios only films, so each needs its section on. */
 internal fun browseTiles(choices: TitleChoices, menu: List<MenuEntry>): List<BrowseTile> {
     val popular = TitleFilter(TitleList.Popular)
-    return genreTiles(choices) +
+    val kind = when {
+        !menu.shows("tv") -> TitleKind.Movies
+        !menu.shows("movies") -> TitleKind.Shows
+        else -> TitleKind.All
+    }
+    return genreTiles(choices, kind) +
         choices.networks.filter { menu.shows("tv") }.map { BrowseTile(BrowseKind.Network, it.name, popular.copy(kind = TitleKind.Shows, network = it.id)) } +
         choices.studios.filter { menu.shows("movies") }.map { BrowseTile(BrowseKind.Studio, it.name, popular.copy(kind = TitleKind.Movies, studio = it.id)) }
 }

@@ -31,7 +31,7 @@ internal fun SearchFilters(
     val accent = KobappTheme.colors.accHome
     LaunchedEffect(session) {
         if (session.choices == null) session.choices = try {
-            api.getTitleChoices()
+            api.titleChoices()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
@@ -40,8 +40,11 @@ internal fun SearchFilters(
     }
     val choices = session.choices ?: TitleChoices()
     val narrow = session.narrow
+    LaunchedEffect(kind, choices) {
+        if (narrow.genre?.let { choices.hasGenre(it, kind) } == false) session.narrow = narrow.copy(genre = null)
+    }
     var open by remember { mutableStateOf<String?>(null) }
-    val fields = remember(narrow, choices) { narrowFields(narrow, choices.genres) }
+    val fields = remember(narrow, choices, kind) { narrowFields(narrow, choices.genresFor(kind)) }
     val matches = remember(choices, typed, kind) {
         browseTiles(choices, listOfNotNull("movies".takeIf { kind != TitleKind.Shows }, "tv".takeIf { kind != TitleKind.Movies }).map { MenuEntry(it) }).matching(typed)
     }

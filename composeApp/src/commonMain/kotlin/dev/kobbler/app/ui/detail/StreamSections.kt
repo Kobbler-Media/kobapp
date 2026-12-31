@@ -28,23 +28,13 @@ private fun groupTitle(group: String?): String? = when (group) {
 private const val REPORTED_TITLE = "Reported bad"
 
 /**
- * Consecutive runs of one group, in the server's order; the server ranks by group first.
+ * One section a heading, in the order the server first names them.
  * Copies the viewer reported are gathered last, wherever they ranked among the failed.
  */
 internal fun streamSections(options: List<StreamOption>): List<StreamSection> {
     val (reported, rest) = options.partition { it.reportedBad }
-    val sections = mutableListOf<StreamSection>()
-    for (option in rest) {
-        val title = groupTitle(option.group)
-        val last = sections.lastOrNull()
-        if (last != null && last.title == title) {
-            sections[sections.lastIndex] = last.copy(options = last.options + option)
-        } else {
-            sections += StreamSection(title, listOf(option))
-        }
-    }
-    if (reported.isNotEmpty()) sections += StreamSection(REPORTED_TITLE, reported)
-    return sections
+    return rest.groupBy { groupTitle(it.group) }.map { (title, listed) -> StreamSection(title, listed) } +
+        listOfNotNull(reported.takeIf { it.isNotEmpty() }?.let { StreamSection(REPORTED_TITLE, it) })
 }
 
 internal fun StreamSearchResult.withReport(option: StreamOption, bad: Boolean): StreamSearchResult = copy(

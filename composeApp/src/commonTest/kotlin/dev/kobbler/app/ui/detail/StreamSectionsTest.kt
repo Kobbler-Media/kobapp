@@ -38,6 +38,15 @@ class StreamSectionsTest {
     }
 
     @Test
+    fun aGroupTheServerSplitIsStillOneSection() {
+        val sections = streamSections(listOf(option("a", "available"), option("b", "uncached"), option("c", "available"), option("d", null), option("e", "uncached"), option("f", "new")))
+        assertEquals(
+            listOf("Available" to listOf("a", "c"), "Needs downloading" to listOf("b", "e"), null to listOf("d", "f")),
+            sections.map { it.title to it.options.map(StreamOption::id) },
+        )
+    }
+
+    @Test
     fun ungroupedOptionsFromAnOlderServerStayOneUntitledList() {
         val sections = streamSections(listOf(option("a", null), option("b", null)))
         assertEquals(
