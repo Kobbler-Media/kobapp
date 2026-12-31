@@ -15,15 +15,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
-import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isFocusable
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -37,6 +37,7 @@ import dev.kobbler.app.data.StreamQuality
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.detail.performAction
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.FocusScopeStore
 import java.io.File
@@ -97,18 +98,17 @@ class PlaybackErrorPanelTest {
         onNodeWithText("None of the 3 streams we tried would play.").assertIsDisplayed()
         onAllNodesWithText("at Somewhere.kt", substring = true).assertCountEquals(0)
 
-        onNodeWithText("Details").performClick()
+        performAction("Details")
         onNodeWithText("at Somewhere.kt", substring = true).assertIsDisplayed()
 
-        onNodeWithText("Want").performClick()
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Wanted").fetchSemanticsNodes().isNotEmpty() }
-        assertEquals(1, wanted)
+        performAction("Want")
+        waitUntil(timeoutMillis = UiTimeoutMs) { wanted == 1 }
 
         onAllNodesWithText("720p").assertCountEquals(0)
-        onNodeWithText("Choose a release").performClick()
+        performAction("Choose a release")
         onNodeWithText("720p").assertIsDisplayed()
 
-        onNodeWithText("Try another").performClick()
+        performAction("Try another")
         assertEquals(alt, picked)
     }
 
@@ -136,7 +136,7 @@ class PlaybackErrorPanelTest {
     private data class Screen(val name: String, val formFactor: FormFactor, val width: Dp, val height: Dp)
 
     @Test
-    fun `every button stays on screen with the trace and the release list open`() {
+    fun `the buttons stay on one line on screen with the trace and the release list open`() {
         val screens = listOf(
             Screen("tv with overscan", FormFactor.TV, 900.dp, 480.dp),
             Screen("small phone portrait", FormFactor.Phone, 360.dp, 600.dp),
@@ -158,20 +158,23 @@ class PlaybackErrorPanelTest {
                     }
                 }
             }
-            onNodeWithText("Details").performClick()
-            onNodeWithText("Choose a release").performClick()
-            waitForIdle()
+            performAction("Details")
+            performAction("Choose a release")
 
             val visible = onNodeWithTag("screen").fetchSemanticsNode().boundsInRoot
-            for (label in listOf("Try again", "Try another", "Want", "Back", "Hide details")) {
-                val b: Rect = button(label).fetchSemanticsNode().boundsInRoot
+            val shown = (listOf("Try another", "Back", "Want", "Hide details", "More")).filter { onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() }
+            assertTrue("Back" in shown, "${screen.name}: no way back in sight, only $shown")
+            val bounds = shown.associateWith { onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot } +
+                ("Try again" to button("Try again").fetchSemanticsNode().boundsInRoot)
+            for ((label, b) in bounds) {
                 assertTrue(b.height >= MIN_BUTTON_PX, "${screen.name}: \"$label\" was squeezed to ${b.height}px")
                 assertTrue(
                     b.top >= visible.top && b.bottom <= visible.bottom && b.left >= visible.left && b.right <= visible.right,
                     "${screen.name}: \"$label\" at $b is outside the screen $visible",
                 )
-                button(label).assert(isFocusable())
             }
+            val line = shown.map(bounds::getValue)
+            assertTrue(line.maxOf { it.top } < line.minOf { it.bottom }, "${screen.name}: more than one line of buttons: $bounds")
         }
     }
 

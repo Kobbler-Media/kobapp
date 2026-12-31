@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -31,7 +32,7 @@ class PlaybackFailureStageTest {
 
     private val api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token")
 
-    private fun SemanticsNodeInteractionsProvider.button(label: String) = onNode(hasClickAction() and hasText(label))
+    private fun SemanticsNodeInteractionsProvider.button(label: String) = onNode(hasClickAction() and (hasText(label) or hasContentDescription(label)))
 
     private fun inPlayer(state: GlobalPlayerState, fail: GlobalPlayerState.() -> Unit, check: SemanticsNodeInteractionsProvider.() -> Unit) = runUiTest {
         setContent {

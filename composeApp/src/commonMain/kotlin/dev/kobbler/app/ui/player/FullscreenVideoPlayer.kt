@@ -1,5 +1,8 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.material.icons.outlined.LiveTv
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -353,9 +356,9 @@ fun FullscreenVideoPlayer(
             PlaybackFailurePanel(
                 state, player, api,
                 waysOut = if (!isLive) emptyList() else listOfNotNull(
-                    WayOut("nextstream", "Try another stream") { scope.launch { tryNextStream(state, player, api) } }.takeIf { !tuner && state.live.streamCount > 1 },
-                    previous?.let { WayOut("last", "Back to ${it.name}") { changeTo(it) } },
-                    WayOut("channels", "Channels", openChannels),
+                    WayOut("nextstream", "Try another stream", Icons.Outlined.SkipNext) { scope.launch { tryNextStream(state, player, api) } }.takeIf { !tuner && state.live.streamCount > 1 },
+                    previous?.let { WayOut("last", "Back to ${it.name}", Icons.Outlined.History) { changeTo(it) } },
+                    WayOut("channels", "Channels", Icons.Outlined.LiveTv, openChannels),
                 ),
             )
         }

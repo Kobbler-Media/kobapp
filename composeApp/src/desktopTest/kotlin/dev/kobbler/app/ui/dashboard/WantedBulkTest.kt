@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DesktopComposeUiTest
@@ -79,7 +80,7 @@ class WantedBulkTest {
     private fun DesktopComposeUiTest.has(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     private fun DesktopComposeUiTest.tap(text: String) {
-        onAllNodesWithText(text).onFirst().performClick()
+        onAllNodes(hasText(text) or hasContentDescription(text)).onFirst().performClick()
         waitForIdle()
     }
 
@@ -128,8 +129,8 @@ class WantedBulkTest {
 
     @Test
     fun `starting and ending a selection keeps the remote on the bar`() = wanted(FormFactor.TV) {
-        for ((press, lands) in listOf("Select" to "Select all", "Done" to "Select")) {
-            onNodeWithText(press).performSemanticsAction(SemanticsActions.RequestFocus)
+        for ((press, lands) in listOf("Select" to "Search now", "Done" to "Select")) {
+            onNode(hasText(press) or hasContentDescription(press)).performSemanticsAction(SemanticsActions.RequestFocus)
             onRoot().performKeyInput { pressKey(Key.Enter) }
             mainClock.advanceTimeBy(500)
             waitForIdle()

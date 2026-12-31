@@ -2,11 +2,9 @@ package dev.kobbler.app.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,10 +21,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -37,27 +38,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonSize
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.rememberFocusOnAppear
+import dev.kobbler.app.ui.detail.DetailActionRow
+import dev.kobbler.app.ui.detail.RowAction
 import dev.kobbler.app.ui.kobChromeInsets
-import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import kotlinx.coroutines.flow.first
 
 private val WideLayoutMin = 720.dp
+private val OneLineMin = 560.dp
 
 /** Somewhere else to go from a channel that isn't coming through. */
 @Immutable
-class WayOut(val key: String, val label: String, val onTake: () -> Unit)
+class WayOut(val key: String, val label: String, val icon: ImageVector, val onTake: () -> Unit)
 
 /**
  * A failed playback, drawn over whatever the player last showed. [details] is the full
@@ -124,72 +126,30 @@ fun PlaybackErrorPanel(
             Spacer(Modifier.height(dimens.s5))
 
             val entry = rememberFocusOnAppear()
-            // Wraps rather than squeezes: a phone is narrower than every action a debrid
-            // failure can offer.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(dimens.s3),
-                verticalArrangement = Arrangement.spacedBy(dimens.s2),
-            ) {
-                if (onRetry != null) {
-                    KobButton(
-                        text = "Try again",
-                        onClick = onRetry,
-                        style = KobButtonStyle.Primary,
-                        size = KobButtonSize.Prominent,
-                        modifier = Modifier.focusKey("retry", entry, preferredEntry = true),
-                        leading = { Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp)) },
-                    )
-                }
-                for (way in waysOut) {
-                    KobButton(text = way.label, onClick = way.onTake, size = KobButtonSize.Prominent, modifier = Modifier.focusKey(way.key))
-                }
-                if (alternatives.isNotEmpty()) {
-                    KobButton(
-                        text = "Try another",
-                        onClick = { onPickAlternative(alternatives.first()) },
-                        style = if (onRetry == null) KobButtonStyle.Accent else KobButtonStyle.Default,
-                        size = KobButtonSize.Prominent,
-                        accent = accent,
-                        modifier = Modifier.focusKey("tryanother"),
-                    )
-                }
-                KobButton(
-                    text = "Back",
-                    onClick = onBack,
-                    size = KobButtonSize.Prominent,
-                    modifier = if (onRetry == null) Modifier.focusKey("back", entry, preferredEntry = true) else Modifier.focusKey("back"),
-                )
-                if (alternatives.isNotEmpty() && !showAlternatives) {
-                    KobButton(
-                        text = "Choose a release",
-                        onClick = { showAlternatives = true },
-                        style = KobButtonStyle.Ghost,
-                        size = KobButtonSize.Prominent,
-                        modifier = Modifier.focusKey("choose"),
-                    )
-                }
-                if (want != null) WantButton(want)
+            val ways = listOfNotNull(
+                onRetry?.let { RowAction("retry", "Try again", Icons.Outlined.Refresh, it) },
+                *waysOut.map { RowAction(it.key, it.label, it.icon, it.onTake) }.toTypedArray(),
+                alternatives.firstOrNull()?.let { next -> RowAction("tryanother", "Try another", Icons.Outlined.SkipNext, { onPickAlternative(next) }) },
+            )
+            val back = RowAction("back", "Back", Icons.AutoMirrored.Outlined.ArrowBack, onBack)
+            val rest = listOfNotNull(
+                RowAction("choose", "Choose a release", Icons.AutoMirrored.Outlined.PlaylistPlay, { showAlternatives = true })
+                    .takeIf { alternatives.isNotEmpty() && !showAlternatives },
+                want?.let { rememberWantAction(it) },
                 // The report goes on its own; a button only when it could not be delivered.
-                if (reportStatus == ReportStatus.Failed && onRetryReport != null) {
-                    KobButton(
-                        text = "Retry report",
-                        onClick = onRetryReport,
-                        style = KobButtonStyle.Ghost,
-                        size = KobButtonSize.Prominent,
-                        modifier = Modifier.focusKey("report"),
-                    )
-                }
-                KobButton(
-                    text = if (showDetails) "Hide details" else "Details",
-                    onClick = { showDetails = !showDetails },
-                    style = KobButtonStyle.Ghost,
-                    size = KobButtonSize.Prominent,
-                    modifier = Modifier.focusKey("details"),
-                    trailing = {
-                        Icon(if (showDetails) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, null, Modifier.size(18.dp))
-                    },
-                )
-            }
+                onRetryReport?.takeIf { reportStatus == ReportStatus.Failed }?.let { RowAction("report", "Retry report", Icons.Outlined.BugReport, it) },
+                RowAction(
+                    "details", if (showDetails) "Hide details" else "Details",
+                    if (showDetails) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { showDetails = !showDetails },
+                ),
+            )
+            DetailActionRow(
+                // Back stays in sight, whatever else has to go into More.
+                actions = ways.take(1) + back + ways.drop(1) + rest,
+                accent = accent,
+                wide = this@BoxWithConstraints.maxWidth >= OneLineMin,
+                modifier = Modifier.focusRequester(entry),
+            )
 
             // The trace and the release list scroll; the actions above never leave the screen.
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {

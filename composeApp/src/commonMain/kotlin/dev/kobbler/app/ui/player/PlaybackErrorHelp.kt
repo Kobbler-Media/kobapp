@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,9 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonSize
-import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.detail.RowAction
 import dev.kobbler.app.ui.detail.StreamOptionRow
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -39,11 +40,20 @@ import kotlinx.coroutines.launch
 private enum class WantState { Idle, Sending, Done, Failed }
 
 @Composable
-internal fun WantButton(want: WantAction) {
-    val colors = KobappTheme.colors
+internal fun rememberWantAction(want: WantAction): RowAction {
     val scope = rememberCoroutineScope()
     var state by remember(want) { mutableStateOf(WantState.Idle) }
-    KobButton(
+    val done = state == WantState.Done
+    return RowAction(
+        key = "want",
+        label = when (state) {
+            WantState.Idle -> "Want"
+            WantState.Sending -> "Adding…"
+            WantState.Done -> "Wanted"
+            WantState.Failed -> "Want failed, try again"
+        },
+        icon = if (done) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+        tint = if (done) KobappTheme.colors.warn else null,
         onClick = {
             if (state == WantState.Idle || state == WantState.Failed) {
                 state = WantState.Sending
@@ -59,21 +69,7 @@ internal fun WantButton(want: WantAction) {
                 }
             }
         },
-        style = KobButtonStyle.Ghost,
-        size = KobButtonSize.Prominent,
-        modifier = Modifier.focusKey("want"),
-    ) {
-        Text(
-            when (state) {
-                WantState.Idle -> "Want"
-                WantState.Sending -> "Adding…"
-                WantState.Done -> "Wanted"
-                WantState.Failed -> "Want failed — retry"
-            },
-            style = KobappTheme.type.body,
-            color = if (state == WantState.Done) colors.warn else colors.textHi,
-        )
-    }
+    )
 }
 
 @Composable
