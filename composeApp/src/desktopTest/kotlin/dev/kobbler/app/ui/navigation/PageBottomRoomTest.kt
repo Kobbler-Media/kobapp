@@ -25,8 +25,8 @@ import dev.kobbler.app.ui.dashboard.CalendarScreen
 import dev.kobbler.app.ui.dashboard.IptvScreen
 import dev.kobbler.app.ui.dashboard.LiveSeriesRuleScreen
 import dev.kobbler.app.ui.dashboard.MoviesScreen
-import dev.kobbler.app.ui.dashboard.NewReleasesBrowse
-import dev.kobbler.app.ui.dashboard.NewReleasesScreen
+import dev.kobbler.app.ui.dashboard.DiscoverListBrowse
+import dev.kobbler.app.ui.dashboard.DiscoverListScreen
 import dev.kobbler.app.ui.dashboard.NotificationsScreen
 import dev.kobbler.app.ui.dashboard.SettingsScreen
 import dev.kobbler.app.ui.dashboard.TvShowsScreen
@@ -61,7 +61,7 @@ class PageBottomRoomTest {
         Case("iptv", "Iptv 1") { api -> IptvScreen(api = api, formFactor = tv) },
         Case("series-rules", "Rule 1") { api -> LiveSeriesRuleScreen(api = api, formFactor = tv) },
         Case("watch-history", "Seen 1") { api -> WatchHistoryScreen(api = api, onBack = {}) },
-        Case("new-releases", "Fresh 1") { api -> NewReleasesScreen(browse = NewReleasesBrowse(), api = api, onBack = {}, onItemClick = {}, formFactor = tv) },
+        Case("new-releases", "Fresh 1") { api -> DiscoverListScreen(browse = DiscoverListBrowse(), api = api, onBack = {}, onItemClick = {}, formFactor = tv) },
         Case("settings", "Settings") { _ -> SettingsScreen(serverUrl = "http://kobbler", onLogout = {}, formFactor = tv) },
     )
 

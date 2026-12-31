@@ -685,7 +685,7 @@ data class DiscoverItem(
     val libraryId: String?,
     val wantStatus: String?,
     val isInLibrary: Boolean,
-    /** Known for New Releases only. */
+    /** Known for New Releases and the lists behind "See all" only. */
     val releaseDate: LocalDate? = null,
 ) {
     val libraryStatus: LibraryStatus get() = when {
@@ -766,6 +766,8 @@ data class DiscoverSection(
     val sectionKey: String,
     val sortOrder: Int,
     val items: List<DiscoverItem>,
+    /** Opens the whole list this row is the start of. */
+    val seeAll: TitleFilter? = null,
 )
 
 @Immutable

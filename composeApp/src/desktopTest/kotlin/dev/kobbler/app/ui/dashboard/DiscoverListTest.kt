@@ -31,6 +31,7 @@ import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.AuthState
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.data.LocalAuthState
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
@@ -55,7 +56,7 @@ import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalTestApi::class)
-class NewReleasesTest {
+class DiscoverListTest {
 
     private lateinit var stub: StubServer
     private val asked = CopyOnWriteArrayList<Map<String, String>>()
@@ -63,25 +64,33 @@ class NewReleasesTest {
     private fun title(id: Int, name: String = "Fresh $id") =
         """{"provider":"tmdb","provider_id":"$id","media_type":"movie","title":"$name","release_date":"2020-12-22","rating":7.14,"backdrop_url":"/img/$id"}"""
 
-    private val home =
-        """{"watch_next":[],"recently_added":[],"sections":[""" +
-            """{"title":"New Releases","section_key":"new_releases","sort_order":0,"items":[${title(1)}]},""" +
-            """{"title":"Trending","section_key":"trending_movies","sort_order":1,"items":[${title(2, "Trendy")}]}]}"""
+    private fun home(vararg sections: String) = """{"watch_next":[],"recently_added":[],"sections":[${sections.joinToString(",")}]}"""
+
+    private fun row(name: String, seeAll: String?, item: String) =
+        """{"title":"$name","section_key":"$name","sort_order":0,"see_all":$seeAll,"items":[$item]}"""
+
+    private var home = home(row("New Releases", """{"list":"new"}""", title(1)), row("Kids on Netflix", null, title(2, "Trendy")))
+    private val lists = CopyOnWriteArrayList<String>()
 
     private val routes = mapOf<String, (HttpExchange) -> String>(
         "/api/v1/admin/discover" to { _ -> home },
         "/api/v1/admin/discover/new/filters" to { _ -> """{"genres":["Comedy","Horror"],"services":[{"id":8,"name":"Netflix"}]}""" },
-        "/api/v1/admin/discover/new" to { ex ->
-            val query = ex.requestURI.rawQuery.orEmpty().split("&").filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=") }
-            asked += query
-            when {
-                query["genre"] == "Horror" -> """{"items":[${title(900, "Scary")}],"next_cursor":null}"""
-                "cursor" in query -> """{"items":[${(40..60).joinToString(",") { title(it) }}],"next_cursor":null}"""
-                else -> """{"items":[${(1..40).joinToString(",") { title(it) }}],"next_cursor":"40.-"}"""
-            }
-        },
+        "/api/v1/admin/discover/new" to ::answer,
+        "/api/v1/admin/discover/popular" to ::answer,
+        "/api/v1/admin/discover/trending" to ::answer,
         "/api/v1/admin/discover/movie/tmdb/1" to { _ -> """{"media_type":"movie","provider":"tmdb","details":{"title":"Fresh 1"}}""" },
     )
+
+    private fun answer(ex: HttpExchange): String {
+        val query = ex.requestURI.rawQuery.orEmpty().split("&").filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=") }
+        lists += ex.requestURI.path.substringAfterLast("/")
+        asked += query
+        return when {
+            query["genre"] == "Horror" -> """{"items":[${title(900, "Scary")}],"next_cursor":null}"""
+            "cursor" in query -> """{"items":[${(40..60).joinToString(",") { title(it) }}],"next_cursor":null}"""
+            else -> """{"items":[${(1..40).joinToString(",") { title(it) }}],"next_cursor":"40.-"}"""
+        }
+    }
 
     private fun DesktopComposeUiTest.shown(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun DesktopComposeUiTest.await(text: String) = waitUntil(text, UiTimeoutMs) { shown(text) }
@@ -117,14 +126,14 @@ class NewReleasesTest {
     }
 
     @Test
-    fun `only the new releases row ends in see all`() {
+    fun `a row with a whole list behind it ends in see all`() {
         for (formFactor in FormFactor.entries) runUiTest(width = 1280, height = 1400) {
             DataCache.clear()
             StubServer(routes).use { stub ->
                 var opened = 0
                 setContent {
                     KobappTheme(formFactor = formFactor) {
-                        HomeScreen(KobblerApi(HttpClient(), stub.url, "token"), formFactor, onNewReleasesClick = { opened++ })
+                        HomeScreen(KobblerApi(HttpClient(), stub.url, "token"), formFactor, onSeeAll = { opened++ })
                     }
                 }
                 await("Trendy")
@@ -137,8 +146,28 @@ class NewReleasesTest {
     }
 
     @Test
+    fun `see all opens the list the row is the start of, narrowed to that row`() {
+        class Case(val seeAll: String, val list: String, val query: Map<String, String>, val chips: List<String>, val without: List<String> = emptyList())
+        for (case in listOf(
+            Case("""{"list":"popular","type":"tv"}""", "popular", mapOf("type" to "tv", "sort" to "popular"), listOf("Popular", "Any service", "Most popular")),
+            Case("""{"list":"popular","service":8}""", "popular", mapOf("sort" to "popular", "service" to "8"), listOf("Popular", "Netflix")),
+            Case("""{"list":"trending","type":"movie"}""", "trending", mapOf("type" to "movie"), listOf("Trending", "Any votes"), without = listOf("Any service", "Most popular")),
+        )) {
+            home = home(row("A row", case.seeAll, title(2, "Trendy")))
+            app(FormFactor.Desktop) { nav ->
+                await("See all")
+                onNodeWithText("See all").performClick()
+                waitUntil(case.seeAll, UiTimeoutMs) { nav.current == Destination.DiscoverList && shown("Fresh 1") && shown("Genre") }
+                assertEquals(case.list to case.query, lists.last() to asked.last())
+                for (chip in case.chips) assertTrue(shown(chip), "${case.seeAll}: $chip")
+                for (chip in case.without) assertTrue(!shown(chip), "${case.seeAll}: $chip")
+            }
+        }
+    }
+
+    @Test
     fun `choices narrow the list and are asked of the server`() = app(FormFactor.Desktop) { nav ->
-        nav.openNewReleases()
+        nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         assertEquals(mapOf("sort" to "newest", "days" to "55000", "min_votes" to "10"), asked.first())
 
@@ -161,7 +190,7 @@ class NewReleasesTest {
 
     @Test
     fun `a phone keeps its filters on one line that scrolls`() = app(FormFactor.Phone, width = 412) { nav ->
-        nav.openNewReleases()
+        nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         val tops = listOf("Genre", "All time", "Any score", "10+ votes", "Any service", "Newest").map { onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertEquals(1, tops.toSet().size, "the filters start at $tops")
@@ -171,7 +200,7 @@ class NewReleasesTest {
 
     @Test
     fun `a phone's filters and their options take a fingertip`() = app(FormFactor.Phone, width = 412) { nav ->
-        nav.openNewReleases()
+        nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         val chip = onNodeWithText("Any score")
         val drawn = chip.getUnclippedBoundsInRoot()
@@ -193,7 +222,7 @@ class NewReleasesTest {
     @Test
     fun `posters scroll away below the filters, not against them`() {
         for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
-            nav.openNewReleases()
+            nav.openDiscoverList(TitleFilter())
             await("Fresh 1")
             val filters = onNodeWithText("Genre").getUnclippedBoundsInRoot().bottom
             val posters = onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Fresh ", substring = true))).getUnclippedBoundsInRoot().top
@@ -203,7 +232,7 @@ class NewReleasesTest {
 
     @Test
     fun `the backdrop follows the title pointed at`() = app(FormFactor.TV) { nav ->
-        nav.openNewReleases()
+        nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         awaitBackdrop(1)
         onNodeWithText("Fresh 3").requestFocus()
@@ -212,7 +241,7 @@ class NewReleasesTest {
 
     @Test
     fun `a narrowed list opens on a backdrop of its own`() = app(FormFactor.Desktop) { nav ->
-        nav.openNewReleases()
+        nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         awaitBackdrop(1)
         onNodeWithText("Genre").performClick()
@@ -224,7 +253,7 @@ class NewReleasesTest {
 
     @Test
     fun `on a phone the backdrop moves to the row a scroll stops on`() = app(FormFactor.Phone, width = 412) { nav ->
-        nav.openNewReleases()
+        nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         awaitBackdrop(1)
         repeat(3) {
@@ -245,7 +274,7 @@ class NewReleasesTest {
 
     @Test
     fun `scrolling on brings the next page and no title twice`() = app(FormFactor.Desktop) { nav ->
-        nav.openNewReleases()
+        nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         val grid = onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Fresh ", substring = true)))
         grid.performScrollToIndex(39)
@@ -256,7 +285,7 @@ class NewReleasesTest {
 
     @Test
     fun `back from a title returns to it without asking again`() = app(FormFactor.TV) { nav ->
-        nav.openNewReleases()
+        nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         onNodeWithText("Fresh 1").requestFocus()
         waitForIdle()
@@ -265,7 +294,7 @@ class NewReleasesTest {
         val before = asked.size
         press(Key.Back)
         waitUntil("focus on the title", UiTimeoutMs) {
-            nav.current == Destination.NewReleases && onAllNodes(isFocused() and hasText("Fresh 1")).fetchSemanticsNodes().isNotEmpty()
+            nav.current == Destination.DiscoverList && onAllNodes(isFocused() and hasText("Fresh 1")).fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(before, asked.size)
     }

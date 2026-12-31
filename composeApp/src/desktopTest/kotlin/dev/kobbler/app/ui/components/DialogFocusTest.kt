@@ -21,14 +21,14 @@ import androidx.compose.ui.test.performClick
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RatedKind
-import dev.kobbler.app.data.ReleaseChoices
-import dev.kobbler.app.data.ReleaseFilter
+import dev.kobbler.app.data.TitleChoices
+import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.auth.HouseholdProfilesDialog
 import dev.kobbler.app.ui.auth.signedIn
-import dev.kobbler.app.ui.dashboard.NewReleasesFilters
+import dev.kobbler.app.ui.dashboard.DiscoverListFilters
 import dev.kobbler.app.ui.dashboard.ProfilePinDialog
 import dev.kobbler.app.ui.dashboard.ProfilePinMode
 import dev.kobbler.app.ui.detail.KidsAccessDialog
@@ -78,7 +78,7 @@ class DialogFocusTest {
             RewatchDialog("Show", Color.Red, onDismiss = {}, onConfirm = {})
         },
         Case("genre", hasText("Genre 30"), Key.DirectionUp, hasText("Genre 29"), open = { onNodeWithText("Genre 30").performClick() }) {
-            NewReleasesFilters(ReleaseFilter(genre = "Genre 30"), ReleaseChoices(genres = (1..40).map { "Genre $it" }), Color.Red, onPick = {})
+            DiscoverListFilters(TitleFilter(genre = "Genre 30"), TitleChoices(genres = (1..40).map { "Genre $it" }), Color.Red, onPick = {})
         },
         Case("set pin", hasSetTextAction(), Key.DirectionDown, hasText("Cancel")) {
             ProfilePinDialog(ProfilePinMode.Set, Color.Red, onDismiss = {}, onConfirm = {})
@@ -128,7 +128,7 @@ class DialogFocusTest {
     fun `the ring around the first and last choice is drawn whole`() {
         for (formFactor in steered) runUiTest(width = 960, height = 720) {
             setContent {
-                KobappTheme(formFactor = formFactor) { NewReleasesFilters(ReleaseFilter(), ReleaseChoices(), Color.Red, onPick = {}) }
+                KobappTheme(formFactor = formFactor) { DiscoverListFilters(TitleFilter(), TitleChoices(), Color.Red, onPick = {}) }
             }
             onNodeWithText("All time").performClick()
             waitForIdle()

@@ -19,6 +19,7 @@ import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RecentlyAddedItem
+import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.Section
@@ -48,7 +49,7 @@ internal fun HomePhoneRow(
     onLiveClick: (LiveCard) -> Unit,
     onUpcomingClick: (UpcomingItem) -> Unit,
     onOpenSection: (Section) -> Unit,
-    onNewReleasesClick: () -> Unit,
+    onSeeAll: (TitleFilter) -> Unit,
 ) {
     val colors = KobappTheme.colors
     val wantScope = rememberCoroutineScope()
@@ -112,7 +113,7 @@ internal fun HomePhoneRow(
         }
         is HomeRow.Discover -> PhoneRail(
             row.title, row.section.items, spotlight, { it.spotlight() },
-            end = if (row.seeAll) { { SeeAllCard(onNewReleasesClick) } } else null,
+            end = row.section.seeAll?.let { whole -> { SeeAllCard({ onSeeAll(whole) }) } },
         ) { item ->
             DiscoverPoster(
                 item = item,

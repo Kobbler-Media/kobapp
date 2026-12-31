@@ -20,10 +20,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
-import dev.kobbler.app.data.ReleaseChoices
-import dev.kobbler.app.data.ReleaseFilter
+import dev.kobbler.app.data.TitleChoices
+import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.data.ReleasePeriod
-import dev.kobbler.app.data.ReleaseSort
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
@@ -36,12 +35,13 @@ import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
 import dev.kobbler.kobfocus.focusKey
 
-private class Choice(val label: String, val filter: ReleaseFilter)
+private class Choice(val label: String, val filter: TitleFilter)
 
 private class FilterChip(val title: String, val label: String, val narrowed: Boolean, val choices: List<Choice>)
 
-private fun chips(now: ReleaseFilter, offered: ReleaseChoices): List<FilterChip> {
-    val plain = ReleaseFilter()
+private fun chips(now: TitleFilter, offered: TitleChoices): List<FilterChip> {
+    val plain = TitleFilter(now.list)
+    val services = if (now.list.byService) offered.services else emptyList()
     fun scoreLabel(n: Int?) = n?.let { "$it+" } ?: "Any score"
     fun votesLabel(n: Int) = if (n == 0) "Any votes" else "$n+ votes"
     return listOf(
@@ -53,15 +53,15 @@ private fun chips(now: ReleaseFilter, offered: ReleaseChoices): List<FilterChip>
         FilterChip("Score", scoreLabel(now.minScore), now.minScore != null, listOf(null, 5, 6, 7, 8).map { Choice(scoreLabel(it), now.copy(minScore = it)) }),
         FilterChip("Votes", votesLabel(now.minVotes), now.minVotes != plain.minVotes, listOf(0, 10, 50, 500).map { Choice(votesLabel(it), now.copy(minVotes = it)) }),
         FilterChip(
-            "Service", now.service?.name ?: "Any service", now.service != null,
-            listOf(Choice("Any service", now.copy(service = null))) + offered.services.map { Choice(it.name, now.copy(service = it)) },
+            "Service", services.find { it.id == now.serviceId }?.name ?: "Any service", now.serviceId != null,
+            listOf(Choice("Any service", now.copy(serviceId = null))) + services.map { Choice(it.name, now.copy(serviceId = it.id)) },
         ),
-        FilterChip("Sort", now.sort.label, now.sort != plain.sort, ReleaseSort.entries.map { Choice(it.label, now.copy(sort = it)) }),
+        FilterChip("Sort", now.sort?.label.orEmpty(), now.sort != plain.sort, now.list.sorts.map { Choice(it.label, now.copy(sort = it)) }),
     ).filter { it.choices.size > 1 }
 }
 
 @Composable
-internal fun NewReleasesFilters(filter: ReleaseFilter, offered: ReleaseChoices, accent: Color, onPick: (ReleaseFilter) -> Unit) {
+internal fun DiscoverListFilters(filter: TitleFilter, offered: TitleChoices, accent: Color, onPick: (TitleFilter) -> Unit) {
     var open by remember { mutableStateOf<String?>(null) }
     val chips = remember(filter, offered) { chips(filter, offered) }
     val phone = LocalFormFactor.current == FormFactor.Phone
@@ -102,7 +102,7 @@ private fun Modifier.runPastEnd(gutter: Dp): Modifier = layout { measurable, con
 }
 
 @Composable
-private fun ChoiceDialog(chip: FilterChip, now: ReleaseFilter, accent: Color, onDismiss: () -> Unit, onPick: (ReleaseFilter) -> Unit) {
+private fun ChoiceDialog(chip: FilterChip, now: TitleFilter, accent: Color, onDismiss: () -> Unit, onPick: (TitleFilter) -> Unit) {
     val colors = KobappTheme.colors
     KobDialog(
         title = chip.title,

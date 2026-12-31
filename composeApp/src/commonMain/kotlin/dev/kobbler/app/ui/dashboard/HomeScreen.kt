@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.layout.Column
+import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.ui.dashboard.home.HomeSkeleton
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -41,7 +42,7 @@ internal fun HomeScreen(
     onLiveClick: (LiveCard) -> Unit = {},
     onUpcomingClick: (UpcomingItem) -> Unit = {},
     onOpenSection: (Section) -> Unit = {},
-    onNewReleasesClick: () -> Unit = {},
+    onSeeAll: (TitleFilter) -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
 ) {
@@ -83,7 +84,7 @@ internal fun HomeScreen(
                     onLiveClick = onLiveClick,
                     onUpcomingClick = onUpcomingClick,
                     onOpenSection = onOpenSection,
-                    onNewReleasesClick = onNewReleasesClick,
+                    onSeeAll = onSeeAll,
                     menu = menu,
                     live = live.orEmpty(),
                     topBar = topBar,
@@ -115,7 +116,7 @@ internal fun HomeScreen(
                             onLiveClick = onLiveClick,
                             onUpcomingClick = onUpcomingClick,
                             onOpenSection = onOpenSection,
-                            onNewReleasesClick = onNewReleasesClick,
+                            onSeeAll = onSeeAll,
                             menu = menu,
                             live = live.orEmpty(),
                         )

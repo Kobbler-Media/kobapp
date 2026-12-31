@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard.home
 
+import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.ui.offline.continueAvailableOffline
 import dev.kobbler.app.ui.offline.continueStreams
 
@@ -89,7 +90,7 @@ internal fun HomeWide(
     onLiveClick: (LiveCard) -> Unit = {},
     onUpcomingClick: (UpcomingItem) -> Unit = {},
     onOpenSection: (Section) -> Unit = {},
-    onNewReleasesClick: () -> Unit = {},
+    onSeeAll: (TitleFilter) -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
     topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
@@ -221,7 +222,7 @@ internal fun HomeWide(
                                 onLiveClick = onLiveClick,
                                 onUpcomingClick = onUpcomingClick,
                                 onOpenSection = onOpenSection,
-                                onNewReleasesClick = onNewReleasesClick,
+                                onSeeAll = onSeeAll,
                             )
                         }
                     }

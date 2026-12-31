@@ -27,6 +27,7 @@ import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RecentlyAddedItem
+import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
@@ -59,7 +60,7 @@ internal fun HomeWideRow(
     onLiveClick: (LiveCard) -> Unit,
     onUpcomingClick: (UpcomingItem) -> Unit,
     onOpenSection: (Section) -> Unit,
-    onNewReleasesClick: () -> Unit,
+    onSeeAll: (TitleFilter) -> Unit,
 ) {
     val colors = KobappTheme.colors
     val rail = rememberRailFocus()
@@ -141,7 +142,7 @@ internal fun HomeWideRow(
                         modifier = Modifier.card(c) { item.spotlight() },
                     )
                 }
-                if (row.seeAll) item { SeeAllCard(onNewReleasesClick, Modifier.card(row.section.items.size) { Spotlight() }) }
+                row.section.seeAll?.let { whole -> item { SeeAllCard({ onSeeAll(whole) }, Modifier.card(row.section.items.size) { Spotlight() }) } }
             }
             is HomeRow.Live -> itemsIndexed(row.items) { c, item ->
                 LiveCardView(item, onLiveClick, Modifier.card(c) { item.spotlight() })

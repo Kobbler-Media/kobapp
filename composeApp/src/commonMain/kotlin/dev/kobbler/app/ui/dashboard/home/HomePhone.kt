@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard.home
 
+import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.ui.offline.continueAvailableOffline
 import dev.kobbler.app.ui.offline.continueStreams
 
@@ -82,7 +83,7 @@ internal fun HomePhone(
     onLiveClick: (LiveCard) -> Unit = {},
     onUpcomingClick: (UpcomingItem) -> Unit = {},
     onOpenSection: (Section) -> Unit = {},
-    onNewReleasesClick: () -> Unit = {},
+    onSeeAll: (TitleFilter) -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
 ) {
@@ -199,7 +200,7 @@ internal fun HomePhone(
 
             rows.forEach { row ->
                 item(key = row.key) {
-                    HomePhoneRow(row, api, spotlight, onContinueClick, onRecentClick, onDiscoverItemClick, onLiveClick, onUpcomingClick, onOpenSection, onNewReleasesClick)
+                    HomePhoneRow(row, api, spotlight, onContinueClick, onRecentClick, onDiscoverItemClick, onLiveClick, onUpcomingClick, onOpenSection, onSeeAll)
                 }
             }
         }

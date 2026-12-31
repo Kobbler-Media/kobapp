@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.navigation
 
 import androidx.compose.foundation.text.input.TextFieldState
+import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.CardAction
 import dev.kobbler.app.offline.Offline
@@ -56,8 +57,8 @@ import dev.kobbler.app.ui.components.LocalTvFocusDecor
 import dev.kobbler.app.ui.components.LocalCoveredByPlayer
 import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.dashboard.home.forYouRefusals
-import dev.kobbler.app.ui.dashboard.NewReleasesBrowse
-import dev.kobbler.app.ui.dashboard.NewReleasesScreen
+import dev.kobbler.app.ui.dashboard.DiscoverListBrowse
+import dev.kobbler.app.ui.dashboard.DiscoverListScreen
 import dev.kobbler.app.ui.components.hiddenWhenCovered
 import dev.kobbler.app.ui.player.rememberPlayerCoversScreen
 import dev.kobbler.app.ui.components.AsyncContent
@@ -111,7 +112,7 @@ sealed interface Destination {
     data object Profile : Destination
     data object WatchHistory : Destination
     data object Menu : Destination
-    data object NewReleases : Destination
+    data object DiscoverList : Destination
 
     data class MovieDetail(val movieId: String, val autoPlay: Boolean = false) : Destination
     data class TvShowDetail(
@@ -149,7 +150,7 @@ class NavigationState {
     val searchQuery = TextFieldState()
     var searchScope by mutableStateOf(SearchScope.All)
     val searchSession = SearchSession()
-    var newReleases = NewReleasesBrowse()
+    var discoverList = DiscoverListBrowse()
         private set
     private var searchResultDepth = -1
 
@@ -159,9 +160,9 @@ class NavigationState {
         searchOpen = true
     }
 
-    fun openNewReleases() {
-        newReleases = NewReleasesBrowse()
-        navigate(Destination.NewReleases)
+    fun openDiscoverList(filter: TitleFilter) {
+        discoverList = DiscoverListBrowse(filter)
+        navigate(Destination.DiscoverList)
     }
 
     fun navigate(dest: Destination) {
@@ -618,7 +619,7 @@ internal fun DesktopScaffold(
     val isDetailScreen = remember(current) {
         current is Destination.MovieDetail || current is Destination.TvShowDetail || current is Destination.EpisodeDetail || current is Destination.BookDetail ||
             current is Destination.AuthorDetail || current is Destination.SeriesDetail || current is Destination.DiscoverItemDetail ||
-            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu || current is Destination.NewReleases ||
+            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu || current is Destination.DiscoverList ||
             current is Destination.LiveChannelDetail || current is Destination.LiveRecordingDetail ||
             current is Destination.LiveSeriesRuleDetail
     }
@@ -1118,7 +1119,7 @@ private fun SingleTabContent(
                 onLiveClick = { card -> openLiveCard(card, nav, player, gps, api, playerScope) },
                 onUpcomingClick = { item -> linkDestination(item.link)?.let(nav::navigate) },
                 onOpenSection = { nav.navigate(tabForSection(it)) },
-                onNewReleasesClick = nav::openNewReleases,
+                onSeeAll = nav::openDiscoverList,
                 onRecentClick = { item ->
                     val linked = item.link?.let(::linkDestination)
                     when {
@@ -1574,9 +1575,9 @@ private fun DetailContent(
                 formFactor = formFactor,
             )
         }
-        is Destination.NewReleases -> {
-            NewReleasesScreen(
-                browse = nav.newReleases,
+        is Destination.DiscoverList -> {
+            DiscoverListScreen(
+                browse = nav.discoverList,
                 api = api,
                 onBack = { nav.goBack() },
                 onItemClick = { item -> nav.navigate(discoverItemDestination(item)) },

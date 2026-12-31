@@ -1925,6 +1925,7 @@ data class DiscoverSectionDto(
     val title: String,
     @SerialName("section_key") val sectionKey: String,
     @SerialName("sort_order") val sortOrder: Int,
+    @SerialName("see_all") val seeAll: SeeAllDto? = null,
     val items: List<DiscoverItemDto> = emptyList(),
 )
 
@@ -4422,6 +4423,7 @@ class KobblerApi(
                     .map { s -> DiscoverSection(
                         title = s.title,
                         sectionKey = s.sectionKey,
+                        seeAll = s.seeAll?.toFilter(),
                         sortOrder = s.sortOrder,
                         items = s.items.map { it.toDiscoverItem(apiUrl) },
                     ) },
@@ -4429,12 +4431,12 @@ class KobblerApi(
         }
     }
 
-    suspend fun getNewReleases(filter: ReleaseFilter, cursor: String? = null): NewReleasesPage =
-        decodeMap<NewReleasesDto, NewReleasesPage>(get("/api/v1/admin/discover/new?${filter.query(cursor)}")) { page ->
-            NewReleasesPage(page.items.map { it.toDiscoverItem(apiUrl) }, page.nextCursor)
+    suspend fun getDiscoverList(filter: TitleFilter, cursor: String? = null): DiscoverListPage =
+        decodeMap<DiscoverListDto, DiscoverListPage>(get("/api/v1/admin/discover/${filter.list.param}?${filter.query(cursor)}")) { page ->
+            DiscoverListPage(page.items.map { it.toDiscoverItem(apiUrl) }, page.nextCursor)
         }
 
-    suspend fun getNewReleaseChoices(): ReleaseChoices = decode(get("/api/v1/admin/discover/new/filters"))
+    suspend fun getTitleChoices(): TitleChoices = decode(get("/api/v1/admin/discover/new/filters"))
 
     suspend fun getWatchNext(): List<InProgressItem> =
         decodeMap<WatchNextResponseDto, List<InProgressItem>>(get("/api/v1/admin/discover")) { it.watchNext }

@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.MenuEntry
-import dev.kobbler.app.data.ReleaseKind
+import dev.kobbler.app.data.TitleKind
 import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.data.shows
 import dev.kobbler.app.platform.FormFactor
@@ -51,8 +51,8 @@ import dev.kobbler.kobfocus.focusKey
 private const val LoadAhead = 20
 
 @Composable
-internal fun NewReleasesScreen(
-    browse: NewReleasesBrowse,
+internal fun DiscoverListScreen(
+    browse: DiscoverListBrowse,
     api: KobblerApi,
     onBack: () -> Unit,
     onItemClick: (DiscoverItem) -> Unit,
@@ -95,25 +95,25 @@ internal fun NewReleasesScreen(
         Column(pageModifier.fillMaxSize().safeTopPadding().safeBottomPadding()) {
             KobBackHeader(onBack, formFactor, gutter, Modifier.padding(bottom = if (phone) 0.dp else dimens.s3)) {
                 BrowseHeader(
-                    title = "New releases",
+                    title = browse.filter.list.title,
                     accent = accent,
                     compact = phone,
                     trailing = if (!menu.shows("movies") || !menu.shows("tv")) null else {
                         {
                             SegmentedFilter(
-                                options = ReleaseKind.entries.map { it.label },
+                                options = TitleKind.entries.map { it.label },
                                 selectedIndex = browse.filter.kind.ordinal,
                                 accent = accent,
-                                onSelected = { browse.narrow(browse.filter.copy(kind = ReleaseKind.entries[it])) },
+                                onSelected = { browse.narrow(browse.filter.copy(kind = TitleKind.entries[it])) },
                             )
                         }
                     },
-                    secondaryRow = { NewReleasesFilters(browse.filter, browse.choices, accent, browse::narrow) },
+                    secondaryRow = { DiscoverListFilters(browse.filter, browse.choices, accent, browse::narrow) },
                 )
             }
             val state = when {
                 browse.items.isNotEmpty() -> Async.Ready(Unit)
-                browse.failed -> Async.Error("Couldn't load new releases")
+                browse.failed -> Async.Error("Couldn't load this list")
                 browse.loading -> Async.Loading
                 else -> Async.Ready(Unit)
             }
