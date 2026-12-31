@@ -35,7 +35,7 @@ fun InlineEpisodePlayer(
                 onOpenShow = onOpenShow,
                 onOpenEpisode = onOpenEpisode,
                 outlook = playback.outlook,
-                onStreams = playback.pickStream?.let { pick -> { pick(id, false) } },
+                onStreams = playback.pickStream?.let { pick -> { pick(id) } },
                 onWatchedChanged = { watched -> gps.noteWatched(id, watched) },
             )
         }

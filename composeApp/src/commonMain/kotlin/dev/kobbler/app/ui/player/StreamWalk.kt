@@ -73,14 +73,14 @@ internal suspend fun <T> watchingPauses(pause: suspend () -> ProviderPause?, not
     }
 }
 
-private enum class Refusal { Skip, Stop, Attempt }
+internal enum class Refusal { Skip, Stop, Attempt }
 
 /**
  * A refusal the debrid service answers in milliseconds costs the viewer nothing, so it is
  * not charged to the budget. A rate limit or a rejected key is the same answer for every
  * option left, and asking again only makes the limit last longer.
  */
-private fun refusalOf(e: Exception): Refusal = when ((e as? ApiException)?.reason) {
+internal fun refusalOf(e: Exception): Refusal = when ((e as? ApiException)?.reason) {
     "blocked", "not_video" -> Refusal.Skip
     "rate_limited", "auth_failed" -> Refusal.Stop
     else -> Refusal.Attempt

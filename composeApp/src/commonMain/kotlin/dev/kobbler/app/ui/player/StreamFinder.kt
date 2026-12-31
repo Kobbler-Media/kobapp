@@ -27,9 +27,9 @@ internal class StreamFinder<K>(private val scope: CoroutineScope, private val se
 
     private val asked = mutableStateMapOf<K, Asked>()
 
-    /** A search that failed is asked again; so is any with [again]. */
-    fun find(key: K, again: Boolean = false): Deferred<StreamSearchResult> {
-        asked[key]?.takeUnless { again || it.result?.failed == true }?.let { return it.found }
+    /** A search that failed is asked again. */
+    fun find(key: K): Deferred<StreamSearchResult> {
+        asked[key]?.takeUnless { it.result?.failed == true }?.let { return it.found }
         lateinit var ask: Asked
         val found = scope.async(start = CoroutineStart.LAZY) {
             val result = try {

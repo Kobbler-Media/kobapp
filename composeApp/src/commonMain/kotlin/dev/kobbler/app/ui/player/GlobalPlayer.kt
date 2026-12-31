@@ -279,9 +279,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
     // Non-null while a debrid provider is downloading the source remotely.
     // Range 0..1. Drives the in-player "Preparing stream — N%" indicator so
     // the wait feels like part of playback instead of a modal on the detail
-    // page. Paired with [cachingTitle] / [onPreparingCancel].
+    // page. Paired with [onPreparingCancel].
     var cachingProgress by mutableStateOf<Float?>(null)
-    var cachingTitle by mutableStateOf<String?>(null)
     var cachingNote by mutableStateOf<String?>(null)
     var onChooseRelease by mutableStateOf<(() -> Unit)?>(null)
 
@@ -553,6 +552,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         preparingFor = null
         isPreparing = false
         preparingNote = null
+        clearCaching()
         onPreparingCancel = null
         onChooseRelease = null
         recoveryNotice = false
@@ -814,6 +814,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         preparingNote = null
         clearCaching()
         onPreparingCancel = null
+        onChooseRelease = null
         onSkipNext = null
         onSkipPrevious = null
         onPlayEpisode = null
@@ -923,6 +924,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
             preparingNote = null
             clearCaching()
             onPreparingCancel = null
+            onChooseRelease = null
             return
         }
         reportStatus = ReportStatus.Idle
@@ -951,6 +953,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         preparingNote = null
         clearCaching()
         onPreparingCancel = null
+        onChooseRelease = null
     }
 
     /**
@@ -1024,11 +1027,23 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         onChooseRelease = null
     }
 
-    fun beginCachingPreparation(title: String, onCancel: () -> Unit, onChooseRelease: (() -> Unit)? = null) {
+    fun beginCachingPreparation(onCancel: () -> Unit, onChooseRelease: (() -> Unit)? = null) {
+        val callOff = onPreparingCancel
         cachingProgress = 0f
-        cachingTitle = title
         this.onChooseRelease = onChooseRelease
-        onPreparingCancel = onCancel
+        onPreparingCancel = {
+            onCancel()
+            clearCaching()
+            if (callOff != null) {
+                callOff()
+            } else {
+                cancelPreparing()
+                onPreparingCancel = null
+                this.onChooseRelease = null
+                isPreparing = false
+                isFullscreen = false
+            }
+        }
         isPreparing = true
         isFullscreen = true
     }
@@ -1037,16 +1052,16 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         if (cachingProgress != null) cachingProgress = progress.coerceIn(0f, 1f)
     }
 
-    fun endCachingPreparation() {
-        clearCaching()
-        onPreparingCancel = null
+    /** The copy is there and is being opened, which can still be called off. */
+    fun cachingDone() {
+        if (cachingProgress == null) return
+        cachingProgress = 1f
+        cachingNote = OPENING_NOTE
     }
 
     private fun clearCaching() {
         cachingProgress = null
-        cachingTitle = null
         cachingNote = null
-        onChooseRelease = null
     }
 
     /**

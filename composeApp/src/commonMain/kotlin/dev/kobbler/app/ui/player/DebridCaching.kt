@@ -8,6 +8,8 @@ import kotlin.time.TimeSource
 /** Past this at 0%, the debrid service has queued the download rather than started it. */
 internal const val CACHING_QUEUED_AFTER_MS = 20_000L
 
+internal const val OPENING_NOTE = "Ready, opening it…"
+
 private const val CACHING_POLL_MS = 3_000L
 
 internal fun cachingNote(progress: Float, elapsedMs: Long, provider: String?): String {

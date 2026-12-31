@@ -7,11 +7,11 @@ import dev.kobbler.kobplayer.Player
  * the switch is called off. Not stopped: its playhead is where the new release picks up.
  * Returns what calls the switch off.
  */
-internal fun GlobalPlayerState.beginSwitching(player: Player, release: PickedRelease, abandon: () -> Unit): () -> Unit {
+internal fun GlobalPlayerState.beginSwitching(player: Player, streamed: StreamedTitle, abandon: () -> Unit): () -> Unit {
     val wasPlaying = player.isPlaying.value
     val wasFullscreen = isFullscreen
     val wasPaused = viewerPause.setAside()
-    val restoreTitle = if (release.id == mediaId) ({}) else nameAs(release)
+    val restoreTitle = if (streamed.id == mediaId) ({}) else nameAs(streamed)
     player.pause()
     val cancel = {
         abandon()
@@ -32,14 +32,14 @@ internal fun GlobalPlayerState.beginSwitching(player: Player, release: PickedRel
     return cancel
 }
 
-private fun GlobalPlayerState.nameAs(release: PickedRelease): () -> Unit {
+private fun GlobalPlayerState.nameAs(streamed: StreamedTitle): () -> Unit {
     val (oldTitle, oldSubtitle, oldPoster) = Triple(title, subtitle, posterUrl)
     val (oldLogo, oldBackdrop) = logoUrl to backdropUrl
-    title = release.title
-    subtitle = release.subtitle
-    posterUrl = release.posterUrl
-    logoUrl = null
-    backdropUrl = null
+    title = streamed.title
+    subtitle = streamed.subtitle
+    posterUrl = streamed.posterUrl
+    logoUrl = streamed.logoUrl
+    backdropUrl = streamed.backdropUrl
     return {
         title = oldTitle
         subtitle = oldSubtitle

@@ -17,6 +17,8 @@ import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
 import io.ktor.client.HttpClient
 import kotlinx.datetime.LocalDate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -69,7 +71,7 @@ class NextEpisodeSourceTest {
         "/api/v1/admin/stream/sp/outcome" to { _ -> "{}" },
     )
 
-    private class Rig(val stub: StubServer, val gps: GlobalPlayerState, val player: FakePlayer) {
+    private class Rig(val stub: StubServer, val gps: GlobalPlayerState, val player: FakePlayer, val api: KobblerApi) {
         fun asked(path: String) = path in stub.requestBodies
         fun askedFor(path: String, episodeId: String) = stub.requestBodies[path]?.contains("\"$episodeId\"") == true
     }
@@ -79,6 +81,7 @@ class NextEpisodeSourceTest {
         nextFile: String?,
         libraryHasNext: Boolean = true,
         refreshedNextFile: String? = nextFile,
+        over: Map<String, (HttpExchange) -> String> = emptyMap(),
         check: ComposeUiTest.(Rig) -> Unit,
     ) = runUiTest {
         val codeFor = { path: String, body: String ->
@@ -88,7 +91,7 @@ class NextEpisodeSourceTest {
                 else -> 404
             }
         }
-        StubServer(routes, codeFor = codeFor).use { stub ->
+        StubServer(routes + over, codeFor = codeFor).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token").apply { canStream = true }
             val player = FakePlayer().also { it.durationMs.value = 3_600_000 }
             val gps = GlobalPlayerState()
@@ -115,7 +118,7 @@ class NextEpisodeSourceTest {
                     Entry.PlayEpisode -> assertNotNull(gps.onPlayEpisode, "no play-episode handler")("ep-2")
                 }
             }
-            check(Rig(stub, gps, player))
+            check(Rig(stub, gps, player, api))
         }
     }
 
@@ -174,7 +177,24 @@ class NextEpisodeSourceTest {
             runOnIdle { assertNotNull(gps.onFinished, "no end handler")() }
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == null }
             assertNull(gps.loadingError)
-            assertNoDebridFor(Rig(stub, gps, player), "not out")
+            assertNoDebridFor(Rig(stub, gps, player, api), "not out")
+        }
+    }
+
+    @Test
+    fun `while the next episode's stream is opened another can be chosen for it`() = Entry.entries.forEach { entry ->
+        val gate = CountDownLatch(1)
+        val claim = "/api/v1/admin/stream/prewarm/pw1/claim" to { _: HttpExchange -> gate.await(60, TimeUnit.SECONDS); session("sp") }
+        playNext(entry, nextFile = null, libraryHasNext = false, over = mapOf(claim)) { rig ->
+            waitUntil("${entry.name}: the start shows", UiTimeoutMs) { rig.gps.isPreparing && rig.gps.isFullscreen && rig.gps.subtitle?.contains("Two") == true }
+            runOnIdle { rig.gps.chooseAnotherStream(rig.player, rig.api, rig.gps.teardownScope) }
+            waitUntil("${entry.name}: the streams of the next episode are listed", UiTimeoutMs) {
+                rig.gps.streamPicker?.result != null && rig.askedFor("/api/v1/admin/stream/search", "ep-2")
+            }
+            gate.countDown()
+            Thread.sleep(400)
+            waitForIdle()
+            assertFalse(rig.player.loadedUrl?.contains("/sp/") == true, "${entry.name}: the stream given up on was opened")
         }
     }
 

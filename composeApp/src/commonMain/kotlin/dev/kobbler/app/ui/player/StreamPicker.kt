@@ -22,21 +22,12 @@ import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 class StreamPicker internal constructor(val onSelect: (StreamOption) -> Unit) {
     var result by mutableStateOf<StreamSearchResult?>(null)
         internal set
 }
-
-/** What a picked release is played as while it resolves: the player opens on it at once. */
-class PickedRelease(
-    val id: String,
-    val title: String,
-    val subtitle: String?,
-    val posterUrl: String?,
-)
 
 /**
  * The picker is drawn over everything, the player included: opened from the player's own
@@ -46,37 +37,13 @@ class PickedRelease(
 fun GlobalPlayerState.pickStream(
     scope: CoroutineScope,
     player: Player?,
-    release: PickedRelease,
+    streamed: StreamedTitle,
     search: suspend () -> StreamSearchResult,
     play: suspend (StreamOption) -> Unit,
 ) {
-    val chooseAgain = { pickStream(scope, player, release, search, play) }
     val picker = StreamPicker { option ->
         streamPicker = null
-        var playing: Job? = null
-        val cancelSwitch = if (mediaId != null && player != null) {
-            beginSwitching(player, release) { playing?.cancel() }.also { onChooseRelease = chooseAgain }
-        } else {
-            beginPreparing(
-                id = release.id,
-                newTitle = release.title,
-                newSubtitle = release.subtitle,
-                newPosterUrl = release.posterUrl,
-                onCancel = {
-                    playing?.cancel()
-                    cancelPreparing()
-                },
-                onChooseRelease = chooseAgain,
-            )
-            null
-        }
-        playing = scope.launch {
-            play(option)
-            lowerIdleShell()
-            if (cancelSwitch != null && onPreparingCancel === cancelSwitch) {
-                if (isPreparing) cancelSwitch() else onPreparingCancel = null
-            }
-        }
+        startStream(scope, player, streamed, choose = { pickStream(scope, player, streamed, search, play) }) { play(option) }
     }
     streamPicker = picker
     scope.launch {

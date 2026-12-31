@@ -16,6 +16,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.data.StreamSearchResult
 import dev.kobbler.app.data.StreamTarget
@@ -29,7 +30,6 @@ import dev.kobbler.app.ui.detail.TvShowDetailScreen
 import dev.kobbler.app.ui.navigation.Destination
 import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -65,7 +65,7 @@ fun InlineTvPlayer(
         outlook = playback.outlook,
         onStreamEpisode = playback.stream,
         onStreamEpisodePick = playback.pickStream?.let { pick ->
-            { sIdx, eIdx -> show.seasons.getOrNull(sIdx)?.episodes?.getOrNull(eIdx)?.id?.let { pick(it, true) } }
+            { sIdx, eIdx -> show.seasons.getOrNull(sIdx)?.episodes?.getOrNull(eIdx)?.id?.let { pick(it) } }
         },
     )
 }
@@ -78,7 +78,7 @@ internal class ShowPlayback(
     val keep: KeepAction?,
     val play: (seasonIdx: Int, episodeIdx: Int, fromStart: Boolean) -> Unit,
     val stream: ((seasonIdx: Int, episodeIdx: Int) -> Unit)?,
-    val pickStream: ((episodeId: String, fresh: Boolean) -> Unit)?,
+    val pickStream: ((episodeId: String) -> Unit)?,
 )
 
 @Composable
@@ -107,6 +107,7 @@ internal fun ShowPlayer(
     var cachingTorrentId by remember { mutableStateOf<String?>(null) }
     var cachingOption by remember { mutableStateOf<StreamOption?>(null) }
     var cachingWalk by remember { mutableStateOf<DebridPlayback?>(null) }
+    var streamWalk by remember { mutableStateOf<DebridPlayback?>(null) }
     var streamingEpisodeId by remember { mutableStateOf<String?>(null) }
     var streamingSeasonIdx by remember { mutableIntStateOf(0) }
     var streamingEpisodeIdx by remember { mutableIntStateOf(0) }
@@ -114,40 +115,37 @@ internal fun ShowPlayer(
     var streamFromStart by remember { mutableStateOf(false) }
 
     val cancelCaching: () -> Unit = {
+        // The download may be over and the copy being opened, which this ends too.
+        streamWalk?.abandon()
         cachingProviderId = null
         cachingTorrentId = null
         cachingOption = null
         cachingWalk = null
-        gps.endCachingPreparation()
-        // preparingFor too: left set it keeps gps.isActive true, and the next
-        // beginPreparing silently no-ops — no loading shell on the following stream.
-        gps.cancelPreparing()
-        gps.isPreparing = false
-        gps.isFullscreen = false
     }
     suspend fun episodeStreams(episodeId: String): StreamSearchResult = finder.find(episodeId).await()
 
-    lateinit var pickEpisodeStream: (episodeId: String, fresh: Boolean) -> Unit
+    lateinit var pickEpisodeStream: (episodeId: String) -> Unit
     val chooseRelease: () -> Unit = {
-        streamingEpisodeId?.let { pickEpisodeStream(it, false) }
+        streamingEpisodeId?.let { pickEpisodeStream(it) }
     }
     val startCaching: (DebridPlayback, WalkResult.Caching) -> Unit = { walk, c ->
         cachingProviderId = c.providerId
         cachingTorrentId = c.torrentId
         cachingOption = c.option
         cachingWalk = walk
-        gps.beginCachingPreparation(title = show.title, onCancel = cancelCaching, onChooseRelease = chooseRelease)
+        streamWalk = walk
+        gps.beginCachingPreparation(onCancel = cancelCaching, onChooseRelease = chooseRelease)
     }
 
-    pickEpisodeStream = { episodeId, fresh ->
+    pickEpisodeStream = { episodeId ->
         show.seasons.indexOfEpisode(episodeId)?.let { (sIdx, eIdx) ->
             val season = show.seasons[sIdx]
             val episode = season.episodes[eIdx]
             gps.pickStream(
                 scope,
                 player,
-                PickedRelease(episodeId, show.title, "S${season.number} E${episode.number} • ${episode.title}", show.posterUrl),
-                search = { finder.find(episodeId, again = fresh).await() },
+                streamedEpisode(show, season, episode, episodeId),
+                search = { episodeStreams(episodeId) },
                 play = { option ->
                     streamFromStart = false
                     streamingEpisodeId = episodeId
@@ -191,7 +189,7 @@ internal fun ShowPlayer(
         if (autoPlay && api.canStream && findEpisode(show, episodeId).second?.filePath == null) {
             val start = currentCoroutineContext().job
             gps.markStreamStart()
-            gps.takeOverShell({ pickEpisodeStream(episodeId, false) }) { start.cancel() }
+            gps.takeOverShell({ pickEpisodeStream(episodeId) }) { start.cancel() }
         }
         try {
             val start = startPlayback(api, "episode", episodeId, cachedSec, audioTitle = rememberedAudioTitle("episode", episodeId, show.id))
@@ -239,7 +237,7 @@ internal fun ShowPlayer(
 
     // A stop clears the switch, and the next play from this screen has to put it back.
     LaunchedEffect(show.id, gps.mediaId) {
-        gps.onSwitchStream = gps.mediaId?.let { playing -> { pickEpisodeStream(playing, false) } }
+        gps.onSwitchStream = gps.mediaId?.let { playing -> { pickEpisodeStream(playing) } }
     }
 
     DisposableEffect(show.id) {
@@ -263,7 +261,7 @@ internal fun ShowPlayer(
             walk.giveUp(failure)
             return@LaunchedEffect
         }
-        gps.endCachingPreparation()
+        gps.cachingDone()
         val fromStart = streamFromStart
         walk.resumeCached(opt) { if (fromStart) 0 else (api.getEpisodeProgress(epId) ?: 0) }
     }
@@ -285,9 +283,11 @@ internal fun ShowPlayer(
             onStartCaching = { walk, c, sIdx, eIdx, epId ->
                 cachingProviderId = c.providerId; cachingTorrentId = c.torrentId; cachingOption = c.option
                 cachingWalk = walk
+                streamWalk = walk
                 streamingEpisodeId = epId; streamingSeasonIdx = sIdx; streamingEpisodeIdx = eIdx
-                gps.beginCachingPreparation(title = show.title, onCancel = cancelCaching, onChooseRelease = chooseRelease)
+                gps.beginCachingPreparation(onCancel = cancelCaching, onChooseRelease = chooseRelease)
             },
+            choose = pickEpisodeStream,
         )
         onDispose { gps.onFinished = null }
     }
@@ -298,8 +298,9 @@ internal fun ShowPlayer(
         api.canStream && supportsVideoPlayback && episode?.filePath == null && episode?.airDate?.let { it > today } != true
     }
     var onDisk by remember(streamed) { mutableStateOf(false) }
-    LaunchedEffect(streamed) {
-        if (streamed == null || gps.mediaId == streamed) return@LaunchedEffect
+    val open = gps.mediaId == streamed
+    LaunchedEffect(streamed, open) {
+        if (streamed == null || open) return@LaunchedEffect
         onDisk = api.localStreamOption("episode", streamed)?.takeUnless(gps.attempts::isDead) != null
         if (!onDisk) finder.find(streamed)
     }
@@ -330,20 +331,21 @@ internal fun ShowPlayer(
         val startCachingAt = { walk: DebridPlayback, c: WalkResult.Caching, sIdx: Int, eIdx: Int, epId: String ->
             cachingProviderId = c.providerId; cachingTorrentId = c.torrentId; cachingOption = c.option
             cachingWalk = walk
+            streamWalk = walk
             streamingEpisodeId = epId; streamingSeasonIdx = sIdx; streamingEpisodeIdx = eIdx
-            gps.beginCachingPreparation(title = show.title, onCancel = cancelCaching, onChooseRelease = chooseRelease)
+            gps.beginCachingPreparation(onCancel = cancelCaching, onChooseRelease = chooseRelease)
         }
         gps.onSkipNext = followingEpisode(show, gps.mediaId)?.let { target ->
-            { playNeighbourEpisode(scope, api, player, gps, show, target, startCachingAt) }
+            { playNeighbourEpisode(scope, api, player, gps, show, target, startCachingAt, pickEpisodeStream) }
         }
         gps.onSkipPrevious = neighbourEpisode(show, gps.mediaId, -1)?.let { target ->
-            { playNeighbourEpisode(scope, api, player, gps, show, target, startCachingAt) }
+            { playNeighbourEpisode(scope, api, player, gps, show, target, startCachingAt, pickEpisodeStream) }
         }
         // Cross-device handoff: another device is further into this show. The switch
         // resumes from the server's saved position, which is that device's.
         gps.onPlayEpisode = { epId ->
             episodeById(show, epId)?.let { target ->
-                playNeighbourEpisode(scope, api, player, gps, show, target, startCachingAt)
+                playNeighbourEpisode(scope, api, player, gps, show, target, startCachingAt, pickEpisodeStream)
             }
         }
         gps.episodeShow = show
@@ -366,22 +368,7 @@ internal fun ShowPlayer(
         streamingSeasonIdx = sIdx
         streamingEpisodeIdx = eIdx
 
-        var search: Job? = null
-        // The search is seconds of provider round-trips and it is the whole wait on this
-        // path, so without the shell the tap sat there looking dead.
-        gps.beginPreparing(
-            id = episodeId,
-            newTitle = show.title,
-            newSubtitle = "S${season.number} E${episode.number} • ${episode.title}",
-            newPosterUrl = show.posterUrl,
-            newLogoUrl = show.logoUrl,
-            onCancel = {
-                search?.cancel()
-                gps.cancelPreparing()
-            },
-            onChooseRelease = { pickEpisodeStream(episodeId, false) },
-        )
-        search = scope.launch {
+        gps.startStream(scope, player, streamedEpisode(show, season, episode, episodeId), choose = { pickEpisodeStream(episodeId) }) {
             tryPlayTvWithFallback(
                 api = api, player = player, gps = gps, show = show,
                 episodeId = episodeId, seasonIdx = sIdx, episodeIdx = eIdx,
@@ -390,7 +377,6 @@ internal fun ShowPlayer(
                 onCaching = startCaching,
                 claim = { gps.instant.claim(api, StreamTarget.episode(episodeId)) },
             )
-            gps.lowerIdleShell()
         }
     }
 
@@ -462,7 +448,7 @@ internal fun ShowPlayer(
             ShowPlayback(
                 show = show.withReportedProgress(gps.reportedPositions),
                 outlook = when {
-                    streamed == null || onDisk || gps.mediaId == streamed -> StreamOutlook.Ready
+                    streamed == null || onDisk || open -> StreamOutlook.Ready
                     else -> finder.outlook(streamed) ?: StreamOutlook.Finding
                 },
                 keep = rememberKeepAction(api, gps, "episode", streamedEpisodeIds),
@@ -481,7 +467,7 @@ private fun TvShow.unstartedFirstEpisode(): String? {
     return episodes.firstOrNull()?.id
 }
 
-private fun findEpisode(show: TvShow, episodeId: String): Pair<dev.kobbler.app.data.Season?, Episode?> {
+private fun findEpisode(show: TvShow, episodeId: String): Pair<Season?, Episode?> {
     val seasonObj = show.seasons.find { s -> s.episodes.any { it.id == episodeId } }
     val episode = seasonObj?.episodes?.find { it.id == episodeId }
     return seasonObj to episode
@@ -492,7 +478,7 @@ internal suspend fun GlobalPlayerState.loadEpisode(
     api: KobblerApi,
     show: TvShow,
     episodeId: String,
-    season: dev.kobbler.app.data.Season?,
+    season: Season?,
     episode: Episode?,
     streamUrl: String,
     sessionId: String?,
@@ -563,15 +549,18 @@ private fun playNeighbourEpisode(
     show: TvShow,
     target: Triple<Int, Int, Episode>,
     onStartCaching: (walk: DebridPlayback, caching: WalkResult.Caching, sIdx: Int, eIdx: Int, episodeId: String) -> Unit,
+    choose: (episodeId: String) -> Unit,
     allowDebridFallback: Boolean = true,
     autoAdvance: Boolean = false,
 ) {
     val (sIdx, eIdx, ep) = target
     val epId = ep.id ?: return
     val season = show.seasons[sIdx]
-    scope.launch {
+    val streams = ep.filePath == null && api.canStream && allowDebridFallback
+    val open: suspend () -> Unit = {
         try {
-            val oldSid = gps.sessionId
+            // What a stream is opened over comes back if the start is called off, so it keeps its session.
+            val oldSid = gps.sessionId.takeUnless { streams }
             if (oldSid != null) gps.teardownScope.launch { api.closeSession(oldSid) }
             val start = startPlayback(api, "episode", epId, audioTitle = rememberedAudioTitle("episode", epId, show.id))
             if (start == null && ep.filePath != null) {
@@ -626,7 +615,23 @@ private fun playNeighbourEpisode(
             ))
         }
     }
+    if (!streams || player == null) {
+        scope.launch { open() }
+        return
+    }
+    gps.startStream(
+        scope, player, streamedEpisode(show, season, ep, epId),
+        choose = { choose(epId) },
+        // Nothing to go back to once an episode has run out.
+        onCalledOff = { if (autoAdvance) gps.stop(player, api, scope) },
+        play = open,
+    )
 }
+
+private fun streamedEpisode(show: TvShow, season: Season, episode: Episode, id: String) = StreamedTitle(
+    id, show.title, "S${season.number} E${episode.number} • ${episode.title}",
+    show.posterUrl, show.backdropUrl, show.logoUrl,
+)
 
 private fun onEpisodeFinishedHandler(
     scope: CoroutineScope,
@@ -635,13 +640,14 @@ private fun onEpisodeFinishedHandler(
     gps: GlobalPlayerState,
     show: TvShow,
     onStartCaching: (walk: DebridPlayback, caching: WalkResult.Caching, sIdx: Int, eIdx: Int, episodeId: String) -> Unit,
+    choose: (episodeId: String) -> Unit,
 ): () -> Unit = {
     val next = followingEpisode(show, gps.mediaId)
     if (next != null) {
         // Auto-advance follows the current source: stored playback only advances
         // to the next stored file; debrid playback keeps streaming. Explicit skips
         // and manual starts always keep the debrid fallback.
-        playNeighbourEpisode(scope, api, player, gps, show, next, onStartCaching, allowDebridFallback = gps.isDebrid, autoAdvance = true)
+        playNeighbourEpisode(scope, api, player, gps, show, next, onStartCaching, choose, allowDebridFallback = gps.isDebrid, autoAdvance = true)
     } else if (player != null && gps.mediaId != null) {
         gps.stop(player, api, scope)
     }

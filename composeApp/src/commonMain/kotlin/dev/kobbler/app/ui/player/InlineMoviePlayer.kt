@@ -25,7 +25,6 @@ import dev.kobbler.app.ui.detail.MovieDetailScreen
 import dev.kobbler.app.ui.navigation.Destination
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.playsDiscMenus
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.currentCoroutineContext
@@ -82,6 +81,7 @@ fun InlineMoviePlayer(
     var cachingTorrentId by remember { mutableStateOf<String?>(null) }
     var cachingOption by remember { mutableStateOf<StreamOption?>(null) }
     var cachingWalk by remember { mutableStateOf<DebridPlayback?>(null) }
+    var streamWalk by remember { mutableStateOf<DebridPlayback?>(null) }
 
     var debridFallback by remember { mutableStateOf(false) }
     // Carried to the caching poll, which resolves long after the press that asked for it.
@@ -89,6 +89,7 @@ fun InlineMoviePlayer(
     val isDebrid = debridFallback || (movie.filePath == null && api.canStream)
 
     val movieSubtitle = "${movie.year} • ${movie.duration ?: ""}"
+    val streamed = StreamedTitle(movie.id, movie.title, movie.year.takeIf { it > 0 }?.toString(), movie.posterUrl, movie.backdropUrl, movie.logoUrl)
 
     LaunchedEffect(isDebrid) {
         if (isDebrid && autoPlayPending) gps.markStreamStart()
@@ -156,16 +157,12 @@ fun InlineMoviePlayer(
     suspend fun movieStreams(): StreamSearchResult = finder.find(movie.id).await()
 
     val cancelCaching: () -> Unit = {
+        // The download may be over and the copy being opened, which this ends too.
+        streamWalk?.abandon()
         cachingProviderId = null
         cachingTorrentId = null
         cachingOption = null
         cachingWalk = null
-        gps.endCachingPreparation()
-        // preparingFor too: left set it keeps gps.isActive true, and the next
-        // beginPreparing silently no-ops — no loading shell on the following stream.
-        gps.cancelPreparing()
-        gps.isPreparing = false
-        gps.isFullscreen = false
     }
     lateinit var pickMovieStream: () -> Unit
     val startCaching: (DebridPlayback, WalkResult.Caching) -> Unit = { walk, c ->
@@ -173,8 +170,8 @@ fun InlineMoviePlayer(
         cachingTorrentId = c.torrentId
         cachingOption = c.option
         cachingWalk = walk
+        streamWalk = walk
         gps.beginCachingPreparation(
-            title = movie.title,
             onCancel = cancelCaching,
             onChooseRelease = { pickMovieStream() },
         )
@@ -183,10 +180,13 @@ fun InlineMoviePlayer(
         gps.pickStream(
             scope,
             player,
-            PickedRelease(movie.id, movie.title, movieSubtitle, movie.posterUrl),
+            streamed,
             search = { movieStreams() },
             play = { option ->
                 debridFromStart = false
+                // The file's own session, warmed for a press on Play that is not coming now.
+                prefetchedSession?.let { warmed -> gps.teardownScope.launch { api.closeSession(warmed.sessionId) } }
+                prefetchedSession = null
                 tryPlayWithFallback(
                     api = api, player = player, gps = gps, movie = movie,
                     search = { movieStreams() },
@@ -236,8 +236,9 @@ fun InlineMoviePlayer(
     }
 
     // A stop clears the switch, and the next play from this screen has to put it back.
-    LaunchedEffect(movie.id, gps.mediaId, isDebrid) {
-        if (isDebrid) gps.onSwitchStream = { pickMovieStream() }
+    val streaming = isDebrid || gps.isDebrid
+    LaunchedEffect(movie.id, gps.mediaId, streaming) {
+        if (streaming) gps.onSwitchStream = { pickMovieStream() }
     }
 
     DisposableEffect(movie.id) {
@@ -258,7 +259,7 @@ fun InlineMoviePlayer(
             walk.giveUp(failure)
             return@LaunchedEffect
         }
-        gps.endCachingPreparation()
+        gps.cachingDone()
         val fromStart = debridFromStart
         walk.resumeCached(opt) { if (fromStart) 0 else movieProgress(api, movie) }
     }
@@ -278,23 +279,7 @@ fun InlineMoviePlayer(
         if (player != null) {
             gps.startedOver = movie.id.takeIf { fromStart }
             debridFromStart = fromStart
-            var resolving: Job? = null
-            // Same reason the episode path raises one: walking the option list is a
-            // resolve round-trip each, and without the shell the tap sits there looking
-            // dead until one of them answers.
-            gps.beginPreparing(
-                id = movie.id,
-                newTitle = movie.title,
-                newSubtitle = movie.year.takeIf { it > 0 }?.toString(),
-                newPosterUrl = movie.posterUrl,
-                newLogoUrl = movie.logoUrl,
-                onCancel = {
-                    resolving?.cancel()
-                    gps.cancelPreparing()
-                },
-                onChooseRelease = { pickMovieStream() },
-            )
-            resolving = scope.launch {
+            gps.startStream(scope, player, streamed, choose = { pickMovieStream() }) {
                 tryPlayWithFallback(
                     api = api, player = player, gps = gps, movie = movie,
                     search = { movieStreams() }, picked = null,
@@ -302,7 +287,6 @@ fun InlineMoviePlayer(
                     onCaching = startCaching,
                     claim = { gps.instant.claim(api, StreamTarget.movie(movie.id)) },
                 )
-                gps.lowerIdleShell()
             }
         }
     }
@@ -374,7 +358,7 @@ fun InlineMoviePlayer(
                 else -> finder.outlook(movie.id) ?: if (looking) StreamOutlook.Finding else StreamOutlook.Ready
             },
             onStream = if (isDebrid && supportsVideoPlayback) autoPlayDebrid else null,
-            onStreamPick = if (isDebrid && supportsVideoPlayback) {
+            onStreamPick = if (api.canStream && supportsVideoPlayback) {
                 { pickMovieStream() }
             } else null,
             onPlayExtra = if (player != null && supportsVideoPlayback) {

@@ -29,12 +29,10 @@ import dev.kobbler.app.ui.player.WantAction
 import dev.kobbler.app.ui.player.rememberedAudioTitle
 import dev.kobbler.app.ui.player.applyWarmReady
 import dev.kobbler.app.ui.player.awaitDebridCache
-import dev.kobbler.app.ui.player.lowerIdleShell
+import dev.kobbler.app.ui.player.startStream
+import dev.kobbler.app.ui.player.StreamedTitle
 import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 internal data class Caching(
@@ -89,37 +87,19 @@ internal class DiscoverStreams(
     fun play(episode: DiscoverEpisodeRef?, chosen: StreamOption? = null) {
         showOptions = false
         val d = detail()
-        var job: Job? = null
-        gps.beginPreparing(
-            id = "discover:${d.provider}:${d.providerId}:${episode?.season}:${episode?.episode}",
-            newTitle = d.title,
-            newSubtitle = episode?.label,
-            newPosterUrl = d.posterUrl,
-            newBackdropUrl = d.backdropUrl,
-            newLogoUrl = d.logoUrl,
-            note = FINDING_NOTE,
-            onCancel = {
-                job?.cancel()
-                gps.cancelPreparing()
-            },
-            onChooseRelease = { pick(episode) },
+        val streamed = StreamedTitle(
+            "discover:${d.provider}:${d.providerId}:${episode?.season}:${episode?.episode}",
+            d.title, episode?.label, d.posterUrl, d.backdropUrl, d.logoUrl,
         )
-        job = scope.launch {
+        gps.startStream(scope, player(), streamed, choose = { pick(episode) }, note = FINDING_NOTE) {
             val claim: (suspend () -> InstantStart?)? = if (chosen == null) {
                 { gps.instant.claim(api, StreamTarget.discover(d, episode)) }
             } else null
             walkFor(episode, claim).start(chosen, resumeSec = 0)
-            gps.lowerIdleShell()
         }
     }
 
     fun playPicked(option: StreamOption) = play(pickedFor, option)
-
-    private fun cancelCaching() {
-        caching = null
-        gps.endCachingPreparation()
-        gps.cancelPreparing()
-    }
 
     private fun walkFor(episode: DiscoverEpisodeRef?, claim: (suspend () -> InstantStart?)?): DebridPlayback {
         val d = detail()
@@ -135,8 +115,10 @@ internal class DiscoverStreams(
             onCaching = { c ->
                 caching = Caching(c.providerId, c.torrentId, c.option, episode, walk)
                 gps.beginCachingPreparation(
-                    title = d.title,
-                    onCancel = ::cancelCaching,
+                    onCancel = {
+                        caching = null
+                        walk.abandon()
+                    },
                     onChooseRelease = { pick(episode) },
                 )
             },
@@ -204,7 +186,7 @@ internal class DiscoverStreams(
             c.walk.giveUp(failure)
             return
         }
-        gps.endCachingPreparation()
+        gps.cachingDone()
         c.walk.resumeCached(c.option) { 0 }
     }
 

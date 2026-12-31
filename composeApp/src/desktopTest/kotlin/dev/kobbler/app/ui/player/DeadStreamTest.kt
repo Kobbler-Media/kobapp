@@ -52,7 +52,8 @@ private const val CACHING = """{"session_id":null,"status":"caching","debrid_pro
 
 @OptIn(ExperimentalTestApi::class)
 class DeadStreamTest {
-    private enum class Phase { Resolving, Caching, Buffering }
+    /** Cached: the download has finished and the copy is being opened. */
+    private enum class Phase { Resolving, Caching, Cached, Buffering }
 
     private class Title(val name: String, val link: String, val continues: List<Boolean> = listOf(false, true), val screen: @Composable (KobblerApi, GlobalPlayerState, FakePlayer, Boolean) -> Unit)
 
@@ -68,20 +69,24 @@ class DeadStreamTest {
         },
     )
 
-    private class Rig(val gps: GlobalPlayerState, val player: FakePlayer, val stub: StubServer, val dead: CountDownLatch, val searches: AtomicInteger)
+    private class Rig(val gps: GlobalPlayerState, val player: FakePlayer, val api: KobblerApi, val stub: StubServer, val dead: CountDownLatch, val searches: AtomicInteger)
 
-    private fun rig(title: Title, phase: Phase, autoPlay: Boolean, press: ComposeUiTest.() -> Unit = { resume() }, check: ComposeUiTest.(Rig) -> Unit) = runUiTest {
+    private fun rig(title: Title, phase: Phase, autoPlay: Boolean, onDisk: Boolean = true, refuses: String? = null, settled: Boolean = true, press: ComposeUiTest.() -> Unit = { resume() }, check: ComposeUiTest.(Rig) -> Unit) = runUiTest {
         val dead = CountDownLatch(1)
         val searches = AtomicInteger()
+        val resolves = AtomicInteger()
         StubServer(
             mapOf(
-                "/api/v1/admin/stream/local" to { option("deadhash") },
+                "/api/v1/admin/stream/local" to { if (onDisk) option("deadhash") else "null" },
+                "$RESOLVE/status" to { if (phase == Phase.Cached) """{"status":"ready"}""" else """{"status":"downloading","progress":0.1}""" },
                 "/api/v1/admin/stream/search" to { searches.incrementAndGet(); """{"options":[${option("deadhash")},${option("goodhash")}],"errors":[]}""" },
                 RESOLVE to {
-                    if (phase == Phase.Resolving) dead.await(60, TimeUnit.SECONDS)
-                    if (phase == Phase.Caching) CACHING else READY
+                    val first = resolves.incrementAndGet() == 1
+                    if (phase == Phase.Resolving || (phase == Phase.Cached && !first)) dead.await(60, TimeUnit.SECONDS)
+                    if (phase == Phase.Caching || (phase == Phase.Cached && first)) CACHING else READY
                 },
             ),
+            codeFor = { path, body -> 502.takeIf { path == RESOLVE && refuses != null && refuses in body } },
         ).use { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token").apply { canStream = true }
             val gps = GlobalPlayerState()
@@ -99,14 +104,15 @@ class DeadStreamTest {
             }
             waitForIdle()
             if (!autoPlay) press()
-            waitUntil(timeoutMillis = WAIT_MS) { stub.requestBodies.containsKey(RESOLVE) }
-            when (phase) {
+            if (settled) waitUntil(timeoutMillis = WAIT_MS) { stub.requestBodies.containsKey(RESOLVE) }
+            if (settled) when (phase) {
                 Phase.Resolving -> Unit
+                Phase.Cached -> waitUntil(timeoutMillis = WAIT_MS) { resolves.get() == 2 }
                 Phase.Caching -> waitUntil(timeoutMillis = WAIT_MS) { gps.cachingProgress != null }
                 Phase.Buffering -> waitUntil(timeoutMillis = WAIT_MS) { gps.mediaId != null && gps.isStarting }
             }
             try {
-                check(Rig(gps, player, stub, dead, searches))
+                check(Rig(gps, player, api, stub, dead, searches))
             } finally {
                 dead.countDown()
             }
@@ -149,17 +155,48 @@ class DeadStreamTest {
 
     @Test
     fun `Streams plays the one picked, from the search the page already made`() {
-        for (title in titles) {
+        for (title in titles) for (onDisk in listOf(true, false)) {
             val pick: ComposeUiTest.() -> Unit = {
                 waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithContentDescription("Streams").fetchSemanticsNodes().isNotEmpty() }
                 onNodeWithContentDescription("Streams").performClick()
                 waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithText("goodhash", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 onAllNodesWithText("goodhash", substring = true).onFirst().performClick()
             }
-            rig(title, Phase.Buffering, autoPlay = false, press = pick) { rig ->
+            rig(title, Phase.Buffering, autoPlay = false, onDisk, press = pick) { rig ->
                 assertTrue("goodhash" in rig.stub.requestBodies.getValue(RESOLVE), "${title.name}: played another")
                 assertEquals(1, rig.searches.get(), "${title.name}: searched again")
             }
+        }
+    }
+
+    @Test
+    fun `going back at any stage of a start ends it for good`() {
+        val wrong = mutableListOf<String>()
+        for (title in titles) for (phase in Phase.entries) for (autoPlay in title.continues) rig(title, phase, autoPlay) { rig ->
+            runOnIdle { rig.gps.cancelStart(rig.player, rig.api, rig.gps.teardownScope) }
+            val loads = rig.player.calls.count { it == "load" }
+            rig.dead.countDown()
+            Thread.sleep(400)
+            waitForIdle()
+            val left = !rig.gps.isPreparing && !rig.gps.isFullscreen && rig.gps.mediaId == null && rig.player.calls.count { it == "load" } == loads
+            if (!left) wrong += "${title.name}, $phase, ${if (autoPlay) "continued" else "pressed"}"
+        }
+        assertTrue(wrong.isEmpty(), "opened anyway: $wrong")
+    }
+
+    @Test
+    fun `Play does not go back to a picked stream that could not be opened`() {
+        for (title in titles) rig(title, Phase.Buffering, autoPlay = false, press = {}, refuses = "deadhash", settled = false) { rig ->
+            waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithContentDescription("Streams").fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithContentDescription("Streams").performClick()
+            waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithText("deadhash", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            onAllNodesWithText("deadhash", substring = true).onFirst().performClick()
+            waitUntil(timeoutMillis = WAIT_MS) { rig.gps.loadingError != null }
+            runOnIdle { rig.gps.loadingError = null }
+            rig.stub.requestBodies.remove(RESOLVE)
+            resume()
+            waitUntil(timeoutMillis = WAIT_MS) { rig.stub.requestBodies.containsKey(RESOLVE) }
+            assertTrue("goodhash" in rig.stub.requestBodies.getValue(RESOLVE), "${title.name}: went back to the one that failed")
         }
     }
 

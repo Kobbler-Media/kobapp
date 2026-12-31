@@ -329,6 +329,8 @@ internal class DebridPlayback(
     /** End the walk in the dialog, offering what was not tried and a download. */
     fun giveUp(cause: Throwable?, lostMidway: Boolean = false) {
         if (abandoned) return
+        // A service that is turning everything away says nothing about the stream asked for.
+        if (cause !is Exception || refusalOf(cause) != Refusal.Stop) gps.attempts.leave()
         switchingMidway = false
         val left = options.filter { it.id !in tried }
         val offerRest = { giveUp(cause, lostMidway) }
