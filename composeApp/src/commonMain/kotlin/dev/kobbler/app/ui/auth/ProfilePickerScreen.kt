@@ -8,10 +8,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -34,6 +30,7 @@ import dev.kobbler.app.platform.BackHandler
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.FocusEdgeSlack
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -184,7 +181,7 @@ private fun ProfileTile(
                     modifier = Modifier.size(28.dp).clip(CircleShape).background(colors.err),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = null, tint = colors.bg, modifier = Modifier.size(15.dp))
+                    Icon(Lucide.RefreshCw, contentDescription = null, tint = colors.bg, modifier = Modifier.size(15.dp))
                 }
             } else if (profile.hasPin) {
                 Box(
@@ -192,7 +189,7 @@ private fun ProfileTile(
                         .background(lerp(colors.elev1, accent, 0.5f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.Lock, contentDescription = null, tint = colors.bg, modifier = Modifier.size(15.dp))
+                    Icon(Lucide.Lock, contentDescription = null, tint = colors.bg, modifier = Modifier.size(15.dp))
                 }
             }
         }
@@ -222,7 +219,7 @@ private fun AddProfileTile(size: Dp, withCaption: Boolean, modifier: Modifier = 
             modifier = Modifier.size(size).clip(CircleShape).border(2.dp, colors.line, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = "Add profile", tint = colors.textLo, modifier = Modifier.size(size / 2))
+            Icon(Lucide.Plus, contentDescription = "Add profile", tint = colors.textLo, modifier = Modifier.size(size / 2))
         }
         TileLabels(title = "Add profile", caption = if (withCaption) "" else null, captionColor = colors.textLo, width = size)
     }

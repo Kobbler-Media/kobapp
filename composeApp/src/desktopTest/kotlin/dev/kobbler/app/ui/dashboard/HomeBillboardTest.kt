@@ -24,9 +24,13 @@ import dev.kobbler.app.data.LocalAuthState
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.DataCache
+import dev.kobbler.app.ui.components.Spotlight
+import dev.kobbler.app.ui.dashboard.home.HeroButton
+import dev.kobbler.app.ui.dashboard.home.HomeBillboard
 import dev.kobbler.app.ui.dashboard.home.HomeBillboardDetailsTag
 import dev.kobbler.app.ui.dashboard.home.HomeBillboardPlayTag
 import dev.kobbler.app.ui.dashboard.home.HomeBillboardProgressTag
+import dev.kobbler.app.ui.dashboard.home.HomeHero
 import dev.kobbler.app.ui.dashboard.home.HomeHeroTag
 import dev.kobbler.app.ui.dashboard.home.UpNextCardTag
 import dev.kobbler.app.ui.navigation.DesktopScaffold
@@ -113,16 +117,16 @@ class HomeBillboardTest {
 
         press(listOf(Key.DirectionRight))
         check(billboard(HomeBillboardPlayTag, "Read")) { "a book does not offer Read" }
-        check(billboard(HomeBillboardDetailsTag, "Book details")) { "a book's details button is not 'Book details'" }
-        check(billboard(HomeBillboardProgressTag, "25%")) { "a book with no duration does not show its percentage" }
+        check(billboard(HomeBillboardDetailsTag, "Details")) { "a book has no details button" }
+        check(billboard(HomeBillboardPlayTag, "Read · 25%")) { "a book with no duration does not show its percentage" }
 
         press(listOf(Key.DirectionRight))
         assertEquals(2, onAllNodesWithText("Following").fetchSemanticsNodes().size, "the billboard does not follow focus")
         check(onAllNodesWithText("S1 E2 · Pilot").fetchSemanticsNodes().isNotEmpty()) { "the episode line is missing" }
         check(onAllNodesWithText("S1 E2 · Pilot · 30m left").fetchSemanticsNodes().isNotEmpty()) { "the card does not say how much is left" }
         check(billboard(HomeBillboardPlayTag, "Resume")) { "a started episode does not offer Resume" }
-        check(billboard(HomeBillboardDetailsTag, "Episodes")) { "an episode's details button is not 'Episodes'" }
-        check(billboard(HomeBillboardProgressTag, "30m left")) { "the time left is not spelled out" }
+        check(billboard(HomeBillboardDetailsTag, "Details")) { "an episode has no details button" }
+        check(billboard(HomeBillboardPlayTag, "Resume · 30m")) { "the time left is not spelled out" }
     }
 
     @Test
@@ -137,29 +141,14 @@ class HomeBillboardTest {
         }
     }
 
-    /** Play, Read and Resume, each details label, with and without a progress bar: all occupy the same space. */
     @Test
     fun `stepping between items never moves the billboard`() = home { _, _ ->
-        val bounds = List(3) { i ->
+        val places = List(3) { i ->
             if (i > 0) press(listOf(Key.DirectionRight))
-            listOf(HomeHeroTag, HomeBillboardPlayTag, HomeBillboardDetailsTag).associateWith { onNodeWithTag(it).getUnclippedBoundsInRoot() } +
-                onAllNodesWithTag(HomeBillboardProgressTag, useUnmergedTree = true).fetchSemanticsNodes().map { HomeBillboardProgressTag to it.boundsInRoot.left }
+            onNodeWithTag(HomeHeroTag).getUnclippedBoundsInRoot() to onNodeWithTag(HomeBillboardPlayTag).getUnclippedBoundsInRoot().let { Triple(it.left, it.top, it.bottom) }
         }
-        assertEquals(bounds[1][HomeBillboardProgressTag], bounds[2][HomeBillboardProgressTag], "Read → Resume moved the progress line")
-        val billboard = bounds.map { it - HomeBillboardProgressTag }
-        assertEquals(billboard[0], billboard[1], "Play → Read moved the billboard")
-        assertEquals(billboard[0], billboard[2], "Play → Resume moved the billboard")
-    }
-
-    /** Resume says how long is left, and Play is exactly as big as Resume either way. */
-    @Test
-    fun `the time left shows inside a play button the same size as one without`() = home { _, _ ->
-        val play = onNodeWithTag(HomeBillboardPlayTag).getUnclippedBoundsInRoot()
-        press(listOf(Key.DirectionRight, Key.DirectionRight))
-        val resume = onNodeWithTag(HomeBillboardPlayTag).getUnclippedBoundsInRoot()
-        assertEquals(play, resume, "Play and Resume differ")
-        val left = onNode(hasText("30m left"), useUnmergedTree = true).getUnclippedBoundsInRoot()
-        check(left.right - left.left > 16.dp && left.bottom - left.top > 10.dp && left.top >= resume.top && left.bottom <= resume.bottom && left.left >= resume.left && left.right <= resume.right) { "the time left $left does not show inside $resume" }
+        assertEquals(places[0], places[1], "Play → Read moved the billboard")
+        assertEquals(places[0], places[2], "Play → Resume moved the billboard")
     }
 
     /** The billboard has the whole width of the page; a title is only cut short where the page ends. */
@@ -174,14 +163,17 @@ class HomeBillboardTest {
         check(right >= hero.right - KobappDimensDefault.pageGutterTv - 1.dp) { "the title stops at $right, short of the page edge in $hero" }
     }
 
-    /** As on a details page, how far in you are rides inside the Play button rather than beside it. */
     @Test
-    fun `progress sits inside the play button`() = home { _, _ ->
-        press(listOf(Key.DirectionRight, Key.DirectionRight))
-        val play = onNodeWithTag(HomeBillboardPlayTag).getUnclippedBoundsInRoot()
-        val progress = onNodeWithTag(HomeBillboardProgressTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        check(progress.left >= play.left && progress.right <= play.right && progress.top >= play.top && progress.bottom <= play.bottom) {
-            "progress $progress is outside the play button $play"
+    fun `progress is a short line under the buttons, centred on them`() {
+        for (formFactor in listOf(FormFactor.Phone, FormFactor.Desktop, FormFactor.TV)) runUiTest(width = 960, height = 540) {
+            val hero = HomeHero(Spotlight(title = "Film"), HeroButton("Resume") {}, HeroButton("Details") {}, progress = 0.4f, remaining = "28m")
+            setContent { KobappTheme(formFactor = formFactor) { HomeBillboard(hero, 300.dp, onFocused = {}) } }
+            val play = onNodeWithTag(HomeBillboardPlayTag).getUnclippedBoundsInRoot()
+            val details = onNodeWithTag(HomeBillboardDetailsTag).getUnclippedBoundsInRoot()
+            val line = onNodeWithTag(HomeBillboardProgressTag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertEquals(play.top to play.bottom, details.top to details.bottom, "$formFactor: the buttons differ in height")
+            check(line.top >= play.bottom && line.right - line.left < details.right - play.left) { "$formFactor: $line under $play and $details" }
+            assertEquals(((play.left + details.right) / 2).value, ((line.left + line.right) / 2).value, 1f, "$formFactor: off centre")
         }
     }
 
@@ -242,7 +234,7 @@ class HomeBillboardTest {
             response = discover(following, fresh, reading)
             homeData.value = runBlocking { api.getDiscover() }
             waitForIdle()
-            check(billboard(HomeBillboardDetailsTag, "Episodes")) { "the billboard moved off the episode" }
+            check(billboard(HomeBillboardPlayTag, "Resume")) { "the billboard moved off the episode" }
             onNodeWithTag(HomeBillboardDetailsTag).assertIsFocused()
             onNodeWithTag(HomeBillboardDetailsTag).performSemanticsAction(SemanticsActions.OnClick)
             assertEquals("e1", detailsFor, "Details opened the item now in the episode's old slot")

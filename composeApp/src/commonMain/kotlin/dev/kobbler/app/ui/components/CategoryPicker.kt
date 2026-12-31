@@ -17,8 +17,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -175,7 +173,7 @@ private fun CategoryTile(
         }
         if (selected) {
             Icon(
-                Icons.Outlined.CheckCircle,
+                Lucide.CircleCheck,
                 contentDescription = "Selected",
                 tint = accent,
                 modifier = Modifier.align(Alignment.TopEnd).padding(10.dp).size(22.dp),

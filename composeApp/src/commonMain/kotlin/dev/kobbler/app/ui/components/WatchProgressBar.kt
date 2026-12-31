@@ -91,8 +91,20 @@ fun formatWatchTime(totalSeconds: Int): String {
     else "$m:${s.toString().padStart(2, '0')}"
 }
 
-fun remainingLabel(seconds: Int): String? {
+/** How long is left, as a button says it: "28m". */
+fun shortTime(seconds: Int): String? {
     if (seconds < 60) return null
     val minutes = seconds / 60
-    return if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m left" else "${minutes}m left"
+    return if (minutes >= 60) "${minutes / 60}h ${minutes % 60}m" else "${minutes}m"
+}
+
+fun remainingLabel(seconds: Int): String? = shortTime(seconds)?.let { "$it left" }
+
+/** How far in, on its own: the thin line under a Resume button. */
+@Composable
+internal fun WatchBar(progress: Float, modifier: Modifier = Modifier) {
+    val colors = KobappTheme.colors
+    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(colors.textHi.copy(alpha = 0.28f))) {
+        Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(4.dp).background(colors.action))
+    }
 }

@@ -1,9 +1,5 @@
 package dev.kobbler.app.ui.dashboard.home
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -22,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import dev.kobbler.app.ui.components.Lucide
 
 internal class UpNextQueue(val items: List<UpNextItem>, val hide: (String) -> Unit)
 
@@ -55,15 +52,15 @@ private fun upNextActions(item: UpNextItem, api: KobblerApi, onHide: (String) ->
             if (hides) onHide(item.mediaId)
             HideScope.launch { runCatching { call() } }
         }, icon)
-    val notInterested = action("Not interested", Icons.Outlined.VisibilityOff, hides = true) { api.dismissUpNext(item.mediaType, item.mediaId) }
+    val notInterested = action("Not interested", Lucide.EyeOff, hides = true) { api.dismissUpNext(item.mediaType, item.mediaId) }
     return when (item.mediaType) {
         MediaType.Movie -> listOf(
-            action("Mark watched", Icons.Outlined.Visibility, hides = true) { api.setMovieWatched(item.mediaId, true) },
+            action("Mark watched", Lucide.Eye, hides = true) { api.setMovieWatched(item.mediaId, true) },
             notInterested,
         )
         MediaType.TvShow, MediaType.SportsEvent -> listOf(
-            action("Mark watched", Icons.Outlined.Visibility) { api.setEpisodeWatched(item.mediaId, true) },
-            action("Mark earlier episodes watched", Icons.Outlined.DoneAll) { api.markEarlierEpisodesWatched(item.mediaId) },
+            action("Mark watched", Lucide.Eye) { api.setEpisodeWatched(item.mediaId, true) },
+            action("Mark earlier episodes watched", Lucide.CheckCheck) { api.markEarlierEpisodesWatched(item.mediaId) },
             notInterested,
         )
         MediaType.Book, MediaType.Audiobook -> emptyList()

@@ -1,10 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.outlined.BookmarkRemove
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import dev.kobbler.app.ui.components.GridSkeleton
@@ -13,8 +10,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -180,7 +175,7 @@ private fun WantedList(
         AsyncContent(state, skeleton = { GridSkeleton() }, onRetry = retry) { items ->
             if (items.isEmpty()) {
                 EmptyState(
-                    icon = Icons.Outlined.Bookmark,
+                    icon = Lucide.BookmarkFilled,
                     title = "No wanted items",
                     subtitle = "Items you want will appear here. Use Discover to find new content.",
                 )
@@ -202,13 +197,13 @@ private fun WantedList(
                                 WantedKind.Book -> colors.accBooks
                             }
                             val menu = if (selecting) emptyList() else listOfNotNull(
-                                CardAction("Search now", { ask(WantedAction.Search, listOf(item)) }, Icons.Outlined.Search),
-                                CardAction("Stop looking", { ask(WantedAction.Unwant, listOf(item)) }, Icons.Outlined.BookmarkRemove),
-                                CardAction("Cancel download", { ask(WantedAction.Cancel, listOf(item)) }, Icons.Outlined.Close).takeIf { item.downloading },
+                                CardAction("Search now", { ask(WantedAction.Search, listOf(item)) }, Lucide.Search),
+                                CardAction("Stop looking", { ask(WantedAction.Unwant, listOf(item)) }, Lucide.BookmarkMinus),
+                                CardAction("Cancel download", { ask(WantedAction.Cancel, listOf(item)) }, Lucide.X).takeIf { item.downloading },
                                 CardAction("Select", {
                                     selecting = true
                                     if (item.key !in selected) selected.add(item.key)
-                                }, Icons.Outlined.Checklist),
+                                }, Lucide.ListChecks),
                             )
                             PosterCard(
                                 title = item.title,

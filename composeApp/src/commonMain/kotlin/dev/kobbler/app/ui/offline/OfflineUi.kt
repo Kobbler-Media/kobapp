@@ -8,15 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DownloadForOffline
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DownloadDone
-import androidx.compose.material.icons.outlined.Downloading
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,9 +32,10 @@ import dev.kobbler.app.offline.OfflineItem
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.detail.LabelledAction
-import dev.kobbler.app.ui.detail.OverflowItem
-import dev.kobbler.app.ui.detail.OverflowMenu
+import dev.kobbler.app.ui.components.OptionItem
+import dev.kobbler.app.ui.components.OptionsMenu
 import dev.kobbler.app.ui.detail.RowAction
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.launch
@@ -103,7 +95,7 @@ fun OfflineBadge(modifier: Modifier = Modifier, label: String? = "Offline") {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Outlined.DownloadDone, contentDescription = "Available offline", tint = colors.ok, modifier = Modifier.size(14.dp))
+        Icon(Lucide.CircleCheck, contentDescription = "Available offline", tint = colors.ok, modifier = Modifier.size(14.dp))
         if (label != null) {
             Text(label, style = KobappTheme.type.caption.copy(fontWeight = FontWeight.SemiBold), color = colors.ok)
         }
@@ -127,10 +119,10 @@ fun stateLabel(item: OfflineItem): String = when (item.state) {
 }
 
 private fun iconFor(item: OfflineItem?): ImageVector = when (item?.state) {
-    null -> Icons.Outlined.DownloadForOffline
-    OfflineState.Complete -> Icons.Outlined.DownloadDone
-    OfflineState.Failed -> Icons.Outlined.ErrorOutline
-    else -> Icons.Outlined.Downloading
+    null -> Lucide.HardDriveDownload
+    OfflineState.Complete -> Lucide.CircleCheck
+    OfflineState.Failed -> Lucide.CircleAlert
+    else -> Lucide.Download
 }
 
 /**
@@ -164,7 +156,7 @@ fun OfflineAction(
             onClick = { if (item == null) onDownload() else open = true },
             modifier = Modifier.focusKey(focusKeyName, preferredEntry = preferredEntry).focusRequester(anchor),
         )
-        if (item != null) OverflowMenu(expanded = open, anchor = anchor, onClose = { open = false }) { close ->
+        if (item != null) OptionsMenu(expanded = open, title = item.title, anchor = anchor, onClose = { open = false }) { close ->
             OfflineItemEntries(item, accent, close)
         }
     }
@@ -175,18 +167,18 @@ private fun ColumnScope.OfflineItemEntries(item: OfflineItem, accent: Color, clo
     val engine = LocalOfflineEngine.current ?: return
     val scope = rememberCoroutineScope()
     if (item.state == OfflineState.Failed) {
-        OverflowItem("retry", Icons.Outlined.Refresh, "Try again", accent, onClick = { close(); engine.retry(item.key) })
+        OptionItem("retry", Lucide.RefreshCw, "Try again", accent, onClick = { close(); engine.retry(item.key) })
     }
     if (item.state == OfflineState.Complete) {
-        OverflowItem(
-            "keep", Icons.Outlined.PushPin, "Keep through cleanup", accent,
+        OptionItem(
+            "keep", Lucide.Pin, "Keep through cleanup", accent,
             onClick = { close(); engine.setKeep(item.key, !item.keep) },
             selected = item.keep,
         )
     }
-    OverflowItem(
+    OptionItem(
         "remove",
-        if (item.state == OfflineState.Complete) Icons.Outlined.Delete else Icons.Outlined.Close,
+        if (item.state == OfflineState.Complete) Lucide.Trash2 else Lucide.X,
         if (item.state == OfflineState.Complete) "Remove from device" else "Cancel saving",
         accent,
         onClick = { close(); scope.launch { engine.remove(item.key) } },
@@ -202,9 +194,9 @@ internal fun offlineRowAction(item: OfflineItem?, accent: Color, onDownload: () 
     control = { lead -> OfflineAction(item, accent, onDownload, label = label, focusKeyName = key, preferredEntry = lead) },
     menu = { close ->
         if (item == null) {
-            OverflowItem(key, iconFor(null), label, accent, onClick = { close(); onDownload() })
+            OptionItem(key, iconFor(null), label, accent, onClick = { close(); onDownload() })
         } else {
-            OverflowItem(key, iconFor(item), stateLabel(item), accent, onClick = {}, enabled = false)
+            OptionItem(key, iconFor(item), stateLabel(item), accent, onClick = {}, enabled = false)
             OfflineItemEntries(item, accent, close)
         }
     },

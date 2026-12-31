@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.background
 import dev.kobbler.app.ui.components.ListSkeleton
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.safeHorizontalPadding
 import dev.kobbler.app.ui.UnderStatusBar
 import dev.kobbler.app.ui.PinnedHeader
@@ -14,11 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -220,16 +216,14 @@ fun LiveSeriesRuleScreen(
                                                     retry()
                                                 }
                                             },
-                                            style = KobButtonStyle.Ghost,
-                                            leading = { Icon(Icons.Outlined.Delete, null, modifier = Modifier.size(16.dp)) },
+                                            icon = Lucide.Trash2,
                                             modifier = Modifier.focusKey("rule.delete", entryEligible = false),
                                         )
                                     }
                                     KobButton(
                                         text = if (saving) "Saving…" else "Save rule",
                                         onClick = save,
-                                        style = KobButtonStyle.Accent,
-                                        accent = accent,
+                                        style = KobButtonStyle.Primary,
                                         enabled = !saving && draft.title.isNotBlank(),
                                         modifier = Modifier.focusKey("rule.save", entryEligible = false),
                                     )
@@ -332,7 +326,7 @@ private fun RuleList(
                 .tvClickable(newFocus) { onSelect(blankSeriesRule()) }
                 .padding(horizontal = 11.dp, vertical = 9.dp),
         ) {
-            Icon(Icons.Outlined.Add, null, tint = colors.textMd, modifier = Modifier.size(14.dp))
+            Icon(Lucide.Plus, null, tint = colors.textMd, modifier = Modifier.size(14.dp))
             Text("New rule", style = KobappTheme.type.caption, color = colors.textMd)
         }
     }
@@ -525,7 +519,7 @@ private fun CheckRow(
                 .border(1.dp, if (checked) accent else colors.line, RoundedCornerShape(3.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (checked) Icon(Icons.Outlined.Check, null, tint = colors.bg, modifier = Modifier.size(10.dp))
+            if (checked) Icon(Lucide.Check, null, tint = colors.bg, modifier = Modifier.size(10.dp))
         }
         Text(
             label,
@@ -605,7 +599,7 @@ private fun RulePreviewPane(
 
         if (preview == null || preview.clusters.isEmpty()) {
             EmptyState(
-                icon = Icons.Outlined.Info,
+                icon = Lucide.Info,
                 title = if (loading) "Working out the airings" else "Nothing matches yet",
                 subtitle = "Pick a channel and a title; the preview lists every airing the rule can see.",
             )
@@ -626,7 +620,7 @@ private fun RulePreviewPane(
             horizontalArrangement = Arrangement.spacedBy(9.dp),
             modifier = Modifier.padding(dimens.s4),
         ) {
-            Icon(Icons.Outlined.Info, null, tint = accent, modifier = Modifier.size(14.dp))
+            Icon(Lucide.Info, null, tint = accent, modifier = Modifier.size(14.dp))
             Text(
                 "Clustering uses a ±5 min tolerance, not equal start times — simulcast feeds drift.",
                 style = KobappTheme.type.caption,

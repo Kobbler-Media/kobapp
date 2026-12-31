@@ -22,8 +22,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.then
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +50,7 @@ import dev.kobbler.app.data.ArtTint
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.dashboard.livetv.GuideLight
@@ -128,7 +127,7 @@ internal fun BoxScope.FootShade() {
 
 @Composable
 internal fun PanelClose(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    RoundButton(label, Icons.Outlined.Close, onClick, playerColors(), 48.dp, 22.dp, modifier, fill = KobappTheme.colors.elev2)
+    RoundButton(label, Lucide.X, onClick, playerColors(), 48.dp, 22.dp, modifier, fill = KobappTheme.colors.elev2)
 }
 
 @Composable

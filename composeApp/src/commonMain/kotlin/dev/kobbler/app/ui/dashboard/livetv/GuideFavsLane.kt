@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +23,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 
 /** Followed shows on now or next, wherever they are, filled out with what is usually watched. */
 @Composable
@@ -93,7 +92,7 @@ private fun favTiming(fav: GuideFav, clock: GuideClock): AnnotatedString {
 @Composable
 internal fun FavsLabel(modifier: Modifier = Modifier, text: String? = "Favs") {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(Icons.Filled.Star, contentDescription = "Manage what you follow", tint = KobappTheme.colors.action, modifier = Modifier.size(if (text == null) 22.dp else 15.dp))
+        Icon(Lucide.StarFilled, contentDescription = "Manage what you follow", tint = KobappTheme.colors.action, modifier = Modifier.size(if (text == null) 22.dp else 15.dp))
         if (text != null) Text(text, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = KobappTheme.colors.textHi)
     }
 }

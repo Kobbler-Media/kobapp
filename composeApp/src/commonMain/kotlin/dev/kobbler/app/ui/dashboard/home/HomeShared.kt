@@ -1,28 +1,17 @@
 package dev.kobbler.app.ui.dashboard.home
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.HistoryToggleOff
-import androidx.compose.material.icons.outlined.ThumbDown
 import dev.kobbler.app.ui.components.CardAction
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.ForYouItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.MediaType
 import dev.kobbler.app.data.StremioContinueItem
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.theme.KobappColors
 import dev.kobbler.app.theme.KobappTheme
@@ -52,25 +41,6 @@ fun KobappColors.accentForSection(sectionKey: String): Color = when {
     sectionKey.contains("tv", true) -> accTv
     sectionKey.contains("book", true) -> accBooks
     else -> accWanted
-}
-
-@Composable
-fun ProgressLine(progress: Float, accent: Color, height: Dp = 3.dp) {
-    val colors = KobappTheme.colors
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(RoundedCornerShape(999.dp))
-            .background(colors.elev3),
-    ) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(progress.coerceIn(0f, 1f))
-                .background(accent),
-        )
-    }
 }
 
 const val StremioContinueTitle = "Continue Watching from Stremio"
@@ -109,10 +79,10 @@ fun shortBecauseLabel(because: List<String>): String = because.firstOrNull()?.le
 /** The two ways to say no to a pick: to the title itself, or to the watch it came from. */
 fun forYouRefusals(entry: ForYouItem, api: KobblerApi, scope: CoroutineScope): List<CardAction> = buildList {
     if (entry.item.provider == "tmdb") {
-        add(CardAction("Not interested", { scope.launch { runCatching { api.dismissRecommendation(entry.item) } } }, Icons.Outlined.ThumbDown))
+        add(CardAction("Not interested", { scope.launch { runCatching { api.dismissRecommendation(entry.item) } } }, Lucide.ThumbsDown))
     }
     entry.seeds.firstOrNull()?.let { seed ->
-        add(CardAction("Not based on ${seed.title}", { scope.launch { runCatching { api.excludeFromRecommendations(listOf(seed)) } } }, Icons.Outlined.HistoryToggleOff))
+        add(CardAction("Not based on ${seed.title}", { scope.launch { runCatching { api.excludeFromRecommendations(listOf(seed)) } } }, Lucide.History))
     }
 }
 

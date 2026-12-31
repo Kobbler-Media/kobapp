@@ -1,9 +1,5 @@
 package dev.kobbler.app.ui.dashboard.home
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -16,6 +12,7 @@ import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.ui.components.CardAction
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import dev.kobbler.app.ui.components.Lucide
 
 internal class DiscoverCard(val status: LibraryStatus, val menu: List<CardAction>)
 
@@ -35,14 +32,14 @@ internal fun rememberDiscoverCard(
     // strong skipping — unremembered, no card in any rail could ever skip.
     val menu = remember(item, api, status, more) {
         buildList {
-            add(CardAction("Info", { onClick(item) }, Icons.Outlined.Info))
+            add(CardAction("Info", { onClick(item) }, Lucide.Info))
             if (status == LibraryStatus.NotInLibrary && api.canWant) {
                 add(CardAction("Want", {
                     wanted = true
                     scope.launch { runCatching { want(api, item) }.onFailure { wanted = false } }
-                }, Icons.Outlined.BookmarkBorder))
+                }, Lucide.Bookmark))
             }
-            listAdd(api, item)?.let { add(CardAction("Add to watchlist", { scope.launch { runCatching { it() } } }, Icons.AutoMirrored.Outlined.PlaylistAdd)) }
+            listAdd(api, item)?.let { add(CardAction("Add to watchlist", { scope.launch { runCatching { it() } } }, Lucide.ListPlus)) }
             addAll(more)
         }
     }

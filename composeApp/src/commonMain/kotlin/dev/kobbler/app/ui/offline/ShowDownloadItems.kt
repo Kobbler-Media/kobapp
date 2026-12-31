@@ -1,8 +1,5 @@
 package dev.kobbler.app.ui.offline
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DownloadForOffline
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -14,7 +11,8 @@ import dev.kobbler.app.offline.OfflineItem
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.downloadEpisodes
 import dev.kobbler.app.offline.savableOffline
-import dev.kobbler.app.ui.detail.OverflowItem
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionItem
 import dev.kobbler.app.ui.detail.actions.ShowDownloads
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -38,13 +36,13 @@ internal fun SeasonDownloadItems(show: TvShow, season: Season, canStream: Boolea
     val missing = playable.filterNot { index.has(it.id) }
     val held = playable.filter { index.has(it.id) }
     if (missing.isNotEmpty()) {
-        OverflowItem("downloadSeason", Icons.Outlined.DownloadForOffline, "Save ${season.label.lowercase()} offline", accent, onClick = {
+        OptionItem("downloadSeason", Lucide.HardDriveDownload, "Save ${season.label.lowercase()} offline", accent, onClick = {
             close()
             engine.downloadEpisodes(show, missing, fromStream = canStream)
         })
     }
     if (held.isNotEmpty()) {
-        OverflowItem("removeSeason", Icons.Outlined.Delete, "Remove ${season.label.lowercase()} downloads", accent, onClick = {
+        OptionItem("removeSeason", Lucide.Trash2, "Remove ${season.label.lowercase()} downloads", accent, onClick = {
             close()
             scope.launch { held.forEach { engine.remove(OfflineItem.keyOf(OfflineKind.Episode, it.id!!)) } }
         })

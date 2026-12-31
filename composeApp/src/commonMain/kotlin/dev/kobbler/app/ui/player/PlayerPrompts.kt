@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +44,7 @@ import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.SkipSegment
 import dev.kobbler.app.data.shouldAutoSkipAd
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.dashboard.livetv.minutesLabel
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobplayer.ui.KeyHint
@@ -163,7 +162,7 @@ internal fun rememberPromptState(offer: Offer?, controls: PlayerControlsState, i
 internal fun SkipPrompt(offer: Offer.Skip, focus: Modifier, chrome: PlayerChrome, onTake: () -> Unit) {
     val colors = playerColors()
     PillButton(
-        offer.label, onTake, colors, promptSize(chrome), focus.focusKey("ctrl.skip"), Icons.Outlined.SkipNext,
+        offer.label, onTake, colors, promptSize(chrome), focus.focusKey("ctrl.skip"), Lucide.SkipForward,
         fill = colors.raised, after = listOfNotNull(offer.length, "S".takeIf { chrome == PlayerChrome.Pointer }).joinToString("  ").ifEmpty { null }, described = false,
     )
 }
@@ -175,7 +174,7 @@ private fun promptSize(chrome: PlayerChrome) = rowSize(if (chrome == PlayerChrom
 @Composable
 internal fun NextPill(focus: Modifier, chrome: PlayerChrome, onTake: () -> Unit) {
     val colors = playerColors()
-    PillButton("Next episode", onTake, colors, promptSize(chrome), focus.focusKey("ctrl.next.now"), Icons.Outlined.SkipNext, fill = colors.raised, described = false)
+    PillButton("Next episode", onTake, colors, promptSize(chrome), focus.focusKey("ctrl.next.now"), Lucide.SkipForward, fill = colors.raised, described = false)
 }
 
 @Composable

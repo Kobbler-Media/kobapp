@@ -146,7 +146,7 @@ fun PersonDetailScreen(
             }
         }
 
-        KobBackButtonPinned(onBack, formFactor, accent = accent)
+        KobBackButtonPinned(onBack, formFactor)
     }
 }
 

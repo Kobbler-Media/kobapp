@@ -3,8 +3,6 @@ package dev.kobbler.app.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
@@ -18,7 +16,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
@@ -56,7 +53,7 @@ class FocusVisibilityTest {
                         val state = rememberTvFocusState()
                         rig.progress = tvFocusProgress(state.isFocused)
                         Box(Modifier.size(40.dp).testTag("card").focusRequester(rig.card).tvClickable(state) {})
-                        LabelledIconButton(Icons.Outlined.Settings, "Settings", {}, Modifier.focusRequester(rig.labelled))
+                        LabelledIconButton(Lucide.Settings, "Settings", {}, Modifier.focusRequester(rig.labelled))
                     }
                 }
             }

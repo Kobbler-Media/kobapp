@@ -14,12 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.outlined.CastConnected
-import androidx.compose.material.icons.outlined.Speaker
-import androidx.compose.material.icons.outlined.SpeakerGroup
-import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -40,14 +34,15 @@ import dev.kobbler.app.ui.components.FadeInImage
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobfocus.focusKey
 
 private val PlaybackTargetKind.icon: ImageVector
     get() = when (this) {
-        PlaybackTargetKind.Tv -> Icons.Outlined.Tv
-        PlaybackTargetKind.Speaker -> Icons.Outlined.Speaker
-        PlaybackTargetKind.Group -> Icons.Outlined.SpeakerGroup
-        PlaybackTargetKind.Other -> Icons.Outlined.Cast
+        PlaybackTargetKind.Tv -> Lucide.Tv
+        PlaybackTargetKind.Speaker -> Lucide.Speaker
+        PlaybackTargetKind.Group -> Lucide.Speaker
+        PlaybackTargetKind.Other -> Lucide.Cast
     }
 
 @Composable
@@ -85,9 +80,7 @@ fun CastPickerDialog(
             }
         },
         confirmButton = {
-            KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("cast.cancel")) {
-                Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
-            }
+            KobButton(text = "Cancel", onClick = onDismiss, modifier = Modifier.focusKey("cast.cancel"))
         },
     )
 }
@@ -108,7 +101,7 @@ fun CastControllerDialog(
     KobDialog(
         title = deviceName,
         onDismiss = onDismiss,
-        icon = { Icon(Icons.Outlined.CastConnected, null, tint = colors.accCal, modifier = Modifier.size(28.dp)) },
+        icon = { Icon(Lucide.Cast, null, tint = colors.accCal, modifier = Modifier.size(28.dp)) },
         content = {
             if (session == null) {
                 Text("Nothing playing yet", color = colors.textMd, style = type.body)
@@ -135,7 +128,7 @@ fun CastControllerDialog(
                         if (art != null) {
                             FadeInImage(art.url, contentDescription = null, modifier = Modifier.fillMaxSize())
                         } else {
-                            Icon(Icons.Outlined.Cast, null, tint = colors.accCal, modifier = Modifier.size(22.dp))
+                            Icon(Lucide.Cast, null, tint = colors.accCal, modifier = Modifier.size(22.dp))
                         }
                     }
                     Column(Modifier.weight(1f)) {
@@ -159,22 +152,18 @@ fun CastControllerDialog(
         },
         confirmButton = {
             KobButton(
+                text = "Stop casting",
                 onClick = onStop,
-                style = KobButtonStyle.Accent,
-                accent = colors.err,
+                style = KobButtonStyle.Danger,
                 modifier = Modifier.focusKey("cast.stop"),
-            ) { Text("Stop casting", color = colors.bg, style = type.body) }
+            )
         },
         dismissButton = {
             Row {
                 if (session != null && onPlayHere != null) {
-                    KobButton(onClick = onPlayHere, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("cast.here")) {
-                        Text("Play here", color = colors.textHi, style = type.body)
-                    }
+                    KobButton(text = "Play here", onClick = onPlayHere, modifier = Modifier.focusKey("cast.here"))
                 }
-                KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("cast.close", preferredEntry = true)) {
-                    Text("Close", color = colors.textHi, style = type.body)
-                }
+                KobButton(text = "Close", onClick = onDismiss, modifier = Modifier.focusKey("cast.close", preferredEntry = true))
             }
         },
     )

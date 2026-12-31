@@ -1,8 +1,5 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.outlined.CastConnected
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -25,6 +22,7 @@ import dev.kobbler.app.platform.PlaybackTarget
 import dev.kobbler.app.platform.PlaybackTargetKind
 import dev.kobbler.app.platform.castManager
 import kotlinx.coroutines.launch
+import dev.kobbler.app.ui.components.Lucide
 
 val LocalCastRouter = staticCompositionLocalOf<CastRouter> { castManager() }
 
@@ -75,7 +73,7 @@ fun PlayOnButton(
     val scope = rememberCoroutineScope()
     IconButton(onClick = { open = true }, modifier = modifier) {
         Icon(
-            if (connected) Icons.Outlined.CastConnected else Icons.Outlined.Cast,
+            if (connected) Lucide.Cast else Lucide.Cast,
             contentDescription = "Play on",
             tint = if (tint == Color.Unspecified) LocalContentColor.current else tint,
         )

@@ -1,9 +1,8 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Book
 import dev.kobbler.app.ui.components.EmptyState
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.offline.bookAvailableOffline
 import dev.kobbler.app.ui.offline.continueAvailableOffline
 
@@ -379,7 +378,7 @@ private fun AllBooksGrid(
 
                 if (books.isEmpty() && !filter.plain) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
-                        EmptyState(Icons.Outlined.Book, "Nothing matches", "Try another filter.")
+                        EmptyState(Lucide.BookOpen, "Nothing matches", "Try another filter.")
                     }
                 }
 

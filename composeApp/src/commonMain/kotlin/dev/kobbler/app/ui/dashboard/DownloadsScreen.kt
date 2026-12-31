@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.background
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import androidx.compose.foundation.border
@@ -10,12 +11,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -224,7 +219,7 @@ internal fun DownloadsScreen(
                                 KobChip(
                                     "Clear finished",
                                     modifier = Modifier.align(Alignment.CenterVertically),
-                                    leading = { Icon(Icons.Outlined.DeleteSweep, null, modifier = Modifier.size(16.dp)) },
+                                    leading = { Icon(Lucide.Trash2, null, modifier = Modifier.size(16.dp)) },
                                     onClick = { confirmClear = true },
                                 )
                             }
@@ -241,12 +236,12 @@ internal fun DownloadsScreen(
                 CircularProgressIndicator(color = accent)
             }
             error != null && rows.isEmpty() -> EmptyState(
-                icon = Icons.Outlined.CloudDownload,
+                icon = Lucide.CloudDownload,
                 title = "Unable to load downloads",
                 subtitle = error ?: "",
             )
             rows.isEmpty() -> EmptyState(
-                icon = Icons.Outlined.Download,
+                icon = Lucide.Download,
                 title = "No downloads",
                 subtitle = "Downloads from Kobload will appear here",
             )
@@ -296,7 +291,7 @@ private fun DownloadListItem(
         if (onRemove != null) {
             val active = item.status in ActiveStatuses
             IconBtn(
-                icon = if (active) Icons.Outlined.Close else Icons.Outlined.Delete,
+                icon = if (active) Lucide.X else Lucide.Trash2,
                 description = if (active) "Cancel ${item.title}" else "Remove ${item.title} from the list",
                 focusKey = "remove",
                 tint = KobappTheme.colors.textLo,
@@ -337,7 +332,7 @@ private fun DownloadBody(
             if (item.imageUrl != null) {
                 AsyncImage(model = item.imageUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             } else {
-                Icon(Icons.Outlined.Download, null, tint = colors.textLo, modifier = Modifier.size(24.dp))
+                Icon(Lucide.Download, null, tint = colors.textLo, modifier = Modifier.size(24.dp))
             }
         }
         Spacer(Modifier.width(12.dp))

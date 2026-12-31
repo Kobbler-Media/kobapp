@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.kobTopInset
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.getValue
@@ -20,8 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.animation.AnimatedVisibility
@@ -348,7 +347,7 @@ fun RatingBadge(rating: Float, outOf: Int, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Outlined.Star, contentDescription = "Rating", tint = color, modifier = Modifier.size(15.dp))
+        Icon(Lucide.StarFilled, contentDescription = "Rating", tint = color, modifier = Modifier.size(15.dp))
         Text(formatRating(rating), style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.Bold), color = KobappTheme.colors.textHi)
     }
 }

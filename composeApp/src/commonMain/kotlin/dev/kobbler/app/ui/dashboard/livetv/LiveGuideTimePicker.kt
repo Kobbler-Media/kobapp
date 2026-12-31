@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberFocusOnAppear
 import dev.kobbler.kobfocus.focusKey
 import kotlin.time.Duration.Companion.hours
@@ -68,7 +67,7 @@ internal fun GuideTimeChip(accent: Color, onClick: () -> Unit) {
     KobChip(
         text = "Another time",
         accent = accent,
-        leading = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null, modifier = Modifier.size(15.dp)) },
+        leading = { Icon(Lucide.Calendar, contentDescription = null, modifier = Modifier.size(15.dp)) },
         onClick = onClick,
         modifier = Modifier.focusKey("guidetime", entryEligible = false).semantics { contentDescription = "Pick a time" },
     )

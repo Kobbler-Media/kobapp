@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +19,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
@@ -50,4 +49,4 @@ internal fun RowEndCard(label: String, icon: ImageVector, accent: Color, height:
 
 @Composable
 internal fun SeeAllCard(onClick: () -> Unit, modifier: Modifier = Modifier) =
-    RowEndCard("See all", Icons.AutoMirrored.Outlined.ArrowForward, KobappTheme.colors.accHome, KobappTheme.dimens.posterWidth * 1.5f, onClick, modifier)
+    RowEndCard("See all", Lucide.ArrowRight, KobappTheme.colors.accHome, KobappTheme.dimens.posterWidth * 1.5f, onClick, modifier)

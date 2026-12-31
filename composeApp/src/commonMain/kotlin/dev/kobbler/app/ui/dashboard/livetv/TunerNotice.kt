@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +25,7 @@ import dev.kobbler.app.data.LiveClashNotice
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobfocus.focusKey
 
 @Composable
@@ -56,7 +55,7 @@ internal fun TunerNotice(
             horizontalArrangement = Arrangement.spacedBy(dimens.s3),
         ) {
             Icon(
-                Icons.Outlined.Schedule,
+                Lucide.Clock,
                 contentDescription = null,
                 tint = colors.accNotif,
                 modifier = Modifier.size(20.dp),
@@ -102,7 +101,6 @@ private fun TunerNoticeActions(
         KobButton(
             text = "Ignore",
             onClick = onIgnore,
-            style = KobButtonStyle.Ghost,
             modifier = Modifier.focusKey("notice.ignore", entryEligible = false),
         )
         val alternative = notice.alternative
@@ -111,8 +109,7 @@ private fun TunerNoticeActions(
             KobButton(
                 text = if (at != null) "Record the $at" else "Record the later airing",
                 onClick = { onRecordAlternative(alternative.id) },
-                style = KobButtonStyle.Accent,
-                accent = accent,
+                style = KobButtonStyle.Primary,
                 enabled = !busy,
                 modifier = Modifier.focusKey("notice.record", entryEligible = false),
             )

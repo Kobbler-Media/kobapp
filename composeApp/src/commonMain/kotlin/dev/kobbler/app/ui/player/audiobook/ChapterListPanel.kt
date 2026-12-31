@@ -16,10 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +37,7 @@ import dev.kobbler.app.data.TranscriptSegmentDto
 import dev.kobbler.app.data.UnifiedChapterDto
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.IconBtn
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.kobfocus.focusKey
@@ -185,7 +182,7 @@ private fun ChaptersList(
             ) {
                 if (completed && !active) {
                     Icon(
-                        Icons.Outlined.CheckCircle,
+                        Lucide.CircleCheck,
                         contentDescription = "Completed",
                         tint = accent.copy(alpha = 0.55f),
                         modifier = Modifier.size(16.dp),
@@ -299,11 +296,11 @@ private fun BookmarksList(
                         .padding(vertical = 8.dp, horizontal = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.Bookmark, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.BookmarkFilled, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(10.dp))
                     Text(bookmark.label, style = type.bodySm, color = colors.textHi, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconBtn(Icons.Outlined.Close, "Delete", "delete", colors.textLo, onClick = { onBookmarkDelete(bookmark) })
+                IconBtn(Lucide.X, "Delete", "delete", colors.textLo, onClick = { onBookmarkDelete(bookmark) })
             }
         }
     }

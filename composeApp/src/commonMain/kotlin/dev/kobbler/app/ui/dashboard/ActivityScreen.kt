@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.background
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import dev.kobbler.app.ui.components.ListSkeleton
@@ -27,8 +28,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -140,7 +139,7 @@ fun ActivityScreen(
                 onRetry = { retryToken++ },
             )
             events.isEmpty() -> EmptyState(
-                icon = Icons.Outlined.History,
+                icon = Lucide.History,
                 title = "No recent activity",
                 subtitle = "Watching, reading, and listening events will show up here.",
             )

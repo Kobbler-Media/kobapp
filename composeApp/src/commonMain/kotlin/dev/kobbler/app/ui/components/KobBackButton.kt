@@ -4,8 +4,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -37,16 +35,12 @@ fun BackButtonGutter(formFactor: FormFactor, pageGutter: Dp): Dp =
 fun KobBackButton(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    accent: Color = KobappTheme.accent,
 ) {
     val colors = KobappTheme.colors
     KobButton(
         onClick = onBack,
-        style = KobButtonStyle.Ghost,
-        size = KobButtonSize.Icon,
-        accent = accent,
-        // No .clip here — a clip ahead of KobButton's ring modifier crops the focus ring away.
-        cornerRadiusDp = BackButtonSize.value / 2f,
+        style = KobButtonStyle.Bare,
+        size = KobButtonSize.Round,
         modifier = modifier
             .overhang(footprint = BackButtonSize, reach = if (LocalFormFactor.current == FormFactor.TV) BackButtonSize else BackButtonTouchTarget)
             // Edgeless, so it reads as shade on a poster rather than a plate, but keeps a white
@@ -65,7 +59,7 @@ fun KobBackButton(
             },
     ) {
         Icon(
-            Icons.AutoMirrored.Outlined.ArrowBack,
+            Lucide.ChevronLeft,
             contentDescription = "Back",
             tint = colors.textHi,
             modifier = Modifier.size(22.dp),
@@ -89,13 +83,12 @@ fun KobBackButtonPinned(
     onBack: () -> Unit,
     formFactor: FormFactor,
     modifier: Modifier = Modifier,
-    accent: Color = Color.Unspecified,
 ) {
     if (formFactor == FormFactor.TV) return
     val dimens = KobappTheme.dimens
     val gutter = if (formFactor == FormFactor.Phone) dimens.pageGutterPhone else dimens.pageGutter
     Box(modifier.safeTopPadding().padding(start = BackButtonGutter(formFactor, gutter), top = BackButtonTop)) {
-        KobBackButton(onBack, accent = if (accent != Color.Unspecified) accent else KobappTheme.accent)
+        KobBackButton(onBack)
     }
 }
 

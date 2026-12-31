@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +60,7 @@ import dev.kobbler.app.data.LiveFollowAiring
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.CenterFocusedItem
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.dashboard.iptv.iptvName
 import dev.kobbler.app.ui.dashboard.livetv.ChannelLabel
 import dev.kobbler.app.ui.dashboard.livetv.Follows
@@ -141,7 +140,7 @@ fun LiveChannelRail(
         ) {
             Row(Modifier.fillMaxWidth().onFocusChanged { onTabs = it.hasFocus }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 PanelTab(if (iptv && !phone) "Your channels" else "Channels", tab == RailTab.Channels, "tab.channels", { tab = RailTab.Channels })
-                PanelTab("Favs", tab == RailTab.Favs, "tab.favs", { tab = RailTab.Favs }, Icons.Rounded.Star)
+                PanelTab("Favs", tab == RailTab.Favs, "tab.favs", { tab = RailTab.Favs }, Lucide.StarFilled)
                 Spacer(Modifier.weight(1f))
                 if (onOpenGuide != null && !phone) Box(Modifier.onFocusChanged { onGuide = it.hasFocus }) { PanelTab("Full guide", false, "guide", onOpenGuide) }
             }

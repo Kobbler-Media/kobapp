@@ -1,54 +1,45 @@
 package dev.kobbler.app.ui.components
 
-import dev.kobbler.app.runUiTest
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class KobButtonSizeTest {
 
-    private fun buttonHeightDp(size: KobButtonSize): Float {
-        var px = 0
-        var density = 1f
-        runUiTest {
+    @Test
+    fun `every button of a size is one height, whatever is in it`() {
+        val expected: Map<FormFactor, Map<KobButtonSize, Dp>> = mapOf(
+            FormFactor.Phone to mapOf(KobButtonSize.Small to 36.dp, KobButtonSize.Default to 44.dp, KobButtonSize.Big to 44.dp),
+            FormFactor.Desktop to mapOf(KobButtonSize.Small to 36.dp, KobButtonSize.Default to 44.dp, KobButtonSize.Big to 48.dp),
+            FormFactor.TV to mapOf(KobButtonSize.Small to 36.dp, KobButtonSize.Default to 40.dp, KobButtonSize.Big to 44.dp),
+        )
+        for ((formFactor, sizes) in expected) for ((size, height) in sizes) runUiTest {
             setContent {
-                KobappTheme {
-                    density = LocalDensity.current.density
-                    Box(Modifier.width(360.dp)) {
-                        KobButton(
-                            text = "On now",
-                            onClick = {},
-                            size = size,
-                            modifier = Modifier.onGloballyPositioned { px = it.size.height },
-                        )
+                KobappTheme(formFactor = formFactor) {
+                    Row {
+                        KobButton("Cancel", {}, Modifier.testTag("text"), size = size)
+                        KobButton("Search now", {}, Modifier.testTag("icon"), KobButtonStyle.Primary, size, icon = Lucide.Search)
+                        KobButton({}, Modifier.testTag("own"), KobButtonStyle.Danger, size) { Text("Remove") }
+                        KobButton("Off", {}, Modifier.testTag("off"), KobButtonStyle.Bare, size, enabled = false)
                     }
                 }
             }
-            waitForIdle()
+            for (tag in listOf("text", "icon", "own", "off")) {
+                val bounds = onNodeWithTag(tag).getUnclippedBoundsInRoot()
+                assertEquals(height.value, (bounds.bottom - bounds.top).value, 0.6f, "$formFactor $size $tag")
+            }
         }
-        return px / density
-    }
-
-    @Test
-    fun aDefaultButtonIsExactlyTheTouchTargetTall() {
-        assertEquals(48f, buttonHeightDp(KobButtonSize.Default), 1f)
-    }
-
-    @Test
-    fun theTouchTargetFloorDoesNotStackOnTopOfThePadding() {
-        val prominent = buttonHeightDp(KobButtonSize.Prominent)
-        assertTrue(
-            prominent < 60f,
-            "a prominent button should grow from its own padding, not the touch target plus it, but was ${prominent}dp",
-        )
     }
 }

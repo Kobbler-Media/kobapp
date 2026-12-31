@@ -17,11 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -56,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import dev.kobbler.app.data.LiveFollow
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobfocus.focusKeyGroup
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
@@ -199,7 +195,7 @@ private fun StageActions(pick: GuidePick, live: Boolean, model: GuideModel) {
             val recording = model.recordings.isSet(show)
             PanelButton(
                 if (recording) "Cancel recording" else "Record",
-                icon = if (recording) Icons.Outlined.Close else Icons.Filled.FiberManualRecord,
+                icon = if (recording) Lucide.X else Lucide.Dot,
                 tint = colors.err.takeIf { !recording },
                 enabled = !model.recordings.isBusy(show),
                 chrome = true,
@@ -209,7 +205,7 @@ private fun StageActions(pick: GuidePick, live: Boolean, model: GuideModel) {
             val followed = model.follows.isFollowed(show.matchTitle)
             PanelButton(
                 if (followed) "Following" else "Follow",
-                icon = if (followed) Icons.Filled.Star else Icons.Outlined.StarBorder,
+                icon = if (followed) Lucide.StarFilled else Lucide.Star,
                 tint = colors.action.takeIf { followed },
                 chrome = true,
             ) { model.follows.toggle(show.title, LiveFollow.Title) }

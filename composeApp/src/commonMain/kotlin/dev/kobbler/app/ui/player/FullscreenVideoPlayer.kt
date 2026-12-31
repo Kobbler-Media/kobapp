@@ -1,15 +1,10 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.material.icons.outlined.LiveTv
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.input.then
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -34,6 +29,7 @@ import dev.kobbler.app.platform.PlaybackLifecycle
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.Section
 import dev.kobbler.app.theme.accentFor
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.dashboard.livetv.localHhMm
 import dev.kobbler.app.ui.dashboard.livetv.rememberGuideClock
 import dev.kobbler.app.ui.navigation.InterceptBack
@@ -356,9 +352,9 @@ fun FullscreenVideoPlayer(
             PlaybackFailurePanel(
                 state, player, api,
                 waysOut = if (!isLive) emptyList() else listOfNotNull(
-                    WayOut("nextstream", "Try another stream", Icons.Outlined.SkipNext) { scope.launch { tryNextStream(state, player, api) } }.takeIf { !tuner && state.live.streamCount > 1 },
-                    previous?.let { WayOut("last", "Back to ${it.name}", Icons.Outlined.History) { changeTo(it) } },
-                    WayOut("channels", "Channels", Icons.Outlined.LiveTv, openChannels),
+                    WayOut("nextstream", "Try another stream", Lucide.SkipForward) { scope.launch { tryNextStream(state, player, api) } }.takeIf { !tuner && state.live.streamCount > 1 },
+                    previous?.let { WayOut("last", "Back to ${it.name}", Lucide.History) { changeTo(it) } },
+                    WayOut("channels", "Channels", Lucide.Radio, openChannels),
                 ),
             )
         }
@@ -411,5 +407,5 @@ private fun endsAt(position: StateFlow<Long>, durationMs: Long, speed: Float): S
 
 @Composable
 private fun MiniPlayerButton(onClick: () -> Unit) {
-    RoundButton("Small window", Icons.Outlined.PictureInPictureAlt, onClick, playerColors(), 48.dp, 24.dp, Modifier.focusKey("ctrl.mini", entryEligible = false), named = true)
+    RoundButton("Small window", Lucide.PictureInPicture2, onClick, playerColors(), 48.dp, 24.dp, Modifier.focusKey("ctrl.mini", entryEligible = false), named = true)
 }

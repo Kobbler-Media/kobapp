@@ -2,10 +2,9 @@ package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.layout.Column
 import dev.kobbler.app.data.TitleFilter
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.dashboard.home.HomeSkeleton
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -70,7 +69,7 @@ internal fun HomeScreen(
         AsyncContent(homeState, skeleton = { HomeSkeleton() }, onRetry = homeRetry, modifier = Modifier.weight(1f)) { homeData ->
             val live = rememberHomeLive(api, menu, isActive)
             if (homeData == HomeData() && live?.isEmpty() == true) {
-                EmptyState(Icons.Outlined.Home, "Nothing here yet", firstSteps(menu))
+                EmptyState(Lucide.House, "Nothing here yet", firstSteps(menu))
                 return@AsyncContent
             }
             when (formFactor) {

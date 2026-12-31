@@ -1,8 +1,5 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -18,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobplayer.TrackInfo
 import dev.kobbler.kobplayer.ui.HoverLabelDelayMs
 import dev.kobbler.kobplayer.ui.OverlayChapter
@@ -49,8 +47,8 @@ class PlayerControlLabelsTest {
                     chapters = opening,
                     subtitleTracks = listOf(TrackInfo("en", "English")),
                     actions = listOf(
-                        PlayerAction("next", "Next episode", Icons.Outlined.SkipNext, {}),
-                        PlayerAction("stream", "Switch stream", Icons.Outlined.SwapHoriz, {}),
+                        PlayerAction("next", "Next episode", Lucide.SkipForward, {}),
+                        PlayerAction("stream", "Switch stream", Lucide.ArrowLeftRight, {}),
                     ),
                 )
             }

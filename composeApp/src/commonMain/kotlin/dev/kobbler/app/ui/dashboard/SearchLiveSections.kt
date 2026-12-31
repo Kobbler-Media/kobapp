@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +37,7 @@ import dev.kobbler.app.data.IptvChannel
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LiveChannel
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.dashboard.livetv.ChannelLogo
 import dev.kobbler.app.ui.dashboard.livetv.GuideFutureHours
@@ -181,7 +180,7 @@ private fun ChannelIcon(iconUrl: String?, name: String, accent: Color, size: Dp)
                 modifier = Modifier.fillMaxSize().padding(4.dp),
             )
         } else {
-            Icon(Icons.Outlined.LiveTv, contentDescription = null, tint = accent, modifier = Modifier.size(size * 0.5f))
+            Icon(Lucide.Radio, contentDescription = null, tint = accent, modifier = Modifier.size(size * 0.5f))
         }
     }
 }

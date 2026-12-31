@@ -14,9 +14,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -35,6 +32,7 @@ import dev.kobbler.app.data.LiveChannel
 import dev.kobbler.app.data.SearchHitDto
 import dev.kobbler.app.theme.KobappColors
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.kobfocus.focusKey
@@ -158,7 +156,7 @@ private fun MoreRow(expanded: Boolean, remaining: Int, accent: Color, key: Strin
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(
-            if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            if (expanded) Lucide.ChevronUp else Lucide.ChevronDown,
             null,
             tint = accent,
             modifier = Modifier.size(18.dp),

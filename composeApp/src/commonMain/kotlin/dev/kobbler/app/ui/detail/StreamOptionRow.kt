@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +33,7 @@ import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.player.playerColors
@@ -102,8 +100,8 @@ internal fun StreamOptionRow(
         }
         if (onFlag != null && option.releaseKey != null) {
             val end = Modifier.focusKey("report")
-            if (marked) RoundButton("Undo report", Icons.AutoMirrored.Outlined.Undo, onFlag, playerColors(), 48.dp, 20.dp, end, named = true)
-            else RoundButton("Report bad copy", Icons.Outlined.Flag, onFlag, playerColors(), 48.dp, 20.dp, end, tint = colors.textLo, named = true)
+            if (marked) RoundButton("Undo report", Lucide.Undo2, onFlag, playerColors(), 48.dp, 20.dp, end, named = true)
+            else RoundButton("Report bad copy", Lucide.Flag, onFlag, playerColors(), 48.dp, 20.dp, end, tint = colors.textLo, named = true)
         }
     }
 }

@@ -18,9 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,9 +43,9 @@ import dev.kobbler.app.ui.components.ConfirmDialog
 import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.FadeInImage
 import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobBackHeader
 import dev.kobbler.app.ui.components.ListSkeleton
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.SegmentedFilter
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
@@ -163,42 +160,29 @@ fun WatchHistoryScreen(
                     }
                     val allChosen = entries.isNotEmpty() && chosen.size == entries.size
                     KobButton(
+                        text = if (allChosen) "Select none" else "Select all",
                         onClick = {
                             selected.clear()
                             if (!allChosen) selected.addAll(entries.map { it.key() })
                         },
-                        style = KobButtonStyle.Ghost,
                         modifier = Modifier.focusKey("select-all"),
-                    ) { Text(if (allChosen) "Select none" else "Select all", style = KobappTheme.type.caption, maxLines = 1) }
+                    )
                     if (chosen.isNotEmpty()) {
                         val unhide = chosen.all { it.excluded }
                         KobButton(
-                            onClick = { act { api.setWatchHistoryExcluded(chosen, excluded = !unhide) } },
-                            style = KobButtonStyle.Default,
-                            modifier = Modifier.focusKey("hide"),
-                        ) {
-                            Text(
-                                when {
+                            text = when {
                                     phone -> if (unhide) "Unhide" else "Hide"
                                     unhide -> "Use for recommendations"
                                     else -> "Hide from recommendations"
                                 },
-                                style = KobappTheme.type.caption,
-                                maxLines = 1,
-                            )
-                        }
+                            onClick = { act { api.setWatchHistoryExcluded(chosen, excluded = !unhide) } },
+                            modifier = Modifier.focusKey("hide"),
+                        )
                         KobButton(
+                            text = if (phone) "Remove" else "Remove from history",
                             onClick = { confirmRemove = true },
-                            style = KobButtonStyle.Ghost,
                             modifier = Modifier.focusKey("remove"),
-                        ) {
-                            Text(
-                                if (phone) "Remove" else "Remove from history",
-                                style = KobappTheme.type.caption,
-                                color = colors.err,
-                                maxLines = 1,
-                            )
-                        }
+                        )
                     }
                 }
             },
@@ -207,12 +191,12 @@ fun WatchHistoryScreen(
         when {
             loading && entries.isEmpty() -> ListSkeleton()
             failed && entries.isEmpty() -> EmptyState(
-                icon = Icons.Outlined.History,
+                icon = Lucide.History,
                 title = "Couldn't load watch history",
                 subtitle = "Check the server and try again",
             )
             entries.isEmpty() -> EmptyState(
-                icon = Icons.Outlined.History,
+                icon = Lucide.History,
                 title = "Nothing here",
                 subtitle = "Titles you watch, and history imported from Stremio, show up here",
             )
@@ -272,7 +256,7 @@ private fun HistoryRow(entry: WatchHistoryEntry, checked: Boolean, enabled: Bool
                 .border(1.dp, colors.lineSoft, RoundedCornerShape(6.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            if (checked) Icon(Icons.Outlined.Check, null, tint = colors.bg, modifier = Modifier.size(16.dp))
+            if (checked) Icon(Lucide.Check, null, tint = colors.bg, modifier = Modifier.size(16.dp))
         }
         Spacer(Modifier.width(12.dp))
         Box(Modifier.width(36.dp).height(54.dp).clip(RoundedCornerShape(4.dp)).background(colors.elev3)) {

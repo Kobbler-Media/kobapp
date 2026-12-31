@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -19,6 +17,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Size
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberZoomState
 import dev.kobbler.app.ui.components.zoomable
 import dev.kobbler.app.ui.components.zoomed
@@ -44,7 +43,7 @@ internal fun ReaderImageViewer(image: ImageRef, book: ReaderBook, onDismiss: () 
             modifier = Modifier.fillMaxSize().zoomed(zoom),
         )
         IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).safeTopPadding().padding(8.dp)) {
-            Icon(Icons.Outlined.Close, "Close image", tint = Color.White)
+            Icon(Lucide.X, "Close image", tint = Color.White)
         }
     }
 }

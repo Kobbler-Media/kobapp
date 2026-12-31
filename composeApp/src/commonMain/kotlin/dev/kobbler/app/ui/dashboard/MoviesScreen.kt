@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
 import dev.kobbler.app.offline.OfflineKind
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.offline.continueAvailableOffline
 import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.app.ui.offline.isAvailableOffline
@@ -13,8 +14,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -331,7 +330,7 @@ fun MoviesScreen(
                 if (totalItems == 0 && !isReloading) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
                         EmptyState(
-                            icon = Icons.Outlined.Movie,
+                            icon = Lucide.Clapperboard,
                             title = if (filter.plain) "No movies yet" else "Nothing matches",
                             subtitle = if (filter.plain) "Movies appear here once they are in your library." else "Try another filter.",
                         )

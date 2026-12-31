@@ -6,9 +6,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -41,7 +38,7 @@ fun UpdateBanner(
                 .safeTopPadding()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Icon(Icons.Outlined.SystemUpdate, null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(Lucide.ArrowDownToLine, null, tint = Color.White, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
 
             Text(
@@ -71,7 +68,7 @@ fun UpdateBanner(
                 onClick = { dismissed = true },
                 modifier = Modifier.size(28.dp),
             ) {
-                Icon(Icons.Outlined.Close, "Dismiss", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                Icon(Lucide.X, "Dismiss", tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
             }
         }
     }

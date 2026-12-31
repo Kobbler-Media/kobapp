@@ -13,8 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,9 +59,9 @@ fun LiveUpdatesPill(paused: Boolean, onRetry: () -> Unit, modifier: Modifier = M
                     .border(1.dp, colors.line, KobappTheme.shapes.pill)
                     .padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             ) {
-                Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = colors.warn, modifier = Modifier.size(16.dp))
+                Icon(Lucide.CloudOff, contentDescription = null, tint = colors.warn, modifier = Modifier.size(16.dp))
                 Text(LiveUpdatesPausedText, style = KobappTheme.type.bodySm, color = colors.textHi)
-                KobButton("Retry", onClick = onRetry, style = KobButtonStyle.Ghost, cornerRadiusDp = 999f)
+                KobButton("Retry", onClick = onRetry)
             }
         }
     }

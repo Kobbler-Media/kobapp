@@ -6,13 +6,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.app.ui.PinnedHeader
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -46,7 +44,6 @@ import dev.kobbler.app.ui.dashboard.calendar.MonthGrid
 import dev.kobbler.app.ui.dashboard.calendar.defaultMediaFilters
 import dev.kobbler.app.ui.dashboard.calendar.mergeRange
 import kotlinx.datetime.DateTimeUnit
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
@@ -166,7 +163,7 @@ fun CalendarScreen(
         if (filteredItems.isEmpty() && view == CalendarView.Agenda) {
             val filtered = activeFilters.size < MEDIA_KINDS.size
             EmptyState(
-                icon = Icons.Outlined.EventBusy,
+                icon = Lucide.CalendarX,
                 title = if (filtered) "Nothing matches these filters" else "Nothing upcoming",
                 subtitle = if (filtered) {
                     "Turn a category back on to see its releases"

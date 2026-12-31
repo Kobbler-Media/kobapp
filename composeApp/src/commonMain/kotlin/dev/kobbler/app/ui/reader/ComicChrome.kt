@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,6 +33,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.LabelledIconButton
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.safeBottomPadding
 import dev.kobbler.app.ui.safeTopPadding
@@ -60,7 +59,7 @@ internal fun ComicTopBar(title: String, page: Int, total: Int, entryFocus: Focus
             .padding(horizontal = gutter, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LabelledIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack, Modifier.focusKey("back", focusRequester = entryFocus))
+        LabelledIconButton(Lucide.ChevronLeft, "Back", onBack, Modifier.focusKey("back", focusRequester = entryFocus))
         Spacer(Modifier.width(gutter))
         Text(title, style = KobappTheme.type.h3, color = colors.textHi, maxLines = 1, modifier = Modifier.weight(1f))
         Text("$page / $total", style = KobappTheme.type.bodySm, color = colors.textMd)

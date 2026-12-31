@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +31,7 @@ import dev.kobbler.app.data.MovieExtra
 import dev.kobbler.app.data.formatRuntime
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.FocusEdgeSlack
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.bleedHorizontally
@@ -87,7 +86,7 @@ private fun ExtraCard(extra: MovieExtra, accent: Color, onClick: () -> Unit, mod
             Modifier.size(48.dp).clip(CircleShape).background(colors.elev3),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
+            Icon(Lucide.Play, contentDescription = null, tint = accent, modifier = Modifier.size(24.dp))
         }
         Spacer(Modifier.width(12.dp))
         Column {

@@ -2,9 +2,6 @@ package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FilterList
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,8 +19,9 @@ import dev.kobbler.app.data.TitleKind
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
-import dev.kobbler.app.ui.detail.OverflowItem
-import dev.kobbler.app.ui.detail.OverflowMenu
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionItem
+import dev.kobbler.app.ui.components.OptionsMenu
 import dev.kobbler.app.ui.navigation.Destination
 import dev.kobbler.kobfocus.focusKey
 
@@ -121,16 +119,16 @@ internal fun SearchScopeChip(
         KobChip(
             text = scope.label,
             style = if (scope == SearchScope.All) KobChipStyle.Filter else KobChipStyle.FilterChosen,
-            leading = { Icon(Icons.Outlined.FilterList, contentDescription = null, modifier = Modifier.size(14.dp)) },
+            leading = { Icon(Lucide.SlidersHorizontal, contentDescription = null, modifier = Modifier.size(14.dp)) },
             onClick = { open = true },
             modifier = Modifier
                 .focusKey("scope", entryEligible = false)
                 .focusRequester(anchor)
                 .testTag(SearchScopeChipTag),
         )
-        OverflowMenu(expanded = open, anchor = anchor, onClose = { open = false }) { close ->
+        OptionsMenu(expanded = open, title = "Search in", anchor = anchor, onClose = { open = false }) { close ->
             scopes.forEach { option ->
-                OverflowItem(
+                OptionItem(
                     key = "scope.${option.name}",
                     icon = option.icon,
                     label = option.label,
@@ -148,7 +146,7 @@ internal fun SearchScopeChip(
 
 private val SearchScope.icon: ImageVector
     get() = when (this) {
-        SearchScope.All -> Icons.Outlined.Search
+        SearchScope.All -> Lucide.Search
         SearchScope.Movies -> Destination.Tab.Movies.icon
         SearchScope.Tv -> Destination.Tab.TvShows.icon
         SearchScope.Sports -> Destination.Tab.Sports.icon

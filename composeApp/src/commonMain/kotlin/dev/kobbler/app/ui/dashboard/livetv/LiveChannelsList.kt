@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard.livetv
 
 import androidx.compose.foundation.background
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.PinnedHeader
 import dev.kobbler.app.ui.LocalTopChromeOverlap
@@ -11,11 +12,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -79,7 +75,7 @@ fun LiveChannelsList(
     ) {
         if (channels.isEmpty() && !loading) {
             EmptyState(
-                icon = Icons.Outlined.Tv,
+                icon = Lucide.Tv,
                 title = "No channels",
                 subtitle = "Run a channel scan on the tuner to populate the lineup.",
             )
@@ -199,7 +195,7 @@ private fun LiveChannelRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                if (channel.favourite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                if (channel.favourite) Lucide.HeartFilled else Lucide.Heart,
                 contentDescription = if (channel.favourite) "Remove favourite" else "Add favourite",
                 tint = if (channel.favourite) accent else colors.textLo,
                 modifier = Modifier.size(18.dp),
@@ -216,7 +212,7 @@ private fun LiveChannelRow(
                 .clickable(onClick = onWatch),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.PlayArrow, contentDescription = "Watch", tint = accent, modifier = Modifier.size(18.dp))
+            Icon(Lucide.Play, contentDescription = "Watch", tint = accent, modifier = Modifier.size(18.dp))
         }
     }
 }

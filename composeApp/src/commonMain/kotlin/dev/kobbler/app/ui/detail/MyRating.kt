@@ -2,10 +2,6 @@ package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -21,9 +17,9 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RatedKind
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.app.ui.components.IconBtn
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.offline.rememberOnline
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.CancellationException
@@ -88,7 +84,7 @@ internal fun rememberMyRating(kind: RatedKind, id: String?, api: KobblerApi?, to
 internal fun rateAction(state: MyRatingState) = RowAction(
     key = "rate",
     label = state.stars?.let { "You gave it $it of $MaxStars" } ?: "Rate",
-    icon = if (state.stars != null) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+    icon = if (state.stars != null) Lucide.StarFilled else Lucide.Star,
     onClick = { state.picking = true },
     selected = state.stars != null,
 )
@@ -102,16 +98,16 @@ internal fun MyRatingDialog(state: MyRatingState, title: String, accent: Color) 
         title = "Rate $title",
         onDismiss = { state.picking = false },
         confirmButton = {
-            KobButton(text = "Cancel", onClick = { state.picking = false }, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("rate.cancel"))
+            KobButton(text = "Cancel", onClick = { state.picking = false }, modifier = Modifier.focusKey("rate.cancel"))
         },
         dismissButton = if (given == null) null else {
-            { KobButton(text = "Clear rating", onClick = { state.rate(null) }, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("rate.clear")) }
+            { KobButton(text = "Clear rating", onClick = { state.rate(null) }, modifier = Modifier.focusKey("rate.clear")) }
         },
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (n in 1..MaxStars) {
                 IconBtn(
-                    icon = if (n <= (given ?: 0)) Icons.Outlined.Star else Icons.Outlined.StarBorder,
+                    icon = if (n <= (given ?: 0)) Lucide.StarFilled else Lucide.Star,
                     description = if (n == 1) "1 star" else "$n stars",
                     focusKey = "rate.$n",
                     tint = if (n <= (given ?: 0)) accent else colors.textMd,

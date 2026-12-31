@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,12 +18,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.BrightnessHigh
-import androidx.compose.material.icons.outlined.BrightnessLow
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -52,6 +45,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.TtsVoiceDto
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionItem
+import dev.kobbler.app.ui.components.OptionsMenu
 import dev.kobbler.app.ui.reader.layout.BookStyle
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
@@ -164,7 +160,7 @@ internal fun ReaderSettingsPanel(
             Spacer(Modifier.height(12.dp))
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.BrightnessLow, null, tint = theme.textColor.copy(alpha = 0.5f), modifier = Modifier.size(16.dp))
+                Icon(Lucide.Moon, null, tint = theme.textColor.copy(alpha = 0.5f), modifier = Modifier.size(16.dp))
                 Slider(
                     state = controlledSliderState(brightness, valueRange = 0.15f..1f),
                     onValueChange = onBrightnessChange,
@@ -172,7 +168,7 @@ internal fun ReaderSettingsPanel(
                         .verticalKeysMoveFocus().tvAutoGlow(cornerRadiusDp = 999f, scale = 1f),
                     colors = SliderDefaults.colors(thumbColor = theme.linkColor, activeTrackColor = theme.linkColor),
                 )
-                Icon(Icons.Outlined.BrightnessHigh, null, tint = theme.textColor.copy(alpha = 0.5f), modifier = Modifier.size(16.dp))
+                Icon(Lucide.Sun, null, tint = theme.textColor.copy(alpha = 0.5f), modifier = Modifier.size(16.dp))
             }
             Spacer(Modifier.height(16.dp))
 
@@ -215,11 +211,12 @@ internal fun ReaderSettingsPanel(
                 SettingsLabel("Voice", theme)
                 Spacer(Modifier.height(4.dp))
                 var voiceExpanded by remember { mutableStateOf(false) }
+                val voiceAnchor = remember { FocusRequester() }
                 val selectedVoiceName = ttsVoices.find { it.id == ttsController.selectedVoice }?.name ?: "Default"
                 Box(Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
-                            .focusKey("voice")
+                            .focusKey("voice", focusRequester = voiceAnchor)
                             .fillMaxWidth()
                             .tvAutoGlow(cornerRadiusDp = 10f, scale = 1.01f)
                             .clip(RoundedCornerShape(10.dp))
@@ -234,30 +231,17 @@ internal fun ReaderSettingsPanel(
                             style = KobappTheme.type.body.copy(color = theme.textColor),
                             modifier = Modifier.weight(1f),
                         )
-                        Icon(Icons.Outlined.ArrowDropDown, null, tint = theme.textColor, modifier = Modifier.size(20.dp))
+                        Icon(Lucide.ChevronDown, null, tint = theme.textColor, modifier = Modifier.size(20.dp))
                     }
-                    DropdownMenu(
-                        expanded = voiceExpanded,
-                        onDismissRequest = { voiceExpanded = false },
-                    ) {
+                    OptionsMenu(voiceExpanded, "Voice", voiceAnchor, onClose = { voiceExpanded = false }) { close ->
                         // Naming nothing is a real choice, and the better one: the server
                         // resolves the active preset and pins a narrator that holds across
                         // chapters. Without a way back to it a single tap here is permanent.
-                        DropdownMenuItem(
-                            text = { Text("Default") },
-                            onClick = {
-                                ttsController.selectedVoice = null
-                                voiceExpanded = false
-                            },
-                        )
-                        for (voice in ttsVoices) {
-                            DropdownMenuItem(
-                                text = { Text(voice.name) },
-                                onClick = {
-                                    ttsController.selectedVoice = voice.id
-                                    voiceExpanded = false
-                                },
-                            )
+                        (listOf(null to "Default") + ttsVoices.map { it.id to it.name }).forEach { (id, name) ->
+                            OptionItem("voice.$id", icon = null, label = name, selected = ttsController.selectedVoice == id, onClick = {
+                                close()
+                                ttsController.selectedVoice = id
+                            })
                         }
                     }
                 }

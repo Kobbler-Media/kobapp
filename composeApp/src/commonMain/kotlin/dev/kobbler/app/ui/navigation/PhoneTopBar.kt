@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.shape.CircleShape
@@ -19,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.player.PlayOnButton
 import dev.kobbler.app.ui.player.playOnOffered
 import dev.kobbler.app.theme.KobappTheme
@@ -77,7 +76,7 @@ fun KobPhoneTopBar(
             .padding(horizontal = 6.dp),
     ) {
         IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = colors.textHi)
+            Icon(Lucide.ChevronLeft, "Back", tint = colors.textHi)
         }
         Spacer(Modifier.weight(1f))
         PlayOnButton(tint = colors.textHi)

@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.FadeInImage
 import dev.kobbler.app.ui.components.softenedArt
 import dev.kobbler.kobfocus.focusKey
@@ -125,14 +124,12 @@ internal fun PreparingShell(
                 KobButton(
                     text = "Cancel",
                     onClick = onCancel,
-                    style = KobButtonStyle.Ghost,
                     modifier = Modifier.focusKey("cancel"),
                 )
                 if (progress != null && state.canChooseStream) {
                     KobButton(
                         text = CHOOSE_STREAM,
                         onClick = onChooseStream,
-                        style = KobButtonStyle.Ghost,
                         modifier = Modifier.focusKey("chooseRelease"),
                     )
                 }
@@ -162,7 +159,6 @@ internal fun BoxScope.ChooseStreamButton(onClick: () -> Unit) {
     KobButton(
         text = CHOOSE_STREAM,
         onClick = onClick,
-        style = KobButtonStyle.Ghost,
         modifier = Modifier.align(BiasAlignment(0f, 0.6f)).focusKey("chooseStream", preferredEntry = true),
     )
 }

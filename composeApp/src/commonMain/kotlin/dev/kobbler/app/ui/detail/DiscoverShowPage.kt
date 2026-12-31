@@ -1,7 +1,9 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.runtime.rememberCoroutineScope
+import dev.kobbler.app.ui.components.OptionItem
 import kotlinx.coroutines.launch
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberArtTone
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -21,8 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import dev.kobbler.app.data.DiscoverDetail
 import dev.kobbler.app.data.DiscoverEpisode
 import dev.kobbler.app.data.DiscoverEpisodeRef
@@ -188,9 +188,9 @@ internal fun DiscoverStatus(status: LibraryStatus) {
 private fun discoverSeasonMenu(season: Int?, accent: Color, onWantSeason: ((Int) -> Unit)?): SeasonMenu? {
     if (season == null || onWantSeason == null) return null
     return { close ->
-        OverflowItem(
+        OptionItem(
             key = "wantSeason",
-            icon = Icons.Outlined.BookmarkBorder,
+            icon = Lucide.Bookmark,
             label = if (season == 0) "Want the specials" else "Want season $season",
             accent = accent,
             onClick = {

@@ -25,7 +25,6 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ChoiceList
 import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.CancellationException
@@ -70,9 +69,7 @@ internal fun FilterFieldDialog(
 
 @Composable
 private fun DialogButton(label: String, onClick: () -> Unit, key: String, enabled: Boolean = true) =
-    KobButton(onClick = onClick, style = KobButtonStyle.Ghost, enabled = enabled, modifier = Modifier.focusKey(key)) {
-        Text(label, color = KobappTheme.colors.textHi, style = KobappTheme.type.body)
-    }
+    KobButton(text = label, onClick = onClick, enabled = enabled, modifier = Modifier.focusKey(key))
 
 @Composable
 internal fun <F> PickDialog(field: FilterField.Pick<F>, now: F, accent: Color, onDismiss: () -> Unit, onPick: (F) -> Unit) =

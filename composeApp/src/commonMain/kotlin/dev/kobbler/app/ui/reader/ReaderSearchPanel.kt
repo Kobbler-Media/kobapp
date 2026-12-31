@@ -15,8 +15,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +35,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -111,7 +110,7 @@ internal fun ReaderSearchPanel(
                             onClick = { query = "" },
                             modifier = Modifier.focusKey("clear").tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
                         ) {
-                            Icon(Icons.Outlined.Close, "Clear", tint = theme.textColor.copy(alpha = 0.5f))
+                            Icon(Lucide.X, "Clear", tint = theme.textColor.copy(alpha = 0.5f))
                         }
                     }
                 },

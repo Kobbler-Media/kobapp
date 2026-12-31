@@ -1,8 +1,6 @@
 package dev.kobbler.app.ui.player.audiobook
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -16,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.kobfocus.focusKey
 
@@ -46,7 +45,7 @@ fun SleepTimerMenu(
                 }
                 Text(label, color = colors.accAudio, style = type.bodySm, fontWeight = FontWeight.Bold)
             } else {
-                Icon(Icons.Outlined.Bedtime, "Sleep timer", tint = colors.textMd)
+                Icon(Lucide.Moon, "Sleep timer", tint = colors.textMd)
             }
         }
         DropdownMenu(

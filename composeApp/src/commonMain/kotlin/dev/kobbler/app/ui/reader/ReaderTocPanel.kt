@@ -18,9 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.SecondaryTabRow
@@ -42,6 +39,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.Bookmark as BookmarkData
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.reader.pack.Position
 import dev.kobbler.app.ui.reader.pack.TocNode
 import dev.kobbler.app.theme.KobappTheme
@@ -184,7 +182,7 @@ internal fun ReaderTocPanel(
                                     .padding(vertical = 8.dp, horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Icon(Icons.Outlined.Bookmark, null, tint = theme.linkColor, modifier = Modifier.size(16.dp))
+                                Icon(Lucide.BookmarkFilled, null, tint = theme.linkColor, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(bm.label, style = KobappTheme.type.body.copy(color = theme.textColor))
                             }
@@ -199,7 +197,7 @@ internal fun ReaderTocPanel(
                                     .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
                             ) {
                                 Icon(
-                                    Icons.Outlined.Close, "Delete",
+                                    Lucide.X, "Delete",
                                     tint = theme.textColor.copy(alpha = 0.5f),
                                     modifier = Modifier.size(14.dp),
                                 )

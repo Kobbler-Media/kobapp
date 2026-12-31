@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +25,7 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LiveFollow
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.dashboard.livetv.Follows
 import dev.kobbler.app.ui.dashboard.livetv.GuideClock
 import dev.kobbler.app.ui.dashboard.livetv.GuideDialog
@@ -112,9 +110,9 @@ internal fun RailMenu(pick: RailPick, api: KobblerApi, follows: Follows, onDismi
             if (show != null) PanelActions {
                 if (show.recordable) PanelButton(
                     if (sent == true || show.recordingId != null) "Will record" else "Record", primary = true, enabled = sent != true && show.recordingId == null,
-                    icon = Icons.Rounded.FiberManualRecord, tint = KobappTheme.colors.err,
+                    icon = Lucide.Dot, tint = KobappTheme.colors.err,
                 ) { scope.launch { sent = runCatching { api.recordLiveGuideEntry(show.id) }.isSuccess } }
-                PanelButton(if (follows.isFollowed(show.matchTitle)) "Following" else "Follow", icon = Icons.Rounded.Star) { follows.toggle(show.title, LiveFollow.Title) }
+                PanelButton(if (follows.isFollowed(show.matchTitle)) "Following" else "Follow", icon = Lucide.StarFilled) { follows.toggle(show.title, LiveFollow.Title) }
             }
         }
     }

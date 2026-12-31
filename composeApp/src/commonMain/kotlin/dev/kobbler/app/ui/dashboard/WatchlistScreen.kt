@@ -14,8 +14,6 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PlaylistRemove
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -47,6 +45,7 @@ import dev.kobbler.app.ui.components.BrowseSkeleton
 import dev.kobbler.app.ui.components.CardAction
 import dev.kobbler.app.ui.components.ClaimEntryFocus
 import dev.kobbler.app.ui.components.FocusEdgeSlack
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.MediaCarousel
 import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.SectionHeading
@@ -243,7 +242,7 @@ private fun WatchlistGrid(
             }
             itemsIndexed(entries, key = { _, entry -> entry.key }) { i, entry ->
                 val actions = remember(entry, onRemove) {
-                    listOf(CardAction("Remove from watchlist", { onRemove(entry) }, Icons.Outlined.PlaylistRemove))
+                    listOf(CardAction("Remove from watchlist", { onRemove(entry) }, Lucide.BookmarkMinus))
                 }
                 PosterCard(
                     title = entry.title,

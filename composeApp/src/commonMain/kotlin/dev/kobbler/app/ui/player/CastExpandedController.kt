@@ -23,9 +23,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.BackHandler
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.FadeInImage
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.kobChromeInsets
 import dev.kobbler.app.ui.navigation.backInput
@@ -75,7 +73,7 @@ fun CastExpandedController(
         val sideBySide = maxWidth > maxHeight && maxHeight < 560.dp
         Column(Modifier.widthIn(max = if (sideBySide) 960.dp else 480.dp).fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 24.dp)) {
             Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                CastTransportButton("collapse", Icons.Rounded.KeyboardArrowDown, "Collapse", colors.textHi, 28.dp, onCollapse, size = 48.dp)
+                CastTransportButton("collapse", Lucide.ChevronDown, "Collapse", colors.textHi, 28.dp, onCollapse, size = 48.dp)
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { CastDeviceLine(session) }
                 Spacer(Modifier.size(48.dp))
             }
@@ -112,7 +110,7 @@ private fun Art(art: CastArt?, maxHeight: Dp) {
                 .background(colors.elev2),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Cast, contentDescription = null, tint = colors.accCal, modifier = Modifier.size(48.dp))
+            Icon(Lucide.Cast, contentDescription = null, tint = colors.accCal, modifier = Modifier.size(48.dp))
             if (art != null) FadeInImage(model = art.url, contentDescription = null, modifier = Modifier.fillMaxSize())
         }
     }

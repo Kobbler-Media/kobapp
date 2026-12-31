@@ -1,9 +1,6 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FindReplace
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -21,8 +18,8 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.ConfirmDialog
 import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.player.formatBytes
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.CancellationException
@@ -107,7 +104,7 @@ internal fun rememberReplaceFile(media: LibraryMedia, id: String?, api: KobblerA
 }
 
 internal const val ReplaceFileLabel = "Replace file"
-internal val ReplaceFileIcon = Icons.Outlined.FindReplace
+internal val ReplaceFileIcon = Lucide.Replace
 
 internal fun replaceFileAction(state: ReplaceFileState) =
     RowAction(key = "replace", label = ReplaceFileLabel, icon = ReplaceFileIcon, onClick = state::start)
@@ -120,9 +117,7 @@ internal fun ReplaceFileDialogs(state: ReplaceFileState, accent: Color) {
             title = "Which file?",
             onDismiss = state::dismiss,
             confirmButton = {
-                KobButton(onClick = state::dismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("replace.cancel")) {
-                    Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
-                }
+                KobButton(text = "Cancel", onClick = state::dismiss, modifier = Modifier.focusKey("replace.cancel"))
             },
         ) {
             Column {

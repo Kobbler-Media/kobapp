@@ -59,9 +59,8 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.KobButton
+import dev.kobbler.app.ui.components.KobButtonSize
 import dev.kobbler.app.ui.components.KobButtonStyle
-
-private const val PillRadius = 24f
 
 /**
  * The one action anyone opened the page for. How far in you are rides inside it, so
@@ -77,30 +76,18 @@ internal fun PrimaryAction(
     detail: String? = null,
     progress: Float? = null,
     remaining: String? = null,
-    /** The same size with progress or without: the time left then stands under the label. */
-    reserveProgress: Boolean = false,
-    progressModifier: Modifier = Modifier,
 ) {
     val colors = KobappTheme.colors
     val fg = if (enabled) colors.bg else colors.textMd
     // Off, it is quiet rather than disabled: a remote still has to be able to stand on it.
     KobButton(
         onClick = { if (enabled) onClick() },
-        style = if (enabled) KobButtonStyle.Accent else KobButtonStyle.Default,
-        accent = colors.action,
-        cornerRadiusDp = PillRadius,
+        style = if (enabled) KobButtonStyle.Primary else KobButtonStyle.Ghost,
+        size = KobButtonSize.Big,
         modifier = if (enabled) modifier else modifier.semantics { disabled() },
     ) {
         Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
-        val hasProgress = progress != null || remaining != null
-        Box(if (reserveProgress) Modifier.fillMaxWidth() else Modifier, contentAlignment = Alignment.CenterStart) {
-            // Reserved, an invisible two-line copy sizes the button so Play matches Resume
-            // while its single line sits centred instead of riding above an empty one.
-            if (reserveProgress && !hasProgress) {
-                ActionLines(label, detail, 0f, " ", true, fg, Modifier.alpha(0f).clearAndSetSemantics { })
-            }
-            ActionLines(label, detail, progress, remaining, reserveProgress, fg, progressModifier = progressModifier)
-        }
+        ActionLines(label, detail, progress, remaining, fg)
     }
 }
 
@@ -110,42 +97,21 @@ private fun ActionLines(
     detail: String?,
     progress: Float?,
     remaining: String?,
-    remainingBelow: Boolean,
     fg: Color,
-    modifier: Modifier = Modifier,
-    progressModifier: Modifier = Modifier,
 ) {
-    Column(modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val style = KobappTheme.type.body.copy(fontWeight = FontWeight.Bold)
             Text(label, style = style, color = fg, maxLines = 1)
             if (detail != null) Text(detail, style = style, color = fg, maxLines = 1)
-            if (remaining != null && !remainingBelow) {
+            if (remaining != null) {
                 Text("·", style = style, color = fg, modifier = Modifier.clearAndSetSemantics { })
                 Text(remaining, style = style, color = fg, maxLines = 1)
             }
         }
-        if (progress != null || (remaining != null && remainingBelow)) {
-            Row(
-                progressModifier,
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                if (progress != null) {
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .widthIn(min = 56.dp)
-                            .height(3.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(fg.copy(alpha = 0.3f)),
-                    ) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(fg))
-                    }
-                }
-                if (remaining != null && remainingBelow) {
-                    Text(remaining, style = KobappTheme.type.caption, color = fg.copy(alpha = 0.72f), maxLines = 1)
-                }
+        if (progress != null) {
+            Box(Modifier.fillMaxWidth().widthIn(min = 56.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(fg.copy(alpha = 0.3f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(fg))
             }
         }
     }
@@ -171,10 +137,9 @@ internal fun LabelledAction(
     val colors = KobappTheme.colors
     KobButton(
         onClick = onClick,
-        style = if (prominent) KobButtonStyle.Accent else KobButtonStyle.Default,
-        accent = if (prominent) colors.action else accent,
+        style = if (prominent) KobButtonStyle.Primary else KobButtonStyle.Ghost,
+        size = KobButtonSize.Big,
         enabled = enabled,
-        cornerRadiusDp = PillRadius,
         modifier = modifier.semantics { contentDescription = label; this.selected = selected },
     ) {
         Icon(icon, null, tint = if (prominent) colors.bg else tint, modifier = Modifier.size(20.dp))
@@ -255,7 +220,7 @@ internal fun IconAction(
     accent: Color,
     modifier: Modifier = Modifier,
     tint: Color = KobappTheme.colors.textHi,
-    style: KobButtonStyle = KobButtonStyle.Default,
+    style: KobButtonStyle = KobButtonStyle.Ghost,
     captioned: Boolean = true,
     enabled: Boolean = true,
 ) {
@@ -271,9 +236,8 @@ internal fun IconAction(
                 KobButton(
                     onClick = onClick,
                     style = style,
-                    accent = accent,
+                    size = KobButtonSize.Round,
                     enabled = enabled,
-                    cornerRadiusDp = PillRadius,
                     modifier = modifier
                         .onFocusChanged { focused = it.isFocused }
                         .hoverable(hover)

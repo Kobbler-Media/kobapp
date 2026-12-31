@@ -4,17 +4,6 @@ import androidx.compose.foundation.layout.Row
 import dev.kobbler.app.ui.components.LabelledIconButton
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.FormatListBulleted
-import androidx.compose.material.icons.outlined.Headphones
-import androidx.compose.material.icons.outlined.HourglassTop
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.RecordVoiceOver
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.player.PlayOnButton
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
@@ -68,7 +58,7 @@ internal fun ReaderTopBar(
         val showBack = !tv
         val firstAction = if (showBack) remember { FocusRequester() } else entryFocus
         if (showBack) {
-            LabelledIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack, Modifier.focusKey("back", focusRequester = entryFocus), tint = theme.textColor)
+            LabelledIconButton(Lucide.ChevronLeft, "Back", onBack, Modifier.focusKey("back", focusRequester = entryFocus), tint = theme.textColor)
         }
         Text(
             title,
@@ -79,17 +69,17 @@ internal fun ReaderTopBar(
         )
         if (hasAudiobook) {
             LabelledIconButton(
-                Icons.Outlined.Headphones, "Listen Along", onListenAlong,
+                Lucide.Headphones, "Listen Along", onListenAlong,
                 Modifier.focusKey("listenalong", focusRequester = firstAction),
                 tint = if (syncMode == SyncMode.SYNCING) theme.linkColor else theme.textColor,
             )
         }
         LabelledIconButton(
             icon = when (ttsState) {
-                TtsState.IDLE -> Icons.Outlined.RecordVoiceOver
-                TtsState.LOADING -> Icons.Outlined.HourglassTop
-                TtsState.PLAYING -> Icons.Outlined.Pause
-                TtsState.PAUSED -> Icons.Outlined.PlayArrow
+                TtsState.IDLE -> Lucide.MicVocal
+                TtsState.LOADING -> Lucide.Hourglass
+                TtsState.PLAYING -> Lucide.Pause
+                TtsState.PAUSED -> Lucide.Play
             },
             label = "Read Aloud",
             onClick = onTts,
@@ -103,9 +93,9 @@ internal fun ReaderTopBar(
             audio = true,
             onOpenChange = onPlayOnOpenChange,
         )
-        LabelledIconButton(Icons.Outlined.Search, "Search", onSearch, Modifier.focusKey("search"), tint = theme.textColor)
-        LabelledIconButton(Icons.Outlined.BookmarkBorder, "Bookmark", onBookmark, Modifier.focusKey("bookmark"), tint = theme.textColor)
-        LabelledIconButton(@Suppress("DEPRECATION") Icons.Outlined.FormatListBulleted, "Contents", onToc, Modifier.focusKey("toc"), tint = theme.textColor)
-        LabelledIconButton(Icons.Outlined.Settings, "Settings", onSettings, Modifier.focusKey("settings"), tint = theme.textColor)
+        LabelledIconButton(Lucide.Search, "Search", onSearch, Modifier.focusKey("search"), tint = theme.textColor)
+        LabelledIconButton(Lucide.Bookmark, "Bookmark", onBookmark, Modifier.focusKey("bookmark"), tint = theme.textColor)
+        LabelledIconButton(Lucide.List, "Contents", onToc, Modifier.focusKey("toc"), tint = theme.textColor)
+        LabelledIconButton(Lucide.Settings, "Settings", onSettings, Modifier.focusKey("settings"), tint = theme.textColor)
     }
 }

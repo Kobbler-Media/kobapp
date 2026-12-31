@@ -1,14 +1,12 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.player.StreamOutlook
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onChildren
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,8 +34,8 @@ import kotlin.test.assertTrue
 class DetailActionRowFitTest {
 
     private val names = listOf("Watched", "Save all episodes offline", "Add to watchlist", "Want", "Keep", "Kids", "Rewatch from the start")
-    private val actions = listOf(RowAction("lead", "Rewatch", Icons.Outlined.PlayArrow, {}, detail = "S1 E1")) +
-        names.map { RowAction(it, it, Icons.Outlined.Download, {}) }
+    private val actions = listOf(RowAction("lead", "Rewatch", Lucide.Play, {}, detail = "S1 E1")) +
+        names.map { RowAction(it, it, Lucide.Download, {}) }
 
     private class Natural(val lead: Dp, val actions: List<Dp>, val more: Dp)
 
@@ -112,7 +110,7 @@ class DetailActionRowFitTest {
     @Test
     fun `on a phone what stands out beside a lead with nothing to do is as wide as it`() = runUiTest(width = 400, height = 400) {
         val waiting = waitingAction("play", StreamOutlook.None)!!
-        val want = RowAction("wanting", "Want it", Icons.Outlined.Download, {}, prominent = true)
+        val want = RowAction("wanting", "Want it", Lucide.Download, {}, prominent = true)
         setContent {
             KobappTheme(formFactor = FormFactor.Phone) {
                 Box(Modifier.width(376.dp).testTag("row")) { DetailActionRow(listOf(waiting, want) + actions.drop(1), accent = Color.Red, wide = false) }

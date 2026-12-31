@@ -5,13 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.BookmarkAdd
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -24,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.LiveFollow
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberFocusOnAppear
 import dev.kobbler.kobfocus.focusKeyGroup
 
@@ -51,7 +45,7 @@ internal fun ProgrammePanel(pick: GuidePick, model: GuideModel) {
                 val recording = model.recordings.isSet(one)
                 PanelButton(
                     if (recording) "Cancel recording" else "Record",
-                    icon = if (recording) Icons.Outlined.Close else Icons.Filled.FiberManualRecord,
+                    icon = if (recording) Lucide.X else Lucide.Dot,
                     tint = if (recording) null else KobappTheme.colors.err,
                     enabled = !model.recordings.isBusy(one),
                     focusRequester = entry.takeIf { !live },
@@ -59,12 +53,12 @@ internal fun ProgrammePanel(pick: GuidePick, model: GuideModel) {
             }
             if (one != null) FollowButton(one, model.follows)
             if (one != null && one.recordable && model.onSeriesRule != null) {
-                PanelButton("Record the series", icon = Icons.Outlined.BookmarkAdd) {
+                PanelButton("Record the series", icon = Lucide.BookmarkPlus) {
                     close()
                     model.onSeriesRule.invoke(one.id)
                 }
             }
-            PanelButton("Channel", icon = Icons.Outlined.CalendarMonth, focusRequester = entry.takeIf { !live && one == null }) {
+            PanelButton("Channel", icon = Lucide.Calendar, focusRequester = entry.takeIf { !live && one == null }) {
                 close()
                 model.onOpenChannel(pick.channel.id)
             }
@@ -108,7 +102,7 @@ private fun RunShow(show: GuideShow, model: GuideModel, ended: Boolean) {
         Text(show.title, style = KobappTheme.type.bodySm, color = colors.textMd.copy(alpha = fade), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (show.recordable && !ended) {
             PanelIcon(
-                icon = if (recording) Icons.Outlined.Close else Icons.Filled.FiberManualRecord,
+                icon = if (recording) Lucide.X else Lucide.Dot,
                 label = "${if (recording) "Cancel recording" else "Record"} ${show.title}",
                 tint = if (recording) colors.textMd else colors.err,
                 focusKey = "record",
@@ -123,7 +117,7 @@ private fun FollowButton(show: GuideShow, follows: Follows) {
     val followed = follows.isFollowed(show.matchTitle)
     PanelButton(
         if (followed) "Following" else "Follow",
-        icon = if (followed) Icons.Filled.Star else Icons.Outlined.StarBorder,
+        icon = if (followed) Lucide.StarFilled else Lucide.Star,
         tint = KobappTheme.colors.action.takeIf { followed },
     ) { follows.toggle(show.title, LiveFollow.Title) }
 }
@@ -132,7 +126,7 @@ private fun FollowButton(show: GuideShow, follows: Follows) {
 internal fun FollowStar(term: String, match: String, follows: Follows, tint: Color = KobappTheme.colors.textLo) {
     val followed = follows.isFollowed(remember(term) { ProgrammeTitle(term) })
     PanelIcon(
-        icon = if (followed) Icons.Filled.Star else Icons.Outlined.StarBorder,
+        icon = if (followed) Lucide.StarFilled else Lucide.Star,
         label = "${if (followed) "Unfollow" else "Follow"} $term",
         tint = if (followed) KobappTheme.colors.action else tint,
         focusKey = "follow.$term",

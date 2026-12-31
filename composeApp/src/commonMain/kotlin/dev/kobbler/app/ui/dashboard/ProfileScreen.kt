@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard
 
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvFocusProgress
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,18 +26,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AdminPanelSettings
-import androidx.compose.material.icons.outlined.Badge
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material.icons.outlined.ManageAccounts
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedSecureTextField
@@ -150,7 +139,7 @@ fun ProfileScreen(
 
                     ProfileSectionGroup(label = "Editable") {
                         ProfileTextInputRow(
-                            icon = Icons.Outlined.Person,
+                            icon = Lucide.UserRound,
                             title = "Display name",
                             key = "display-name",
                             // The stored name, not `displayName` — showing the email-derived
@@ -169,7 +158,7 @@ fun ProfileScreen(
                         )
                         ProfileDivider()
                         ProfileTextInputRow(
-                            icon = Icons.Outlined.Image,
+                            icon = Lucide.Image,
                             title = "Avatar URL",
                             key = "avatar-url",
                             value = profile.avatarUrl.orEmpty(),
@@ -181,7 +170,7 @@ fun ProfileScreen(
                         )
                         ProfileDivider()
                         ProfileRow(
-                            icon = Icons.Outlined.Mail,
+                            icon = Lucide.Mail,
                             title = "Email",
                             key = "email",
                             value = profile.email ?: "—",
@@ -192,7 +181,7 @@ fun ProfileScreen(
 
                     ProfileSectionGroup(label = "Security") {
                         ProfileRow(
-                            icon = Icons.Outlined.Lock,
+                            icon = Lucide.Lock,
                             title = if (profile.hasPin) "Change profile PIN" else "Set profile PIN",
                             key = "set-pin",
                             value = if (profile.hasPin) "PIN required" else "Optional",
@@ -201,7 +190,7 @@ fun ProfileScreen(
                         if (profile.hasPin) {
                             ProfileDivider()
                             ProfileRow(
-                                icon = Icons.Outlined.LockOpen,
+                                icon = Lucide.LockOpen,
                                 title = "Remove profile PIN",
                                 key = "clear-pin",
                                 onClick = { pinDialog = ProfilePinMode.Clear },
@@ -289,9 +278,9 @@ private fun RoleBadge(label: String, canWant: Boolean, isAdmin: Boolean) {
     val colors = KobappTheme.colors
     val tint = if (canWant) colors.accSet else colors.textMd
     val icon: ImageVector = when {
-        isAdmin -> Icons.Outlined.AdminPanelSettings
-        canWant -> Icons.Outlined.ManageAccounts
-        else -> Icons.Outlined.Visibility
+        isAdmin -> Lucide.Shield
+        canWant -> Lucide.UserCog
+        else -> Lucide.Eye
     }
     Row(
         modifier = Modifier
@@ -472,7 +461,7 @@ private fun ProfileTextInputRow(
                 )
             } else {
                 Icon(
-                    Icons.Outlined.Edit,
+                    Lucide.Pencil,
                     contentDescription = null,
                     tint = colors.textLo,
                     modifier = Modifier.size(16.dp),
@@ -510,10 +499,10 @@ private fun ProfileTextInputRow(
             )
             Spacer(Modifier.width(8.dp))
             KobButton(
+                text = "Save",
                 onClick = commit,
-                style = KobButtonStyle.Accent,
-                accent = colors.accSet,
-            ) { Text("Save", color = colors.bg, style = KobappTheme.type.body) }
+                style = KobButtonStyle.Primary,
+            )
         }
     }
 }
@@ -532,7 +521,7 @@ private fun ManagedByAdminNotice() {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
-            Icons.Outlined.Info,
+            Lucide.Info,
             contentDescription = null,
             tint = colors.textMd,
             modifier = Modifier.size(20.dp),
@@ -551,7 +540,7 @@ private fun ManagedByAdminNotice() {
             )
         }
         Icon(
-            Icons.Outlined.Badge,
+            Lucide.IdCard,
             contentDescription = null,
             tint = colors.textLo,
             modifier = Modifier.size(18.dp),
@@ -576,27 +565,19 @@ internal fun ProfilePinDialog(
         confirmButton = {
             val enabled = mode == ProfilePinMode.Clear || isPinComplete(pin)
             KobButton(
+                text = if (mode == ProfilePinMode.Set) "Save" else "Remove",
                 onClick = { onConfirm(pin) },
                 enabled = enabled,
-                style = KobButtonStyle.Accent,
-                accent = if (mode == ProfilePinMode.Clear) colors.err else accent,
+                style = if (mode == ProfilePinMode.Clear) KobButtonStyle.Danger else KobButtonStyle.Primary,
                 modifier = Modifier.focusKey("pin.confirm"),
-            ) {
-                Text(
-                    if (mode == ProfilePinMode.Set) "Save" else "Remove",
-                    color = colors.bg,
-                    style = KobappTheme.type.body,
-                )
-            }
+            )
         },
         dismissButton = {
             KobButton(
+                text = "Cancel",
                 onClick = onDismiss,
-                style = KobButtonStyle.Ghost,
                 modifier = Modifier.focusKey("pin.cancel", preferredEntry = mode == ProfilePinMode.Clear),
-            ) {
-                Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
-            }
+            )
         },
     ) {
         Column {

@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +33,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.app.data.CalendarItemDto
@@ -131,7 +129,7 @@ private fun MonthNavBar(
         modifier = Modifier.fillMaxWidth().focusKeyGroup("nav"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        NavIconButton(Icons.Outlined.ChevronLeft, onClick = onPrev, label = "Previous month", key = "prev")
+        NavIconButton(Lucide.ChevronLeft, onClick = onPrev, label = "Previous month", key = "prev")
         Spacer(Modifier.width(8.dp))
         Text(
             text = label,
@@ -146,7 +144,7 @@ private fun MonthNavBar(
                 .padding(horizontal = 4.dp),
         )
         Spacer(Modifier.width(8.dp))
-        NavIconButton(Icons.Outlined.ChevronRight, onClick = onNext, label = "Next month", key = "next")
+        NavIconButton(Lucide.ChevronRight, onClick = onNext, label = "Next month", key = "next")
         Spacer(Modifier.weight(1f))
         Box(
             Modifier

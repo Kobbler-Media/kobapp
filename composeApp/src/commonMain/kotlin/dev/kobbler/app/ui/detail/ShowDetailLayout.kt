@@ -345,7 +345,6 @@ private fun TopBar(
             val barScope = rememberCoroutineScope()
             KobBackButton(
                 onBack = onBack,
-                accent = accent,
                 modifier = Modifier
                     .focusKey("action.back")
                     .onFocusChanged { if (it.isFocused) onBackFocused() }

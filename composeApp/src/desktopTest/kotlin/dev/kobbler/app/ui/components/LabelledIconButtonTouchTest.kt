@@ -1,7 +1,5 @@
 package dev.kobbler.app.ui.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.DesktopComposeUiTest
@@ -24,8 +22,8 @@ import kotlin.test.assertEquals
 class LabelledIconButtonTouchTest {
 
     private val buttons = listOf<@Composable (onClick: () -> Unit) -> Unit>(
-        { LabelledIconButton(Icons.Outlined.SwapHoriz, "Switch stream", onClick = it) },
-        { IconAction(Icons.Outlined.SwapHoriz, "Switch stream", onClick = it, accent = Color.Red) },
+        { LabelledIconButton(Lucide.ArrowLeftRight, "Switch stream", onClick = it) },
+        { IconAction(Lucide.ArrowLeftRight, "Switch stream", onClick = it, accent = Color.Red) },
     )
 
     private fun button(test: DesktopComposeUiTest.(clicks: () -> Int) -> Unit) {

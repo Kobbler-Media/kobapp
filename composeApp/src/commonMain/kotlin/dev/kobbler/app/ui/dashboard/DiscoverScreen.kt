@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -36,6 +34,7 @@ import dev.kobbler.app.ui.components.ClaimEntryFocus
 import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.ErrorScreen
 import dev.kobbler.app.ui.components.FocusEdgeSlack
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.PosterSkeleton
 import dev.kobbler.app.ui.components.SectionHeadingSkeleton
 import dev.kobbler.app.ui.components.SkeletonRail
@@ -179,7 +178,7 @@ fun DiscoverScreen(
                     state is Async.Loading || !browse.choicesAsked -> item(key = "loading") { DiscoverSkeleton(Modifier.padding(start = if (phone) 0.dp else gutter)) }
                     else -> item(key = "empty") {
                         EmptyState(
-                            Icons.Outlined.NewReleases,
+                            Lucide.Sparkles,
                             if (filtered) "Nothing matches" else "Nothing to discover yet",
                             if (filtered) "Try a lower score or fewer filters." else null,
                             Modifier.fillParentMaxHeight(0.6f),

@@ -20,14 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.ExpandLess
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -47,12 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberFocusOnAppear
 import dev.kobbler.app.ui.detail.DetailActionRow
 import dev.kobbler.app.ui.detail.RowAction
 import dev.kobbler.app.ui.kobChromeInsets
 import dev.kobbler.kobfocus.focusKeyGroup
-import kotlinx.coroutines.flow.first
 
 private val WideLayoutMin = 720.dp
 private val OneLineMin = 560.dp
@@ -127,20 +119,20 @@ fun PlaybackErrorPanel(
 
             val entry = rememberFocusOnAppear()
             val ways = listOfNotNull(
-                onRetry?.let { RowAction("retry", "Try again", Icons.Outlined.Refresh, it) },
+                onRetry?.let { RowAction("retry", "Try again", Lucide.RefreshCw, it) },
                 *waysOut.map { RowAction(it.key, it.label, it.icon, it.onTake) }.toTypedArray(),
-                alternatives.firstOrNull()?.let { next -> RowAction("tryanother", "Try another", Icons.Outlined.SkipNext, { onPickAlternative(next) }) },
+                alternatives.firstOrNull()?.let { next -> RowAction("tryanother", "Try another", Lucide.SkipForward, { onPickAlternative(next) }) },
             )
-            val back = RowAction("back", "Back", Icons.AutoMirrored.Outlined.ArrowBack, onBack)
+            val back = RowAction("back", "Back", Lucide.ChevronLeft, onBack)
             val rest = listOfNotNull(
-                RowAction("choose", "Choose a release", Icons.AutoMirrored.Outlined.PlaylistPlay, { showAlternatives = true })
+                RowAction("choose", "Choose a release", Lucide.ListVideo, { showAlternatives = true })
                     .takeIf { alternatives.isNotEmpty() && !showAlternatives },
                 want?.let { rememberWantAction(it) },
                 // The report goes on its own; a button only when it could not be delivered.
-                onRetryReport?.takeIf { reportStatus == ReportStatus.Failed }?.let { RowAction("report", "Retry report", Icons.Outlined.BugReport, it) },
+                onRetryReport?.takeIf { reportStatus == ReportStatus.Failed }?.let { RowAction("report", "Retry report", Lucide.Bug, it) },
                 RowAction(
                     "details", if (showDetails) "Hide details" else "Details",
-                    if (showDetails) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore, { showDetails = !showDetails },
+                    if (showDetails) Lucide.ChevronUp else Lucide.ChevronDown, { showDetails = !showDetails },
                 ),
             )
             DetailActionRow(

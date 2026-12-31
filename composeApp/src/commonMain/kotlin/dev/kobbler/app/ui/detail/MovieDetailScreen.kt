@@ -1,6 +1,6 @@
 package dev.kobbler.app.ui.detail
 
-import androidx.compose.material.icons.outlined.PlayArrow
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
@@ -18,13 +18,6 @@ import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.VisibilityOff
-import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -159,20 +152,20 @@ private fun ActionRow(
         when (action) {
             is MovieAction.Waiting -> waitingAction("play", action.outlook)!!
             is MovieAction.Resume -> RowAction(
-                key = "play", label = playLabel(started = true, streams), icon = Icons.Outlined.PlayArrow, onClick = { play(false) },
+                key = "play", label = playLabel(started = true, streams), icon = Lucide.Play, onClick = { play(false) },
                 progress = total?.takeIf { it > 0 }?.let { action.positionSeconds.toFloat() / it },
                 remaining = total?.let { remainingLabel(it - action.positionSeconds) },
             )
-            MovieAction.Play -> RowAction("play", playLabel(started = false, streams), Icons.Outlined.PlayArrow, { play(true) })
-            MovieAction.WatchAgain -> RowAction("play", if (streams) "Stream again" else "Watch again", if (streams) Icons.Outlined.PlayArrow else Icons.Outlined.Replay, { play(true) })
-            MovieAction.FromStart -> RowAction("fromStart", "From start", Icons.Outlined.Replay, { play(true) })
-            MovieAction.DiscMenus -> RowAction("discMenus", "Disc menu", Icons.Outlined.Album, { onPlayDiscMenus?.invoke() })
+            MovieAction.Play -> RowAction("play", playLabel(started = false, streams), Lucide.Play, { play(true) })
+            MovieAction.WatchAgain -> RowAction("play", if (streams) "Stream again" else "Watch again", if (streams) Lucide.Play else Lucide.RotateCcw, { play(true) })
+            MovieAction.FromStart -> RowAction("fromStart", "From start", Lucide.RotateCcw, { play(true) })
+            MovieAction.DiscMenus -> RowAction("discMenus", "Disc menu", Lucide.Disc, { onPlayDiscMenus?.invoke() })
             MovieAction.Download -> offlineRowAction(download, accent, { engine?.downloadMovie(movie) }, label = "Download", key = "download")
             is MovieAction.Streams -> streamsAction(action.tucked) { onStreamPick?.invoke() }
             is MovieAction.Want -> RowAction(
                 key = "want",
                 label = if (action.wanted) "Wanted" else "Want",
-                icon = if (action.wanted) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                icon = if (action.wanted) Lucide.BookmarkFilled else Lucide.Bookmark,
                 tint = if (action.wanted) colors.warn else null,
                 prominent = action.prominent,
                 onClick = {
@@ -187,7 +180,7 @@ private fun ActionRow(
             is MovieAction.SetWatched -> RowAction(
                 key = "watched",
                 label = if (action.watched) "Mark watched" else "Mark unwatched",
-                icon = if (action.watched) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                icon = if (action.watched) Lucide.Eye else Lucide.EyeOff,
                 onClick = {
                     onWatchedChanged(action.watched)
                     actionScope.launch {

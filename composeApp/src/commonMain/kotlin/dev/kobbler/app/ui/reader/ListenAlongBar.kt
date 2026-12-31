@@ -12,11 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Forward10
-import androidx.compose.material.icons.outlined.Headphones
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay30
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -33,6 +29,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.IconBtn
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.player.audiobook.AUDIOBOOK_SKIP_BACK_MS
 import dev.kobbler.app.ui.player.audiobook.AUDIOBOOK_SKIP_FORWARD_MS
@@ -58,13 +55,13 @@ internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, entryFocus: Foc
             .padding(horizontal = 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Headphones, null, tint = theme.linkColor, modifier = Modifier.size(16.dp))
+        Icon(Lucide.Headphones, null, tint = theme.linkColor, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(8.dp))
         IconBtn(Icons.Outlined.Replay30, "Back 30s", "skipback", theme.textColor, onClick = {
             player.seekTo((spMs - AUDIOBOOK_SKIP_BACK_MS).coerceAtLeast(0))
         })
         IconBtn(
-            if (spState == PlayerState.PLAYING) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+            if (spState == PlayerState.PLAYING) Lucide.Pause else Lucide.Play,
             "Play/Pause", "playpause", theme.textColor, onClick = { player.togglePlayPause() }, modifier = Modifier.focusRequester(entryFocus),
         )
         IconBtn(Icons.Outlined.Forward10, "Forward 10s", "skipforward", theme.textColor, onClick = {
@@ -92,6 +89,6 @@ internal fun ListenAlongBar(player: Player?, theme: ReaderTheme, entryFocus: Foc
         ) {
             Text("${spSpeed}x", style = KobappTheme.type.caption.copy(color = theme.textColor))
         }
-        IconBtn(Icons.Outlined.Close, "Stop", "stop", theme.textColor, onClick = onStop)
+        IconBtn(Lucide.X, "Stop", "stop", theme.textColor, onClick = onStop)
     }
 }

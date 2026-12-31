@@ -73,16 +73,14 @@ fun PinLoginScreen(auth: AuthState, mode: PinLoginMode = PinLoginMode.Replace) {
         if (auth.pinPolling || auth.pin != null) {
             KobButton(
                 text = "Cancel",
-                style = KobButtonStyle.Ghost,
                 modifier = Modifier.focusKey("action.cancel"),
                 onClick = { auth.cancelPinLogin() },
             )
         } else {
             KobButton(
                 text = if (mode == PinLoginMode.Relink) "Relink profile" else "Link to server",
-                style = KobButtonStyle.Accent,
-                size = KobButtonSize.Prominent,
-                accent = accent,
+                style = KobButtonStyle.Primary,
+                size = KobButtonSize.Big,
                 modifier = Modifier.focusKey("action.link"),
                 onClick = { auth.startPinLogin(mode) },
             )

@@ -4,10 +4,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,6 +18,7 @@ import dev.kobbler.app.data.IptvEvent
 import dev.kobbler.app.data.IptvSource
 import dev.kobbler.app.data.LiveFollow
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberFocusOnAppear
 import dev.kobbler.app.ui.dashboard.livetv.FollowStar
 import dev.kobbler.app.ui.dashboard.livetv.Follows
@@ -117,13 +114,13 @@ private fun ProgrammePanel(
         onDismiss, cell?.imageUrl,
         actions = {
             if (live) PanelButton("Watch", primary = true, focusRequester = entry) { onWatch(channel.playing(cell, now)) }
-            PanelButton("Channel", icon = Icons.Outlined.CalendarMonth, focusRequester = entry.takeIf { !live }) {
+            PanelButton("Channel", icon = Lucide.Calendar, focusRequester = entry.takeIf { !live }) {
                 onDismiss()
                 actions.onOpenChannel(channel)
             }
             PanelButton(
                 if (channel.isFavourite) "Remove favourite" else "Add favourite",
-                icon = if (channel.isFavourite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                icon = if (channel.isFavourite) Lucide.HeartFilled else Lucide.Heart,
             ) {
                 onDismiss()
                 actions.onToggleFavourite(channel)

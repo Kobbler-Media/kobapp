@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -54,6 +51,7 @@ import androidx.compose.ui.zIndex
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.IconBtn
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.navigation.InterceptBack
@@ -176,7 +174,7 @@ internal fun ArrangeRows(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            Icons.Outlined.DragHandle,
+                            Lucide.GripVertical,
                             contentDescription = null,
                             tint = if (held == id) colors.accSet else colors.textLo,
                             modifier = Modifier
@@ -212,7 +210,7 @@ internal fun ArrangeRows(
                             style = KobappTheme.type.body,
                         )
                     }
-                    row.onRemove?.let { IconBtn(Icons.Outlined.Delete, "Delete ${row.title}", focusKey = "menu-remove.$id", tint = colors.textLo, onClick = it) }
+                    row.onRemove?.let { IconBtn(Lucide.Trash2, "Delete ${row.title}", focusKey = "menu-remove.$id", tint = colors.textLo, onClick = it) }
                     Box(
                         Modifier
                             .focusKey("menu-show.$id")

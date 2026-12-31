@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +28,7 @@ import coil3.compose.AsyncImage
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.Lucide
 
 @Composable
 internal fun DetailTitle(title: String, logoUrl: String?) {
@@ -135,7 +134,7 @@ internal fun metaCertificate(rating: String?, color: Color? = null): MetaItem? =
 internal fun metaRuntime(runtime: String?, color: Color? = null): MetaItem? = runtime?.takeIf { it.isNotBlank() }?.let { value ->
     MetaItem {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Icon(Icons.Outlined.Schedule, null, tint = color ?: KobappTheme.colors.textMd, modifier = Modifier.size(15.dp))
+            Icon(Lucide.Clock, null, tint = color ?: KobappTheme.colors.textMd, modifier = Modifier.size(15.dp))
             MetaWords(value, color)
         }
     }

@@ -3,8 +3,6 @@ package dev.kobbler.app.ui.detail.tvshow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -17,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.theme.KobappTheme
 import kotlinx.datetime.LocalDate
+import dev.kobbler.app.ui.components.Lucide
 
 /** How many of a season's episodes are in the library, of those there could be by now. */
 internal data class SeasonShelf(val have: Int, val aired: Int)
@@ -30,7 +29,7 @@ internal fun Season.shelf(today: LocalDate) = SeasonShelf(
 internal fun ShelfMark(shelf: SeasonShelf, modifier: Modifier = Modifier, tint: Color = KobappTheme.colors.ok) {
     val colors = KobappTheme.colors
     if (shelf.have == shelf.aired) {
-        Icon(Icons.Outlined.Check, contentDescription = "All in your library", tint = tint, modifier = modifier.size(14.dp))
+        Icon(Lucide.Check, contentDescription = "All in your library", tint = tint, modifier = modifier.size(14.dp))
         return
     }
     val label = if (shelf.have == 0) "None in your library" else "${shelf.have} of ${shelf.aired} in your library"

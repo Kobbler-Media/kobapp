@@ -187,15 +187,13 @@ fun ProfilePinEntryScreen(
         ) {
             KobButton(
                 text = "Unlock",
-                style = KobButtonStyle.Accent,
-                accent = accent,
+                style = KobButtonStyle.Primary,
                 enabled = !submitting && isPinComplete(pin),
                 modifier = Modifier.focusKey("action.unlock"),
                 onClick = onSubmit,
             )
             KobButton(
                 text = "Cancel",
-                style = KobButtonStyle.Ghost,
                 enabled = !submitting,
                 modifier = Modifier.focusKey("action.cancel"),
                 onClick = onCancel,
@@ -213,7 +211,6 @@ fun ProfilePinEntryScreen(
 
         KobButton(
             text = "Forgot PIN · reset from web admin",
-            style = KobButtonStyle.Ghost,
             modifier = Modifier.focusKey("action.forgotPin"),
             onClick = { },
         )

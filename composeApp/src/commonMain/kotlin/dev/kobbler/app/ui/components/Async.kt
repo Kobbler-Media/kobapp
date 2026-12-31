@@ -2,9 +2,6 @@ package dev.kobbler.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -94,7 +91,7 @@ fun ErrorScreen(
             modifier = Modifier.padding(32.dp),
         ) {
             Icon(
-                Icons.Outlined.Warning, "Error",
+                Lucide.TriangleAlert, "Error",
                 tint = colors.err,
                 modifier = Modifier.size(48.dp),
             )
@@ -106,17 +103,10 @@ fun ErrorScreen(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (onBack != null) {
-                    KobButton(text = "Go Back", onClick = onBack, style = KobButtonStyle.Default)
+                    KobButton(text = "Go Back", onClick = onBack)
                 }
                 if (onRetry != null) {
-                    KobButton(
-                        onClick = onRetry,
-                        style = KobButtonStyle.Primary,
-                    ) {
-                        Icon(Icons.Outlined.Refresh, "Retry", modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Retry", style = KobappTheme.type.body)
-                    }
+                    KobButton(text = "Retry", onClick = onRetry, style = KobButtonStyle.Primary, icon = Lucide.RefreshCw)
                 }
             }
         }

@@ -1,6 +1,9 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.background
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionItem
+import dev.kobbler.app.ui.components.OptionsMenu
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import androidx.compose.foundation.border
@@ -21,35 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.Logout
-import androidx.compose.material.icons.outlined.Audiotrack
-import androidx.compose.material.icons.outlined.Memory
-import androidx.compose.material.icons.outlined.SmartDisplay
-import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.ClosedCaption
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.GroupWork
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.HighQuality
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LockOpen
-import androidx.compose.material.icons.outlined.PersonAdd
-import androidx.compose.material.icons.outlined.PersonRemove
-import androidx.compose.material.icons.outlined.PictureInPictureAlt
-import androidx.compose.material.icons.outlined.RecordVoiceOver
-import androidx.compose.material.icons.outlined.Reorder
-import androidx.compose.material.icons.outlined.Speaker
-import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material.icons.outlined.Subtitles
-import androidx.compose.material.icons.outlined.SwitchAccount
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -254,7 +228,7 @@ fun SettingsScreen(
             if (onOpenMenu != null && active?.menu != null) {
                 SettingsGroup(label = "Menu") {
                     SettingsRow(
-                        icon = Icons.Outlined.Reorder,
+                        icon = Lucide.ArrowUpDown,
                         title = "Your menu",
                         key = "menu",
                         value = "Order it, hide what you don't use",
@@ -267,7 +241,7 @@ fun SettingsScreen(
             if (onOpenHomeRows != null) {
                 SettingsGroup(label = "Home") {
                     SettingsRow(
-                        icon = Icons.Outlined.Reorder,
+                        icon = Lucide.ArrowUpDown,
                         title = "Home rows",
                         key = "homeRows",
                         value = "What everyone's Home suggests",
@@ -280,7 +254,7 @@ fun SettingsScreen(
             if (onOpenWatchHistory != null) {
                 SettingsGroup(label = "Recommendations") {
                     SettingsRow(
-                        icon = Icons.Outlined.History,
+                        icon = Lucide.History,
                         title = "Watch history",
                         key = "history",
                         value = "What For You learns from",
@@ -292,7 +266,7 @@ fun SettingsScreen(
 
             SettingsGroup(label = "Profiles") {
                 SettingsRow(
-                    icon = Icons.Outlined.SwitchAccount,
+                    icon = Lucide.Users,
                     title = if (auth.profiles.size > 1) "Switch profile" else "Pick profile",
                     key = "switch",
                     value = if (auth.profiles.size > 1) "${auth.profiles.size} on device" else null,
@@ -300,7 +274,7 @@ fun SettingsScreen(
                 )
                 SettingsDivider()
                 SettingsRow(
-                    icon = Icons.Outlined.PersonAdd,
+                    icon = Lucide.UserPlus,
                     title = "Add profile",
                     key = "add",
                     value = "Link Kobbler user",
@@ -312,7 +286,7 @@ fun SettingsScreen(
                 if (auth.role == "admin") {
                     SettingsDivider()
                     SettingsRow(
-                        icon = Icons.Outlined.Groups,
+                        icon = Lucide.Users,
                         title = "Add household profiles",
                         key = "household",
                         value = householdMsg ?: "Link every Kobbler user at once",
@@ -321,7 +295,7 @@ fun SettingsScreen(
                 }
                 SettingsDivider()
                 SettingsToggleRow(
-                    icon = Icons.Outlined.GroupWork,
+                    icon = Lucide.Users,
                     title = "Show picker on launch",
                     key = "show-picker",
                     checked = auth.showPickerOnLaunch,
@@ -330,7 +304,7 @@ fun SettingsScreen(
                 if (active != null) {
                     SettingsDivider()
                     SettingsRow(
-                        icon = Icons.Outlined.Lock,
+                        icon = Lucide.Lock,
                         title = if (active.hasPin) "Change profile PIN" else "Set profile PIN",
                         key = "set-pin",
                         value = if (active.hasPin) "PIN required" else "Optional",
@@ -339,7 +313,7 @@ fun SettingsScreen(
                     if (active.hasPin) {
                         SettingsDivider()
                         SettingsRow(
-                            icon = Icons.Outlined.LockOpen,
+                            icon = Lucide.LockOpen,
                             title = "Remove profile PIN",
                             key = "clear-pin",
                             onClick = { pinDialog = ProfilePinMode.Clear },
@@ -349,7 +323,7 @@ fun SettingsScreen(
                 auth.profilesByRecentUse.filter { it.id != auth.currentProfileId }.forEach { other ->
                     SettingsDivider()
                     SettingsRow(
-                        icon = Icons.Outlined.PersonRemove,
+                        icon = Lucide.UserMinus,
                         title = "Remove ${other.displayName}",
                         key = "remove.${other.id}",
                         value = other.email ?: other.apiUrl,
@@ -363,7 +337,7 @@ fun SettingsScreen(
 
             SettingsGroup(label = "Playback") {
                 SettingsDropdownRow(
-                    icon = Icons.Outlined.Audiotrack,
+                    icon = Lucide.AudioLines,
                     title = "Default audio language",
                     key = "audio-lang",
                     valueLabel = AUDIO_LANG_OPTIONS.firstOrNull { it.first == audioLang }?.second ?: "Auto",
@@ -372,7 +346,7 @@ fun SettingsScreen(
                 )
                 SettingsDivider()
                 SettingsDropdownRow(
-                    icon = Icons.Outlined.Subtitles,
+                    icon = Lucide.Captions,
                     title = "Default subtitle language",
                     key = "subtitle-lang",
                     valueLabel = SUBTITLE_LANG_OPTIONS.firstOrNull { it.first == subtitleLang }?.second ?: "None",
@@ -381,7 +355,7 @@ fun SettingsScreen(
                 )
                 SettingsDivider()
                 SettingsToggleRow(
-                    icon = Icons.Outlined.ClosedCaption,
+                    icon = Lucide.Captions,
                     title = "Subtitles on by default",
                     key = "subtitles-enabled",
                     checked = subtitlesEnabled,
@@ -392,7 +366,7 @@ fun SettingsScreen(
                 )
                 SettingsDivider()
                 SettingsDropdownRow(
-                    icon = Icons.Outlined.Speed,
+                    icon = Lucide.Gauge,
                     title = "Default playback speed",
                     key = "playback-speed",
                     valueLabel = "${playbackSpeed}x",
@@ -403,7 +377,7 @@ fun SettingsScreen(
                 if (clientKind.startsWith("android")) {
                     SettingsDivider()
                     SettingsDropdownRow(
-                        icon = Icons.Outlined.Speaker,
+                        icon = Lucide.Speaker,
                         title = "Audio output",
                         key = "audio-output",
                         valueLabel = AUDIO_OUTPUT_OPTIONS.first { it.first == audioOutput }.second.substringBefore(" ("),
@@ -412,7 +386,7 @@ fun SettingsScreen(
                     )
                     SettingsDivider()
                     SettingsToggleRow(
-                        icon = Icons.Outlined.Tv,
+                        icon = Lucide.Tv,
                         title = "Match display refresh rate",
                         key = "match-display-refresh",
                         checked = matchDisplayRefresh,
@@ -423,7 +397,7 @@ fun SettingsScreen(
                     )
                     SettingsDivider()
                     SettingsToggleRow(
-                        icon = Icons.Outlined.PictureInPictureAlt,
+                        icon = Lucide.PictureInPicture2,
                         title = "Picture-in-picture on Home",
                         key = "picture-in-picture",
                         checked = pictureInPicture,
@@ -436,7 +410,7 @@ fun SettingsScreen(
                 if ((clientKind.startsWith("android") || clientKind == "desktop") && formFactor != FormFactor.TV) {
                     SettingsDivider()
                     SettingsToggleRow(
-                        icon = Icons.Outlined.PictureInPictureAlt,
+                        icon = Lucide.PictureInPicture2,
                         title = "Mini player on Back",
                         key = "mini-player-on-back",
                         checked = miniPlayerOnBack,
@@ -449,7 +423,7 @@ fun SettingsScreen(
                 if (engines.size > 1) {
                     SettingsDivider()
                     SettingsDropdownRow(
-                        icon = Icons.Outlined.SmartDisplay,
+                        icon = Lucide.CirclePlay,
                         title = "Player",
                         key = "player-engine",
                         valueLabel = playerEngineChoice.chosen.label + if (playerEngineChoice.chosen != playerEngineChoice.active) " (after this title)" else "",
@@ -460,7 +434,7 @@ fun SettingsScreen(
                 if (decoderChoices.isNotEmpty()) {
                     SettingsDivider()
                     SettingsDropdownRow(
-                        icon = Icons.Outlined.Memory,
+                        icon = Lucide.Cpu,
                         title = "Video decoding",
                         key = "video-decoding",
                         valueLabel = decoderChoices.firstOrNull { it.decoding.key == videoDecoding }?.label ?: "Auto",
@@ -474,7 +448,7 @@ fun SettingsScreen(
 
             SettingsGroup(label = "Streaming") {
                 SettingsDropdownRow(
-                    icon = Icons.Outlined.HighQuality,
+                    icon = Lucide.BadgeCheck,
                     title = "Streaming quality",
                     key = "quality",
                     valueLabel = when (streamingQuality) {
@@ -496,7 +470,7 @@ fun SettingsScreen(
             if (auth.menu.offers("books")) {
                 SettingsGroup(label = "Reader & TTS") {
                     SettingsTextInputRow(
-                        icon = Icons.Outlined.RecordVoiceOver,
+                        icon = Lucide.MicVocal,
                         title = "Preferred TTS voice",
                         key = "tts-voice",
                         value = ttsVoice,
@@ -505,7 +479,7 @@ fun SettingsScreen(
                     )
                     SettingsDivider()
                     SettingsDropdownRow(
-                        icon = Icons.Outlined.Speed,
+                        icon = Lucide.Gauge,
                         title = "TTS speed",
                         key = "tts-speed",
                         valueLabel = "${ttsSpeed}x",
@@ -519,14 +493,14 @@ fun SettingsScreen(
 
             SettingsGroup(label = "Server") {
                 SettingsRow(
-                    icon = Icons.Outlined.Cloud,
+                    icon = Lucide.Cloud,
                     title = "Connected to",
                     key = "server",
                     value = displayServer.ifBlank { "—" },
                 )
                 SettingsDivider()
                 SettingsRow(
-                    icon = Icons.AutoMirrored.Outlined.Logout,
+                    icon = Lucide.LogOut,
                     title = "Sign out",
                     key = "sign-out",
                     value = "Return to login",
@@ -539,7 +513,7 @@ fun SettingsScreen(
 
             SettingsGroup(label = "About") {
                 SettingsRow(
-                    icon = Icons.Outlined.Info,
+                    icon = Lucide.Info,
                     title = "Kobbler",
                     key = "version",
                     value = "v${AppVersion.versionName}",
@@ -548,7 +522,7 @@ fun SettingsScreen(
                 // reading, because adb is across the room. Blank until something has played.
                 dev.kobbler.app.ui.player.PlaybackTrace.last?.let { trace ->
                     SettingsRow(
-                        icon = Icons.Outlined.Speed,
+                        icon = Lucide.Gauge,
                         title = "Last playback start",
                         key = "playbacktrace",
                         value = trace,
@@ -677,7 +651,7 @@ private fun ProfileHeroCard(
             }
         }
         Icon(
-            Icons.Outlined.SwitchAccount,
+            Lucide.Users,
             contentDescription = null,
             tint = colors.textMd,
             modifier = Modifier.size(20.dp),
@@ -786,7 +760,7 @@ internal fun SettingsRow(
         }
         if (opens) {
             Spacer(Modifier.width(8.dp))
-            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.textLo, modifier = Modifier.size(18.dp))
+            Icon(Lucide.ChevronRight, null, tint = colors.textLo, modifier = Modifier.size(18.dp))
         }
     }
 }
@@ -846,12 +820,13 @@ internal fun SettingsDropdownRow(
 ) {
     val colors = KobappTheme.colors
     var expanded by remember { mutableStateOf(false) }
+    val anchor = remember { FocusRequester() }
     Box(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 52.dp)
-                .focusKey(key)
+                .focusKey(key, focusRequester = anchor)
                 .tvAutoGlow(cornerRadiusDp = 8f, scale = TvFocusScale.None)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable { expanded = true }
@@ -878,7 +853,7 @@ internal fun SettingsDropdownRow(
             )
             Spacer(Modifier.width(4.dp))
             Icon(
-                Icons.Outlined.KeyboardArrowDown,
+                Lucide.ChevronDown,
                 contentDescription = null,
                 tint = colors.textLo,
                 modifier = Modifier.size(18.dp),
@@ -889,24 +864,12 @@ internal fun SettingsDropdownRow(
         // value it edits. A zero-size anchor at the row's trailing edge drops the menu
         // under the value.
         Box(Modifier.align(Alignment.BottomEnd)) {
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                containerColor = colors.elev2,
-            ) {
+            OptionsMenu(expanded, title, anchor, onClose = { expanded = false }) { close ->
                 options.forEach { (optionKey, label) ->
-                    DropdownMenuItem(
-                        text = { Text(label, color = colors.textHi, style = KobappTheme.type.body) },
-                        onClick = {
-                            onSelect(optionKey)
-                            expanded = false
-                        },
-                        // Padding first: the menu surface clips at its edge, so the ring
-                        // has to be drawn inside it.
-                        modifier = Modifier
-                            .padding(horizontal = RowFocusInset, vertical = 2.dp)
-                            .tvAutoGlow(cornerRadiusDp = 6f, scale = TvFocusScale.None),
-                    )
+                    OptionItem(optionKey, icon = null, label = label, selected = label == valueLabel, onClick = {
+                        close()
+                        onSelect(optionKey)
+                    })
                 }
             }
         }
@@ -959,11 +922,11 @@ private fun SettingsTextInputRow(
             )
             Spacer(Modifier.width(8.dp))
             KobButton(
+                text = "Save",
                 onClick = commit,
-                style = KobButtonStyle.Accent,
-                accent = colors.accSet,
+                style = KobButtonStyle.Primary,
                 modifier = Modifier.focusKey("$key.save"),
-            ) { Text("Save", color = colors.bg, style = KobappTheme.type.body) }
+            )
         }
     } else {
         Row(
@@ -1000,7 +963,7 @@ private fun SettingsTextInputRow(
             )
             Spacer(Modifier.width(6.dp))
             Icon(
-                Icons.Outlined.Edit,
+                Lucide.Pencil,
                 contentDescription = null,
                 tint = colors.textLo,
                 modifier = Modifier.size(16.dp),

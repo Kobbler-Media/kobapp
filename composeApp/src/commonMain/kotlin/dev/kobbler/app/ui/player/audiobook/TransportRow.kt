@@ -13,12 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Forward10
-import androidx.compose.material.icons.outlined.Pause
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Replay30
-import androidx.compose.material.icons.outlined.VolumeDown
-import androidx.compose.material.icons.outlined.VolumeOff
-import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -40,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -105,7 +101,7 @@ fun TransportRow(
                     strokeWidth = 2.5.dp,
                 )
                 else -> Icon(
-                    if (state == PlayerState.PLAYING) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                    if (state == PlayerState.PLAYING) Lucide.Pause else Lucide.Play,
                     contentDescription = if (state == PlayerState.PLAYING) "Pause" else "Play",
                     tint = colors.bg,
                     modifier = Modifier.size(playSize * 0.5f),
@@ -200,10 +196,9 @@ private fun VolumeMenu(volume: Float, onVolumeChange: (Float) -> Unit) {
             modifier = Modifier.focusKey("volume").tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f),
         ) {
             Icon(
-                @Suppress("DEPRECATION")
-                if (volume > 0.5f) Icons.Outlined.VolumeUp
-                else if (volume > 0f) Icons.Outlined.VolumeDown
-                else Icons.Outlined.VolumeOff,
+                if (volume > 0.5f) Lucide.Volume2
+                else if (volume > 0f) Lucide.Volume1
+                else Lucide.VolumeX,
                 "Volume",
                 tint = colors.textHi,
             )

@@ -20,10 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -51,6 +47,7 @@ import dev.kobbler.app.platform.PlaybackLifecycle
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.theme.Section
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.StripedBackdrop
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.player.audiobook.AudiobookPlayerState
@@ -219,7 +216,7 @@ private fun TopBar(
     ) {
         val touch = LocalFormFactor.current != FormFactor.TV
         if (touch) {
-            LabelledIconButton(Icons.AutoMirrored.Outlined.ArrowBack, "Back", onBack, Modifier.focusKey("back"), tint = colors.textHi)
+            LabelledIconButton(Lucide.ChevronLeft, "Back", onBack, Modifier.focusKey("back"), tint = colors.textHi)
         }
         Column(Modifier.weight(1f).padding(horizontal = if (touch) 6.dp else KobappTheme.dimens.s2)) {
             Text(
@@ -238,10 +235,10 @@ private fun TopBar(
             )
         }
         PlayOnButton(Modifier.focusKey("cast").tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f), colors.textMd, audio = true)
-        LabelledIconButton(Icons.Outlined.BookmarkAdd, "Add bookmark", onAddBookmark, Modifier.focusKey("bookmark"), tint = colors.textMd)
+        LabelledIconButton(Lucide.BookmarkPlus, "Add bookmark", onAddBookmark, Modifier.focusKey("bookmark"), tint = colors.textMd)
         SleepTimerMenu(mode = sleepMode, remainingMs = sleepRemainingMs, onSelect = onSleepSelect)
         if (onOpenReader != null) {
-            LabelledIconButton(Icons.AutoMirrored.Outlined.MenuBook, "Follow along", onOpenReader, Modifier.focusKey("reader"), tint = colors.textHi)
+            LabelledIconButton(Lucide.BookOpen, "Follow along", onOpenReader, Modifier.focusKey("reader"), tint = colors.textHi)
         }
     }
 }

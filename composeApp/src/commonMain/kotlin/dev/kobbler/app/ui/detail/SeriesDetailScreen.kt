@@ -23,9 +23,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -35,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,6 +46,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ExpandableText
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.app.ui.components.StripedBackdrop
@@ -114,7 +111,7 @@ fun SeriesDetailScreen(
             item { Spacer(Modifier.height(48.dp)) }
         }
 
-        KobBackButtonPinned(onBack, formFactor, accent = accent)
+        KobBackButtonPinned(onBack, formFactor)
     }
 }
 
@@ -483,21 +480,9 @@ private fun BookStatusPill(book: Book, accent: Color) {
 private fun BookRowCta(book: Book, accent: Color, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = KobappTheme.colors
     val (label, style) = when (bookStatus(book)) {
-        BookReadStatus.Wanted -> "Wanted" to KobButtonStyle.Default
-        BookReadStatus.InLibrary -> "Open" to KobButtonStyle.Accent
+        BookReadStatus.Wanted -> "Wanted" to KobButtonStyle.Ghost
+        BookReadStatus.InLibrary -> "Open" to KobButtonStyle.Primary
         BookReadStatus.NotInLibrary -> "View" to KobButtonStyle.Ghost
     }
-    KobButton(onClick = onClick, style = style, accent = accent, modifier = Modifier.focusKey("cta").then(modifier)) {
-        Icon(
-            Icons.AutoMirrored.Outlined.MenuBook,
-            contentDescription = null,
-            tint = if (style == KobButtonStyle.Accent) colors.bg else colors.textHi,
-            modifier = Modifier.width(18.dp),
-        )
-        Text(
-            label,
-            style = KobappTheme.type.body.copy(fontWeight = FontWeight.SemiBold),
-            color = if (style == KobButtonStyle.Accent) colors.bg else colors.textHi,
-        )
-    }
+    KobButton(label, onClick, Modifier.focusKey("cta").then(modifier), style, icon = Lucide.BookOpen)
 }

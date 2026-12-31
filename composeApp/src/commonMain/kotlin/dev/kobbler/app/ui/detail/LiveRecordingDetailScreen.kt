@@ -6,10 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -26,6 +22,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.BackButtonGutter
 import dev.kobbler.app.ui.components.KobBackButton
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.dashboard.livetv.LiveBadge
 import dev.kobbler.app.ui.dashboard.livetv.LiveThumb
 import dev.kobbler.app.ui.dashboard.livetv.RecordingDot
@@ -124,7 +121,7 @@ fun LiveRecordingDetailScreen(
                     }
                 }
                 PrimaryAction(
-                    icon = Icons.Outlined.PlayArrow,
+                    icon = Lucide.Play,
                     label = if (current.isInProgress) "Watch from start" else "Play",
                     onClick = { onPlay(current) },
                     enabled = current.playableFromStart || current.status == "completed",
@@ -132,7 +129,7 @@ fun LiveRecordingDetailScreen(
                 )
                 if (current.isInProgress) {
                     IconAction(
-                        icon = Icons.Outlined.Stop,
+                        icon = Lucide.Stop,
                         label = "Stop recording",
                         accent = accent,
                         enabled = !busy,
@@ -149,7 +146,7 @@ fun LiveRecordingDetailScreen(
                 // Cancelling an airing not yet captured withdraws a want; a capture is the library's.
                 if (api.canDelete || (api.canWant && current.status == "scheduled")) {
                     IconAction(
-                        icon = Icons.Outlined.Delete,
+                        icon = Lucide.Trash2,
                         label = "Delete recording",
                         accent = accent,
                         tint = colors.err,

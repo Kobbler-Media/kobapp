@@ -17,14 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.Cast
-import androidx.compose.material.icons.outlined.Smartphone
-import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material.icons.rounded.Forward30
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -47,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.FadeInImage
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -128,7 +122,7 @@ private fun WideBar(session: CastSessionDto, art: String?, controls: CastControl
         CastSeekRow(session.positionMs, session.durationMs, controls.onSeekTo, Modifier.weight(1f))
         if (worded) controls.volume?.let { CastVolume(it, controls.onVolume, Modifier.width(140.dp)) }
         HereAndStop(controls, worded)
-        CastTransportButton("expand", Icons.Rounded.KeyboardArrowUp, "Open cast controls", colors.textHi, 26.dp, onExpand, size = 48.dp)
+        CastTransportButton("expand", Lucide.ChevronUp, "Open cast controls", colors.textHi, 26.dp, onExpand, size = 48.dp)
     }
 }
 
@@ -137,7 +131,7 @@ private fun Thumbnail(art: String?, width: Dp) {
     val colors = KobappTheme.colors
     Box(Modifier.width(width).aspectRatio(4f / 3f).clip(RoundedCornerShape(8.dp)).background(colors.elev1), contentAlignment = Alignment.Center) {
         if (art != null) FadeInImage(art, contentDescription = null, modifier = Modifier.fillMaxSize())
-        else Icon(Icons.Outlined.Cast, null, tint = colors.accCal, modifier = Modifier.size(22.dp))
+        else Icon(Lucide.Cast, null, tint = colors.accCal, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -157,7 +151,7 @@ private fun CastTitle(session: CastSessionDto, modifier: Modifier) {
 internal fun CastDeviceLine(session: CastSessionDto, modifier: Modifier = Modifier) {
     val tint = KobappTheme.colors.accCal
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(Icons.Outlined.Cast, null, tint = tint, modifier = Modifier.size(16.dp))
+        Icon(Lucide.Cast, null, tint = tint, modifier = Modifier.size(16.dp))
         Text(
             if (session.connecting) "Connecting to ${session.deviceName}…" else session.deviceName,
             style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -169,8 +163,8 @@ internal fun CastDeviceLine(session: CastSessionDto, modifier: Modifier = Modifi
 private fun HereAndStop(controls: CastControls, worded: Boolean = false) {
     val tint = KobappTheme.colors.textHi
     if (worded) PillButton(controls.hereLabel, controls.onPlayHere, playerColors(), rowSize(PlayerChrome.Pointer), Modifier.focusKey("here"))
-    else CastTransportButton("here", Icons.Outlined.Smartphone, controls.hereLabel, tint, 22.dp, controls.onPlayHere, size = 48.dp)
-    CastTransportButton("disconnect", Icons.Outlined.Stop, "Stop casting", tint, 24.dp, controls.onStop, size = 48.dp)
+    else CastTransportButton("here", Lucide.Smartphone, controls.hereLabel, tint, 22.dp, controls.onPlayHere, size = 48.dp)
+    CastTransportButton("disconnect", Lucide.Stop, "Stop casting", tint, 24.dp, controls.onStop, size = 48.dp)
 }
 
 @Composable
@@ -182,7 +176,7 @@ internal fun CastPlayDisc(isPlaying: Boolean, size: Dp, onClick: () -> Unit) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (isPlaying) "Pause" else "Play",
+            if (isPlaying) Lucide.Pause else Lucide.Play, if (isPlaying) "Pause" else "Play",
             tint = colors.bg, modifier = Modifier.size(size * 0.58f),
         )
     }
@@ -202,7 +196,7 @@ internal fun CastJumpButton(session: CastSessionDto, forward: Boolean, onSeekTo:
 internal fun CastVolume(level: Float, onVolume: (Float) -> Unit, modifier: Modifier = Modifier) {
     val colors = KobappTheme.colors
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(Icons.AutoMirrored.Outlined.VolumeUp, null, tint = colors.textHi, modifier = Modifier.size(22.dp))
+        Icon(Lucide.Volume2, null, tint = colors.textHi, modifier = Modifier.size(22.dp))
         MediaSeekBar(
             progress = { level }, onSeek = onVolume, onSeeking = onVolume, activeColor = colors.accCal,
             inactiveColor = colors.textHi.copy(alpha = 0.18f), restingHandle = true, dpadStepFraction = 0.05f,

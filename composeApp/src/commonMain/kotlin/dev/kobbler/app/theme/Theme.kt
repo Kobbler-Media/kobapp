@@ -19,7 +19,7 @@ val LocalFormFactor = staticCompositionLocalOf { FormFactor.Desktop }
 val KobappDimensDefault = KobappDimens()
 
 // Nothing on a TV is touched: the floor is tv-material3's 40dp button, not a fingertip.
-val KobappDimensTv = KobappDimens(minTouchTarget = 40.dp)
+val KobappDimensTv = KobappDimens(minTouchTarget = 40.dp, buttonHeight = 40.dp, bigButtonHeight = 44.dp)
 val KobappShapesDefault = KobappShapes()
 
 val cardShape = RoundedCornerShape(10.dp)

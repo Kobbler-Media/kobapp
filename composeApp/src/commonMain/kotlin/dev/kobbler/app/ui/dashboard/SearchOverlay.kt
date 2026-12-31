@@ -32,11 +32,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,7 +87,6 @@ import dev.kobbler.app.platform.KeyboardCompletions
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobBackButton
 import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import kotlinx.coroutines.CancellationException
@@ -514,10 +508,10 @@ private fun SearchContent(
                 }
                 if (recents.isNotEmpty()) {
                     fullWidthItem(key = "recents-head") {
-                        SearchTermsHeader("RECENT SEARCHES", Icons.Outlined.History, onClear = onClearRecents)
+                        SearchTermsHeader("RECENT SEARCHES", Lucide.History, onClear = onClearRecents)
                     }
                     items(recents, key = { "recent-$it" }, span = { GridItemSpan(maxLineSpan) }) { term ->
-                        SearchTermRow(term = term, icon = Icons.Outlined.History, focusKey = "recent.$term", onClick = { onPickRecent(term) })
+                        SearchTermRow(term = term, icon = Lucide.History, focusKey = "recent.$term", onClick = { onPickRecent(term) })
                     }
                 } else {
                     fullWidthItem(key = "empty-hint") { EmptyHint() }
@@ -651,7 +645,7 @@ private fun SearchBar(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Icon(
-                    Icons.Outlined.Search,
+                    Lucide.Search,
                     contentDescription = null,
                     tint = colors.textLo,
                     modifier = Modifier.size(18.dp),
@@ -701,7 +695,7 @@ private fun SearchBar(
                     }
                 }
                 if (query.text.isNotEmpty()) {
-                    IconBubble(icon = Icons.Outlined.Close, onClick = onClear, tint = colors.textLo, key = "clear", size = 28.dp)
+                    IconBubble(icon = Lucide.X, onClick = onClear, tint = colors.textLo, key = "clear", size = 28.dp)
                 }
                 scopeChip?.invoke()
             }
@@ -713,7 +707,7 @@ private fun SearchBar(
             }
             if (voiceLauncher != null && voiceLauncher.isAvailable) {
                 IconBubble(
-                    icon = Icons.Outlined.Mic,
+                    icon = Lucide.Mic,
                     onClick = { voiceLauncher.start() },
                     tint = colors.textHi,
                     key = "voice",
@@ -777,12 +771,10 @@ internal fun SearchTermsHeader(label: String, icon: ImageVector, onClear: (() ->
         if (onClear != null) {
             Spacer(Modifier.weight(1f))
             KobButton(
+                text = "Clear",
                 onClick = onClear,
-                style = KobButtonStyle.Ghost,
                 modifier = Modifier.focusKey("clear-recents"),
-            ) {
-                Text("Clear", style = KobappTheme.type.caption, color = colors.textLo)
-            }
+            )
         }
     }
 }
@@ -812,7 +804,7 @@ internal fun SearchTermRow(term: String, icon: ImageVector, focusKey: String, on
             Icon(icon, null, tint = colors.textLo, modifier = Modifier.size(14.dp))
         }
         Text(term, style = KobappTheme.type.body, color = colors.textHi, modifier = Modifier.weight(1f))
-        Icon(Icons.Outlined.Search, null, tint = colors.textLo, modifier = Modifier.size(14.dp))
+        Icon(Lucide.Search, null, tint = colors.textLo, modifier = Modifier.size(14.dp))
     }
 }
 
@@ -823,7 +815,7 @@ private fun EmptyHint() {
         Modifier.fillMaxWidth().padding(vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(Icons.Outlined.Search, null, tint = colors.textLo, modifier = Modifier.size(36.dp))
+        Icon(Lucide.Search, null, tint = colors.textLo, modifier = Modifier.size(36.dp))
         Spacer(Modifier.height(10.dp))
         Text(
             "Start typing to search your library and Discover",

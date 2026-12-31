@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.player.PLAYBACK_FAILED
 import dev.kobbler.app.ui.player.needsDownloading
 
@@ -42,7 +40,7 @@ internal fun StreamSpecLine(option: StreamOption, playing: Boolean, marked: Bool
             marked -> SpecBadge("Marked bad", tint(colors.err))
             playing -> SpecBadge("Playing", tint(colors.accMovies))
             option.playback == PLAYBACK_FAILED -> SpecBadge("Failed", tint(colors.err))
-            option.needsDownloading -> Icon(Icons.Outlined.CloudDownload, "Needs downloading", Modifier.size(17.dp), tint = lo)
+            option.needsDownloading -> Icon(Lucide.CloudDownload, "Needs downloading", Modifier.size(17.dp), tint = lo)
         }
         option.quality.hdr?.let { SpecBadge(it, tint(colors.action)) }
         listOfNotNull(option.quality.codec, option.quality.audio).forEach { SpecBadge(streamSpecLabel(it), lo) }
@@ -67,7 +65,7 @@ private fun Seeders(count: Int, color: Color) = Row(
     verticalAlignment = Alignment.CenterVertically,
     modifier = Modifier.clearAndSetSemantics { contentDescription = if (count == 1) "1 seeder" else "$count seeders" },
 ) {
-    Icon(Icons.Outlined.ArrowUpward, null, Modifier.size(14.dp), tint = color)
+    Icon(Lucide.ArrowUp, null, Modifier.size(14.dp), tint = color)
     Text("$count", style = KobappTheme.type.caption.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1)
 }
 

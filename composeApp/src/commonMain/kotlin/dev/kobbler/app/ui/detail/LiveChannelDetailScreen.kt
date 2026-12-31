@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.background
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.safeHorizontalPadding
 import dev.kobbler.app.ui.UnderStatusBar
@@ -13,13 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.FiberManualRecord
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +25,6 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.outlined.BookmarkAdd
 import androidx.compose.foundation.layout.RowScope
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LiveChannel
@@ -43,7 +36,6 @@ import dev.kobbler.app.ui.components.BackButtonGutter
 import dev.kobbler.app.ui.components.KobBackButton
 import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
@@ -140,13 +132,13 @@ fun LiveChannelDetailScreen(
                 }
                 val actions: @Composable RowScope.() -> Unit = {
                     PrimaryAction(
-                        icon = Icons.Outlined.PlayArrow,
+                        icon = Lucide.Play,
                         label = "Watch",
                         onClick = { onWatch(channel) },
                         modifier = Modifier.focusKey("watch", preferredEntry = true),
                     )
                     IconAction(
-                        icon = if (favourite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                        icon = if (favourite) Lucide.HeartFilled else Lucide.Heart,
                         label = if (favourite) "Remove favourite" else "Add favourite",
                         tint = if (favourite) accent else colors.textHi,
                         accent = accent,
@@ -182,7 +174,7 @@ fun LiveChannelDetailScreen(
         ) {
             if (entries.isEmpty()) {
                 EmptyState(
-                    icon = Icons.Outlined.FiberManualRecord,
+                    icon = Lucide.Dot,
                     title = "No guide for this channel",
                     subtitle = "The tuner has not carried an EPG for ${channel.name} yet.",
                 )
@@ -311,7 +303,7 @@ private fun GuideEntryRow(
             }
         }
         Spacer(Modifier.width(dimens.s3))
-        val recordIcon = if (recorded) Icons.Outlined.Close else Icons.Outlined.FiberManualRecord
+        val recordIcon = if (recorded) Lucide.X else Lucide.Dot
         val recordTint = if (recorded) colors.textMd else colors.err
         // A phone row can't spare the label: with it the title and NOW badge got a word's width.
         if (phone) {
@@ -329,16 +321,15 @@ private fun GuideEntryRow(
             KobButton(
                 text = if (recorded) "Cancel" else "Record",
                 onClick = if (recorded) onCancel else onRecord,
-                style = KobButtonStyle.Default,
                 enabled = !busy,
-                leading = { Icon(recordIcon, null, tint = recordTint, modifier = Modifier.size(14.dp)) },
+                icon = recordIcon, iconTint = recordTint,
                 modifier = Modifier.focusKey("record"),
             )
         }
         if (onSeriesRule != null) {
             Spacer(Modifier.width(dimens.s2))
             IconAction(
-                icon = Icons.Outlined.BookmarkAdd,
+                icon = Lucide.BookmarkPlus,
                 label = "Record every episode of ${entry.title}",
                 tint = colors.textHi,
                 accent = accent,

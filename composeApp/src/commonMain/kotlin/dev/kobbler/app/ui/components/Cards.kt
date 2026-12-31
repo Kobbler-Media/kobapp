@@ -9,9 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -142,7 +139,7 @@ fun PosterCard(
                 if (checked != null) SelectMark(checked, acc)
             }
             if (progress != null && progress > 0f) CardProgress(progress, Modifier.align(Alignment.BottomCenter))
-            CardMenu(contextMenuItems, showMenu, menuAnchor, acc) { showMenu = false }
+            CardMenu(title, contextMenuItems, showMenu, menuAnchor) { showMenu = false }
         }
     }
 }
@@ -158,7 +155,7 @@ private fun CardTag(content: @Composable RowScope.() -> Unit) = Row(
 @Composable
 private fun ScoreTag(score: Float) = CardTag {
     val colors = KobappTheme.colors
-    Icon(Icons.Outlined.StarOutline, contentDescription = null, tint = ratingColor(score, VIDEO_RATING_OUT_OF, colors), modifier = Modifier.size(12.dp))
+    Icon(Lucide.Star, contentDescription = null, tint = ratingColor(score, VIDEO_RATING_OUT_OF, colors), modifier = Modifier.size(12.dp))
     Text(formatRating(score), color = colors.textHi, style = KobappTheme.type.small.copy(fontWeight = FontWeight.SemiBold))
 }
 
@@ -184,7 +181,7 @@ private fun SelectMark(checked: Boolean, accent: Color) {
     ) {
         if (checked) {
             Icon(
-                Icons.Outlined.Check,
+                Lucide.Check,
                 contentDescription = "Selected",
                 tint = colors.bg,
                 modifier = Modifier.size(18.dp),
@@ -236,7 +233,7 @@ fun WideCard(
                 .clip(shape)
                 .background(placeholder),
         ) {
-            CardMenu(actions, showMenu, menuAnchor, acc) { showMenu = false }
+            CardMenu(title, actions, showMenu, menuAnchor) { showMenu = false }
             if (backdropUrl != null) {
                 FadeInImage(displayUrl, title, modifier = Modifier.fillMaxSize())
             } else {

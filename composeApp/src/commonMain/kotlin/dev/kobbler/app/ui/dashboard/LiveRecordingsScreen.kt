@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.background
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.PinnedHeader
 import dev.kobbler.app.ui.LocalTopChromeOverlap
@@ -12,10 +13,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.FiberManualRecord
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -137,7 +134,6 @@ fun LiveRecordingsScreen(
                                     KobButton(
                                         text = "Series rules",
                                         onClick = onSeriesRulesClick,
-                                        style = KobButtonStyle.Default,
                                         modifier = Modifier.focusKey("seriesrules", entryEligible = false),
                                     )
                                 },
@@ -152,7 +148,6 @@ fun LiveRecordingsScreen(
                             KobButton(
                                 text = "Series rules",
                                 onClick = onSeriesRulesClick,
-                                style = KobButtonStyle.Default,
                                 modifier = Modifier.focusKey("seriesrules", entryEligible = false),
                             )
                         }
@@ -170,7 +165,7 @@ fun LiveRecordingsScreen(
         ) {
             if (data.recordings.isEmpty()) {
                 EmptyState(
-                    icon = Icons.Outlined.FiberManualRecord,
+                    icon = Lucide.Dot,
                     title = "No recordings",
                     subtitle = "Record a programme from the guide, or set up a series rule.",
                 )
@@ -344,7 +339,7 @@ private fun TunerLeaseTimeline(
                 horizontalArrangement = Arrangement.spacedBy(dimens.s2),
                 modifier = Modifier.padding(top = dimens.s1),
             ) {
-                Icon(Icons.Outlined.Replay, null, tint = colors.accWanted, modifier = Modifier.size(14.dp))
+                Icon(Lucide.RotateCcw, null, tint = colors.accWanted, modifier = Modifier.size(14.dp))
                 Text(
                     buildString {
                         append(moved.title)
@@ -483,10 +478,9 @@ private fun RecordingRow(
         KobButton(
             text = if (live) "Watch from start" else "Play",
             onClick = onClick,
-            style = if (live) KobButtonStyle.Accent else KobButtonStyle.Default,
-            accent = accent,
+            style = if (live) KobButtonStyle.Primary else KobButtonStyle.Ghost,
             enabled = live || recording.status == "completed",
-            leading = { Icon(Icons.Outlined.PlayArrow, null, modifier = Modifier.size(14.dp)) },
+            icon = Lucide.Play,
             modifier = Modifier.focusKey("play"),
         )
     }

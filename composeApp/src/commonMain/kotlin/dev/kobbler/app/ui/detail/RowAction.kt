@@ -1,9 +1,7 @@
 package dev.kobbler.app.ui.detail
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
-import androidx.compose.material.icons.outlined.CloudOff
-import androidx.compose.material.icons.outlined.PlayArrow
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionItem
 import dev.kobbler.app.ui.player.StreamOutlook
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
@@ -36,13 +34,13 @@ internal class RowAction(
 
 /** What stands in for Stream until there is one to play. */
 internal fun waitingAction(key: String, outlook: StreamOutlook): RowAction? = when (outlook) {
-    StreamOutlook.Finding -> RowAction(key, "Finding streams…", Icons.Outlined.PlayArrow, {}, enabled = false)
-    StreamOutlook.None -> RowAction(key, "No streams yet", Icons.Outlined.CloudOff, {}, enabled = false)
+    StreamOutlook.Finding -> RowAction(key, "Finding streams…", Lucide.Play, {}, enabled = false)
+    StreamOutlook.None -> RowAction(key, "No streams yet", Lucide.CloudOff, {}, enabled = false)
     StreamOutlook.Ready, StreamOutlook.Failed -> null
 }
 
 internal fun streamsAction(tucked: Boolean = false, onPick: () -> Unit) =
-    RowAction("streams", "Streams", Icons.AutoMirrored.Outlined.PlaylistPlay, onPick, tucked = tucked)
+    RowAction("streams", "Streams", Lucide.ListVideo, onPick, tucked = tucked)
 
 @Composable
 internal fun RowActionControl(action: RowAction, lead: Boolean, accent: Color, fill: Modifier = Modifier) {
@@ -78,7 +76,7 @@ internal fun RowActionControl(action: RowAction, lead: Boolean, accent: Color, f
 @Composable
 internal fun ColumnScope.RowActionMenuEntry(action: RowAction, accent: Color, close: () -> Unit) {
     action.menu?.let { return it(close) }
-    OverflowItem(
+    OptionItem(
         key = action.key,
         icon = action.icon,
         label = listOfNotNull(action.label, action.detail).joinToString(" "),

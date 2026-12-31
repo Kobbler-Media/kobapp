@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.player
 
 import androidx.compose.animation.core.Animatable
 import dev.kobbler.app.theme.Section
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobplayer.ui.HoverLabel
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
@@ -10,11 +11,6 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -428,7 +424,7 @@ fun PersistentVideoSurface(
                                 onClick = { state.reportOnExit(api, player); state.stop(player, api, scope) },
                                 modifier = Modifier.size(36.dp).tvAutoGlow(cornerRadiusDp = 999f, scale = 1.1f),
                             ) {
-                                Icon(Icons.Outlined.Close, "Close", tint = Color.White, modifier = Modifier.size(20.dp))
+                                Icon(Lucide.X, "Close", tint = Color.White, modifier = Modifier.size(20.dp))
                             }
                         }
                         HoverLabel("Full screen", Modifier.align(Alignment.TopStart)) {
@@ -439,7 +435,7 @@ fun PersistentVideoSurface(
                                 },
                                 modifier = Modifier.size(36.dp).tvAutoGlow(cornerRadiusDp = 999f, scale = 1.1f),
                             ) {
-                                Icon(Icons.Outlined.Fullscreen, "Expand", tint = Color.White, modifier = Modifier.size(20.dp))
+                                Icon(Lucide.Maximize, "Expand", tint = Color.White, modifier = Modifier.size(20.dp))
                             }
                         }
                     }
@@ -484,7 +480,7 @@ private fun MiniProgress(player: Player, timeline: PlayerTimeline, modifier: Mod
 private fun MiniPlayPauseIcon(player: Player) {
     val isPlaying by player.isPlaying.collectAsState()
     Icon(
-        if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+        if (isPlaying) Lucide.Pause else Lucide.Play,
         "Play/Pause", tint = Color.White, modifier = Modifier.size(28.dp),
     )
 }

@@ -1,16 +1,5 @@
 package dev.kobbler.app.ui.player
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.automirrored.outlined.Undo
-import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material.icons.outlined.Album
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.LiveTv
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.SkipNext
-import androidx.compose.material.icons.outlined.StopCircle
-import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -20,6 +9,7 @@ import dev.kobbler.app.data.KeepState
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.SkipSegment
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobplayer.DiscKey
 import dev.kobbler.kobplayer.ui.MoreItem
 import dev.kobbler.kobplayer.ui.PlayerAction
@@ -43,24 +33,24 @@ internal fun playerActions(
         record?.let {
             add(
                 PlayerAction(
-                    "record", if (it.recording) "Stop recording" else "Record", if (it.recording) Icons.Outlined.StopCircle else Icons.Rounded.FiberManualRecord, it.toggle,
+                    "record", if (it.recording) "Stop recording" else "Record", if (it.recording) Lucide.CircleStop else Lucide.Dot, it.toggle,
                     enabled = it.enabled, tint = KobappTheme.colors.err, wordOnPhone = true,
                 ),
             )
         }
-        live.startOver?.let { add(PlayerAction("startover", "Start over", Icons.Outlined.RestartAlt, it)) }
-        previous?.let { add(PlayerAction("last", "Back to ${it.name}", Icons.AutoMirrored.Outlined.Undo, onLast, wordOnPhone = true, word = it.name)) }
-        add(PlayerAction("channels", "Channels", Icons.AutoMirrored.Outlined.List, onChannels, wordOnPhone = true))
-        if (state.mediaType == "iptv" && state.live.streamCount > 1) add(PlayerAction("streams", "Switch stream", Icons.Outlined.SwapHoriz, onStreams, trailing = true))
+        live.startOver?.let { add(PlayerAction("startover", "Start over", Lucide.RotateCcw, it)) }
+        previous?.let { add(PlayerAction("last", "Back to ${it.name}", Lucide.Undo2, onLast, wordOnPhone = true, word = it.name)) }
+        add(PlayerAction("channels", "Channels", Lucide.List, onChannels, wordOnPhone = true))
+        if (state.mediaType == "iptv" && state.live.streamCount > 1) add(PlayerAction("streams", "Switch stream", Lucide.ArrowLeftRight, onStreams, trailing = true))
         return@buildList
     }
     if (disc != null) {
-        add(PlayerAction("popupmenu", "Pop-up menu", Icons.Outlined.Album, { disc.ask(DiscKey.PopupMenu) }, wordOnPhone = true))
-        if (disc.offersMenu) add(PlayerAction("discmenu", "Disc menu", Icons.Outlined.Home, { disc.ask(DiscKey.TopMenu) }, wordOnPhone = true))
+        add(PlayerAction("popupmenu", "Pop-up menu", Lucide.Disc, { disc.ask(DiscKey.PopupMenu) }, wordOnPhone = true))
+        if (disc.offersMenu) add(PlayerAction("discmenu", "Disc menu", Lucide.House, { disc.ask(DiscKey.TopMenu) }, wordOnPhone = true))
     }
-    if (state.mediaType == CatchupType) add(PlayerAction("live", "Back to live", Icons.Outlined.LiveTv, onLive, wordOnPhone = true))
-    state.onSkipNext?.let { add(PlayerAction("next", "Next episode", Icons.Outlined.SkipNext, it, wordOnPhone = true)) }
-    if (canPickEpisode) add(PlayerAction("episodes", "Episodes", Icons.AutoMirrored.Outlined.List, onEpisodes, wordOnPhone = true))
+    if (state.mediaType == CatchupType) add(PlayerAction("live", "Back to live", Lucide.Radio, onLive, wordOnPhone = true))
+    state.onSkipNext?.let { add(PlayerAction("next", "Next episode", Lucide.SkipForward, it, wordOnPhone = true)) }
+    if (canPickEpisode) add(PlayerAction("episodes", "Episodes", Lucide.List, onEpisodes, wordOnPhone = true))
 }
 
 internal fun moreItems(state: GlobalPlayerState, api: KobblerApi, onEditSkips: () -> Unit): List<MoreItem> = buildList {

@@ -13,9 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -30,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.detail.RowAction
 import dev.kobbler.app.ui.detail.StreamOptionRow
 import dev.kobbler.kobfocus.focusKey
@@ -52,7 +50,7 @@ internal fun rememberWantAction(want: WantAction): RowAction {
             WantState.Done -> "Wanted"
             WantState.Failed -> "Want failed, try again"
         },
-        icon = if (done) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+        icon = if (done) Lucide.BookmarkFilled else Lucide.Bookmark,
         tint = if (done) KobappTheme.colors.warn else null,
         onClick = {
             if (state == WantState.Idle || state == WantState.Failed) {

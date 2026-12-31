@@ -54,14 +54,10 @@ internal fun AddHomeRowDialog(filter: TitleFilter, api: KobblerApi, onDismiss: (
         title = "Add to Home",
         onDismiss = onDismiss,
         confirmButton = {
-            KobButton(onClick = save, style = KobButtonStyle.Accent, accent = colors.action, enabled = !saving && title.isNotBlank(), modifier = Modifier.focusKey("home.save")) {
-                Text(if (saving) "Saving…" else "Save", color = colors.onAction, style = KobappTheme.type.body)
-            }
+            KobButton(text = if (saving) "Saving…" else "Save", onClick = save, style = KobButtonStyle.Primary, enabled = !saving && title.isNotBlank(), modifier = Modifier.focusKey("home.save"))
         },
         dismissButton = {
-            KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("home.cancel")) {
-                Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
-            }
+            KobButton(text = "Cancel", onClick = onDismiss, modifier = Modifier.focusKey("home.cancel"))
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

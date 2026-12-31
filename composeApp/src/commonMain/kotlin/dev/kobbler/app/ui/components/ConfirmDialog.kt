@@ -21,19 +21,19 @@ internal fun ConfirmDialog(
         onDismiss = onDismiss,
         confirmButton = {
             KobButton(
+                text = confirmLabel,
                 onClick = onConfirm,
-                style = KobButtonStyle.Accent,
+                style = if (danger) KobButtonStyle.Danger else KobButtonStyle.Primary,
                 modifier = Modifier.focusKey("confirm.action"),
-                accent = if (danger) colors.err else colors.accSet,
-            ) { Text(confirmLabel, color = colors.bg, style = KobappTheme.type.body) }
+            )
         },
         dismissButton = {
             // Cancel, not the action: an OK pressed by habit must not be what deletes something.
             KobButton(
+                text = "Cancel",
                 onClick = onDismiss,
-                style = KobButtonStyle.Ghost,
                 modifier = Modifier.focusKey("confirm.cancel", preferredEntry = true),
-            ) { Text("Cancel", color = colors.textHi, style = KobappTheme.type.body) }
+            )
         },
     ) { Text(body, color = colors.textMd, style = KobappTheme.type.body) }
 }

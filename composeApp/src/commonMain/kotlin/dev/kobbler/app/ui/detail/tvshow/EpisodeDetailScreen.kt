@@ -1,6 +1,5 @@
 package dev.kobbler.app.ui.detail.tvshow
 
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,13 +7,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Tv
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,6 +34,7 @@ import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.StripedArt
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.playLabel
@@ -171,13 +164,13 @@ private fun EpisodeActions(
         if (playable) {
             add(
                 waitingAction("play", outlook).takeIf { streams } ?: RowAction(
-                    key = "play", label = playLabel(started = progress != null, streams), icon = Icons.Outlined.PlayArrow, onClick = onPlay,
+                    key = "play", label = playLabel(started = progress != null, streams), icon = Lucide.Play, onClick = onPlay,
                     progress = progress,
                     remaining = progress?.let { p -> episode.runtimeMinutes?.let { remainingLabel((it * 60 * (1 - p)).toInt()) } },
                 ),
             )
         } else if (airs != null) {
-            add(RowAction("upcoming", upcomingLabel(airs, today), Icons.Outlined.Event, {}, enabled = false))
+            add(RowAction("upcoming", upcomingLabel(airs, today), Lucide.Calendar, {}, enabled = false))
         }
         if (onStreams != null && playable && !nothing) add(streamsAction(tucked = !streams, onStreams))
         if (api.canWant && episode.filePath == null) {
@@ -185,7 +178,7 @@ private fun EpisodeActions(
                 RowAction(
                     key = "want",
                     label = if (wanted) "Wanted" else "Want",
-                    icon = if (wanted) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                    icon = if (wanted) Lucide.BookmarkFilled else Lucide.Bookmark,
                     tint = if (wanted) KobappTheme.colors.warn else null,
                     prominent = nothing && !wanted,
                     onClick = {
@@ -200,7 +193,7 @@ private fun EpisodeActions(
             RowAction(
                 key = "watched",
                 label = if (watched) "Mark unwatched" else "Mark watched",
-                icon = if (watched) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                icon = if (watched) Lucide.EyeOff else Lucide.Eye,
                 onClick = {
                     val mark = !watched
                     watched = mark
@@ -211,7 +204,7 @@ private fun EpisodeActions(
             ),
         )
         if (rating != null) add(rateAction(rating))
-        add(RowAction("show", "All episodes", Icons.Outlined.Tv, onOpenShow))
+        add(RowAction("show", "All episodes", Lucide.Tv, onOpenShow))
     }
     if (rating != null) MyRatingDialog(rating, page.episode.title, accent)
     DetailActionRow(actions = actions, accent = accent, wide = wide, modifier = modifier)

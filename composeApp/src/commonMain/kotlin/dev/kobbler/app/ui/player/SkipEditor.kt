@@ -24,12 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Remove
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -67,6 +61,7 @@ import dev.kobbler.app.data.ApiException
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.kobChromeInsets
 import dev.kobbler.app.ui.navigation.InterceptBack
 import dev.kobbler.kobfocus.LocalFocusScope
@@ -172,7 +167,7 @@ private fun PointedSkipEditor(editor: SkipEditorState, cues: List<ThumbnailCue>,
     val adding = editor.step == EditStep.Add
     val editing = part != null && !adding
     val saveButton = @Composable { PillButton("Save", onSave, colors, size, Modifier.focusKey("save"), enabled = !editor.saving, fill = colors.accent, described = false) }
-    val binButton = @Composable { RoundButton("Remove this part", Icons.Outlined.DeleteOutline, editor::remove, colors, 48.dp, 22.dp, Modifier.focusKey("remove")) }
+    val binButton = @Composable { RoundButton("Remove this part", Lucide.Trash2, editor::remove, colors, 48.dp, 22.dp, Modifier.focusKey("remove")) }
     BoxWithConstraints {
         val narrow = maxWidth < 720.dp
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -184,7 +179,7 @@ private fun PointedSkipEditor(editor: SkipEditorState, cues: List<ThumbnailCue>,
                         after = if (phone || editor.parts.size > 3) null else "${exactClock(it.start)} to ${exactClock(it.end)}", described = false,
                     )
                 }
-                PillButton("Add", editor::toggleAdding, colors, size, Modifier.focusKey("add"), Icons.Outlined.Add, chosen = adding && editor.parts.isNotEmpty(), described = false)
+                PillButton("Add", editor::toggleAdding, colors, size, Modifier.focusKey("add"), Lucide.Plus, chosen = adding && editor.parts.isNotEmpty(), described = false)
             }
             if (phone && editing) binButton()
             PillButton("Cancel", onCancel, colors, size, Modifier.focusKey("cancel"), described = false)
@@ -202,10 +197,10 @@ private fun PointedSkipEditor(editor: SkipEditorState, cues: List<ThumbnailCue>,
     BoxWithConstraints {
         val tight = maxWidth < 720.dp
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (tight) 3.dp else 6.dp)) {
-            RoundButton(if (isPlaying) "Pause" else "Play", if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, editor::togglePlay, colors, 48.dp, 26.dp, Modifier.focusKey("play"), fill = colors.raised)
+            RoundButton(if (isPlaying) "Pause" else "Play", if (isPlaying) Lucide.Pause else Lucide.Play, editor::togglePlay, colors, 48.dp, 26.dp, Modifier.focusKey("play"), fill = colors.raised)
             for (edge in PartEdge.entries) EdgeField(editor, part, edge, worded = !tight)
-            val less = @Composable { RoundButton("Half a second earlier", Icons.Outlined.Remove, { editor.nudge(-0.5) }, colors, 48.dp, 22.dp, Modifier.focusKey("less")) }
-            val more = @Composable { RoundButton("Half a second later", Icons.Outlined.Add, { editor.nudge(0.5) }, colors, 48.dp, 22.dp, Modifier.focusKey("more")) }
+            val less = @Composable { RoundButton("Half a second earlier", Lucide.Minus, { editor.nudge(-0.5) }, colors, 48.dp, 22.dp, Modifier.focusKey("less")) }
+            val more = @Composable { RoundButton("Half a second later", Lucide.Plus, { editor.nudge(0.5) }, colors, 48.dp, 22.dp, Modifier.focusKey("more")) }
             val here = @Composable { PillButton(if (phone) "Set here" else "Set to here", editor::setHere, colors, size, Modifier.focusKey("here"), described = false) }
             if (phone) {
                 Spacer(Modifier.weight(1f))
@@ -327,7 +322,7 @@ private fun TvSkipEditor(editor: SkipEditorState, cues: List<ThumbnailCue>, posi
                     )
                     else Box(Modifier.focusInert(true)) { PillButton(label, {}, colors, size, chosen = i == editor.index && step != EditStep.Add, described = false) }
                 }
-                if (step == EditStep.Pick) PillButton("Add", editor::toggleAdding, colors, size, Modifier.focusKey("add"), Icons.Outlined.Add, described = false)
+                if (step == EditStep.Pick) PillButton("Add", editor::toggleAdding, colors, size, Modifier.focusKey("add"), Lucide.Plus, described = false)
             }
         }
         val part = editor.part

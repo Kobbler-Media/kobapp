@@ -2,12 +2,6 @@ package dev.kobbler.app.ui.offline
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoDelete
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.HighQuality
-import androidx.compose.material.icons.outlined.Storage
-import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +14,7 @@ import dev.kobbler.app.offline.CleanupPolicy
 import dev.kobbler.app.offline.DownloadQuality
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ConfirmDialog
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.dashboard.SettingsDivider
 import dev.kobbler.app.ui.dashboard.SettingsDropdownRow
 import dev.kobbler.app.ui.dashboard.SettingsGroup
@@ -41,7 +36,7 @@ internal fun OfflineSettings() {
 
     SettingsGroup(label = "Offline") {
         SettingsDropdownRow(
-            icon = Icons.Outlined.HighQuality,
+            icon = Lucide.BadgeCheck,
             title = "Quality",
             key = "offline-quality",
             valueLabel = quality.label,
@@ -53,7 +48,7 @@ internal fun OfflineSettings() {
         )
         SettingsDivider()
         SettingsDropdownRow(
-            icon = Icons.Outlined.AutoDelete,
+            icon = Lucide.Trash2,
             title = "Cleanup",
             key = "offline-cleanup",
             valueLabel = policy.label,
@@ -67,7 +62,7 @@ internal fun OfflineSettings() {
         if (BackgroundDownloads.supported) {
             SettingsDivider()
             SettingsToggleRow(
-                icon = Icons.Outlined.Wifi,
+                icon = Lucide.Wifi,
                 title = "New episodes in the background on Wi-Fi only",
                 key = "offline-wifi-only",
                 checked = wifiOnly,
@@ -76,7 +71,7 @@ internal fun OfflineSettings() {
         }
         SettingsDivider()
         SettingsRow(
-            icon = Icons.Outlined.Storage,
+            icon = Lucide.HardDrive,
             title = "Storage",
             key = "offline-storage",
             value = "${formatBytes(used)} used · ${formatBytes(free)} free",
@@ -84,7 +79,7 @@ internal fun OfflineSettings() {
         if (index.items.isNotEmpty()) {
             SettingsDivider()
             SettingsRow(
-                icon = Icons.Outlined.DeleteSweep,
+                icon = Lucide.Trash2,
                 title = "Remove everything saved offline",
                 key = "offline-remove-all",
                 danger = true,

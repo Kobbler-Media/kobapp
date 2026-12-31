@@ -39,7 +39,6 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.rememberZoomState
 import dev.kobbler.app.ui.components.zoomable
 import dev.kobbler.app.ui.components.zoomed
@@ -106,7 +105,7 @@ fun ComicReader(
                 ) {
                     Text(error!!, color = colors.textHi, style = type.body)
                     Spacer(Modifier.height(dimens.s4))
-                    KobButton(text = "Go Back", onClick = onBack, style = KobButtonStyle.Default, modifier = Modifier.focusKey("back"))
+                    KobButton(text = "Go Back", onClick = onBack, modifier = Modifier.focusKey("back"))
                 }
             }
             current != null -> ComicPager(book = book, source = current, onBack = onBack)

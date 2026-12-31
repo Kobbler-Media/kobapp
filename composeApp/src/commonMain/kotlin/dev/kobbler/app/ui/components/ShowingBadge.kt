@@ -1,7 +1,5 @@
 package dev.kobbler.app.ui.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Image
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -35,7 +33,7 @@ private val BadgeInset = 6.dp
 fun Modifier.showingBadge(state: SpotlightState?, spot: Spotlight): Modifier {
     if (state == null) return this
     val showing by remember(state, spot) { derivedStateOf { state.shown == spot } }
-    val painter = rememberVectorPainter(Icons.Outlined.Image)
+    val painter = rememberVectorPainter(Lucide.Image)
     val colors = KobappTheme.colors
     return semantics { if (showing) stateDescription = ShownAsBackground }
         .drawWithContent {

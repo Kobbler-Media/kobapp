@@ -1,14 +1,6 @@
 package dev.kobbler.app.ui.offline
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DownloadForOffline
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DownloadDone
-import androidx.compose.material.icons.outlined.Downloading
-import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,8 +14,9 @@ import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.offline.OfflineItem
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.detail.OverflowItem
-import dev.kobbler.app.ui.detail.OverflowMenu
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionItem
+import dev.kobbler.app.ui.components.OptionsMenu
 import dev.kobbler.app.ui.components.IconBtn
 import kotlinx.coroutines.launch
 
@@ -38,10 +31,10 @@ internal fun EpisodeDownloadButton(item: OfflineItem?, accent: Color, onDownload
     Box {
         IconBtn(
             icon = when (item?.state) {
-                null -> Icons.Outlined.DownloadForOffline
-                OfflineState.Complete -> Icons.Outlined.DownloadDone
-                OfflineState.Failed -> Icons.Outlined.ErrorOutline
-                else -> Icons.Outlined.Downloading
+                null -> Lucide.HardDriveDownload
+                OfflineState.Complete -> Lucide.CircleCheck
+                OfflineState.Failed -> Lucide.CircleAlert
+                else -> Lucide.Download
             },
             description = item?.let(::stateLabel) ?: "Save episode offline",
             focusKey = "download",
@@ -55,13 +48,13 @@ internal fun EpisodeDownloadButton(item: OfflineItem?, accent: Color, onDownload
             modifier = Modifier.focusRequester(anchor),
         )
         if (item != null) {
-            OverflowMenu(expanded = open, anchor = anchor, onClose = { open = false }) { close ->
+            OptionsMenu(expanded = open, title = item.title, anchor = anchor, onClose = { open = false }) { close ->
                 if (item.state == OfflineState.Failed) {
-                    OverflowItem("retry", Icons.Outlined.Refresh, "Try again", accent, onClick = { close(); engine.retry(item.key) })
+                    OptionItem("retry", Lucide.RefreshCw, "Try again", accent, onClick = { close(); engine.retry(item.key) })
                 }
-                OverflowItem(
+                OptionItem(
                     "remove",
-                    if (item.state == OfflineState.Complete) Icons.Outlined.Delete else Icons.Outlined.Close,
+                    if (item.state == OfflineState.Complete) Lucide.Trash2 else Lucide.X,
                     if (item.state == OfflineState.Complete) "Remove from device" else "Cancel saving",
                     accent,
                     onClick = { close(); scope.launch { engine.remove(item.key) } },

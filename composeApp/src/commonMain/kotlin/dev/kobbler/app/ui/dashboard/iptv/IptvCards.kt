@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +39,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappColors
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
@@ -133,7 +131,7 @@ private fun EventLine(text: String, modifier: Modifier = Modifier) {
 private fun CompactStar(side: String, followed: Boolean, onClick: () -> Unit) {
     val colors = KobappTheme.colors
     Icon(
-        if (followed) Icons.Filled.Star else Icons.Outlined.StarBorder,
+        if (followed) Lucide.StarFilled else Lucide.Star,
         contentDescription = "${if (followed) "Unfollow" else "Follow"} $side",
         tint = if (followed) colors.action else colors.textHi.copy(alpha = 0.7f),
         // Fills the height of its line, and reaches the card's edge: the two sit 24dp apart.

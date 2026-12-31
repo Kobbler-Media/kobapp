@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.then
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -73,11 +72,10 @@ internal fun PanelButton(
     KobButton(
         text = text,
         onClick = onClick,
-        style = if (primary) KobButtonStyle.Accent else KobButtonStyle.Default,
-        accent = KobappTheme.colors.action,
+        style = if (primary) KobButtonStyle.Primary else KobButtonStyle.Ghost,
         enabled = enabled,
-        cornerRadiusDp = 999f,
-        leading = icon?.let { { Icon(it, contentDescription = null, tint = tint ?: LocalContentColor.current, modifier = Modifier.size(16.dp)) } },
+        icon = icon,
+        iconTint = tint ?: Color.Unspecified,
         modifier = modifier
             .focusKey(text, entryEligible = !chrome)
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier),

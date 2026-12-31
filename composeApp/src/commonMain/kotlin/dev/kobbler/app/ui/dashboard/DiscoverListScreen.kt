@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -21,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.MenuEntry
@@ -35,6 +32,7 @@ import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.GridSkeleton
 import dev.kobbler.app.ui.components.KobBackHeader
 import dev.kobbler.app.ui.components.LocalPageBackdrop
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.PageBackdropHost
 import dev.kobbler.app.ui.components.rememberSpotlightState
 import dev.kobbler.app.ui.components.showingBadge
@@ -106,7 +104,7 @@ internal fun DiscoverListScreen(
             }
             AsyncContent(state, skeleton = { GridSkeleton() }, onRetry = { attempt++ }, modifier = Modifier.weight(1f)) {
                 if (browse.items.isEmpty()) {
-                    EmptyState(Icons.Outlined.NewReleases, "Nothing matches", "Try a longer period, a lower score or fewer votes.")
+                    EmptyState(Lucide.Sparkles, "Nothing matches", "Try a longer period, a lower score or fewer votes.")
                     return@AsyncContent
                 }
                 Box(Modifier.fillMaxSize()) {

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -12,7 +11,6 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.kobfocus.focusKey
 
@@ -45,9 +43,7 @@ internal fun WantShowDialog(
         title = "Want this show",
         onDismiss = onDismiss,
         confirmButton = {
-            KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("wantmode.cancel")) {
-                Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
-            }
+            KobButton(text = "Cancel", onClick = onDismiss, modifier = Modifier.focusKey("wantmode.cancel"))
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

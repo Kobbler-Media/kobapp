@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +51,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import dev.kobbler.app.ui.PinnedHeader
 import dev.kobbler.app.ui.components.KobChip
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.dashboard.home.shiftWheelScrolls
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.kobfocus.focusKey
@@ -224,7 +223,7 @@ private fun RulerTitle(at: () -> Instant?, clock: GuideClock, gutter: Dp, onNow:
         Text(shown?.localHhMm() ?: "On now", style = KobappTheme.type.h2.copy(fontWeight = FontWeight.Bold, fontSize = 28.sp), color = colors.textHi, maxLines = 1)
         Text(part, style = KobappTheme.type.bodySm, color = colors.textLo, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (shown != null) KobChip("Back to now", onClick = onNow, modifier = Modifier.focusKey("backtonow", entryEligible = false))
-        PanelIcon(Icons.Outlined.CalendarMonth, "Pick a time", colors.textMd, "guidetime", onPickTime)
+        PanelIcon(Lucide.Calendar, "Pick a time", colors.textMd, "guidetime", onPickTime)
     }
 }
 

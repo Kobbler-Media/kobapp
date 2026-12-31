@@ -1,16 +1,7 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.player.StreamOutlook
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.DownloadForOffline
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.SystemUpdateAlt
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material.icons.outlined.RestartAlt
-import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -127,7 +118,7 @@ internal fun ShowActions(
     val resumeAction: (String, Boolean, EpisodeRef, Int) -> RowAction = { key, fromInternet, at, position ->
         val total = show.episodeAt(at)?.runtimeMinutes?.times(60)
         RowAction(
-            key = key, label = playLabel(started = true, fromInternet), icon = Icons.Outlined.PlayArrow, onClick = play(at, false),
+            key = key, label = playLabel(started = true, fromInternet), icon = Lucide.Play, onClick = play(at, false),
             detail = tag(at),
             progress = total?.takeIf { it > 0 }?.let { position.toFloat() / it },
             remaining = total?.let { remainingLabel(it - position) },
@@ -141,14 +132,14 @@ internal fun ShowActions(
             is ShowAction.Resume -> resumeAction("action.resume", false, action.at, action.positionSeconds)
             is ShowAction.Stream ->
                 if (action.positionSeconds > 0) resumeAction("action.stream", streams, action.at, action.positionSeconds)
-                else RowAction("action.stream", playLabel(started = false, streams), Icons.Outlined.PlayArrow, play(action.at, false), detail = tag(action.at))
+                else RowAction("action.stream", playLabel(started = false, streams), Lucide.Play, play(action.at, false), detail = tag(action.at))
             is ShowAction.Play ->
-                RowAction("action.play", "Play", Icons.Outlined.PlayArrow, play(action.at, false), detail = tag(action.at))
+                RowAction("action.play", "Play", Lucide.Play, play(action.at, false), detail = tag(action.at))
             // One tap, no confirm: the button says what it does, and next-up is the first
             // unwatched episode after the last watched one, so replaying the first episode
             // of a show left watched would never move on from it.
             is ShowAction.Rewatch -> RowAction(
-                key = "action.rewatch", label = "Rewatch", icon = Icons.Outlined.Replay, detail = tag(action.at),
+                key = "action.rewatch", label = "Rewatch", icon = Lucide.RotateCcw, detail = tag(action.at),
                 onClick = {
                     startOver()
                     play(action.at, true)()
@@ -157,17 +148,17 @@ internal fun ShowActions(
             // Nothing to press until it lands; the pill keeps its place so the row reads the
             // same as it will once there is something to play.
             is ShowAction.Upcoming -> RowAction(
-                key = "action.upcoming", label = upcomingLabel(action.airDate, localToday()), icon = Icons.Outlined.Event,
+                key = "action.upcoming", label = upcomingLabel(action.airDate, localToday()), icon = Lucide.Calendar,
                 onClick = {}, detail = tag(action.at), enabled = false,
             )
             is ShowAction.NextEpisode ->
-                RowAction("action.playNext", "Next episode", Icons.Outlined.SkipNext, play(action.at, false), detail = tag(action.at))
+                RowAction("action.playNext", "Next episode", Lucide.SkipForward, play(action.at, false), detail = tag(action.at))
             is ShowAction.FromStart ->
-                RowAction("action.fromStart", "From start", Icons.Outlined.Replay, play(action.at, true))
+                RowAction("action.fromStart", "From start", Lucide.RotateCcw, play(action.at, true))
             is ShowAction.WantEpisode -> RowAction(
                 key = "action.want",
                 label = listOfNotNull("Want", tag(action.at)).joinToString(" "),
-                icon = Icons.Outlined.BookmarkBorder,
+                icon = Lucide.Bookmark,
                 onClick = {
                     // Optimistic: the request only enqueues a search, so `show` reports the
                     // same thing back and the action would re-offer itself.
@@ -183,22 +174,22 @@ internal fun ShowActions(
                 },
             )
             ShowAction.DownloadAll ->
-                RowAction("downloadShow", "Save all episodes offline", Icons.Outlined.DownloadForOffline, { engine?.downloadShow(show, canStream) }, caption = "Save all")
+                RowAction("downloadShow", "Save all episodes offline", Lucide.HardDriveDownload, { engine?.downloadShow(show, canStream) }, caption = "Save all")
             ShowAction.AutoDownload -> {
                 val following = downloads?.following == true
                 RowAction(
-                    "autoDownload", "Save new episodes offline", Icons.Outlined.SystemUpdateAlt,
+                    "autoDownload", "Save new episodes offline", Lucide.ArrowDownToLine,
                     { engine?.setAutoDownload(show, !following, canStream) }, selected = following, caption = "Save new",
                 )
             }
             ShowAction.StartOver ->
-                RowAction("rewatch", "Rewatch from the start", Icons.Outlined.RestartAlt, { confirmRewatch = true }, caption = "Rewatch")
+                RowAction("rewatch", "Rewatch from the start", Lucide.RotateCcw, { confirmRewatch = true }, caption = "Rewatch")
             is ShowAction.WantShow -> RowAction(
                 key = "wantShow",
                 // Naming the mode is the only way to tell "wanting everything" from "wanting
                 // new ones" once it is already on.
                 label = if (wantMode != "none") "Wanting: ${wantModeLabel(wantMode)}" else "Want",
-                icon = if (wantMode != "none") Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                icon = if (wantMode != "none") Lucide.BookmarkFilled else Lucide.Bookmark,
                 selected = wantMode != "none",
                 prominent = action.prominent && wantMode == "none",
                 onClick = { showWantPicker = true },
@@ -273,13 +264,12 @@ internal fun RewatchDialog(title: String, accent: Color, onDismiss: () -> Unit, 
             KobButton(
                 text = "Start over",
                 onClick = onConfirm,
-                style = KobButtonStyle.Accent,
-                accent = accent,
+                style = KobButtonStyle.Primary,
                 modifier = Modifier.focusKey("rewatch.confirm", preferredEntry = true),
             )
         },
         dismissButton = {
-            KobButton(text = "Cancel", onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("rewatch.cancel"))
+            KobButton(text = "Cancel", onClick = onDismiss, modifier = Modifier.focusKey("rewatch.cancel"))
         },
     ) {
         Text(

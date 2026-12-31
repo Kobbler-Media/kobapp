@@ -26,6 +26,10 @@ data class KobappDimens(
 
     val minTouchTarget: Dp = 48.dp,
     val minTouchTargetIos: Dp = 44.dp,
+    val buttonHeight: Dp = 44.dp,
+    val bigButtonHeight: Dp = 48.dp,
+    val smallButtonHeight: Dp = 36.dp,
+
     val rowHeight: Dp = 56.dp,
     val rowHeightCompact: Dp = 44.dp,
 

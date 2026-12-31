@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard.home
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.Dp
@@ -12,21 +13,14 @@ import coil3.compose.AsyncImage
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -45,8 +39,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
+import dev.kobbler.app.ui.components.KobButtonSize
 import dev.kobbler.app.ui.components.KobButtonStyle
-import dev.kobbler.app.ui.detail.PrimaryAction
+import dev.kobbler.app.ui.components.WatchBar
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 
@@ -55,9 +50,7 @@ const val HomeBillboardDetailsTag = "home-billboard-details"
 const val HomeBillboardProgressTag = "home-billboard-progress"
 
 private val Legible = Shadow(Color.Black.copy(alpha = 0.75f), Offset(0f, 2f), blurRadius = 12f)
-private val ButtonRadius = 24.dp
-private val ButtonWidth = 180.dp
-private val PhoneButtonWidth = 150.dp
+private val ProgressWidth = 180.dp
 
 // What the title and buttons need; the rest of the words come in as the hero has room for them.
 private val EyebrowFrom = 210.dp
@@ -68,7 +61,6 @@ private val OverviewFrom = 270.dp
 internal fun HomeBillboard(hero: HomeHero, height: Dp, onFocused: () -> Unit, modifier: Modifier = Modifier) {
     val colors = KobappTheme.colors
     val phone = LocalFormFactor.current == FormFactor.Phone
-    val buttonWidth = if (phone) PhoneButtonWidth else ButtonWidth
     val about = hero.about
     Column(
         modifier,
@@ -79,8 +71,7 @@ internal fun HomeBillboard(hero: HomeHero, height: Dp, onFocused: () -> Unit, mo
             Line(about.eyebrow.orEmpty(), KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), colors.action)
         }
         HeroTitle(about, phone, logoHeight = (height * 0.32f).coerceIn(44.dp, 96.dp))
-        // Laid out even when empty, and both buttons are a fixed width whatever their label,
-        // so stepping between items never shifts the block.
+        // Laid out even when empty, so stepping between items never shifts the block.
         Line(about.facts.orEmpty(), if (phone) KobappTheme.type.bodySm else KobappTheme.type.body, colors.textHi)
         if (!phone && height >= OverviewFrom) {
             Text(
@@ -93,56 +84,53 @@ internal fun HomeBillboard(hero: HomeHero, height: Dp, onFocused: () -> Unit, mo
                 modifier = Modifier.widthIn(max = 640.dp),
             )
         }
-        val play = remember { FocusRequester() }
+        HeroActions(hero, phone, onFocused)
+    }
+}
+
+@Composable
+private fun HeroActions(hero: HomeHero, phone: Boolean, onFocused: () -> Unit) {
+    val play = remember { FocusRequester() }
+    Column(
+        Modifier.padding(top = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 10.dp),
+    ) {
         // Coming up from Up Next the nearest button is often Details; the row is always
         // entered on Play.
         Row(
             Modifier
-                .padding(top = 4.dp)
                 .focusKeyGroup("billboard")
                 .focusProperties { onEnter = { play.requestFocus() } }
-                .focusGroup()
-                .height(IntrinsicSize.Min),
-            horizontalArrangement = Arrangement.spacedBy(KobappTheme.dimens.s3),
-            verticalAlignment = Alignment.CenterVertically,
+                .focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(if (phone) 10.dp else 12.dp),
         ) {
-            PrimaryAction(
-                icon = hero.lead.icon,
-                label = hero.lead.label,
+            KobButton(
+                text = listOfNotNull(hero.lead.label, hero.remaining).joinToString(" · "),
                 onClick = hero.lead.onClick,
-                progress = hero.progress,
-                remaining = hero.remaining,
-                reserveProgress = true,
-                progressModifier = Modifier.testTag(HomeBillboardProgressTag),
+                style = KobButtonStyle.Primary,
+                size = KobButtonSize.Big,
+                icon = hero.lead.icon,
                 modifier = Modifier
-                    .width(buttonWidth)
                     .testTag(HomeBillboardPlayTag)
                     .focusKey("play", focusRequester = play, entryEligible = false)
                     .onFocusChanged { if (it.isFocused) onFocused() },
             )
             hero.details?.let { details ->
                 KobButton(
+                    text = details.label,
                     onClick = details.onClick,
-                    style = KobButtonStyle.Ghost,
-                    cornerRadiusDp = ButtonRadius.value,
+                    size = KobButtonSize.Big,
                     modifier = Modifier
-                        .width(buttonWidth)
-                        .fillMaxHeight()
-                        // The backdrop's scrims fade out toward the right; a bright picture there
-                        // would swallow a bare outline.
-                        .background(Color.Black.copy(alpha = 0.35f), RoundedCornerShape(ButtonRadius))
-                        .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(ButtonRadius))
                         .testTag(HomeBillboardDetailsTag)
                         .focusKey("details", entryEligible = false)
                         .onFocusChanged { if (it.isFocused) onFocused() },
-                ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                        Icon(details.icon, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(details.label, style = KobappTheme.type.body.copy(fontWeight = FontWeight.SemiBold), maxLines = 1)
-                    }
-                }
+                )
             }
+        }
+        // Its room is kept when there is none, so stepping between items never shifts the block.
+        Box(Modifier.width(ProgressWidth).height(4.dp)) {
+            hero.progress?.let { WatchBar(it, Modifier.testTag(HomeBillboardProgressTag)) }
         }
     }
 }

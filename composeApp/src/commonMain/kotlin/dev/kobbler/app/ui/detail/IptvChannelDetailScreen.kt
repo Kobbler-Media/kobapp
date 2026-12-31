@@ -22,10 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +49,7 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobBackButtonPinned
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.StripedBackdrop
 import dev.kobbler.app.ui.dashboard.livetv.localHhMm
 import dev.kobbler.app.ui.dashboard.livetv.parseLiveInstant
@@ -121,7 +118,7 @@ fun IptvChannelDetailScreen(
             )
         }
 
-        KobBackButtonPinned(onBack, formFactor, accent = accent)
+        KobBackButtonPinned(onBack, formFactor)
     }
 }
 
@@ -398,14 +395,14 @@ private fun HeroActions(
             RowAction(
                 key = "action.watchLive",
                 label = if (isLoading) "Loading…" else "Watch live",
-                icon = Icons.Outlined.PlayArrow,
+                icon = Lucide.Play,
                 onClick = onWatchLive,
                 enabled = !isLoading,
             ),
             RowAction(
                 key = "action.favourite",
                 label = if (isFavourite) "Favourited" else "Favourite",
-                icon = if (isFavourite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                icon = if (isFavourite) Lucide.HeartFilled else Lucide.Heart,
                 tint = if (isFavourite) accent else null,
                 onClick = onToggleFavourite,
             ),

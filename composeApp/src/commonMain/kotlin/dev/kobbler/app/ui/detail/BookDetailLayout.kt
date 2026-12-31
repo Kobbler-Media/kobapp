@@ -459,7 +459,7 @@ private fun TopBar(
         // Not on TV: nothing in the D-pad graph reaches this pinned bar, and the
         // remote's BACK already unwinds the detail destination.
         if (formFactor != FormFactor.TV) {
-            KobBackButton(onBack, accent = accent)
+            KobBackButton(onBack)
         }
 
         if (formFactor != FormFactor.Phone) {

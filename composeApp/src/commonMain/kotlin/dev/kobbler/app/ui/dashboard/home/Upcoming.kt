@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -38,6 +36,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.CardAction
 import dev.kobbler.app.ui.components.CardMenu
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.MarqueeLine
 import dev.kobbler.app.ui.components.StripedArt
 import dev.kobbler.app.ui.components.TvFocusScale
@@ -47,7 +46,6 @@ import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.detail.tvshow.shortDate
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.number
 
 const val UpcomingCardTag = "upcoming-card"
 
@@ -94,7 +92,7 @@ internal fun UpcomingCard(
             CardAction("Not interested", {
                 onHide(item.id)
                 HideScope.launch { runCatching { api.dismissUpNext(item.mediaType, item.id) } }
-            }, Icons.Outlined.VisibilityOff),
+            }, Lucide.EyeOff),
         )
     }
     Box(
@@ -107,7 +105,7 @@ internal fun UpcomingCard(
             .tvClickable(focus, { showMenu = true }) { onClick(item) }
             .tvFocusGlow(focus, 10f, TvFocusScale.Standard, accent),
     ) {
-        CardMenu(actions, showMenu, menuAnchor, accent) { showMenu = false }
+        CardMenu(item.title, actions, showMenu, menuAnchor) { showMenu = false }
         Row(
             Modifier.fillMaxSize().clip(KobappTheme.shapes.card).background(colors.bg.copy(alpha = 0.62f)),
             verticalAlignment = Alignment.CenterVertically,

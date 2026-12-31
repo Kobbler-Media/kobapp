@@ -17,9 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +36,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 import kotlinx.coroutines.launch
+import dev.kobbler.app.ui.components.Lucide
 
 /**
  * Hover-revealed page arrows over a horizontal rail. Pointer-only: the arrows are kept out
@@ -64,8 +62,8 @@ fun RailPager(
     }
     Box(Modifier.hoverable(hover).shiftWheelScrolls(state)) {
         content()
-        PagerArrow(hovered && state.canScrollBackward, Icons.Outlined.ChevronLeft, "Previous", Alignment.CenterStart, gutter) { page(-1) }
-        PagerArrow(hovered && state.canScrollForward, Icons.Outlined.ChevronRight, "Next", Alignment.CenterEnd, gutter) { page(1) }
+        PagerArrow(hovered && state.canScrollBackward, Lucide.ChevronLeft, "Previous", Alignment.CenterStart, gutter) { page(-1) }
+        PagerArrow(hovered && state.canScrollForward, Lucide.ChevronRight, "Next", Alignment.CenterEnd, gutter) { page(1) }
     }
 }
 

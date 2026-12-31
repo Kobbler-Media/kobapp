@@ -1,12 +1,6 @@
 package dev.kobbler.app.ui.detail
 
 import dev.kobbler.app.theme.LocalFormFactor
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +21,7 @@ import dev.kobbler.app.theme.LocalSection
 import dev.kobbler.app.theme.Section
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.DataCache
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberCached
 import dev.kobbler.app.ui.components.remainingLabel
 import dev.kobbler.app.ui.detail.actions.BookAction
@@ -129,7 +124,7 @@ private fun ActionRow(
                     Stage.InProgress -> "Resume reading"
                     Stage.Finished -> "Read again"
                 },
-                icon = Icons.AutoMirrored.Outlined.MenuBook,
+                icon = Lucide.BookOpen,
                 onClick = { onRead(action.stage == Stage.Finished) },
                 progress = action.progress?.let { (it / 100).toFloat() },
             )
@@ -140,21 +135,21 @@ private fun ActionRow(
                     Stage.InProgress -> "Resume listening"
                     Stage.Finished -> "Listen again"
                 },
-                icon = Icons.Outlined.Headphones,
+                icon = Lucide.Headphones,
                 onClick = { onListen(action.stage == Stage.Finished) },
                 progress = action.progress?.let { (it / 100).toFloat() },
                 remaining = action.progress?.let { p -> book.durationSeconds?.let { remainingLabel((it * (1 - p / 100)).toInt()) } },
                 tint = colors.accAudio.takeIf { i > 0 && !listenFirst },
             )
-            BookAction.ReadComic -> RowAction("read", "Read", Icons.AutoMirrored.Outlined.MenuBook, onViewComic)
-            BookAction.ViewComic -> RowAction("comic", "View comic", Icons.Outlined.AutoStories, onViewComic)
+            BookAction.ReadComic -> RowAction("read", "Read", Lucide.BookOpen, onViewComic)
+            BookAction.ViewComic -> RowAction("comic", "View comic", Lucide.BookOpen, onViewComic)
             BookAction.DownloadBook -> downloads.textAction
             BookAction.DownloadAudio -> downloads.audioAction
             BookAction.Replace -> replaceFileAction(replace!!)
             is BookAction.Want -> RowAction(
                 key = "want",
                 label = if (action.wanted) "Wanted" else "Want",
-                icon = if (action.wanted) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                icon = if (action.wanted) Lucide.BookmarkFilled else Lucide.Bookmark,
                 tint = if (action.wanted) colors.accWanted else null,
                 onClick = {
                     if (!action.wanted) {

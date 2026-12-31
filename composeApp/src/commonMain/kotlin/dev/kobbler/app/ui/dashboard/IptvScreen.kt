@@ -23,9 +23,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -67,6 +64,7 @@ import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.ListSkeleton
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.listTopFocusRoom
 import dev.kobbler.app.ui.components.pageGutter
 import dev.kobbler.app.ui.dashboard.home.RailPager
@@ -187,7 +185,7 @@ fun IptvScreen(
                             )
                         } else {
                             IptvSearchField(data.query, { data.query = it }, Modifier.weight(1f))
-                            PanelIcon(Icons.Outlined.StarBorder, "Manage what you follow", KobappTheme.colors.textMd, "following") { managingFollows = true }
+                            PanelIcon(Lucide.Star, "Manage what you follow", KobappTheme.colors.textMd, "following") { managingFollows = true }
                         }
                     }
                 },
@@ -260,7 +258,7 @@ private fun IptvList(
                     val followed = follows.isFollowed(ProgrammeTitle(query))
                     KobChip(
                         if (followed) "Following “$query”" else "Follow “$query”",
-                        leading = { Icon(if (followed) Icons.Filled.Star else Icons.Outlined.StarBorder, null, tint = KobappTheme.colors.action, modifier = Modifier.size(15.dp)) },
+                        leading = { Icon(if (followed) Lucide.StarFilled else Lucide.Star, null, tint = KobappTheme.colors.action, modifier = Modifier.size(15.dp)) },
                         onClick = { follows.toggle(query, LiveFollow.Contains) },
                         modifier = Modifier.focusKey("query"),
                     )

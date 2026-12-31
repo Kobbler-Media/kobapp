@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -14,6 +12,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 
@@ -29,7 +28,7 @@ internal fun SearchJumpChips(jumps: List<SearchJump>, onJump: (SearchJump) -> Un
             KobChip(
                 text = jump.label,
                 style = KobChipStyle.Ghost,
-                leading = { Icon(Icons.Outlined.ArrowDownward, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                leading = { Icon(Lucide.ArrowDown, contentDescription = null, modifier = Modifier.size(14.dp)) },
                 onClick = { onJump(jump) },
                 modifier = Modifier.focusKey("jump.${jump.label}", entryEligible = false),
             )

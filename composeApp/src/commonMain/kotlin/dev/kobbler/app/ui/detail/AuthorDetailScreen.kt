@@ -122,7 +122,7 @@ fun AuthorDetailScreen(
             }
         }
 
-        KobBackButtonPinned(onBack, formFactor, accent = accent)
+        KobBackButtonPinned(onBack, formFactor)
     }
 }
 

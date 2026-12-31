@@ -55,7 +55,7 @@ import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.detail.OverflowActions
-import dev.kobbler.app.ui.detail.OverflowMenu
+import dev.kobbler.app.ui.components.OptionsMenu
 import dev.kobbler.app.ui.detail.gutterFor
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.delay
@@ -186,7 +186,7 @@ fun SeasonTabs(
                             shelves[idx].takeIf { marked && it.aired > 0 }?.let { ShelfMark(it, tint = if (active) colors.bg else colors.ok) }
                         }
                         if (menu != null && menuIdx == idx) {
-                            OverflowMenu(expanded = true, anchor = anchor, onClose = { menuIdx = -1 }, content = menu)
+                            OptionsMenu(expanded = true, title = season.label, anchor = anchor, onClose = { menuIdx = -1 }, content = menu)
                         }
                     }
                 }

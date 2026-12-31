@@ -4,8 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -23,7 +21,7 @@ fun playLabel(started: Boolean, streams: Boolean): String = when {
 fun StreamBadge(modifier: Modifier = Modifier) {
     val colors = KobappTheme.colors
     Icon(
-        Icons.Outlined.Cloud,
+        Lucide.Cloud,
         contentDescription = "Streams from the internet",
         tint = colors.textHi,
         modifier = modifier

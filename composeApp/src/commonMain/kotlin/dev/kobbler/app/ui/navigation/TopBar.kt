@@ -1,16 +1,13 @@
 package dev.kobbler.app.ui.navigation
 
 import dev.kobbler.app.ui.components.Edge
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.edgeLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Fullscreen
-import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -82,7 +79,7 @@ fun KobTopBar(
                 .clickable(onClick = onSearchClick)
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            Icon(Icons.Outlined.Search, "Search", tint = colors.textMd, modifier = Modifier.size(16.dp))
+            Icon(Lucide.Search, "Search", tint = colors.textMd, modifier = Modifier.size(16.dp))
             Text("Search library & Discover", color = colors.textLo, style = KobappTheme.type.bodySm)
             Spacer(Modifier.weight(1f))
             Box(
@@ -119,7 +116,7 @@ fun KobTopBar(
         if (onToggleFullscreen != null) {
             IconButton(onClick = onToggleFullscreen, modifier = Modifier.tvAutoGlow(IconRingRadius, TvFocusScale.None).then(barEnd)) {
                 Icon(
-                    if (isFullscreen) Icons.Outlined.FullscreenExit else Icons.Outlined.Fullscreen,
+                    if (isFullscreen) Lucide.Minimize else Lucide.Maximize,
                     contentDescription = if (isFullscreen) "Exit fullscreen" else "Fullscreen",
                     tint = colors.textMd,
                 )

@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,6 +33,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.EmptyState
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.navigation.InterceptBack
 import dev.kobbler.app.ui.player.PanelLabel
 import dev.kobbler.app.ui.player.PanelLoading
@@ -99,7 +98,7 @@ fun StreamOptionsOverlay(
             errors.forEach { Text(it, style = KobappTheme.type.bodySm, color = KobappTheme.colors.err, modifier = Modifier.padding(start = 4.dp, top = 2.dp)) }
             when {
                 loading -> PanelLoading()
-                options.isEmpty() -> EmptyState(icon = Icons.Outlined.CloudOff, title = "No streams found")
+                options.isEmpty() -> EmptyState(icon = Lucide.CloudOff, title = "No streams found")
                 else -> StreamList(listings, playing, marks, phone, focus, onSelect, marks::flip.takeIf { onReports != null })
             }
         }

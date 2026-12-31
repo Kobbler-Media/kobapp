@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +45,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.CenterFocusedItem
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.bleedHorizontally
 import dev.kobbler.app.ui.components.rowEdgeBleed
 import dev.kobbler.kobfocus.focusKey
@@ -334,7 +333,7 @@ internal fun LiveThumb(url: String?, width: Dp, height: Dp, modifier: Modifier =
             )
         } else {
             Icon(
-                Icons.Outlined.Tv,
+                Lucide.Tv,
                 contentDescription = null,
                 tint = colors.textXlo,
                 modifier = Modifier.size(height * 0.42f),

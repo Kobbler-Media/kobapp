@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
@@ -17,6 +15,7 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.TitleExtras
 import dev.kobbler.app.data.Trailer
 import dev.kobbler.app.ui.components.Async
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.MediaCarousel
 import dev.kobbler.app.ui.components.rememberCached
 import dev.kobbler.app.ui.dashboard.home.DiscoverPoster
@@ -63,7 +62,7 @@ internal fun ExtraRails(extras: TitleExtras, api: KobblerApi, gutter: Dp, modifi
 internal fun List<RowAction>.withTrailer(trailer: Trailer?, toast: ToastState?): List<RowAction> {
     val uris = LocalUriHandler.current
     if (trailer == null) return this
-    val action = RowAction("trailer", "Trailer", Icons.Outlined.Movie, {
+    val action = RowAction("trailer", "Trailer", Lucide.Clapperboard, {
         runCatching { uris.openUri(trailer.url) }.onFailure { toast?.show("Nothing here can open the trailer") }
     })
     val at = indexOfFirst { it.key == "watchlist" }.takeIf { it > 0 } ?: size

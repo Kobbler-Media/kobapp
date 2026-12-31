@@ -1,15 +1,14 @@
 package dev.kobbler.app.ui.detail.tvshow
 
 import dev.kobbler.app.ui.components.CardMenu
-import androidx.compose.material.icons.outlined.VisibilityOff
 import dev.kobbler.app.ui.components.CardAction
 import dev.kobbler.app.ui.components.IconBtn
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.WatchedMark
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material.icons.outlined.DoneAll
 import dev.kobbler.app.offline.OfflineItem
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
@@ -38,13 +37,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.DownloadForOffline
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
-import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -226,15 +218,15 @@ private fun EpisodeRow(
     var showMenu by remember { mutableStateOf(false) }
     val menuAnchor = remember { FocusRequester() }
     val menuActions = buildList {
-        if (onDetails != null) add(CardAction("Episode details", onDetails, Icons.Outlined.Info))
+        if (onDetails != null) add(CardAction("Episode details", onDetails, Lucide.Info))
         if (onToggleWatched != null) {
-            add(CardAction(if (watched) "Mark unwatched" else "Mark watched", { scope.launch { runCatching { onToggleWatched(!watched) } } }, if (watched) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility))
+            add(CardAction(if (watched) "Mark unwatched" else "Mark watched", { scope.launch { runCatching { onToggleWatched(!watched) } } }, if (watched) Lucide.EyeOff else Lucide.Eye))
         }
         if (onMarkEarlierWatched != null) {
-            add(CardAction("Mark earlier episodes watched", { scope.launch { onMarkEarlierWatched() } }, Icons.Outlined.DoneAll))
+            add(CardAction("Mark earlier episodes watched", { scope.launch { onMarkEarlierWatched() } }, Lucide.CheckCheck))
         }
-        if (streamsTucked) add(CardAction("Stream options", onStreamPick, Icons.AutoMirrored.Outlined.PlaylistPlay))
-        if (downloadTucked) add(CardAction("Save episode offline", onDownload, Icons.Outlined.DownloadForOffline))
+        if (streamsTucked) add(CardAction("Stream options", onStreamPick, Lucide.ListVideo))
+        if (downloadTucked) add(CardAction("Save episode offline", onDownload, Lucide.HardDriveDownload))
         if (replace != null) add(CardAction(ReplaceFileLabel, replace::start, ReplaceFileIcon))
     }
     if (replace != null) ReplaceFileDialogs(replace, accent)
@@ -268,7 +260,7 @@ private fun EpisodeRow(
         // both come before the watched flag — acquire, then play, then record.
         if (onToggleWant != null) {
             IconBtn(
-                icon = if (wanted) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                icon = if (wanted) Lucide.BookmarkFilled else Lucide.Bookmark,
                 description = if (wanted) "Stop wanting episode" else "Want episode",
                 focusKey = "want",
                 tint = if (wanted) colors.warn else colors.textLo,
@@ -279,7 +271,7 @@ private fun EpisodeRow(
             // take a D-pad stop between the row and its real actions.
             Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
                 Icon(
-                    Icons.Outlined.Bookmark,
+                    Lucide.BookmarkFilled,
                     contentDescription = "Wanted",
                     tint = colors.warn,
                     modifier = Modifier.size(20.dp),
@@ -291,7 +283,7 @@ private fun EpisodeRow(
 
         if (onStreamPick != null && !streamsTucked) {
             IconBtn(
-                icon = Icons.AutoMirrored.Outlined.PlaylistPlay,
+                icon = Lucide.ListVideo,
                 description = "Stream options",
                 focusKey = "streamopts",
                 tint = colors.textLo,
@@ -301,7 +293,7 @@ private fun EpisodeRow(
 
         if (onToggleWatched != null) {
             IconBtn(
-                icon = if (watched) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                icon = if (watched) Lucide.EyeOff else Lucide.Eye,
                 description = if (watched) "Mark unwatched" else "Mark watched",
                 focusKey = "watched",
                 tint = if (watched) colors.ok else colors.textLo,
@@ -323,7 +315,7 @@ private fun EpisodeRow(
     if (compact) {
         // Touch, not a D-pad: the icons are hit directly, so the row stays one clickable surface.
         Box(container.then(body).padding(vertical = 10.dp)) {
-            CardMenu(menuActions, showMenu, menuAnchor, accent, note = copy) { showMenu = false }
+            CardMenu(episode.title, menuActions, showMenu, menuAnchor, note = copy) { showMenu = false }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 EpisodeThumbnail(episode = episode, accent = accent, artTone = artTone, watched = watched, airsSoon = airsSoon, offline = savedHere, streams = streams, width = 104.dp)
 
@@ -370,7 +362,7 @@ private fun EpisodeRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            CardMenu(menuActions, showMenu, menuAnchor, accent, note = copy) { showMenu = false }
+            CardMenu(episode.title, menuActions, showMenu, menuAnchor, note = copy) { showMenu = false }
             EpisodeThumbnail(episode = episode, accent = accent, artTone = artTone, watched = watched, airsSoon = airsSoon, offline = savedHere, streams = streams)
 
             Column(modifier = Modifier.weight(1f)) {

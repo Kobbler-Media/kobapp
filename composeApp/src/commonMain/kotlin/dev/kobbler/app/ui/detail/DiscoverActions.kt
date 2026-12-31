@@ -1,13 +1,9 @@
 package dev.kobbler.app.ui.detail
 
-import androidx.compose.material.icons.outlined.PlayArrow
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.app.ui.components.CardAction
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -41,19 +37,19 @@ internal fun DiscoverActions(
     val nothing = stream?.outlook == StreamOutlook.None
     val actions = buildList {
         if (stream != null) {
-            add(waitingAction("play", stream.outlook) ?: RowAction("play", playLabel(started = false, streams = true), Icons.Outlined.PlayArrow, stream.play, detail = stream.detail))
+            add(waitingAction("play", stream.outlook) ?: RowAction("play", playLabel(started = false, streams = true), Lucide.Play, stream.play, detail = stream.detail))
             if (!nothing) add(streamsAction(onPick = stream.pick))
         }
-        if (wantable) add(RowAction("want", wantLabel, Icons.Outlined.BookmarkBorder, onWant, enabled = !wantLoading, prominent = nothing))
+        if (wantable) add(RowAction("want", wantLabel, Lucide.Bookmark, onWant, enabled = !wantLoading, prominent = nothing))
         if (onAddToList != null && detail.libraryStatus == LibraryStatus.NotInLibrary) {
             val label = if (listLoading) "Adding…" else "Watchlist"
-            add(RowAction("watchlist", label, Icons.Outlined.Add, onAddToList, enabled = !listLoading && !wantLoading))
+            add(RowAction("watchlist", label, Lucide.Plus, onAddToList, enabled = !listLoading && !wantLoading))
         }
         refusals.forEachIndexed { i, (label, refuse, icon) ->
             add(RowAction("refuse.$i", label, icon, refuse))
         }
         if (showWant && detail.libraryStatus == LibraryStatus.Wanted) {
-            add(RowAction("wanted", "Wanted", Icons.Outlined.Bookmark, {}, tint = colors.warn))
+            add(RowAction("wanted", "Wanted", Lucide.BookmarkFilled, {}, tint = colors.warn))
         }
     }
     DetailActionRow(actions = actions.withTrailer(trailer, toast = null), accent = accent, wide = wide, modifier = modifier, exitDown = exitDown)

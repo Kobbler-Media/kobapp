@@ -13,15 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Collections
-import androidx.compose.material.icons.outlined.Movie
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SportsScore
-import androidx.compose.material.icons.outlined.PlayCircle
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +34,7 @@ import dev.kobbler.app.data.SearchHitDto
 import dev.kobbler.app.data.SearchResult
 import dev.kobbler.app.theme.KobappColors
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.PillStatus
 import dev.kobbler.app.ui.components.StatusPill
 import dev.kobbler.app.ui.components.tvAutoGlow
@@ -187,14 +179,14 @@ internal fun sectionTitle(type: String): String = when (type) {
 }
 
 private fun typeIcon(type: String): ImageVector = when (type) {
-    "movie" -> Icons.Outlined.Movie
-    "tv_show", "tv_season" -> Icons.Outlined.Tv
-    "sport" -> Icons.Outlined.SportsScore
-    "tv_episode" -> Icons.Outlined.PlayCircle
-    "book" -> Icons.AutoMirrored.Outlined.MenuBook
-    "author", "person" -> Icons.Outlined.Person
-    "series" -> Icons.Outlined.Collections
-    else -> Icons.Outlined.Search
+    "movie" -> Lucide.Clapperboard
+    "tv_show", "tv_season" -> Lucide.Tv
+    "sport" -> Lucide.Flag
+    "tv_episode" -> Lucide.CirclePlay
+    "book" -> Lucide.BookOpen
+    "author", "person" -> Lucide.UserRound
+    "series" -> Lucide.Images
+    else -> Lucide.Search
 }
 
 internal fun typeAccent(type: String, colors: KobappColors): Color = when (type) {

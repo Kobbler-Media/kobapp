@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
 
 internal val GuideCardCorner = 12.dp
 
@@ -96,7 +95,7 @@ internal fun GuideCard(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (recording) Icon(Icons.Filled.FiberManualRecord, contentDescription = "Recording", tint = colors.err, modifier = Modifier.size(10.dp))
+                if (recording) Icon(Lucide.Dot, contentDescription = "Recording", tint = colors.err, modifier = Modifier.size(10.dp))
                 Text(timing, style = KobappTheme.type.caption, color = colors.textHi.copy(alpha = 0.68f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

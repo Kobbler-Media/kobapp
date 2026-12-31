@@ -57,6 +57,7 @@ fun HouseholdProfilesDialog(
         confirmButton = {
             if (!available.isNullOrEmpty()) {
                 KobButton(
+                    text = if (working) "Adding…" else "Add ${selected.size} profile${if (selected.size == 1) "" else "s"}",
                     onClick = {
                         if (working || selected.isEmpty()) return@KobButton
                         working = true
@@ -66,22 +67,13 @@ fun HouseholdProfilesDialog(
                             onAdded(added)
                         }
                     },
-                    style = KobButtonStyle.Accent,
+                    style = KobButtonStyle.Primary,
                     modifier = Modifier.focusKey("household.add"),
-                    accent = colors.accSet,
-                ) {
-                    Text(
-                        if (working) "Adding…" else "Add ${selected.size} profile${if (selected.size == 1) "" else "s"}",
-                        color = colors.bg,
-                        style = type.body,
-                    )
-                }
+                )
             }
         },
         dismissButton = {
-            KobButton(onClick = { if (!working) onDismiss() }, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("household.close")) {
-                Text(if (available.isNullOrEmpty()) "Close" else "Cancel", color = colors.textHi, style = type.body)
-            }
+            KobButton(text = if (available.isNullOrEmpty()) "Close" else "Cancel", onClick = { if (!working) onDismiss() }, modifier = Modifier.focusKey("household.close"))
         },
     ) {
         when {

@@ -1,8 +1,5 @@
 package dev.kobbler.app.ui.dashboard.home
 
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
 import dev.kobbler.app.data.ContinueItem
@@ -11,9 +8,10 @@ import dev.kobbler.app.data.MediaType
 import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.UpcomingItem
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.playLabel
-import dev.kobbler.app.ui.components.remainingLabel
+import dev.kobbler.app.ui.components.shortTime
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.offline.continueStreams
 
@@ -27,7 +25,7 @@ internal class HomeOpens(
     val upcoming: (UpcomingItem) -> Unit,
 )
 
-internal class HeroButton(val label: String, val icon: ImageVector, val onClick: () -> Unit)
+internal class HeroButton(val label: String, val icon: ImageVector? = null, val onClick: () -> Unit)
 
 /** The title the top of Home is about, and what can be done with it from there. */
 internal class HomeHero(
@@ -43,7 +41,7 @@ internal fun homeHero(subject: Spotlight?, upNext: List<UpNextItem>, focusedId: 
     val focused = upNext.firstOrNull { it.mediaId == focusedId }
     val queued = focused?.takeIf { it.spotlight() == subject } ?: upNext.firstOrNull { it.spotlight() == subject }
     if (queued == null && subject != null) {
-        rows.firstNotNullOfOrNull { it.opening(subject, on) }?.let { return HomeHero(subject, HeroButton("More info", Icons.Outlined.Info, it)) }
+        rows.firstNotNullOfOrNull { it.opening(subject, on) }?.let { return HomeHero(subject, HeroButton("More info", onClick = it)) }
     }
     val item = queued ?: focused ?: upNext.firstOrNull() ?: return null
     val streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary)
@@ -55,12 +53,12 @@ internal fun homeHero(subject: Spotlight?, upNext: List<UpNextItem>, focusedId: 
                 MediaType.Book -> "Read"
                 else -> playLabel(item.started, streams)
             },
-            icon = Icons.Outlined.PlayArrow,
+            icon = Lucide.Play,
             onClick = { item.source?.let(on.play) },
         ),
-        details = HeroButton(detailsLabel(item.mediaType), Icons.Outlined.Info) { item.source?.let(on.details) },
+        details = HeroButton("Details") { item.source?.let(on.details) },
         progress = item.progress,
-        remaining = item.progress?.let { fraction -> item.remainingSeconds?.let(::remainingLabel) ?: "${(fraction * 100).toInt()}%" },
+        remaining = item.progress?.let { fraction -> item.remainingSeconds?.let(::shortTime) ?: "${(fraction * 100).toInt()}%" },
     )
 }
 
@@ -78,11 +76,4 @@ private fun HomeRow.opening(spot: Spotlight, on: HomeOpens): (() -> Unit)? {
         is HomeRow.Browse -> null
         is HomeRow.Live -> items.opens({ it.spotlight() }, on.live)
     }
-}
-
-internal fun detailsLabel(mediaType: MediaType) = when (mediaType) {
-    MediaType.TvShow -> "Episodes"
-    MediaType.SportsEvent -> "Event"
-    MediaType.Book, MediaType.Audiobook -> "Book details"
-    MediaType.Movie -> "Details"
 }

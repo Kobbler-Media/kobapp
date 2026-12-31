@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.foundation.focusGroup
@@ -122,7 +120,7 @@ private fun CastCard(member: CastMember, onClick: (() -> Unit)?, modifier: Modif
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Icon(Icons.Outlined.Person, contentDescription = member.name, tint = colors.textLo, modifier = Modifier.size(36.dp))
+                Icon(Lucide.UserRound, contentDescription = member.name, tint = colors.textLo, modifier = Modifier.size(36.dp))
             }
         }
         Spacer(Modifier.height(8.dp))

@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.background
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import dev.kobbler.app.ui.components.ListSkeleton
@@ -12,12 +13,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.DoneAll
-import androidx.compose.material.icons.outlined.NotificationsNone
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -73,6 +68,9 @@ fun NotificationsScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(dimens.s3), verticalAlignment = Alignment.CenterVertically) {
                                 if (unreadCount > 0) {
                                     KobButton(
+                                        text = "Mark all read",
+                                        icon = Lucide.CheckCheck,
+                                        size = KobButtonSize.Small,
                                         onClick = {
                                             scope.launch {
                                                 try {
@@ -81,22 +79,17 @@ fun NotificationsScreen(
                                                 } catch (_: Exception) {}
                                             }
                                         },
-                                        style = KobButtonStyle.Ghost,
                                         modifier = Modifier.focusKey("mark-all-read"),
-                                    ) {
-                                        Icon(Icons.Outlined.DoneAll, null, modifier = Modifier.size(16.dp))
-                                        Text("Mark all read", style = KobappTheme.type.caption)
-                                    }
+                                    )
                                 }
                                 if (notifications.any { it.read }) {
                                     KobButton(
+                                        text = "Clear read",
+                                        icon = Lucide.Trash2,
+                                        size = KobButtonSize.Small,
                                         onClick = { confirmClear = true },
-                                        style = KobButtonStyle.Ghost,
                                         modifier = Modifier.focusKey("clear-read"),
-                                    ) {
-                                        Icon(Icons.Outlined.DeleteSweep, null, modifier = Modifier.size(16.dp))
-                                        Text("Clear read", style = KobappTheme.type.caption)
-                                    }
+                                    )
                                 }
                                 tabSwitch?.invoke()
                             }
@@ -108,7 +101,7 @@ fun NotificationsScreen(
         ) {
             if (notifications.isEmpty()) {
                 EmptyState(
-                    icon = Icons.Outlined.NotificationsNone,
+                    icon = Lucide.Bell,
                     title = "No notifications",
                     subtitle = "You're all caught up",
                 )
@@ -187,7 +180,7 @@ private fun NotificationItem(
     ) {
         NotificationBody(notification, isRead, accent, onClick, Modifier.weight(1f))
         IconBtn(
-            icon = Icons.Outlined.Delete,
+            icon = Lucide.Trash2,
             description = "Delete ${notification.title}",
             focusKey = "delete",
             tint = colors.textLo,

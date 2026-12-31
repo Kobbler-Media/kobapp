@@ -18,9 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +42,7 @@ import dev.kobbler.app.data.SubtitleSearchResultDto
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.navigation.InterceptBack
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.focusKey
@@ -185,7 +183,7 @@ private fun LanguageChoices(chosen: List<String>, onToggle: (String) -> Unit) {
                 name, { onToggle(code) }, colors, size,
                 Modifier.focusKey("lang.$code", preferredEntry = index == 0).semantics { selected = on },
                 // White is where a remote stands, so there a choice is ticked instead.
-                icon = Icons.Outlined.Check.takeIf { on && !phone }, chosen = on && phone, described = false,
+                icon = Lucide.Check.takeIf { on && !phone }, chosen = on && phone, described = false,
             )
         }
         if (!all) PillButton("More", { all = true }, colors, size, Modifier.focusKey("lang.more"), described = false)

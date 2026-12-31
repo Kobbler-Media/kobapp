@@ -1,11 +1,6 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.BookmarkRemove
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -17,6 +12,8 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.supportsVideoPlayback
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionItem
 import dev.kobbler.app.ui.offline.SeasonDownloadItems
 import dev.kobbler.app.ui.offline.seasonHasDownloadActions
 import kotlinx.coroutines.launch
@@ -71,9 +68,9 @@ internal fun seasonMenu(
     return { close ->
         if (canDownload) SeasonDownloadItems(show, season, canStream, accent, scope, close)
         if (unwatched.isNotEmpty()) {
-            OverflowItem(
+            OptionItem(
                 key = "markSeasonWatched",
-                icon = Icons.Outlined.Visibility,
+                icon = Lucide.Eye,
                 label = "Mark ${season.label.lowercase()} watched",
                 accent = accent,
                 onClick = {
@@ -83,9 +80,9 @@ internal fun seasonMenu(
             )
         }
         if (watched.isNotEmpty()) {
-            OverflowItem(
+            OptionItem(
                 key = "markSeasonUnwatched",
-                icon = Icons.Outlined.VisibilityOff,
+                icon = Lucide.EyeOff,
                 label = "Mark ${season.label.lowercase()} unwatched",
                 accent = accent,
                 onClick = {
@@ -95,9 +92,9 @@ internal fun seasonMenu(
             )
         }
         if (canWant) {
-            OverflowItem(
+            OptionItem(
                 key = "wantSeason",
-                icon = Icons.Outlined.BookmarkBorder,
+                icon = Lucide.Bookmark,
                 label = "Want ${season.label.lowercase()}",
                 accent = accent,
                 onClick = {
@@ -116,9 +113,9 @@ internal fun seasonMenu(
             )
         }
         if (wanted.isNotEmpty()) {
-            OverflowItem(
+            OptionItem(
                 key = "unwantSeason",
-                icon = Icons.Outlined.BookmarkRemove,
+                icon = Lucide.BookmarkMinus,
                 label = "Unwant ${season.label.lowercase()}",
                 accent = accent,
                 onClick = {

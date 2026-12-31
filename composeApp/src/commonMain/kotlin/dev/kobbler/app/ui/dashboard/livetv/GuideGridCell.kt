@@ -4,9 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.kobbler.app.theme.KobappTheme
 import kotlin.math.roundToInt
+import dev.kobbler.app.ui.components.Lucide
 
 private val TextInset = 14.dp
 private val LeastTextRoom = 40.dp
@@ -100,7 +98,7 @@ private fun CellText(cell: GuideCell, timing: String, followed: Boolean, recordi
             Text(cell.title, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = colors.textHi, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            if (recording) Icon(Icons.Filled.FiberManualRecord, contentDescription = "Recording", tint = colors.err, modifier = Modifier.size(10.dp))
+            if (recording) Icon(Lucide.Dot, contentDescription = "Recording", tint = colors.err, modifier = Modifier.size(10.dp))
             Text(timing, style = KobappTheme.type.caption, color = colors.textHi.copy(alpha = 0.68f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -108,7 +106,7 @@ private fun CellText(cell: GuideCell, timing: String, followed: Boolean, recordi
 
 @Composable
 internal fun FollowedStar(size: Dp = 14.dp) {
-    Icon(Icons.Filled.Star, contentDescription = "Followed", tint = KobappTheme.colors.action, modifier = Modifier.size(size))
+    Icon(Lucide.StarFilled, contentDescription = "Followed", tint = KobappTheme.colors.action, modifier = Modifier.size(size))
 }
 
 @Composable

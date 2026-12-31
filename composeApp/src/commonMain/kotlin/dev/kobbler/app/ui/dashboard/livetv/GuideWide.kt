@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +53,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import dev.kobbler.app.ui.components.EmptyState
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.focusDecorated
 import dev.kobbler.app.ui.dashboard.home.shiftWheelScrolls
 import dev.kobbler.app.ui.growsUnderTopChrome
@@ -242,7 +241,7 @@ internal fun GuideEmpty(feed: GuideFeed) {
     if (feed.loading) {
         CircularProgressIndicator(color = KobappTheme.colors.accLive, modifier = Modifier.size(28.dp))
     } else {
-        EmptyState(icon = Icons.Outlined.Tv, title = "No guide data", subtitle = "Nothing is listed for these channels yet.")
+        EmptyState(icon = Lucide.Tv, title = "No guide data", subtitle = "Nothing is listed for these channels yet.")
     }
 }
 

@@ -5,9 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -31,8 +28,8 @@ fun StatusPill(
         // "Not in library" is the default state of everything in Discover — saying so on
         // every tile is noise, so it renders nothing at all.
         PillStatus.NotInLibrary -> Unit
-        PillStatus.InLibrary -> StatusMark(Icons.Outlined.Check, "In library", colors.ok, modifier)
-        PillStatus.Wanted -> StatusMark(Icons.Outlined.Schedule, "Wanted", colors.warn, modifier)
+        PillStatus.InLibrary -> StatusMark(Lucide.Check, "In library", colors.ok, modifier)
+        PillStatus.Wanted -> StatusMark(Lucide.Clock, "Wanted", colors.warn, modifier)
     }
 }
 

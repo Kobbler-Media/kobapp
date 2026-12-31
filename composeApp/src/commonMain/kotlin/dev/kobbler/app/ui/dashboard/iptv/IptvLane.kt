@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.dashboard.livetv.ChannelLane
 import dev.kobbler.app.ui.dashboard.livetv.Follows
 import dev.kobbler.app.ui.dashboard.livetv.GuideClock
@@ -79,7 +77,7 @@ internal fun IptvLane(
                 if (!tv) {
                     val label = "${if (channel.isFavourite) "Remove favourite" else "Add favourite"} ${channel.name}"
                     Icon(
-                        if (channel.isFavourite) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                        if (channel.isFavourite) Lucide.HeartFilled else Lucide.Heart,
                         contentDescription = label,
                         tint = if (channel.isFavourite) colors.accIptv else colors.textLo,
                         modifier = Modifier
@@ -90,7 +88,7 @@ internal fun IptvLane(
                             .size(17.dp),
                     )
                 } else if (channel.isFavourite) {
-                    Icon(Icons.Outlined.Favorite, contentDescription = null, tint = colors.accIptv, modifier = Modifier.padding(end = 8.dp).size(13.dp))
+                    Icon(Lucide.HeartFilled, contentDescription = null, tint = colors.accIptv, modifier = Modifier.padding(end = 8.dp).size(13.dp))
                 }
             }
         },

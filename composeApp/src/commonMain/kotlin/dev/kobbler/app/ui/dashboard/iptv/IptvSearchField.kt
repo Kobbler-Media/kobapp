@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.dashboard.livetv.PanelIcon
@@ -51,7 +49,7 @@ internal fun IptvSearchField(query: String, onQuery: (String) -> Unit, modifier:
             .then(if (phone) Modifier else Modifier.tvFocusGlow(fieldFocus, cornerRadiusDp = 999f, scale = 1f))
             .background(colors.elev2, KobappTheme.shapes.pill).padding(start = 18.dp),
     ) {
-        Icon(Icons.Outlined.Search, contentDescription = null, tint = colors.textLo, modifier = Modifier.size(20.dp))
+        Icon(Lucide.Search, contentDescription = null, tint = colors.textLo, modifier = Modifier.size(20.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) Text(IptvSearchPlaceholder, style = style, color = colors.textLo, maxLines = 1, overflow = TextOverflow.Ellipsis)
             BasicTextField(
@@ -69,6 +67,6 @@ internal fun IptvSearchField(query: String, onQuery: (String) -> Unit, modifier:
                     .semantics { contentDescription = "Search IPTV" },
             )
         }
-        if (query.isNotEmpty()) PanelIcon(Icons.Outlined.Close, "Clear search", colors.textMd, "clear") { onQuery("") }
+        if (query.isNotEmpty()) PanelIcon(Lucide.X, "Clear search", colors.textMd, "clear") { onQuery("") }
     }
 }
