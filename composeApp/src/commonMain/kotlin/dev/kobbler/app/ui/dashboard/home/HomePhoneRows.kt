@@ -28,14 +28,11 @@ import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.SpotlightOnRowScroll
 import dev.kobbler.app.ui.components.SpotlightState
-import dev.kobbler.app.ui.components.WideCard
 import dev.kobbler.app.ui.components.bleedHorizontally
 import dev.kobbler.app.ui.components.showingBadge
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.navigation.PhoneRailGap
 import dev.kobbler.app.ui.navigation.UpNextCardGap
-import dev.kobbler.app.ui.offline.continueAvailableOffline
-import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.app.ui.offline.recentAvailableOffline
 
 @Composable
@@ -55,18 +52,9 @@ internal fun HomePhoneRow(
     val wantScope = rememberCoroutineScope()
     when (row) {
         is HomeRow.Continue -> PhoneRail(row.title, row.queue.items, spotlight, { it.spotlight() }, UpNextCardGap) { item ->
-            WideCard(
-                title = item.title,
-                subtitle = item.subtitle,
-                imageUrl = item.mediaArtUrl.orEmpty(),
-                backdropUrl = item.backdropUrl,
-                logoUrl = item.logoUrl,
-                progress = item.progress ?: 0f,
-                accentColor = colors.accentForMediaType(item.mediaType),
-                offline = continueAvailableOffline(item.mediaType, item.mediaId),
-                streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
+            UpNextCard(
+                item, api, row.queue.hide,
                 onClick = { item.source?.let(onContinueClick) },
-                actions = rememberUpNextActions(item, api, row.queue.hide),
                 modifier = Modifier.showingBadge(spotlight, item.spotlight()),
             )
         }

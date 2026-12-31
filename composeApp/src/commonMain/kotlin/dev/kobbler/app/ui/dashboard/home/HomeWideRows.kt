@@ -38,12 +38,9 @@ import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.SpotlightState
-import dev.kobbler.app.ui.components.WideCard
 import dev.kobbler.app.ui.components.pageGutter
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.spotlightOn
-import dev.kobbler.app.ui.offline.continueAvailableOffline
-import dev.kobbler.app.ui.offline.continueStreams
 import dev.kobbler.app.ui.offline.recentAvailableOffline
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -77,18 +74,9 @@ internal fun HomeWideRow(
     HomeRail(title = row.title, state = rail.state, key = row.key) {
         when (row) {
             is HomeRow.Continue -> itemsIndexed(row.queue.items) { c, item ->
-                WideCard(
-                    title = item.title,
-                    subtitle = item.subtitle,
-                    imageUrl = item.mediaArtUrl.orEmpty(),
-                    backdropUrl = item.backdropUrl,
-                    logoUrl = item.logoUrl,
-                    progress = item.progress ?: 0f,
-                    accentColor = colors.accentForMediaType(item.mediaType),
-                    offline = continueAvailableOffline(item.mediaType, item.mediaId),
-                    streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
+                UpNextCard(
+                    item, api, row.queue.hide,
                     onClick = { item.source?.let(onContinueClick) },
-                    actions = rememberUpNextActions(item, api, row.queue.hide),
                     modifier = Modifier.card(c) { item.spotlight() },
                 )
             }

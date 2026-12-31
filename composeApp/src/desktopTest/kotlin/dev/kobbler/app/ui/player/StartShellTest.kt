@@ -129,7 +129,7 @@ class StartShellTest {
         val cases = mapOf(
             "a slow start's ring" to starting(StartWait.Stuck),
             "caching" to finding().apply {
-                beginCachingPreparation("Slow Horses", onCancel = {}, onChooseRelease = {})
+                beginCachingPreparation(onCancel = {}, onChooseRelease = {})
                 cachingNote = "Queued on Real-Debrid — it hasn't started downloading yet"
             },
         )
@@ -308,11 +308,12 @@ class StartShellTest {
     fun `caching says it is queued under the title and offers another release`() {
         var chose = false
         val state = finding().apply {
-            beginCachingPreparation("Slow Horses", onCancel = {}, onChooseRelease = { chose = true })
+            beginCachingPreparation(onCancel = {}, onChooseRelease = { chose = true })
             cachingNote = "Queued on Real-Debrid — it hasn't started downloading yet"
         }
         shell(state) {
             onNodeWithTag(TITLE_BRANDING_TAG).assertExists()
+            assertEquals(1, onAllNodes(hasText("Slow Horses")).fetchSemanticsNodes().size, "the title is said twice")
             onNodeWithText("Queued on Real-Debrid — it hasn't started downloading yet").assertIsDisplayed()
             onNodeWithText("Cancel").assertIsDisplayed()
             onNodeWithText("Choose another stream").performClick()
@@ -322,7 +323,7 @@ class StartShellTest {
 
     @Test
     fun `caching without a picker offers only cancel`() {
-        val state = finding().apply { beginCachingPreparation("Slow Horses", onCancel = {}) }
+        val state = finding().apply { beginCachingPreparation(onCancel = {}) }
         shell(state) {
             onNodeWithText("Cancel").assertIsDisplayed()
             onNodeWithText("Choose another stream").assertDoesNotExist()

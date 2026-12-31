@@ -31,6 +31,15 @@ val LocalCastRouter = staticCompositionLocalOf<CastRouter> { castManager() }
 internal fun playOnVisible(targets: List<PlaybackTarget>, device: CastDevice?): Boolean =
     targets.isNotEmpty() || device != null
 
+/** Whether [PlayOnButton] has anywhere to play to, or something already playing there. */
+@Composable
+internal fun playOnOffered(): Boolean {
+    val router = LocalCastRouter.current
+    val targets by router.targets.collectAsState(emptyList())
+    val device by router.device.collectAsState()
+    return playOnVisible(targets, device)
+}
+
 private val SoundOnly = setOf(PlaybackTargetKind.Speaker, PlaybackTargetKind.Group)
 
 // A receiver fetches its own stream, so a speaker can't take only the sound of a video shown here.

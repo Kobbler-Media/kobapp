@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
@@ -102,7 +103,10 @@ internal fun PreparingShell(
             .background(colors.bg.copy(alpha = 0.85f)),
         contentAlignment = Alignment.Center,
     ) {
-        if (state.discLoading) StartArt(state)
+        if (state.mediaType !in LiveTypes) {
+            StartArt(state)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, 0.5f to colors.bg.copy(alpha = 0.55f), 1f to colors.bg.copy(alpha = 0.8f))))
+        }
         val resolvingLibraryFile = !state.isStreamStart && !state.recoveryNotice && state.cachingProgress == null
         TitleBranding(
             logoUrl = state.logoUrl,
@@ -182,12 +186,17 @@ private fun CachingStatus(state: GlobalPlayerState, progress: Float, accent: Col
     val colors = KobappTheme.colors
     val type = KobappTheme.type
     val dimens = KobappTheme.dimens
-    Text("Preparing stream", style = type.h3, color = colors.textHi)
-    (state.cachingTitle ?: state.title.takeIf { it.isNotBlank() })?.let {
+    state.subtitle?.takeIf { it.isNotBlank() }?.let {
+        Text(it, style = type.bodySm, color = colors.textMd)
+        Spacer(Modifier.height(dimens.s2))
+    }
+    val percent = (progress * 100).toInt()
+    Text(if (percent > 0) "Getting this stream ready, $percent%" else "Getting this stream ready", style = type.body, color = colors.textHi)
+    state.cachingNote?.let {
         Spacer(Modifier.height(dimens.s1))
         Text(it, style = type.bodySm, color = colors.textMd)
     }
-    Spacer(Modifier.height(dimens.s5))
+    Spacer(Modifier.height(dimens.s4))
     val bar = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
     // An indeterminate bar while nothing has moved: a determinate one stuck at 0% reads as frozen.
     if (progress > 0f) {
@@ -195,11 +204,4 @@ private fun CachingStatus(state: GlobalPlayerState, progress: Float, accent: Col
     } else {
         LinearProgressIndicator(color = accent, trackColor = colors.elev2, modifier = bar)
     }
-    Spacer(Modifier.height(dimens.s2))
-    val note = state.cachingNote
-    Text(
-        text = listOfNotNull("${(progress * 100).toInt()}%".takeIf { progress > 0f }, note).joinToString(" · "),
-        style = type.caption,
-        color = colors.textLo,
-    )
 }

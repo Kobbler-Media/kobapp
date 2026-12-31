@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,6 +16,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.auth.ProfileAvatar
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.navigation.Destination
+import dev.kobbler.app.ui.navigation.LocalPageCorner
 
 private val Managing = setOf(Destination.Tab.Downloads, Destination.Tab.Activity)
 
@@ -35,7 +37,7 @@ internal fun MoreScreen(
     HubPage(modifier) {
         if (profile != null) {
             Row(
-                Modifier.fillMaxWidth().clickable(onClick = onOpenProfile),
+                Modifier.fillMaxWidth().padding(end = LocalPageCorner.current).clickable(onClick = onOpenProfile),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

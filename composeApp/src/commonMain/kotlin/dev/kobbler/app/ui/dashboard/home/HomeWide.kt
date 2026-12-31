@@ -1,8 +1,6 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import dev.kobbler.app.data.TitleFilter
-import dev.kobbler.app.ui.offline.continueAvailableOffline
-import dev.kobbler.app.ui.offline.continueStreams
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,7 +55,6 @@ import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.HoldPageTop
 import dev.kobbler.app.ui.components.SpotlightBackdrop
 import dev.kobbler.app.ui.components.SpotlightState
-import dev.kobbler.app.ui.components.WideCard
 import dev.kobbler.app.ui.components.pageGutter
 import dev.kobbler.app.ui.components.rememberSpotlightState
 import dev.kobbler.app.ui.components.spotlight
@@ -298,18 +295,9 @@ private fun UpNextStrip(
                     horizontalArrangement = Arrangement.spacedBy(KobappTheme.dimens.railGap),
                 ) {
                     itemsIndexed(items) { i, item ->
-                        WideCard(
-                            title = item.title,
-                            subtitle = item.subtitle,
-                            imageUrl = item.mediaArtUrl.orEmpty(),
-                            backdropUrl = item.backdropUrl,
-                            logoUrl = item.logoUrl,
-                            progress = item.progress ?: 0f,
-                            accentColor = colors.accentForMediaType(item.mediaType),
-                            offline = continueAvailableOffline(item.mediaType, item.mediaId),
-                            streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
+                        UpNextCard(
+                            item, api, onHide,
                             onClick = { onClick(i) },
-                            actions = rememberUpNextActions(item, api, onHide),
                             modifier = Modifier
                                 .testTag("$UpNextCardTag.$i")
                                 .focusKey("item.$i", preferredEntry = i == 0)

@@ -1,8 +1,6 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import dev.kobbler.app.data.TitleFilter
-import dev.kobbler.app.ui.offline.continueAvailableOffline
-import dev.kobbler.app.ui.offline.continueStreams
 
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
@@ -40,7 +38,6 @@ import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.Section
-import dev.kobbler.app.ui.components.WideCard
 import dev.kobbler.app.ui.components.SpotlightBackdrop
 import dev.kobbler.app.ui.components.SpotlightOnRowScroll
 import dev.kobbler.app.ui.components.SpotlightOnScroll
@@ -152,18 +149,9 @@ internal fun HomePhone(
                                 horizontalArrangement = Arrangement.spacedBy(UpNextCardGap),
                             ) {
                                 itemsIndexed(upNext) { i, item ->
-                                    WideCard(
-                                        title = item.title,
-                                        subtitle = item.subtitle,
-                                        imageUrl = item.mediaArtUrl.orEmpty(),
-                                        backdropUrl = item.backdropUrl,
-                                        logoUrl = item.logoUrl,
-                                        progress = item.progress ?: 0f,
-                                        accentColor = colors.accentForMediaType(item.mediaType),
-                                        offline = continueAvailableOffline(item.mediaType, item.mediaId),
-                                        streams = continueStreams(item.mediaType, item.mediaId, item.inLibrary),
+                                    UpNextCard(
+                                        item, api, queue.hide,
                                         onClick = { item.source?.let(onContinueClick) },
-                                        actions = rememberUpNextActions(item, api, queue.hide),
                                         modifier = Modifier.showingBadge(spotlight, item.spotlight()),
                                     )
                                 }

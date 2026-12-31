@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.SpotlightBackdrop
 import dev.kobbler.app.ui.components.SpotlightOnScroll
@@ -21,6 +23,9 @@ import dev.kobbler.app.ui.components.hostedBackdrop
 
 // Posters packed edge to edge are busier than Home's rails, so the picture fades sooner.
 private const val ScrolledBrowseDim = 0.65f
+
+// A phone's headings run past the side shade, out over whatever the picture holds.
+private const val PhoneBrowseDim = 0.4f
 private val BrowseDimFade = 240.dp
 
 /**
@@ -72,11 +77,12 @@ private fun PageSpotlight(
         )
     }
     val fadePx = with(LocalDensity.current) { BrowseDimFade.toPx() }
-    val dim = remember(position, fadePx) {
+    val rest = if (LocalFormFactor.current == FormFactor.Phone) PhoneBrowseDim else 0f
+    val dim = remember(position, fadePx, rest) {
         {
             val (first, offset) = position()
             val scrolled = if (first > 0) 1f else (offset / fadePx).coerceIn(0f, 1f)
-            scrolled * ScrolledBrowseDim
+            rest + scrolled * (ScrolledBrowseDim - rest)
         }
     }
     if (hostedBackdrop(spotlight, accent, dim) || !hasSpotlight) return

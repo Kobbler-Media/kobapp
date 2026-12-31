@@ -1724,9 +1724,10 @@ internal fun TabScreenWithTopBar(
     }
     UnderTopBar(
         bar = { KobPhoneTopBar(onBack = onBack) },
-        barHeight = phoneTopBarOverlap,
-        content = content,
-    )
+        barHeight = phoneTopBarHeight(back = onBack != null),
+    ) {
+        CompositionLocalProvider(LocalPageCorner provides phonePageCorner(back = onBack != null), content = content)
+    }
 }
 
 @Composable

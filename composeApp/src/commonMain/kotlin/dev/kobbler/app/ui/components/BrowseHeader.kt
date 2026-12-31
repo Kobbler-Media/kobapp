@@ -36,6 +36,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.kobfocus.focusKey
+import dev.kobbler.app.ui.navigation.LocalPageCorner
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
@@ -100,7 +101,7 @@ fun BrowseHeader(
         // into a blob. Here the control keeps its own size and drops to a second line
         // when the two cannot share one.
         FlowRow(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(end = LocalPageCorner.current),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalArrangement = Arrangement.spacedBy(gap),
             itemVerticalAlignment = Alignment.CenterVertically,
