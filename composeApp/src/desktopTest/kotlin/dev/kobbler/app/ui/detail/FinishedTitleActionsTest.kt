@@ -95,7 +95,7 @@ class FinishedTitleActionsTest {
                 val show = runBlocking { api.getShow("show-1") }
                 TvShowDetailScreen(show = show, formFactor = formFactor, onBack = {}, onPlayEpisode = { _, _, _ -> }, api = api)
             }) {
-                onAllNodesWithText("Airs Mar 4, 2099").filterToOne(isNotEnabled()).assertIsDisplayed()
+                onAllNodesWithText("Airs 4 Mar 2099").filterToOne(isNotEnabled()).assertIsDisplayed()
                 assertTrue(onAllNodesWithText("Rewatch").fetchSemanticsNodes().isEmpty(), "$formFactor still offers Rewatch")
             }
         }
@@ -103,7 +103,7 @@ class FinishedTitleActionsTest {
 
     @Test
     fun `on a TV, entry focus lands on Rewatch`() = showPage(json = everythingWatched) {
-        assertFocusSettlesOn("Rewatch S01 E01")
+        assertFocusSettlesOn("Rewatch S1 E1")
     }
 
     @Test

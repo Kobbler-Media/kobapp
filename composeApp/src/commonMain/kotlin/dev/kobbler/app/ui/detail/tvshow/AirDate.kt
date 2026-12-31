@@ -6,17 +6,20 @@ import kotlinx.datetime.number
 
 internal fun airDateLabel(date: LocalDate, today: LocalDate): String = when {
     date == today -> "Today"
-    date < today -> "${monthDay(date)}, ${date.year}"
-    date.year == today.year -> "Airs ${monthDay(date)}"
-    else -> "Airs ${monthDay(date)}, ${date.year}"
+    date < today -> fullDate(date)
+    else -> "Airs ${shortDate(date, today)}"
 }
 
 internal fun upcomingLabel(date: LocalDate, today: LocalDate): String = when {
     date < today -> "Coming soon"
     date == today -> "Airs today"
     date.toEpochDays() - today.toEpochDays() == 1L -> "Airs tomorrow"
-    date.year == today.year -> "Airs ${monthDay(date)}"
-    else -> "Airs ${monthDay(date)}, ${date.year}"
+    else -> "Airs ${shortDate(date, today)}"
 }
 
-internal fun monthDay(date: LocalDate): String = "${monthNameShort(date.month.number)} ${date.day}"
+internal fun dayMonth(date: LocalDate): String = "${date.day} ${monthNameShort(date.month.number)}"
+
+internal fun fullDate(date: LocalDate): String = "${dayMonth(date)} ${date.year}"
+
+/** The year only where it is not this one. */
+internal fun shortDate(date: LocalDate, today: LocalDate): String = if (date.year == today.year) dayMonth(date) else fullDate(date)

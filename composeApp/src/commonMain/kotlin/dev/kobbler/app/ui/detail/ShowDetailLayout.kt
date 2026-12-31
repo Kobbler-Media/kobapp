@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.foundation.background
 import dev.kobbler.app.ui.offline.metaShowOffline
 
 import dev.kobbler.app.ui.components.KobBackButton
@@ -370,6 +371,13 @@ private fun TopBar(
 }
 
 @Composable
-internal fun TopBarStatus(text: String, color: Color = KobappTheme.colors.textLo) {
-    Text(text.uppercase(), style = KobappTheme.type.bodySm.copy(letterSpacing = 0.12.em), color = color)
+internal fun TopBarStatus(text: String, color: Color = KobappTheme.colors.textHi) {
+    Text(
+        text.uppercase(),
+        style = KobappTheme.type.bodySm.copy(letterSpacing = 0.12.em),
+        color = color,
+        modifier = Modifier
+            .background(KobappTheme.colors.bg.copy(alpha = 0.78f), KobappTheme.shapes.pill)
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+    )
 }

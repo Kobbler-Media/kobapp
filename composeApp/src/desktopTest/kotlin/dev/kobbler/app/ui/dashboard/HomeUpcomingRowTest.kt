@@ -97,7 +97,7 @@ class HomeUpcomingRowTest {
     fun `coming up sits below recently added and opens the episode or the calendar`() {
         for (formFactor in FormFactor.entries) home(formFactor) { opened ->
             onNodeWithText("Tomorrow").assertExists()
-            onNodeWithText("S02E01 - Return").assertExists()
+            onNodeWithText("S2 E1 · Return").assertExists()
             val strip = onNodeWithText("Coming up").getUnclippedBoundsInRoot().top
             val recent = onNodeWithText("Recently Added").getUnclippedBoundsInRoot().top
             assertTrue(strip > recent, "$formFactor: Coming up at $strip, Recently Added at $recent")
@@ -149,6 +149,6 @@ class HomeUpcomingRowTest {
     fun `days are named while they are near`() {
         val today = LocalDate(2026, 12, 25)
         val labels = listOf(0, 1, 2, 6, 7, 40).map { comingLabel(today.plus(it, DateTimeUnit.DAY), today) }
-        assertEquals(listOf("Today", "Tomorrow", "Sunday", "Thursday", "Jan 1, 2027", "Feb 3, 2027"), labels)
+        assertEquals(listOf("Today", "Tomorrow", "Sunday", "Thursday", "1 Jan 2027", "3 Feb 2027"), labels)
     }
 }

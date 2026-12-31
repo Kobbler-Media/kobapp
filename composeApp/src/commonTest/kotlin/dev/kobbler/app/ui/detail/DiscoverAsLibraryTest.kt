@@ -18,7 +18,7 @@ class DiscoverAsLibraryTest {
         description = "About", posterUrl = "p", backdropUrl = "b", genres = emptyList(),
         rating = 7.5f, cast = emptyList(), network = "HBO", runtime = 50,
         authors = emptyList(), libraryId = null, wantStatus = null, isInLibrary = false,
-        identifiers = emptyMap(), providerId = "1", seasons = seasons.toList(),
+        identifiers = emptyMap(), providerId = "1", seasons = seasons.toList(), contentRating = "TV-MA",
     )
 
     @Test
@@ -57,6 +57,7 @@ class DiscoverAsLibraryTest {
         assertNull(e.id)
         assertEquals(Triple("Show", 2021, "HBO"), Triple(show.title, show.year, show.network))
         assertEquals("About", show.synopsis)
+        assertEquals("TV-MA" to "50m", show.contentRating to show.episodeLength)
     }
 
     @Test
@@ -66,7 +67,7 @@ class DiscoverAsLibraryTest {
 
     @Test
     fun `an episode is tagged as the library tags it`() {
-        assertEquals("S01 E03", episodeTag(1, 3))
+        assertEquals("S1 E3", episodeTag(1, 3))
         assertEquals("S12 E110", episodeTag(12, 110))
     }
 

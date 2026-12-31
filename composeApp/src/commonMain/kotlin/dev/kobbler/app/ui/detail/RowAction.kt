@@ -3,7 +3,7 @@ package dev.kobbler.app.ui.detail
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.CloudOff
-import dev.kobbler.app.ui.components.playIcon
+import androidx.compose.material.icons.outlined.PlayArrow
 import dev.kobbler.app.ui.player.StreamOutlook
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
@@ -26,6 +26,8 @@ internal class RowAction(
     val selected: Boolean = false,
     /** Highlighted beside a lead that has nothing to do. */
     val prominent: Boolean = false,
+    /** Kept in More however much room there is. */
+    val tucked: Boolean = false,
     /** What it is called where a phone stands it under its icon. */
     val caption: String = label,
     val control: (@Composable (lead: Boolean) -> Unit)? = null,
@@ -34,13 +36,13 @@ internal class RowAction(
 
 /** What stands in for Stream until there is one to play. */
 internal fun waitingAction(key: String, outlook: StreamOutlook): RowAction? = when (outlook) {
-    StreamOutlook.Finding -> RowAction(key, "Finding streams…", playIcon(streams = true), {}, enabled = false)
+    StreamOutlook.Finding -> RowAction(key, "Finding streams…", Icons.Outlined.PlayArrow, {}, enabled = false)
     StreamOutlook.None -> RowAction(key, "No streams yet", Icons.Outlined.CloudOff, {}, enabled = false)
     StreamOutlook.Ready, StreamOutlook.Failed -> null
 }
 
-internal fun streamsAction(onPick: () -> Unit) =
-    RowAction("streams", "Streams", Icons.AutoMirrored.Outlined.PlaylistPlay, onPick)
+internal fun streamsAction(tucked: Boolean = false, onPick: () -> Unit) =
+    RowAction("streams", "Streams", Icons.AutoMirrored.Outlined.PlaylistPlay, onPick, tucked = tucked)
 
 @Composable
 internal fun RowActionControl(action: RowAction, lead: Boolean, accent: Color, fill: Modifier = Modifier) {
@@ -64,7 +66,7 @@ internal fun RowActionControl(action: RowAction, lead: Boolean, accent: Color, f
             caption = action.caption,
             onClick = action.onClick,
             accent = accent,
-            modifier = focus,
+            modifier = focus.then(fill),
             tint = action.tint ?: if (action.selected) accent else KobappTheme.colors.textHi,
             enabled = action.enabled,
             selected = action.selected,

@@ -118,7 +118,7 @@ internal fun HandoffCard(
     jumpModifier: Modifier,
 ) {
     val ep = progress.episode
-    val code = ep?.let { "S${it.seasonIdentifier}E${it.episodeIdentifier}" }
+    val code = ep?.let { "S${it.seasonIdentifier} E${it.episodeIdentifier}" }
     val title = if (ep != null) ep.title ?: "Episode ${ep.episodeIdentifier}" else progress.movieTitle ?: "This movie"
     val at = playbackClock(progress.positionSeconds)
     PromptCard(

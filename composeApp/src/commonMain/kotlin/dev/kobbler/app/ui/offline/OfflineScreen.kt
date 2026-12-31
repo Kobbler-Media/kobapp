@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.offline
 
+import dev.kobbler.app.ui.detail.episodeTag
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Refresh
@@ -165,6 +166,6 @@ private fun OfflineItem.card(title: String, subtitle: String?, open: () -> Unit)
 
 private fun episodeLabel(item: OfflineItem): String =
     listOfNotNull(
-        item.seasonNumber?.let { s -> item.episodeNumber?.let { e -> "S$s · E$e" } },
+        item.seasonNumber?.let { s -> item.episodeNumber?.let { e -> episodeTag(s, e) } },
         item.title,
     ).joinToString(" · ")

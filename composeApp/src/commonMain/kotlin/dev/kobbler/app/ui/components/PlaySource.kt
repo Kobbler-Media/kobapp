@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Cloud
-import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 
@@ -20,8 +18,6 @@ fun playLabel(started: Boolean, streams: Boolean): String = when {
     streams -> "Stream"
     else -> "Play"
 }
-
-fun playIcon(streams: Boolean): ImageVector = if (streams) Icons.Outlined.Cloud else Icons.Outlined.PlayArrow
 
 @Composable
 fun StreamBadge(modifier: Modifier = Modifier) {

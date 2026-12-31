@@ -1,6 +1,6 @@
 package dev.kobbler.app.data
 
-import dev.kobbler.app.ui.detail.tvshow.monthDay
+import dev.kobbler.app.ui.detail.tvshow.shortDate
 import dev.kobbler.app.ui.player.formatBytes
 import kotlinx.datetime.LocalDate
 
@@ -9,7 +9,7 @@ internal class LibraryUse(val added: String?, val bytes: Long?, val lastUsed: St
 
 /** What a card says while the list is in this order: the thing it is ordered by. */
 internal fun LibraryUse.note(sort: LibrarySort, kind: LibraryKind, today: LocalDate): String? {
-    fun day(iso: String?) = parseIsoDate(iso)?.let { if (it.year == today.year) monthDay(it) else "${monthDay(it)}, ${it.year}" }
+    fun day(iso: String?) = parseIsoDate(iso)?.let { shortDate(it, today) }
     val onDisk = when (sort) {
         LibrarySort.Added -> return day(added)?.let { "Added $it" }
         LibrarySort.Largest, LibrarySort.Smallest -> bytes?.let(::formatBytes)

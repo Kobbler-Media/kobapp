@@ -53,12 +53,12 @@ class MovieActionPlanTest {
         Case(
             "no file but a stream plays it and offers the picker",
             online.copy(movie = movie.copy(filePath = null), canStream = true, canPickStream = true),
-            listOf(Play, Streams, Want(wanted = false), Watchlist, SetWatched(true), Download),
+            listOf(Play, Streams(), Want(wanted = false), Watchlist, SetWatched(true), Download),
         ),
         Case(
             "while streams are looked for, the lead waits",
             streamed.copy(outlook = StreamOutlook.Finding),
-            listOf(Waiting(StreamOutlook.Finding), Streams, Want(wanted = false), Watchlist, SetWatched(true), Download),
+            listOf(Waiting(StreamOutlook.Finding), Streams(), Want(wanted = false), Watchlist, SetWatched(true), Download),
         ),
         Case(
             "with no streams there is nothing to pick or restart, and Want stands out",
@@ -73,8 +73,9 @@ class MovieActionPlanTest {
         Case(
             "a search that failed leaves Stream to ask again",
             streamed.copy(outlook = StreamOutlook.Failed),
-            listOf(Play, Streams, Want(wanted = false), Watchlist, SetWatched(true), Download),
+            listOf(Play, Streams(), Want(wanted = false), Watchlist, SetWatched(true), Download),
         ),
+        Case("a film with a file keeps the choice of a stream in More", online.copy(canPickStream = true), listOf(Play, Watchlist, SetWatched(true), Download, Streams(tucked = true))),
         Case("a file does not wait on streams", online.copy(outlook = StreamOutlook.Finding), listOf(Play, Watchlist, SetWatched(true), Download)),
         Case("a disc plays with its menus too", online.copy(hasDiscMenus = true), listOf(Play, Watchlist, SetWatched(true), DiscMenus, Download)),
         Case("a downloaded film has left its disc behind", online.copy(hasDiscMenus = true, offline = true, playableOffline = true, downloadStarted = true), listOf(Play, Download)),

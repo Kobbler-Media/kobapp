@@ -90,7 +90,7 @@ class ProgressRefreshTest {
 
             runBlocking { gps.reportProgress(api, "episode", "e1-1", 2_700_000L, finished = true) }
             awaitText("1 / 12 watched")
-            awaitText("S01 E02", substring = true)
+            awaitText("S1 E2", substring = true)
         }
     }
 

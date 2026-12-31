@@ -14,7 +14,8 @@ internal sealed interface MovieAction {
     data object FromStart : MovieAction
     data object DiscMenus : MovieAction
     data object Download : MovieAction
-    data object Streams : MovieAction
+    /** [tucked] into More where there is a file to play instead. */
+    data class Streams(val tucked: Boolean = false) : MovieAction
     data class Want(val wanted: Boolean, val prominent: Boolean = false) : MovieAction
     data class SetWatched(val watched: Boolean) : MovieAction
     data object Watchlist : MovieAction
@@ -58,7 +59,7 @@ internal fun movieActions(state: MovieActionState): List<MovieAction> = with(sta
                 },
             )
         }
-        if (canPickStream && !offline && !nothing) add(Streams)
+        if (canPickStream && !offline && !nothing && !hasFile) add(Streams())
         if (wantable) add(Want(movie.isWanted, prominent = nothing && !movie.isWanted))
         if (!offline) add(Watchlist)
         if (canPlay) {
@@ -68,6 +69,7 @@ internal fun movieActions(state: MovieActionState): List<MovieAction> = with(sta
         }
         if (canDownload && (hasFile || canStream) && canPlayVideo && (!offline || downloadStarted)) add(Download)
         if (offline) return@buildList
+        if (canPickStream && hasFile) add(Streams(tucked = true))
         if (canKeep) add(Keep)
         if (canManageKids) add(Kids)
         if (canReplace && hasFile) add(Replace)

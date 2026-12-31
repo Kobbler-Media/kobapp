@@ -35,6 +35,7 @@ internal fun rememberTitleExtras(api: KobblerApi?, mediaType: String, tmdbId: St
 @Composable
 internal fun ExtraRails(extras: TitleExtras, api: KobblerApi, gutter: Dp, modifier: Modifier = Modifier) {
     val links = LocalTitleLinks.current ?: return
+    if (extras.rows.isEmpty()) return
     val scope = rememberCoroutineScope()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(detailSectionGap(LocalFormFactor.current))) {
         extras.rows.forEach { row ->

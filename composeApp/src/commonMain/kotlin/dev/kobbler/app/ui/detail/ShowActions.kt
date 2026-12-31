@@ -36,7 +36,6 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
-import dev.kobbler.app.ui.components.playIcon
 import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
 import dev.kobbler.app.ui.detail.actions.EpisodeRef
@@ -128,7 +127,7 @@ internal fun ShowActions(
     val resumeAction: (String, Boolean, EpisodeRef, Int) -> RowAction = { key, fromInternet, at, position ->
         val total = show.episodeAt(at)?.runtimeMinutes?.times(60)
         RowAction(
-            key = key, label = playLabel(started = true, fromInternet), icon = playIcon(fromInternet), onClick = play(at, false),
+            key = key, label = playLabel(started = true, fromInternet), icon = Icons.Outlined.PlayArrow, onClick = play(at, false),
             detail = tag(at),
             progress = total?.takeIf { it > 0 }?.let { position.toFloat() / it },
             remaining = total?.let { remainingLabel(it - position) },
@@ -138,11 +137,11 @@ internal fun ShowActions(
     val actions = plan.map { action ->
         when (action) {
             is ShowAction.Waiting -> waitingAction("action.stream", action.outlook)!!
-            ShowAction.Streams -> streamsAction { show.continueEpisode?.let { onStreamEpisodePick?.invoke(it.seasonIdx, it.episodeIdx) } }
+            is ShowAction.Streams -> streamsAction(action.tucked) { onStreamEpisodePick?.invoke(action.at.seasonIdx, action.at.episodeIdx) }
             is ShowAction.Resume -> resumeAction("action.resume", false, action.at, action.positionSeconds)
             is ShowAction.Stream ->
                 if (action.positionSeconds > 0) resumeAction("action.stream", streams, action.at, action.positionSeconds)
-                else RowAction("action.stream", playLabel(started = false, streams), playIcon(streams), play(action.at, false), detail = tag(action.at))
+                else RowAction("action.stream", playLabel(started = false, streams), Icons.Outlined.PlayArrow, play(action.at, false), detail = tag(action.at))
             is ShowAction.Play ->
                 RowAction("action.play", "Play", Icons.Outlined.PlayArrow, play(action.at, false), detail = tag(action.at))
             // One tap, no confirm: the button says what it does, and next-up is the first
@@ -297,6 +296,4 @@ internal fun TvShow.restartPoint(): ContinueEpisode? {
     return ContinueEpisode(seasonIdx = at.seasonIdx, episodeIdx = at.episodeIdx, episodeId = id)
 }
 
-internal fun episodeTag(season: Int, episode: Int) = "S${season.pad2()} E${episode.pad2()}"
-
-internal fun Int.pad2(): String = if (this < 10) "0$this" else this.toString()
+internal fun episodeTag(season: Int, episode: Int) = "S$season E$episode"

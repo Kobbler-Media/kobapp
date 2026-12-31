@@ -401,7 +401,7 @@ class DiscoverListTest {
     fun `a release is dated by how long ago it was`() {
         val today = LocalDate(2026, 12, 25)
         for ((date, label) in listOf(
-            LocalDate(2027, 1, 8) to "Jan 8",
+            LocalDate(2027, 1, 8) to "8 Jan 2027",
             LocalDate(2026, 12, 25) to "Today",
             LocalDate(2026, 12, 24) to "Yesterday",
             LocalDate(2026, 12, 17) to "8 days ago",

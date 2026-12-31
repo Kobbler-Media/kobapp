@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Visibility
@@ -108,7 +109,7 @@ fun LazyListScope.episodeList(
     onDownload: ((Episode) -> Unit)? = null,
     toast: ToastState? = null,
     onEpisodeDetails: ((String) -> Unit)? = null,
-    onWantUnlisted: ((Episode) -> Unit)? = null,
+    onWantUnlisted: ((Episode, Boolean) -> Unit)? = null,
 ) {
     if (season == null) return
     // Above the first row is the tab strip, and a geometric search up out of the list
@@ -164,7 +165,7 @@ fun LazyListScope.episodeList(
                     runCatching { api.setEpisodeWanted(ep.id, want, toast) }
                         .onFailure { wantOverrides[ep.id] = !want }
                 }
-            } else onWantUnlisted?.let { want -> { _ -> want(ep) } },
+            } else onWantUnlisted?.let { set -> { want -> set(ep, want) } },
             onToggleWatched = if (api != null && ep.id != null) {
                 { newState ->
                     // Optimistic: the row is the only feedback a tap gets, and the
@@ -219,6 +220,9 @@ private fun EpisodeRow(
     val rowBg = if (isCurrent) accent.copy(alpha = 0.08f) else Color.Transparent
     val focusState = rememberTvFocusState()
     val compact = LocalFormFactor.current == FormFactor.Phone
+    // The buttons stack beside the text on a phone, and more than three make the row taller than it.
+    val streamsTucked = compact && canPlayLocal && onStreamPick != null
+    val downloadTucked = compact && !canPlayLocal && offline == null && onDownload != null
     var showMenu by remember { mutableStateOf(false) }
     val menuAnchor = remember { FocusRequester() }
     val menuActions = buildList {
@@ -229,6 +233,8 @@ private fun EpisodeRow(
         if (onMarkEarlierWatched != null) {
             add(CardAction("Mark earlier episodes watched", { scope.launch { onMarkEarlierWatched() } }, Icons.Outlined.DoneAll))
         }
+        if (streamsTucked) add(CardAction("Stream options", onStreamPick, Icons.AutoMirrored.Outlined.PlaylistPlay))
+        if (downloadTucked) add(CardAction("Save episode offline", onDownload, Icons.Outlined.DownloadForOffline))
         if (replace != null) add(CardAction(ReplaceFileLabel, replace::start, ReplaceFileIcon))
     }
     if (replace != null) ReplaceFileDialogs(replace, accent)
@@ -281,9 +287,9 @@ private fun EpisodeRow(
             }
         }
 
-        if (onDownload != null) EpisodeDownloadButton(offline, accent, onDownload)
+        if (onDownload != null && !downloadTucked) EpisodeDownloadButton(offline, accent, onDownload)
 
-        if (onStreamPick != null) {
+        if (onStreamPick != null && !streamsTucked) {
             IconBtn(
                 icon = Icons.AutoMirrored.Outlined.PlaylistPlay,
                 description = "Stream options",
@@ -295,7 +301,7 @@ private fun EpisodeRow(
 
         if (onToggleWatched != null) {
             IconBtn(
-                icon = if (watched) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                icon = if (watched) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
                 description = if (watched) "Mark unwatched" else "Mark watched",
                 focusKey = "watched",
                 tint = if (watched) colors.ok else colors.textLo,
@@ -314,16 +320,11 @@ private fun EpisodeRow(
         episode.duration?.takeIf { !airsSoon },
     ).joinToString(" · ")
 
-    // A phone has no room for the synopsis beside the still: it drops to its own line.
     if (compact) {
-        // Touch, not a D-pad: the icons are hit directly, so the tile stays one
-        // clickable surface and the synopsis under it stays part of that surface.
-        Column(container.then(body).padding(horizontal = 10.dp, vertical = 12.dp)) {
+        // Touch, not a D-pad: the icons are hit directly, so the row stays one clickable surface.
+        Box(container.then(body).padding(vertical = 10.dp)) {
             CardMenu(menuActions, showMenu, menuAnchor, accent, note = copy) { showMenu = false }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 EpisodeThumbnail(episode = episode, accent = accent, artTone = artTone, watched = watched, airsSoon = airsSoon, offline = savedHere, streams = streams, width = 104.dp)
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -340,23 +341,18 @@ private fun EpisodeRow(
                         style = KobappTheme.type.bodySm,
                         color = if (isCurrent) accent else colors.textXlo,
                     )
-                    if (synopsis == null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
+                    if (synopsis != null) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            synopsis,
+                            style = KobappTheme.type.caption,
+                            color = colors.textLo,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
-            }
-
-            // Not beside the title: four of them there left it a word wide.
-            if (synopsis != null) {
-                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        synopsis,
-                        style = KobappTheme.type.caption,
-                        color = colors.textLo,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(end = 8.dp),
-                    )
-                    actions()
-                }
+                Column { actions() }
             }
         }
         return
@@ -450,7 +446,7 @@ internal fun EpisodeThumbnail(
                     .background(Color.Black.copy(alpha = 0.6f)),
                 contentAlignment = Alignment.Center,
             ) {
-                val airs = episode.airDate?.takeIf { it > localToday() }?.let(::monthDay)
+                val airs = episode.airDate?.takeIf { it > localToday() }?.let(::dayMonth)
                     ?: episode.duration
                     ?: "soon"
                 Text(

@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
@@ -11,7 +12,6 @@ import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.ui.components.CardAction
-import dev.kobbler.app.ui.components.playIcon
 import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.offline.isAvailableOffline
 import kotlinx.coroutines.launch
@@ -40,7 +40,7 @@ private fun rememberLibraryCardActions(
     val scope = rememberCoroutineScope()
     return remember(kind, id, api, play != null, streams, markWatched != null) {
         listOfNotNull(
-            play?.let { CardAction(playLabel(started = false, streams), it, playIcon(streams)) },
+            play?.let { CardAction(playLabel(started = false, streams), it, Icons.Outlined.PlayArrow) },
             CardAction("Add to watchlist", { scope.launch { runCatching { api.addToWatchlist(kind, id) } } }, Icons.AutoMirrored.Outlined.PlaylistAdd),
             markWatched?.let { mark -> CardAction("Mark watched", { scope.launch { runCatching { mark() } } }, Icons.Outlined.Visibility) },
         )

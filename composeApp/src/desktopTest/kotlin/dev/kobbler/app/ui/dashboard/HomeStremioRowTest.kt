@@ -45,7 +45,7 @@ class HomeStremioRowTest {
                     waitUntil(timeoutMillis = UiTimeoutMs) {
                         onAllNodesWithText("Resumed Show").fetchSemanticsNodes().isNotEmpty()
                     }
-                    onNodeWithText("S01E03 - Ep Three").assertExists()
+                    onNodeWithText("S1 E3 · Ep Three").assertExists()
                     val recentTop = onNodeWithText("Recently Added").getUnclippedBoundsInRoot().top
                     val stremioTop = onNodeWithText("Continue Watching from Stremio").getUnclippedBoundsInRoot().top
                     assertTrue(stremioTop > recentTop, "$formFactor: Stremio row at $stremioTop, Recently Added at $recentTop")

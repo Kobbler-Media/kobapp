@@ -12,7 +12,7 @@ import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.detail.tvshow.monthDay
+import dev.kobbler.app.ui.detail.tvshow.fullDate
 import kotlinx.datetime.LocalDate
 
 private val FactWidth = 230.dp
@@ -24,18 +24,16 @@ private fun fact(label: String, value: String?): Fact? = value?.takeIf { it.isNo
 private fun people(one: String, names: List<String>): Fact? =
     fact(if (names.size > 1) "${one}s" else one, names.joinToString(", "))
 
-private fun LocalDate.inFull() = "${monthDay(this)}, $year"
-
 internal fun movieFacts(movie: Movie, released: Boolean = true): List<Fact> = listOfNotNull(
     people("Director", movie.directors),
     people("Writer", movie.writers),
-    fact("Released", movie.releaseDate?.inFull()?.takeIf { released }),
+    fact("Released", movie.releaseDate?.let(::fullDate)?.takeIf { released }),
     fact("Original title", movie.originalTitle),
 )
 
 internal fun showFacts(show: TvShow): List<Fact> = listOfNotNull(
     fact("Created by", show.creators.joinToString(", ")),
-    fact("First aired", show.firstAired?.inFull()),
+    fact("First aired", show.firstAired?.let(::fullDate)),
     fact("Status", show.status),
     fact("Original title", show.originalTitle),
 )

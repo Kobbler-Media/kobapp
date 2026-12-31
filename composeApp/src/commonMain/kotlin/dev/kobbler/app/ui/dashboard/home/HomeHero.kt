@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard.home
 
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
@@ -11,7 +12,6 @@ import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.ui.components.Spotlight
-import dev.kobbler.app.ui.components.playIcon
 import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
 import dev.kobbler.app.ui.components.spotlight
@@ -55,7 +55,7 @@ internal fun homeHero(subject: Spotlight?, upNext: List<UpNextItem>, focusedId: 
                 MediaType.Book -> "Read"
                 else -> playLabel(item.started, streams)
             },
-            icon = playIcon(streams),
+            icon = Icons.Outlined.PlayArrow,
             onClick = { item.source?.let(on.play) },
         ),
         details = HeroButton(detailsLabel(item.mediaType), Icons.Outlined.Info) { item.source?.let(on.details) },

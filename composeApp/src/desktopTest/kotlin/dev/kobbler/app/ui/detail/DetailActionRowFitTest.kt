@@ -1,5 +1,7 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.ui.player.StreamOutlook
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onChildren
 import androidx.compose.foundation.layout.Box
@@ -34,7 +36,7 @@ import kotlin.test.assertTrue
 class DetailActionRowFitTest {
 
     private val names = listOf("Watched", "Save all episodes offline", "Add to watchlist", "Want", "Keep", "Kids", "Rewatch from the start")
-    private val actions = listOf(RowAction("lead", "Rewatch", Icons.Outlined.PlayArrow, {}, detail = "S01 E01")) +
+    private val actions = listOf(RowAction("lead", "Rewatch", Icons.Outlined.PlayArrow, {}, detail = "S1 E1")) +
         names.map { RowAction(it, it, Icons.Outlined.Download, {}) }
 
     private class Natural(val lead: Dp, val actions: List<Dp>, val more: Dp)
@@ -86,6 +88,43 @@ class DetailActionRowFitTest {
             assertTrue(under.size >= 3 && under.map { it.top }.distinct().size == 1, "${w}dp: not one line: $under")
             assertTrue(under.all { it.top >= lead.bottom - 0.5.dp && it.right <= row.right + 0.5.dp }, "${w}dp: $under under $lead")
         }
+    }
+
+    @Test
+    fun `what is kept in More stays there however wide the row`() {
+        for (wide in listOf(true, false)) runUiTest(width = 2400, height = 400) {
+            setContent {
+                KobappTheme(formFactor = FormFactor.Desktop) {
+                    Box(Modifier.width(2000.dp)) {
+                        DetailActionRow(listOf(actions[0], streamsAction(tucked = true) {}, actions[1]), accent = Color.Red, wide = wide)
+                    }
+                }
+            }
+            waitForIdle()
+            assertEquals(0, onAllNodesWithContentDescription("Streams").fetchSemanticsNodes().size, "wide $wide")
+            onNodeWithContentDescription(names[0]).assertExists()
+            onNodeWithContentDescription("More").performClick()
+            waitForIdle()
+            onNodeWithText("Streams").assertExists()
+        }
+    }
+
+    @Test
+    fun `on a phone what stands out beside a lead with nothing to do is as wide as it`() = runUiTest(width = 400, height = 400) {
+        val waiting = waitingAction("play", StreamOutlook.None)!!
+        val want = RowAction("wanting", "Want it", Icons.Outlined.Download, {}, prominent = true)
+        setContent {
+            KobappTheme(formFactor = FormFactor.Phone) {
+                Box(Modifier.width(376.dp).testTag("row")) { DetailActionRow(listOf(waiting, want) + actions.drop(1), accent = Color.Red, wide = false) }
+            }
+        }
+        waitForIdle()
+        val row = onNodeWithTag("row").getBoundsInRoot()
+        val lead = onNodeWithText("No streams yet").getBoundsInRoot()
+        val stands = onNodeWithContentDescription("Want it").getBoundsInRoot()
+        assertEquals(row.right - row.left, stands.right - stands.left, "Want is not the width of the row")
+        assertTrue(stands.top >= lead.bottom, "$stands is not under $lead")
+        assertTrue(onNodeWithContentDescription(names[0]).getBoundsInRoot().top >= stands.bottom)
     }
 
     private fun DesktopComposeUiTest.checkRow(width: Dp, natural: Natural) {

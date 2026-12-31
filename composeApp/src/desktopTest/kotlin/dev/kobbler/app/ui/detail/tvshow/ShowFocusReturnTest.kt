@@ -68,7 +68,7 @@ class ShowFocusReturnTest {
     @Test
     fun `wanting the next episode from the action row moves focus to the next action`() =
         streamablePage(showJson(inLibrary = { s, _ -> s < 3 }, position = 0), width = 1700) {
-        rightUntil("Want S03")
+        rightUntil("Want S3")
         press(Key.Enter)
         assertFocusSettlesOn("More")
     }

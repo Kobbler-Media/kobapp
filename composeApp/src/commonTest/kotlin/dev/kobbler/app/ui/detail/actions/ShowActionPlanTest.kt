@@ -126,12 +126,17 @@ class ShowActionPlanTest {
         Case(
             "a stream offers the others beside it",
             streamed.copy(outlook = StreamOutlook.Ready),
-            listOf(Stream(at(2, 0), 600), Streams, WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
+            listOf(Stream(at(2, 0), 600), Streams(at(2, 0)), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
+        ),
+        Case(
+            "an episode with a file keeps the choice of a stream in More",
+            online.copy(show = show(continueAt = Triple(1, 0, 600)), canPickStream = true, downloads = null),
+            listOf(Resume(at(1, 0), 600), WantShow(), Watchlist, NextEpisode(at(1, 1)), FromStart(at(1, 0)), StartOver, Streams(at(1, 0), tucked = true)),
         ),
         Case(
             "while streams are looked for, the lead waits",
             streamed.copy(outlook = StreamOutlook.Finding),
-            listOf(Waiting(StreamOutlook.Finding), Streams, WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
+            listOf(Waiting(StreamOutlook.Finding), Streams(at(2, 0)), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
         ),
         Case(
             "with no streams there is nothing to pick or restart, and Want stands out",
@@ -141,7 +146,7 @@ class ShowActionPlanTest {
         Case(
             "an episode saved here does not wait on streams",
             streamed.copy(outlook = StreamOutlook.None, streamsOnDevice = true),
-            listOf(Stream(at(2, 0), 600), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
+            listOf(Stream(at(2, 0), 600), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver, Streams(at(2, 0), tucked = true)),
         ),
         Case(
             "everything downloaded and followed only offers the follow toggle",

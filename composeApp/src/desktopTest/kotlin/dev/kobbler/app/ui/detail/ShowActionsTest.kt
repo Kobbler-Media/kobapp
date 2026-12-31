@@ -59,12 +59,12 @@ class ShowActionsTest {
 
     @Test
     fun `rewatch unwatches the whole show and resume goes back to the first episode`() = showPage { stub ->
-        onNodeWithText("S03 E02", substring = true).assertExists()
+        onNodeWithText("S3 E2", substring = true).assertExists()
         performAction("Rewatch from the start")
         onNodeWithText("Start over").performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { stub.requestBodies[SHOW_STATE] != null }
         assertTrue(stub.requestBodies.getValue(SHOW_STATE).contains("\"watched\":false"), stub.requestBodies.getValue(SHOW_STATE))
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("S01 E01").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("S1 E1").fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithText("Resume").assertCountEquals(0)
         onAllNodesWithText("0 / 12 watched", ignoreCase = true).assertCountEquals(1)
     }
@@ -97,10 +97,10 @@ class ShowActionsTest {
     @Test
     fun `offline, the show plays an episode that is on this device`() {
         for ((downloaded, online, label, tag) in listOf(
-            Quad(listOf("e1-1", "e3-3", "e4-1"), false, "Play", "S03 E03"),
-            Quad(listOf("e1-1"), false, "Play", "S01 E01"),
-            Quad(listOf("e3-2", "e4-1"), false, "Resume", "S03 E02"),
-            Quad(listOf("e3-3"), true, "Resume", "S03 E02"),
+            Quad(listOf("e1-1", "e3-3", "e4-1"), false, "Play", "S3 E3"),
+            Quad(listOf("e1-1"), false, "Play", "S1 E1"),
+            Quad(listOf("e3-2", "e4-1"), false, "Resume", "S3 E2"),
+            Quad(listOf("e3-3"), true, "Resume", "S3 E2"),
         )) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
             val root = Files.createTempDirectory("offline-show").toFile()

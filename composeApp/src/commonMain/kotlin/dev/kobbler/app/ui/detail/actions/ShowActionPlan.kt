@@ -20,7 +20,8 @@ internal sealed interface ShowAction {
     data class Resume(override val at: EpisodeRef, val positionSeconds: Int) : OnEpisode
     data class Stream(override val at: EpisodeRef, val positionSeconds: Int) : OnEpisode
     data class Waiting(val outlook: StreamOutlook) : ShowAction
-    data object Streams : ShowAction
+    /** [tucked] into More where there is a copy to play instead. */
+    data class Streams(override val at: EpisodeRef, val tucked: Boolean = false) : OnEpisode
     data class Play(override val at: EpisodeRef) : OnEpisode
     data class Rewatch(override val at: EpisodeRef) : OnEpisode
     data class Upcoming(override val at: EpisodeRef, val airDate: LocalDate) : OnEpisode
@@ -68,7 +69,7 @@ internal fun showActions(state: ShowActionState): List<ShowAction> = with(state)
         val nothing = waiting && outlook == StreamOutlook.None
         val listed = connected && online
         if (waiting) add(Waiting(outlook)) else lead?.let(::add)
-        if (streams && canPickStream && !nothing) add(Streams)
+        if (lead is Stream && streams && canPickStream && !nothing) add(Streams(lead.at))
         if (listed && canWant) add(WantShow(prominent = nothing))
         if (listed) add(Watchlist)
         val wantable = resumeEpisode?.takeIf { connected && online && it.canBeWanted(canWant) && !it.isWantedNow(wanted) }
@@ -87,6 +88,7 @@ internal fun showActions(state: ShowActionState): List<ShowAction> = with(state)
         val position = resumeEpisode?.let { if (it.id in watched) 0 else show.continueEpisode.positionSeconds } ?: 0
         val history = position > 0 || show.seasons.any { s -> s.episodes.any { it.id != null && it.isWatchedNow(watched) } }
         if (history && lead !is Rewatch) add(StartOver)
+        if (canPickStream && !streams && lead is OnEpisode && lead !is Upcoming) add(Streams(lead.at, tucked = true))
         if (canKeep) add(Keep)
         if (canManageKids) add(Kids)
     }

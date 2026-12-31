@@ -44,7 +44,7 @@ import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
-import dev.kobbler.app.ui.dashboard.calendar.monthNameShort
+import dev.kobbler.app.ui.detail.tvshow.shortDate
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.number
@@ -72,8 +72,7 @@ internal fun comingLabel(date: LocalDate, today: LocalDate): String {
         days == 0L -> "Today"
         days == 1L -> "Tomorrow"
         days in 2L..6L -> date.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
-        date.year == today.year -> "${monthNameShort(date.month.number)} ${date.day}"
-        else -> "${monthNameShort(date.month.number)} ${date.day}, ${date.year}"
+        else -> shortDate(date, today)
     }
 }
 

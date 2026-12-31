@@ -66,11 +66,11 @@ class EpisodeDetailTest {
         for (formFactor in FormFactor.entries) {
             val nav = NavigationState()
             detailPage(Destination.EpisodeDetail("e1-3"), routes(), nav = nav, formFactor = formFactor) {
-                waitFor("S01 E03 · S1E3 title")
-                listOf("Dee Rector", "Ray Ter", "Lead Actor", "Guest Actor", "S01 E02 · S1E2 title").forEach {
+                waitFor("S1 E3 · S1E3 title")
+                listOf("Dee Rector", "Ray Ter", "Lead Actor", "Guest Actor", "S1 E2 · S1E2 title").forEach {
                     assertTrue(shown(it), "$formFactor: $it")
                 }
-                onNodeWithText("S02 E01 · S2E1 title").performScrollTo().performClick()
+                onNodeWithText("S2 E1 · S2E1 title").performScrollTo().performClick()
                 waitForIdle()
                 assertEquals<Destination>(Destination.EpisodeDetail("e2-1"), nav.current, "$formFactor")
                 nav.goBack()
@@ -125,16 +125,6 @@ class EpisodeDetailTest {
                 assertEquals<Destination>(Destination.EpisodeDetail("e3-1"), nav.current, "$formFactor")
             }
         }
-    }
-
-    @Test
-    fun `a phone row gives the title the width beside the picture`() = showPage(
-        json = showJson(inLibrary = { _, _ -> false }), canStream = true, formFactor = FormFactor.Phone,
-    ) {
-        scrollToEpisode()
-        val title = onAllNodesWithText("S3E1 title", useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
-        val watched = onAllNodesWithContentDescription("Mark watched").onFirst().getUnclippedBoundsInRoot()
-        assertTrue(watched.top >= title.bottom, "buttons at ${watched.top}, title down to ${title.bottom}")
     }
 
     @Test

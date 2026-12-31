@@ -6,8 +6,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
@@ -40,6 +42,7 @@ class EpisodeSaveStreamedTest {
     private val engine = OfflineEngine(OfflineStore(JvmOfflineFs(root), scope), Reachability(scope), scope, startProxy = { null })
     private val wanted = CopyOnWriteArrayList<String>()
     private val saved = CopyOnWriteArrayList<String>()
+    private val picked = CopyOnWriteArrayList<Int>()
 
     @AfterTest
     fun tearDown() {
@@ -64,7 +67,7 @@ class EpisodeSaveStreamedTest {
                                 watchedOverrides = mutableStateMapOf(),
                                 onPlayEpisode = { _, _, _ -> },
                                 onStreamEpisode = { _, _ -> },
-                                onStreamEpisodePick = { _, _ -> },
+                                onStreamEpisodePick = { _, index -> picked += index },
                                 wantOverrides = mutableStateMapOf(),
                                 onDownload = { saved += it.id!! },
                             )
@@ -77,9 +80,24 @@ class EpisodeSaveStreamedTest {
         }
     }
 
+    private fun androidx.compose.ui.test.ComposeUiTest.assertTucked(label: String, title: String) {
+        onAllNodesWithContentDescription(label).assertCountEquals(0)
+        onNodeWithText(title).performTouchInput { longClick() }
+        waitForIdle()
+        onNodeWithText(label).performClick()
+    }
+
+    @Test
+    fun aFileOnThePhoneKeepsItsStreamChoiceInTheMenu() = row(Episode(id = "e1", number = 1, title = "On disk", filePath = "/a.mkv")) {
+        assertTucked("Stream options", "On disk")
+        waitForIdle()
+        assertEquals(listOf(0), picked.toList())
+        onAllNodesWithContentDescription("Save episode offline").assertCountEquals(1)
+    }
+
     @Test
     fun savingAStreamedEpisodeQueuesItWithoutWantingIt() = row(Episode(id = "e1", number = 1, title = "Streamed")) {
-        onAllNodesWithContentDescription("Save episode offline").onFirst().performClick()
+        assertTucked("Save episode offline", "Streamed")
         waitUntil(timeoutMillis = UiTimeoutMs) { saved.isNotEmpty() }
         mainClock.advanceTimeBy(1_000)
         waitForIdle()

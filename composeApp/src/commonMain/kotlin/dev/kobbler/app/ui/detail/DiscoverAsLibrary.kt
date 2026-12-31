@@ -61,6 +61,8 @@ internal fun DiscoverDetail.asTvShow(episodes: Map<Int, List<DiscoverEpisode>>):
     rating = rating,
     genres = genres,
     synopsis = description,
+    contentRating = contentRating,
+    episodeLength = formatRuntime(runtime),
     cast = cast,
     seasons = listedSeasons.map { s ->
         Season(number = s.seasonNumber, episodes = episodes[s.seasonNumber].orEmpty().map { it.asEpisode() })

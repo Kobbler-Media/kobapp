@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard.calendar
 
+import dev.kobbler.app.ui.detail.tvshow.dayMonth
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.CalendarItemDto
 import dev.kobbler.app.platform.FormFactor
@@ -85,12 +86,12 @@ internal fun monthNameShort(month: Int): String = monthName(month).take(3)
 
 internal fun formatLongDate(date: LocalDate): String {
     val dow = date.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
-    return "$dow, ${monthName(date.month.number)} ${date.day}"
+    return "$dow, ${date.day} ${monthName(date.month.number)}"
 }
 
 internal fun formatShortDate(date: LocalDate): String {
     val dow = date.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }.take(3)
-    return "$dow · ${monthNameShort(date.month.number)} ${date.day}"
+    return "$dow · ${dayMonth(date)}"
 }
 
 internal fun resolveImageUrl(raw: String?, apiUrl: String): String? = raw?.let { url ->

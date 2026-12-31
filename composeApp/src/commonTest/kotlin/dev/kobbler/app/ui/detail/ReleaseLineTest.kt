@@ -15,11 +15,11 @@ class ReleaseLineTest {
         Case("digital is best", ReleaseDates(theatrical = day(10, 1), digital = today), null, "Digital"),
         Case("disc without digital", ReleaseDates(physical = day(11, 1)), null, "On disc"),
         Case("showing", ReleaseDates(theatrical = day(11, 12)), null, "In cinemas"),
-        Case("showing, with a day for home", ReleaseDates(theatrical = day(11, 12), digital = day(12, 14)), null, "In cinemas · Digital Dec 14"),
+        Case("showing, with a day for home", ReleaseDates(theatrical = day(11, 12), digital = day(12, 14)), null, "In cinemas · Digital 14 Dec"),
         Case("long past its run", ReleaseDates(theatrical = day(1, 1, 2020)), null, "Released"),
-        Case("the first of what is to come", ReleaseDates(theatrical = day(3, 5, 2027), digital = day(5, 1, 2027)), null, "In cinemas Mar 5, 2027"),
+        Case("the first of what is to come", ReleaseDates(theatrical = day(3, 5, 2027), digital = day(5, 1, 2027)), null, "In cinemas 5 Mar 2027"),
         Case("a plain date behind us", null, day(5, 1, 2024), "Released"),
-        Case("a plain date ahead", ReleaseDates(), day(12, 9), "Out Dec 9"),
+        Case("a plain date ahead", ReleaseDates(), day(12, 9), "Out 9 Dec"),
         Case("nothing known", null, null, null),
     )
 

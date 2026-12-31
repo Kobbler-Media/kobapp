@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.material.icons.outlined.PlayArrow
 import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.app.ui.components.CardAction
@@ -15,7 +16,6 @@ import dev.kobbler.app.data.DiscoverDetail
 import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.Trailer
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.playIcon
 
 internal class DiscoverStreamAction(val detail: String?, val outlook: StreamOutlook, val play: () -> Unit, val pick: () -> Unit)
 
@@ -41,8 +41,8 @@ internal fun DiscoverActions(
     val nothing = stream?.outlook == StreamOutlook.None
     val actions = buildList {
         if (stream != null) {
-            add(waitingAction("play", stream.outlook) ?: RowAction("play", playLabel(started = false, streams = true), playIcon(streams = true), stream.play, detail = stream.detail))
-            if (!nothing) add(streamsAction(stream.pick))
+            add(waitingAction("play", stream.outlook) ?: RowAction("play", playLabel(started = false, streams = true), Icons.Outlined.PlayArrow, stream.play, detail = stream.detail))
+            if (!nothing) add(streamsAction(onPick = stream.pick))
         }
         if (wantable) add(RowAction("want", wantLabel, Icons.Outlined.BookmarkBorder, onWant, enabled = !wantLoading, prominent = nothing))
         if (onAddToList != null && detail.libraryStatus == LibraryStatus.NotInLibrary) {

@@ -8,14 +8,14 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.WideCard
 import dev.kobbler.app.data.localToday
-import dev.kobbler.app.ui.detail.tvshow.monthDay
+import dev.kobbler.app.ui.detail.tvshow.shortDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.monthsUntil
 
 internal fun releasedLabel(date: LocalDate, today: LocalDate): String = when {
-    date > today -> monthDay(date)
+    date > today -> shortDate(date, today)
     date == today -> "Today"
     date.daysUntil(today) == 1 -> "Yesterday"
     date.monthsUntil(today) == 0 -> "${date.daysUntil(today)} days ago"

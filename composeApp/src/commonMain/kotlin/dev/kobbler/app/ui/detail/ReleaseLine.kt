@@ -1,7 +1,7 @@
 package dev.kobbler.app.ui.detail
 
 import dev.kobbler.app.data.ReleaseDates
-import dev.kobbler.app.ui.detail.tvshow.monthDay
+import dev.kobbler.app.ui.detail.tvshow.shortDate
 import kotlinx.datetime.LocalDate
 
 /** How long after its opening a film still counts as showing. */
@@ -15,13 +15,11 @@ internal fun releaseLine(dates: ReleaseDates?, released: LocalDate?, today: Loca
     if (out(dates?.physical)) return "On disc"
     if (cinema != null && cinema <= today) {
         val place = if (today.toEpochDays() - cinema.toEpochDays() <= RunDays) "In cinemas" else "Released"
-        return listOfNotNull(place, dates?.digital?.let { "Digital ${it.short(today)}" }).joinToString(" · ")
+        return listOfNotNull(place, dates?.digital?.let { "Digital ${shortDate(it, today)}" }).joinToString(" · ")
     }
     val next = listOf("In cinemas" to cinema, "Digital" to dates?.digital, "On disc" to dates?.physical)
         .mapNotNull { (name, date) -> date?.let { name to it } }
         .minByOrNull { it.second }
-    if (next != null) return "${next.first} ${next.second.short(today)}"
-    return released?.let { if (it <= today) "Released" else "Out ${it.short(today)}" }
+    if (next != null) return "${next.first} ${shortDate(next.second, today)}"
+    return released?.let { if (it <= today) "Released" else "Out ${shortDate(it, today)}" }
 }
-
-private fun LocalDate.short(today: LocalDate) = if (year == today.year) monthDay(this) else "${monthDay(this)}, $year"

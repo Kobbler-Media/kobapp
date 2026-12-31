@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.material.icons.outlined.PlayArrow
 import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
@@ -13,7 +14,6 @@ import dev.kobbler.app.ui.offline.rememberOfflineItem
 import dev.kobbler.app.ui.offline.rememberOnline
 
 import dev.kobbler.app.ui.components.PrefetchToDisk
-import dev.kobbler.app.ui.components.playIcon
 import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
 import androidx.compose.runtime.getValue
@@ -39,8 +39,9 @@ import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.MovieExtra
 import dev.kobbler.app.data.RatedKind
 import dev.kobbler.app.data.Trailer
-import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.produceState
 import dev.kobbler.app.platform.FormFactor
@@ -82,10 +83,10 @@ fun MovieDetailScreen(
         release = if (movie.filePath == null) releaseLine(movie.releaseDates, movie.releaseDate, localToday()) else null,
         meta = { MovieMeta(movie, online.scores) },
         extras = { gutter ->
-            if (onPlayExtra != null && extras.isNotEmpty()) {
-                MovieExtrasRow(extras, accent, onPlayExtra, Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = 28.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(detailSectionGap(formFactor))) {
+                if (onPlayExtra != null && extras.isNotEmpty()) MovieExtrasRow(extras, accent, onPlayExtra, Modifier.fillMaxWidth().padding(horizontal = gutter))
+                ExtraRails(online, api, gutter)
             }
-            ExtraRails(online, api, gutter)
         },
         actions = { wide, anchor ->
             ActionRow(
@@ -158,16 +159,16 @@ private fun ActionRow(
         when (action) {
             is MovieAction.Waiting -> waitingAction("play", action.outlook)!!
             is MovieAction.Resume -> RowAction(
-                key = "play", label = playLabel(started = true, streams), icon = playIcon(streams), onClick = { play(false) },
+                key = "play", label = playLabel(started = true, streams), icon = Icons.Outlined.PlayArrow, onClick = { play(false) },
                 progress = total?.takeIf { it > 0 }?.let { action.positionSeconds.toFloat() / it },
                 remaining = total?.let { remainingLabel(it - action.positionSeconds) },
             )
-            MovieAction.Play -> RowAction("play", playLabel(started = false, streams), playIcon(streams), { play(true) })
-            MovieAction.WatchAgain -> RowAction("play", if (streams) "Stream again" else "Watch again", if (streams) playIcon(true) else Icons.Outlined.Replay, { play(true) })
+            MovieAction.Play -> RowAction("play", playLabel(started = false, streams), Icons.Outlined.PlayArrow, { play(true) })
+            MovieAction.WatchAgain -> RowAction("play", if (streams) "Stream again" else "Watch again", if (streams) Icons.Outlined.PlayArrow else Icons.Outlined.Replay, { play(true) })
             MovieAction.FromStart -> RowAction("fromStart", "From start", Icons.Outlined.Replay, { play(true) })
             MovieAction.DiscMenus -> RowAction("discMenus", "Disc menu", Icons.Outlined.Album, { onPlayDiscMenus?.invoke() })
             MovieAction.Download -> offlineRowAction(download, accent, { engine?.downloadMovie(movie) }, label = "Download", key = "download")
-            MovieAction.Streams -> streamsAction { onStreamPick?.invoke() }
+            is MovieAction.Streams -> streamsAction(action.tucked) { onStreamPick?.invoke() }
             is MovieAction.Want -> RowAction(
                 key = "want",
                 label = if (action.wanted) "Wanted" else "Want",
@@ -186,7 +187,6 @@ private fun ActionRow(
             is MovieAction.SetWatched -> RowAction(
                 key = "watched",
                 label = if (action.watched) "Mark watched" else "Mark unwatched",
-                caption = if (action.watched) "Watched" else "Unwatched",
                 icon = if (action.watched) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                 onClick = {
                     onWatchedChanged(action.watched)

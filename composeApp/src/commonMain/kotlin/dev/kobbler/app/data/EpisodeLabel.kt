@@ -6,8 +6,17 @@ package dev.kobbler.app.data
 private const val EVENT_PREFIX = "evt-"
 private val ROUND_SESSION = Regex("""^r(\d+)-(\S+)$""")
 
+// The server writes "S01E05 - Name", sometimes behind "New · ".
+private val EPISODE_CODE = Regex("""^(New · )?S0*(\d+)E0*(\d+)(?:[-–]E?0*(\d+))?\s*(?:-\s*)?""", RegexOption.IGNORE_CASE)
+
+/** "S1 E5 · Name", from the server's own way of writing it; anything else is left alone. */
+fun episodeLabel(label: String): String = label.replace(EPISODE_CODE) { m ->
+    val (new, season, first, last) = m.destructured
+    "${new}S$season E$first${if (last.isEmpty()) "" else "–E$last"} · "
+}.removeSuffix(" · ")
+
 fun formatEpisodeLabel(identifier: String, episodeTitle: String?): String {
-    val label = if (identifier.startsWith(EVENT_PREFIX)) eventLabel(identifier) else identifier
+    val label = if (identifier.startsWith(EVENT_PREFIX)) eventLabel(identifier) else episodeLabel(identifier)
     val title = episodeTitle?.trim().orEmpty()
     return when {
         label.isEmpty() -> title

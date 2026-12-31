@@ -157,7 +157,7 @@ private fun WatchedCount(show: TvShow, watchedOverrides: Map<String, Boolean>) {
     val total = show.regularEpisodes.size
     if (total == 0) return
     val watched = show.regularEpisodes.count { it.isWatchedNow(watchedOverrides) }
-    TopBarStatus("$watched / $total watched", if (watched == total) KobappTheme.colors.ok else KobappTheme.colors.textLo)
+    TopBarStatus("$watched / $total watched", if (watched == total) KobappTheme.colors.ok else KobappTheme.colors.textHi)
 }
 
 /** Watched state after any change this screen has made since the show was fetched. */

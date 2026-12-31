@@ -81,7 +81,7 @@ class StreamOutlookPageTest {
                 val none = label != "Stream"
                 assertEquals(none, onNodeWithText(label).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Disabled) != null, "${page.name}: $label")
                 assertEquals(if (none) 0 else 1, onAllNodesWithContentDescription("Streams").fetchSemanticsNodes().size, "${page.name}: Streams beside $label")
-                assertEquals(label, focusedText()?.substringBefore(" S01"), "${page.name}: focus moved")
+                assertEquals(label, focusedText()?.substringBefore(" S1"), "${page.name}: focus moved")
                 assertEquals(1, searches.size, "${page.name}: searched more than once")
             }
         }

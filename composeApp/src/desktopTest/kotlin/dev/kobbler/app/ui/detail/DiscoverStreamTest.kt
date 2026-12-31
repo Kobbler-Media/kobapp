@@ -256,7 +256,7 @@ class DiscoverStreamTest {
         val refused = """{"error":"Real-Debrid refused this release. Try a different source.","reason":"blocked"}"""
         val failing = routes + mapOf(
             "/api/v1/admin/stream/resolve" to { _: HttpExchange -> refused },
-            "/api/v1/admin/discover/want-episode" to { _: HttpExchange -> "{}" },
+            "/api/v1/admin/discover/want-episode" to { _: HttpExchange -> """{"episode_id":"lib-1"}""" },
         )
         StubServer(failing, mapOf("/api/v1/admin/stream/resolve" to 502)).use { stub ->
             val page = showPage(stub, show)

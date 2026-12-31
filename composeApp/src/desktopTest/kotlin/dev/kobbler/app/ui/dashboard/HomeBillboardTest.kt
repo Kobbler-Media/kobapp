@@ -118,7 +118,8 @@ class HomeBillboardTest {
 
         press(listOf(Key.DirectionRight))
         assertEquals(2, onAllNodesWithText("Following").fetchSemanticsNodes().size, "the billboard does not follow focus")
-        check(onAllNodesWithText("S1E2 - Pilot").fetchSemanticsNodes().isNotEmpty()) { "the episode line is missing" }
+        check(onAllNodesWithText("S1 E2 · Pilot").fetchSemanticsNodes().isNotEmpty()) { "the episode line is missing" }
+        check(onAllNodesWithText("S1 E2 · Pilot · 30m left").fetchSemanticsNodes().isNotEmpty()) { "the card does not say how much is left" }
         check(billboard(HomeBillboardPlayTag, "Resume")) { "a started episode does not offer Resume" }
         check(billboard(HomeBillboardDetailsTag, "Episodes")) { "an episode's details button is not 'Episodes'" }
         check(billboard(HomeBillboardProgressTag, "30m left")) { "the time left is not spelled out" }

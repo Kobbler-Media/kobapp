@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail.tvshow
 
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,7 +44,6 @@ import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.StripedArt
 import dev.kobbler.app.ui.components.TvFocusScale
-import dev.kobbler.app.ui.components.playIcon
 import dev.kobbler.app.ui.components.playLabel
 import dev.kobbler.app.ui.components.remainingLabel
 import dev.kobbler.app.ui.components.rememberTvFocusState
@@ -171,7 +171,7 @@ private fun EpisodeActions(
         if (playable) {
             add(
                 waitingAction("play", outlook).takeIf { streams } ?: RowAction(
-                    key = "play", label = playLabel(started = progress != null, streams), icon = playIcon(streams), onClick = onPlay,
+                    key = "play", label = playLabel(started = progress != null, streams), icon = Icons.Outlined.PlayArrow, onClick = onPlay,
                     progress = progress,
                     remaining = progress?.let { p -> episode.runtimeMinutes?.let { remainingLabel((it * 60 * (1 - p)).toInt()) } },
                 ),
@@ -179,7 +179,7 @@ private fun EpisodeActions(
         } else if (airs != null) {
             add(RowAction("upcoming", upcomingLabel(airs, today), Icons.Outlined.Event, {}, enabled = false))
         }
-        if (onStreams != null && playable && !nothing) add(streamsAction(onStreams))
+        if (onStreams != null && playable && !nothing) add(streamsAction(tucked = !streams, onStreams))
         if (api.canWant && episode.filePath == null) {
             add(
                 RowAction(

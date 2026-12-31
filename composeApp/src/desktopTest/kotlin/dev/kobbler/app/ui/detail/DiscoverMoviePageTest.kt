@@ -103,7 +103,7 @@ class DiscoverMoviePageTest {
             mapOf("/api/v1/admin/movies/m1" to { _ -> """{"id":"m1","title":"Upcoming","year":2099,"description":"$synopsis","want_status":"wanted","release_date":"2099-05-01"}""" }),
         ) {
             waitForIdle()
-            onNodeWithText("Out May 1, 2099").assertExists()
+            onNodeWithText("Out 1 May 2099").assertExists()
             assertTrue(bounds(synopsis).width > 500f, "synopsis squeezed to ${bounds(synopsis).width}dp")
         }
 }
