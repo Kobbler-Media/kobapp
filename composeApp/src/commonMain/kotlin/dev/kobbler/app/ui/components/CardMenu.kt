@@ -16,7 +16,7 @@ import dev.kobbler.app.ui.detail.OverflowItem
 import dev.kobbler.app.ui.detail.OverflowMenu
 
 @Immutable
-data class CardAction(val label: String, val onClick: () -> Unit, val icon: ImageVector? = null)
+data class CardAction(val label: String, val onClick: () -> Unit, val icon: ImageVector)
 
 /** What a held card offers: a long press on touch, OK held down on a remote. [note] heads the list as plain text. */
 @Composable

@@ -2,6 +2,8 @@ package dev.kobbler.app.ui.dashboard.home
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -33,12 +35,12 @@ internal fun rememberDiscoverCard(
     // strong skipping — unremembered, no card in any rail could ever skip.
     val menu = remember(item, api, status, more) {
         buildList {
-            add(CardAction("Info", { onClick(item) }))
+            add(CardAction("Info", { onClick(item) }, Icons.Outlined.Info))
             if (status == LibraryStatus.NotInLibrary && api.canWant) {
                 add(CardAction("Want", {
                     wanted = true
                     scope.launch { runCatching { want(api, item) }.onFailure { wanted = false } }
-                }))
+                }, Icons.Outlined.BookmarkBorder))
             }
             listAdd(api, item)?.let { add(CardAction("Add to watchlist", { scope.launch { runCatching { it() } } }, Icons.AutoMirrored.Outlined.PlaylistAdd)) }
             addAll(more)

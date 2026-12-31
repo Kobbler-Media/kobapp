@@ -1,6 +1,10 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.outlined.BookmarkRemove
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import dev.kobbler.app.ui.components.GridSkeleton
@@ -198,13 +202,13 @@ private fun WantedList(
                                 WantedKind.Book -> colors.accBooks
                             }
                             val menu = if (selecting) emptyList() else listOfNotNull(
-                                CardAction("Search now", { ask(WantedAction.Search, listOf(item)) }),
-                                CardAction("Stop looking", { ask(WantedAction.Unwant, listOf(item)) }),
-                                CardAction("Cancel download", { ask(WantedAction.Cancel, listOf(item)) }).takeIf { item.downloading },
+                                CardAction("Search now", { ask(WantedAction.Search, listOf(item)) }, Icons.Outlined.Search),
+                                CardAction("Stop looking", { ask(WantedAction.Unwant, listOf(item)) }, Icons.Outlined.BookmarkRemove),
+                                CardAction("Cancel download", { ask(WantedAction.Cancel, listOf(item)) }, Icons.Outlined.Close).takeIf { item.downloading },
                                 CardAction("Select", {
                                     selecting = true
                                     if (item.key !in selected) selected.add(item.key)
-                                }),
+                                }, Icons.Outlined.Checklist),
                             )
                             PosterCard(
                                 title = item.title,

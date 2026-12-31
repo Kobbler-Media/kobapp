@@ -1,5 +1,8 @@
 package dev.kobbler.app.ui.dashboard.home
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.HistoryToggleOff
+import androidx.compose.material.icons.outlined.ThumbDown
 import dev.kobbler.app.ui.components.CardAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -106,10 +109,10 @@ fun shortBecauseLabel(because: List<String>): String = because.firstOrNull()?.le
 /** The two ways to say no to a pick: to the title itself, or to the watch it came from. */
 fun forYouRefusals(entry: ForYouItem, api: KobblerApi, scope: CoroutineScope): List<CardAction> = buildList {
     if (entry.item.provider == "tmdb") {
-        add(CardAction("Not interested", { scope.launch { runCatching { api.dismissRecommendation(entry.item) } } }))
+        add(CardAction("Not interested", { scope.launch { runCatching { api.dismissRecommendation(entry.item) } } }, Icons.Outlined.ThumbDown))
     }
     entry.seeds.firstOrNull()?.let { seed ->
-        add(CardAction("Not based on ${seed.title}", { scope.launch { runCatching { api.excludeFromRecommendations(listOf(seed)) } } }))
+        add(CardAction("Not based on ${seed.title}", { scope.launch { runCatching { api.excludeFromRecommendations(listOf(seed)) } } }, Icons.Outlined.HistoryToggleOff))
     }
 }
 

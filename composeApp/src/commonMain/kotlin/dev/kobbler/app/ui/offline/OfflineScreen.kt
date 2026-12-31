@@ -1,5 +1,8 @@
 package dev.kobbler.app.ui.offline
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Refresh
 import dev.kobbler.app.ui.components.CardAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -141,11 +144,11 @@ fun OfflineScreen(
                         offline = card.complete,
                         contextMenuItems = buildList {
                             card.items.filter { it.state == OfflineState.Failed }.takeIf { it.isNotEmpty() }?.let { failed ->
-                                add(CardAction("Try again", { failed.forEach { engine.retry(it.key) } }))
+                                add(CardAction("Try again", { failed.forEach { engine.retry(it.key) } }, Icons.Outlined.Refresh))
                             }
                             add(CardAction(if (card.items.size > 1) "Remove all ${card.items.size}" else "Remove from device", {
                                 scope.launch { card.items.forEach { engine.remove(it.key) } }
-                            }))
+                            }, Icons.Outlined.Delete))
                         },
                         onClick = card.open,
                         modifier = Modifier.focusKey(card.key),

@@ -7,8 +7,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.HistoryToggleOff
-import androidx.compose.material.icons.outlined.ThumbDown
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -51,8 +49,8 @@ internal fun DiscoverActions(
             val label = if (listLoading) "Adding…" else "Watchlist"
             add(RowAction("watchlist", label, Icons.Outlined.Add, onAddToList, enabled = !listLoading && !wantLoading))
         }
-        refusals.forEachIndexed { i, (label, refuse) ->
-            add(RowAction("refuse.$i", label, if (i == 0) Icons.Outlined.ThumbDown else Icons.Outlined.HistoryToggleOff, refuse))
+        refusals.forEachIndexed { i, (label, refuse, icon) ->
+            add(RowAction("refuse.$i", label, icon, refuse))
         }
         if (showWant && detail.libraryStatus == LibraryStatus.Wanted) {
             add(RowAction("wanted", "Wanted", Icons.Outlined.Bookmark, {}, tint = colors.warn))
