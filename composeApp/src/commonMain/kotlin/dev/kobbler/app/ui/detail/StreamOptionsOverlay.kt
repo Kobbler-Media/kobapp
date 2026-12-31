@@ -40,7 +40,7 @@ import dev.kobbler.app.ui.player.PanelLabel
 import dev.kobbler.app.ui.player.PanelLoading
 import dev.kobbler.app.ui.player.PanelTitleRow
 import dev.kobbler.app.ui.player.SidePanel
-import dev.kobbler.app.ui.player.isInstant
+import dev.kobbler.app.ui.player.needsDownloading
 import dev.kobbler.app.ui.player.playerColors
 import dev.kobbler.app.ui.player.sidePanelFade
 import dev.kobbler.kobfocus.focusKey
@@ -173,7 +173,7 @@ private fun countLine(options: List<StreamOption>, loading: Boolean): String? {
     if (loading || options.isEmpty()) return null
     return listOfNotNull(
         if (options.size == 1) "1 stream" else "${options.size} streams",
-        "${options.count { it.isInstant }} ready",
+        "${options.count { !it.needsDownloading }} ready",
         options.first().debridProvider.takeIf { it.isNotBlank() }?.let(::debridServiceName),
     ).joinToString(", ")
 }

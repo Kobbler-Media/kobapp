@@ -24,6 +24,9 @@ internal const val AVAILABILITY_UNCACHED = "uncached"
 
 internal val StreamOption.isInstant: Boolean get() = cached || availability == AVAILABILITY_READY
 
+internal val StreamOption.needsDownloading: Boolean
+    get() = availability == AVAILABILITY_UNCACHED || (availability == null && !cached)
+
 /**
  * The options an automatic walk will try, best first: the one asked for, then what is
  * ranked after it in the server's order. An option this server has watched fail goes

@@ -29,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,8 +38,6 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
-import dev.kobbler.app.ui.player.PLAYBACK_FAILED
-import dev.kobbler.app.ui.player.isInstant
 import dev.kobbler.app.ui.player.playerColors
 import dev.kobbler.kobfocus.LocalFocusVisibility
 import dev.kobbler.kobfocus.focusKey
@@ -96,30 +93,12 @@ internal fun StreamOptionRow(
                     maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
                 )
                 packFileName(option)?.let { Text("File: $it", style = KobappTheme.type.caption, color = lo, maxLines = if (whole) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis) }
-                val specs = listOfNotNull(
-                    listOfNotNull(option.quality.hdr, option.quality.codec, option.quality.audio).joinToString(", ", transform = ::streamSpecLabel).ifEmpty { null },
-                    option.audioLanguages.joinToString(" ") { it.uppercase() }.ifEmpty { null },
-                    option.seeders?.let { if (it == 1) "1 seeder" else "$it seeders" },
-                    size.takeIf { compact },
-                    source.takeIf { compact },
-                )
-                if (specs.isNotEmpty()) Text(specs.joinToString(" · "), style = KobappTheme.type.caption, color = lo, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                StreamSpecLine(option, playing, marked, lit, trailing = listOfNotNull(size, source).takeIf { compact }.orEmpty().joinToString(" · "))
             }
             if (!compact) Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(max = 130.dp)) {
                 size?.let { Text(it, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = hi, maxLines = 1) }
                 Text(source, style = KobappTheme.type.caption, color = lo, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            val (state, tint) = when {
-                marked -> "Marked bad" to colors.err
-                playing -> "Playing" to colors.accMovies
-                option.playback == PLAYBACK_FAILED -> "Failed" to colors.textLo
-                option.isInstant -> "Ready" to colors.ok
-                else -> "Not ready" to colors.textLo
-            }
-            Text(
-                state, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = if (lit) colors.bg else tint, maxLines = 1, textAlign = TextAlign.End,
-                modifier = Modifier.widthIn(min = if (compact) 48.dp else 70.dp),
-            )
         }
         if (onFlag != null && option.releaseKey != null) {
             val end = Modifier.focusKey("report")
@@ -127,19 +106,6 @@ internal fun StreamOptionRow(
             else RoundButton("Report bad copy", Icons.Outlined.Flag, onFlag, playerColors(), 48.dp, 20.dp, end, tint = colors.textLo, named = true)
         }
     }
-}
-
-internal fun streamSpecLabel(raw: String): String = when (raw.lowercase()) {
-    "avc", "h264", "h.264" -> "H.264"
-    "hevc", "h265", "h.265" -> "HEVC"
-    "av1" -> "AV1"
-    "ddp", "eac3", "dd+" -> "DD+"
-    "ac3", "dd" -> "DD"
-    "truehd" -> "TrueHD"
-    "dts" -> "DTS"
-    "aac" -> "AAC"
-    "flac" -> "FLAC"
-    else -> raw
 }
 
 internal fun debridServiceName(raw: String): String = when (raw.lowercase()) {

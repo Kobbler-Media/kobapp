@@ -114,11 +114,23 @@ class StreamOptionsPageTest {
     fun `a row spells out quality, size, source, availability and language apart from its release name`() {
         for ((ff, size) in listOf(FormFactor.Phone to (412 to 900), FormFactor.TV to (1280 to 720))) runUiTest(size.first, size.second) {
             showPage(ff)
-            for (word in listOf("2160p", "Ready", "DV, HEVC, TrueHD Atmos", "EN ES", "Torrentio", "72.6 GB")) {
+            for (word in listOf("2160p", "DV", "HEVC", "TrueHD Atmos", "EN ES", "Torrentio", "72.6 GB")) {
                 onAllNodesWithText(word, substring = true, useUnmergedTree = true).onFirst().assertIsDisplayed()
             }
             onNodeWithText(remux.releaseTitle, useUnmergedTree = true).assertIsDisplayed()
             onAllNodesWithText("match", substring = true).assertCountEquals(0)
+        }
+    }
+
+    @Test
+    fun `only a stream that must be downloaded first is marked, not one that can play`() {
+        for ((ff, size) in listOf(FormFactor.Phone to (412 to 900), FormFactor.TV to (1280 to 720))) runUiTest(size.first, size.second) {
+            val usenet = web.copy(id = "usenet", releaseKey = "h2", releaseTitle = "Usenet.Post", sourceType = "usenet", group = "available", availability = "likely")
+            val absent = web.copy(id = "absent", releaseKey = "h3", releaseTitle = "Not.Held", availability = "uncached")
+            showPage(ff, listOf(remux, usenet, absent))
+            onAllNodesWithContentDescription("Needs downloading", useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithText("Ready").assertCountEquals(0)
+            onNodeWithText("3 streams, 2 ready", substring = true).assertIsDisplayed()
         }
     }
 
@@ -129,7 +141,7 @@ class StreamOptionsPageTest {
             showPage(ff, listOf(remux.copy(seeders = 42), post, post.copy(id = "copy", indexer = "altHUB", copyOf = "post")))
             onAllNodesWithText(post.releaseTitle, useUnmergedTree = true).assertCountEquals(1)
             onAllNodesWithText("NZBgeek +1", substring = true, useUnmergedTree = true).onFirst().assertIsDisplayed()
-            onAllNodesWithText("42 seeders", substring = true, useUnmergedTree = true).onFirst().assertIsDisplayed()
+            onNodeWithContentDescription("42 seeders", useUnmergedTree = true).assertIsDisplayed()
             onNodeWithText("2 streams", substring = true).assertIsDisplayed()
         }
     }

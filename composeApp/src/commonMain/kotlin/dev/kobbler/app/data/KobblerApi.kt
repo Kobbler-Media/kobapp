@@ -4335,7 +4335,7 @@ class KobblerApi(
             nzbRef = nzbRef,
             quality = StreamQuality(
                 resolution = qStr("resolution", "source"), codec = qStr("codec", "video_codec"),
-                hdr = qStr("hdr", "dynamic_range")?.takeUnless { it.equals("sdr", ignoreCase = true) },
+                hdr = hdrLabel { q?.get(it)?.jsonPrimitive?.booleanOrNull == true },
                 audio = qStr("audio", "audio_codec"),
             ),
             qualityJson = q,
