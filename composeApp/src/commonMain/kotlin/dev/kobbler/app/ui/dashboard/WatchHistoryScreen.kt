@@ -42,7 +42,6 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.WatchHistoryEntry
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.ConfirmDialog
 import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.FadeInImage
@@ -144,70 +143,66 @@ fun WatchHistoryScreen(
     // Not a tab, so no app bar or bottom bar pads it clear of the system bars.
     Column(modifier.fillMaxSize().safeTopPadding().safeBottomPadding()) {
         val phone = formFactor == FormFactor.Phone
-        KobBackHeader(onBack, formFactor, gutter) {
-            BrowseHeader(
-                title = if (phone) "Watched" else "Watch history",
-                accent = accent,
-                compact = phone,
-                trailing = {
-                    SegmentedFilter(
-                        options = Sources.map { it.first },
-                        selectedIndex = sourceIdx,
-                        onSelected = { sourceIdx = it },
-                    )
-                },
-                secondaryRow = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().focusKeyGroup("selection"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                    ) {
-                        if (chosen.isNotEmpty()) {
-                            Text("(${chosen.size})", color = colors.textLo, style = KobappTheme.type.label)
-                        }
-                        val allChosen = entries.isNotEmpty() && chosen.size == entries.size
+        KobBackHeader(
+            if (phone) "Watched" else "Watch history", accent, onBack, formFactor, gutter,
+            trailing = {
+                SegmentedFilter(
+                    options = Sources.map { it.first },
+                    selectedIndex = sourceIdx,
+                    onSelected = { sourceIdx = it },
+                )
+            },
+            secondaryRow = {
+                Row(
+                    modifier = Modifier.fillMaxWidth().focusKeyGroup("selection"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    if (chosen.isNotEmpty()) {
+                        Text("(${chosen.size})", color = colors.textLo, style = KobappTheme.type.label)
+                    }
+                    val allChosen = entries.isNotEmpty() && chosen.size == entries.size
+                    KobButton(
+                        onClick = {
+                            selected.clear()
+                            if (!allChosen) selected.addAll(entries.map { it.key() })
+                        },
+                        style = KobButtonStyle.Ghost,
+                        modifier = Modifier.focusKey("select-all"),
+                    ) { Text(if (allChosen) "Select none" else "Select all", style = KobappTheme.type.caption, maxLines = 1) }
+                    if (chosen.isNotEmpty()) {
+                        val unhide = chosen.all { it.excluded }
                         KobButton(
-                            onClick = {
-                                selected.clear()
-                                if (!allChosen) selected.addAll(entries.map { it.key() })
-                            },
+                            onClick = { act { api.setWatchHistoryExcluded(chosen, excluded = !unhide) } },
+                            style = KobButtonStyle.Default,
+                            modifier = Modifier.focusKey("hide"),
+                        ) {
+                            Text(
+                                when {
+                                    phone -> if (unhide) "Unhide" else "Hide"
+                                    unhide -> "Use for recommendations"
+                                    else -> "Hide from recommendations"
+                                },
+                                style = KobappTheme.type.caption,
+                                maxLines = 1,
+                            )
+                        }
+                        KobButton(
+                            onClick = { confirmRemove = true },
                             style = KobButtonStyle.Ghost,
-                            modifier = Modifier.focusKey("select-all"),
-                        ) { Text(if (allChosen) "Select none" else "Select all", style = KobappTheme.type.caption, maxLines = 1) }
-                        if (chosen.isNotEmpty()) {
-                            val unhide = chosen.all { it.excluded }
-                            KobButton(
-                                onClick = { act { api.setWatchHistoryExcluded(chosen, excluded = !unhide) } },
-                                style = KobButtonStyle.Default,
-                                modifier = Modifier.focusKey("hide"),
-                            ) {
-                                Text(
-                                    when {
-                                        phone -> if (unhide) "Unhide" else "Hide"
-                                        unhide -> "Use for recommendations"
-                                        else -> "Hide from recommendations"
-                                    },
-                                    style = KobappTheme.type.caption,
-                                    maxLines = 1,
-                                )
-                            }
-                            KobButton(
-                                onClick = { confirmRemove = true },
-                                style = KobButtonStyle.Ghost,
-                                modifier = Modifier.focusKey("remove"),
-                            ) {
-                                Text(
-                                    if (phone) "Remove" else "Remove from history",
-                                    style = KobappTheme.type.caption,
-                                    color = colors.err,
-                                    maxLines = 1,
-                                )
-                            }
+                            modifier = Modifier.focusKey("remove"),
+                        ) {
+                            Text(
+                                if (phone) "Remove" else "Remove from history",
+                                style = KobappTheme.type.caption,
+                                color = colors.err,
+                                maxLines = 1,
+                            )
                         }
                     }
-                },
-            )
-        }
+                }
+            },
+        )
 
         when {
             loading && entries.isEmpty() -> ListSkeleton()

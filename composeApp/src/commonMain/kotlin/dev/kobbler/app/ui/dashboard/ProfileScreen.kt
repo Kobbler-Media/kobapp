@@ -75,7 +75,6 @@ import dev.kobbler.app.ui.auth.MIN_PIN_LENGTH
 import dev.kobbler.app.ui.auth.isPinComplete
 import dev.kobbler.app.ui.auth.PinInputTransformation
 import dev.kobbler.app.ui.auth.ProfileAvatar
-import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.KobBackHeader
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
@@ -118,13 +117,7 @@ fun ProfileScreen(
             .safeBottomPadding()
             .verticalScroll(rememberScrollState()),
     ) {
-        KobBackHeader(onBack, formFactor, gutter) {
-            BrowseHeader(
-                title = "Profile",
-                accent = accent,
-                compact = compact,
-            )
-        }
+        KobBackHeader("Profile", accent, onBack, formFactor, gutter)
 
         Column(Modifier.padding(horizontal = gutter)) {
             Spacer(Modifier.height(if (compact) dimens.s4 else dimens.s5))

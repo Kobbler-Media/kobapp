@@ -30,7 +30,6 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.AsyncContent
-import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.GridSkeleton
@@ -93,15 +92,12 @@ internal fun DiscoverListScreen(
             }
         }
         Column(pageModifier.fillMaxSize().safeTopPadding().safeBottomPadding()) {
-            KobBackHeader(onBack, formFactor, gutter, Modifier.padding(bottom = if (phone) dimens.s1 else dimens.s3)) {
-                BrowseHeader(
-                    title = browse.heading(),
-                    accent = accent,
-                    compact = phone,
-                    trailing = kindFilter(browse, menu),
-                    secondaryRow = { DiscoverListFilters(browse, api, accent, onAddToHome = { addingRow = true }.takeIf { api.isAdmin }) },
-                )
-            }
+            KobBackHeader(
+                browse.heading(), accent, onBack, formFactor, gutter,
+                Modifier.padding(bottom = if (phone) dimens.s1 else dimens.s3),
+                trailing = kindFilter(browse, menu),
+                secondaryRow = { DiscoverListFilters(browse, api, accent, onAddToHome = { addingRow = true }.takeIf { api.isAdmin }) },
+            )
             val state = when {
                 browse.items.isNotEmpty() -> Async.Ready(Unit)
                 browse.failed -> Async.Error("Couldn't load this list")

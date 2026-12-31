@@ -21,7 +21,6 @@ import dev.kobbler.app.data.reordered
 import dev.kobbler.app.data.withHidden
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.KobBackHeader
 import dev.kobbler.app.ui.components.KobButton
@@ -59,9 +58,7 @@ fun MenuScreen(
                 .safeTopPadding()
                 .safeBottomPadding(),
         ) {
-            KobBackHeader(onBack = onBack, formFactor = formFactor, pageGutter = gutter) {
-                BrowseHeader(title = "Your menu", accent = colors.accSet, compact = formFactor == FormFactor.Phone)
-            }
+            KobBackHeader("Your menu", colors.accSet, onBack, formFactor, gutter)
             Column(Modifier.padding(horizontal = gutter)) {
                 Text(
                     "Hiding a section takes it out of your menu, Home, search and calendar on every device you use. Nobody else is affected.",

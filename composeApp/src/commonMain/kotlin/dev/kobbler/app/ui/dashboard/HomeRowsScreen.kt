@@ -24,7 +24,6 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.AsyncContent
-import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.KobBackHeader
 import dev.kobbler.app.ui.components.KobButton
@@ -76,9 +75,7 @@ fun HomeRowsScreen(api: KobblerApi, onBack: () -> Unit, modifier: Modifier = Mod
                 .safeTopPadding()
                 .safeBottomPadding(),
         ) {
-            KobBackHeader(onBack = onBack, formFactor = formFactor, pageGutter = gutter) {
-                BrowseHeader(title = "Home rows", accent = colors.accSet, compact = formFactor == FormFactor.Phone)
-            }
+            KobBackHeader("Home rows", colors.accSet, onBack, formFactor, gutter)
             AsyncContent(rows, skeleton = {}, onRetry = { attempt++ }) { shown ->
                 Column(Modifier.padding(horizontal = gutter)) {
                     Text(

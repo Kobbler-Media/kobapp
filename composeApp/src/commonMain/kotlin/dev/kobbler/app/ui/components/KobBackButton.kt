@@ -1,8 +1,6 @@
 package dev.kobbler.app.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -10,8 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
@@ -103,26 +99,45 @@ fun KobBackButtonPinned(
     }
 }
 
+/** A page's title line behind its back arrow. Its controls line up with the page, not with the title. */
 @Composable
 fun KobBackHeader(
+    title: String,
+    accent: Color,
     onBack: () -> Unit,
     formFactor: FormFactor,
     pageGutter: Dp,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
+    trailing: (@Composable () -> Unit)? = null,
+    secondaryRow: (@Composable () -> Unit)? = null,
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(start = BackButtonGutter(formFactor, pageGutter), end = pageGutter, top = BackButtonTop),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(KobappTheme.dimens.s2),
-    ) {
-        if (formFactor != FormFactor.TV) {
-            KobBackButton(onBack, modifier = Modifier.focusKey("back", entryEligible = false))
-        }
-        Box(Modifier.weight(1f)) {
-            CompositionLocalProvider(LocalBrowseTitleLineHeight provides BackButtonSize, content = content)
-        }
+    val tv = formFactor == FormFactor.TV
+    val gap = KobappTheme.dimens.s2
+    Box(modifier.fillMaxWidth().padding(start = pageGutter, end = pageGutter, top = BackButtonTop)) {
+        BrowseHeader(
+            title = title,
+            accent = accent,
+            compact = formFactor == FormFactor.Phone,
+            trailing = trailing,
+            secondaryRow = secondaryRow,
+            lead = if (tv) null else {
+                {
+                    KobBackButton(
+                        onBack,
+                        Modifier
+                            .outdent(pageGutter - BackButtonGutter(formFactor, pageGutter))
+                            .padding(end = gap)
+                            .focusKey("back", entryEligible = false),
+                    )
+                }
+            },
+        )
     }
+}
+
+/** Starts [by] further out, and takes that much less room. */
+private fun Modifier.outdent(by: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val out = by.roundToPx()
+    layout(placeable.width - out, placeable.height) { placeable.place(-out, 0) }
 }
