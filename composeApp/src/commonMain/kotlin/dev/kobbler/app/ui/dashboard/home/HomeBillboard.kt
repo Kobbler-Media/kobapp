@@ -36,7 +36,6 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.MediaType
 import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.theme.NewsreaderFamily
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.playIcon
@@ -70,11 +69,7 @@ internal fun HomeBillboard(
         Text(
             item.title,
             color = colors.textHi,
-            style = KobappTheme.heroTitle.copy(
-                fontFamily = NewsreaderFamily,
-                fontWeight = FontWeight.Medium,
-                shadow = Legible,
-            ),
+            style = KobappTheme.heroTitle.copy(shadow = Legible),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

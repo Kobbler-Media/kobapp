@@ -321,12 +321,10 @@ fun BookCover(
             }
         }
         if (imageUrl.isNullOrBlank()) {
-            val type = KobappTheme.type
-            val titleStyle = remember(type) { type.reader.copy(fontSize = type.bodySm.fontSize) }
             Spacer(Modifier.height(KobappTheme.dimens.s2))
             Text(
                 title, color = colors.textHi,
-                style = titleStyle,
+                style = KobappTheme.type.bodySm,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (author != null) {

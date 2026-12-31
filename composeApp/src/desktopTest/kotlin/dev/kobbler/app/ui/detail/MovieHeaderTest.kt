@@ -3,11 +3,9 @@ package dev.kobbler.app.ui.detail
 import dev.kobbler.app.runUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.platform.FormFactor
@@ -42,14 +40,15 @@ class MovieHeaderTest {
         }
 
     private fun androidx.compose.ui.test.DesktopComposeUiTest.headerReads() {
-        onNodeWithText("Raw 2017").assertExists()
+        onNodeWithText("Raw").assertExists()
+        onNodeWithText("2017").assertExists()
         onAllNodesWithText("MOVIE ·", substring = true).assertCountEquals(0)
         onNodeWithText("1h 39m").assertExists()
         onNodeWithText("Horror, Drama").assertExists()
     }
 
     @Test
-    fun `phone header puts the year by the title and the facts on one wrapping line`() =
+    fun `phone header names the film and puts the facts, year first, on one wrapping line`() =
         movie(FormFactor.Phone, 412, 900) { headerReads() }
 
     @Test

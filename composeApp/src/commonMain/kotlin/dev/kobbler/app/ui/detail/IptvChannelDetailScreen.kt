@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -346,11 +345,7 @@ private fun ChannelHero(
 private fun ChannelTitle(name: String, color: Color) {
     Text(
         name,
-        style = KobappTheme.displayTitle.copy(
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = (-0.025).em,
-        ),
+        style = KobappTheme.displayTitle,
         color = color,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -469,7 +464,7 @@ private fun OnNowSection(entry: IptvEpgEntry, accent: Color, formFactor: FormFac
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     entry.title ?: "Untitled",
-                    style = KobappTheme.type.readerTitle,
+                    style = KobappTheme.type.h3,
                     color = colors.textHi,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

@@ -54,7 +54,7 @@ data class KobappDimens(
 @Immutable
 data class KobappShapes(
     val card: Shape = RoundedCornerShape(10.dp),
-    val poster: Shape = RoundedCornerShape(8.dp),
+    val poster: Shape = RoundedCornerShape(10.dp),
     val chip: Shape = RoundedCornerShape(999.dp),
     val pill: Shape = RoundedCornerShape(999.dp),
     val sheet: Shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),

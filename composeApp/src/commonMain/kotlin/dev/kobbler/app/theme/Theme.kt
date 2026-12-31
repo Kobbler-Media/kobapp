@@ -22,7 +22,7 @@ val KobappDimensDefault = KobappDimens()
 val KobappDimensTv = KobappDimens(minTouchTarget = 40.dp)
 val KobappShapesDefault = KobappShapes()
 
-val cardShape = RoundedCornerShape(8.dp)
+val cardShape = RoundedCornerShape(10.dp)
 
 fun ratingColor(rating: Float, outOf: Int, colors: KobappColors = KobappColorsDefault): Color = when {
     rating >= outOf * 0.7f -> colors.ok
@@ -80,7 +80,7 @@ fun KobappTheme(
     colors: KobappColors = KobappColorsDefault,
     content: @Composable () -> Unit,
 ) {
-    val type = if (formFactor == FormFactor.TV) KobappTextStylesTv else KobappTextStylesDefault
+    val type = (if (formFactor == FormFactor.TV) KobappTextStylesTv else KobappTextStylesDefault).inBrandFaces()
     val dimens = if (formFactor == FormFactor.TV) KobappDimensTv else KobappDimensDefault
     val shapes = KobappShapesDefault
     val colorScheme = remember(colors) { materialColorSchemeFrom(colors) }

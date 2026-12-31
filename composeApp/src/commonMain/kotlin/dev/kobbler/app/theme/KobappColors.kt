@@ -40,22 +40,21 @@ data class KobappColors(
     val err: Color,
 )
 
+// The same palette as kobbler's web page (koblibs src/styles/tokens.css, dark).
 val KobappColorsDefault = KobappColors(
-    bg = Color(0xFF1F1D19),
-    elev1 = Color(0xFF272521),
-    elev2 = Color(0xFF302D28),
-    elev3 = Color(0xFF3B3832),
-    line = Color(0xFF45413B),
-    lineSoft = Color(0xFF332F2A),
+    bg = Color(0xFF24211B),
+    elev1 = Color(0xFF2E2A23),
+    elev2 = Color(0xFF38332B),
+    elev3 = Color(0xFF443E34),
+    line = Color(0xFF50493E),
+    lineSoft = Color(0xFF3B362C),
 
-    textHi = Color(0xFFF5F2EC),
-    textMd = Color(0xFFB6AFA3),
-    // The four surfaces span only 2.6:1, so a dim tier does not read as subtle, it reads
-    // as absent. textLo sat under AA on every surface and textXlo under 2.4:1 on bg while
-    // carrying real labels. Both are lifted to the floor TextContrastTest holds them to,
-    // keeping the warm hue and the gaps between tiers.
-    textLo = Color(0xFF9A9389),
-    textXlo = Color(0xFF888077),
+    textHi = Color(0xFFF7F4ED),
+    textMd = Color(0xFFC2BAAE),
+    // TextContrastTest holds these to a floor: the surfaces are so close together that a dimmer
+    // tier reads as absent, not as subtle.
+    textLo = Color(0xFFA49C90),
+    textXlo = Color(0xFF91887C),
 
     accHome = Color(0xFFF0C66A),
     accMovies = Color(0xFFE8745A),
@@ -73,12 +72,12 @@ val KobappColorsDefault = KobappColors(
 
     // One colour for the button a page exists for, whatever the section: the section hues
     // are tuned as hints, and filled across a pill the cool ones clashed with the warm surfaces.
-    action = Color(0xFFEDBA58),
+    action = Color(0xFFF0BE55),
     onAction = Color(0xFF241D0A),
 
-    ok = Color(0xFF5FCC8A),
-    warn = Color(0xFFE3C36C),
-    err = Color(0xFFE26B57),
+    ok = Color(0xFF6BD694),
+    warn = Color(0xFFE8C76C),
+    err = Color(0xFFEA7460),
 )
 
 val LocalKobappColors = staticCompositionLocalOf { KobappColorsDefault }

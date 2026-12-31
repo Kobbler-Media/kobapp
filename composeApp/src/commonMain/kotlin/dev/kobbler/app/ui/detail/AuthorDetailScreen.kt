@@ -144,7 +144,7 @@ private fun PhonePortraitHeader(author: Author, accent: Color) {
                 color = colors.textLo,
             )
             Spacer(Modifier.height(4.dp))
-            SerifAuthorName(author.name, colors.textHi)
+            AuthorName(author.name, colors.textHi)
             Spacer(Modifier.height(6.dp))
             Text(
                 authorMeta(author),
@@ -181,7 +181,7 @@ private fun DesktopPortraitAside(
             color = colors.textLo,
         )
         Spacer(Modifier.height(8.dp))
-        SerifAuthorName(author.name, colors.textHi)
+        AuthorName(author.name, colors.textHi)
         Spacer(Modifier.height(10.dp))
         Text(
             authorMeta(author),
@@ -243,14 +243,10 @@ private fun AuthorPortrait(
 }
 
 @Composable
-private fun SerifAuthorName(name: String, color: Color) {
+private fun AuthorName(name: String, color: Color) {
     Text(
         name,
-        style = KobappTheme.type.h1.copy(
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Serif,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = (-0.02).em,
-        ),
+        style = KobappTheme.type.h1,
         color = color,
     )
 }

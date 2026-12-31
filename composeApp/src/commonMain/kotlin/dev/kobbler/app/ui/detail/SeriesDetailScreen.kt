@@ -1,7 +1,6 @@
 package dev.kobbler.app.ui.detail
 
 import dev.kobbler.app.ui.components.KobBackButtonPinned
-import dev.kobbler.app.ui.kobTopInset
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,7 +35,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -222,11 +220,7 @@ private fun SeriesTitleBlock(
     Spacer(Modifier.height(8.dp))
     Text(
         series.name,
-        style = KobappTheme.displayTitle.copy(
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = (-0.03).em,
-        ),
+        style = KobappTheme.displayTitle,
         color = colors.textHi,
     )
     Spacer(Modifier.height(12.dp))
@@ -445,7 +439,7 @@ private fun BookRowTitleLine(book: Book, modifier: Modifier = Modifier) {
         }
         Text(
             book.title,
-            style = KobappTheme.type.readerTitle,
+            style = KobappTheme.type.h3,
             color = colors.textHi,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

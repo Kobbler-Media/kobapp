@@ -35,8 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -174,7 +172,7 @@ private fun PhoneBookLayout(
         Modifier.fillMaxWidth().padding(horizontal = gutter),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SerifTitle(book.title, KobappTheme.colors.textHi)
+        BookTitle(book.title, KobappTheme.colors.textHi)
         Spacer(Modifier.height(8.dp))
         AuthorAndSeries(book = book, accent = accent, onAuthorClick = onAuthorClick, onSeriesClick = onSeriesClick, centered = true)
         if (book.formats.isNotEmpty() || book.hasAudiobook) {
@@ -227,7 +225,7 @@ private fun MiddleColumn(
 ) {
     val colors = KobappTheme.colors
     Column(modifier = modifier) {
-        SerifTitle(book.title, colors.textHi)
+        BookTitle(book.title, colors.textHi)
         Spacer(Modifier.height(14.dp))
         AuthorAndSeries(book = book, accent = accent, onAuthorClick = onAuthorClick, onSeriesClick = onSeriesClick, centered = false)
         Spacer(Modifier.height(22.dp))
@@ -319,15 +317,10 @@ private fun BookPoster(coverUrl: String?, accent: Color, posterWidth: Dp) {
 }
 
 @Composable
-private fun SerifTitle(text: String, color: Color, italic: Boolean = false) {
+private fun BookTitle(text: String, color: Color) {
     Text(
         text,
-        style = KobappTheme.displayTitle.copy(
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Medium,
-            fontStyle = if (italic) FontStyle.Italic else FontStyle.Normal,
-            letterSpacing = (-0.02).em,
-        ),
+        style = KobappTheme.displayTitle,
         color = color,
     )
 }
