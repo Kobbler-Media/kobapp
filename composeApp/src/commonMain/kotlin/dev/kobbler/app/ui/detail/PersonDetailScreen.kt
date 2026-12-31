@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -185,7 +184,7 @@ private fun PhoneHeader(person: Person, stats: PersonStats, accent: Color, gutte
             width = 110.dp,
         )
         Column(Modifier.weight(1f)) {
-            SerifName(person.name)
+            PersonName(person.name)
             Spacer(Modifier.height(4.dp))
             MetaLine(person)
             Spacer(Modifier.height(10.dp))
@@ -216,7 +215,7 @@ private fun AsideColumn(
             width = width,
         )
         Spacer(Modifier.height(18.dp))
-        SerifName(person.name)
+        PersonName(person.name)
         Spacer(Modifier.height(6.dp))
         MetaLine(person)
         if (person.bio != null) {
@@ -263,9 +262,7 @@ private fun Portrait(
             Text(
                 fallbackSeed.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
                 style = KobappTheme.type.display.copy(
-                    fontFamily = FontFamily.Serif,
                     fontSize = (width.value * 0.42f).sp,
-                    fontWeight = FontWeight.Medium,
                 ),
                 color = colors.textHi.copy(alpha = 0.75f),
             )
@@ -274,14 +271,10 @@ private fun Portrait(
 }
 
 @Composable
-private fun SerifName(name: String) {
+private fun PersonName(name: String) {
     Text(
         name,
-        style = KobappTheme.type.h1.copy(
-            fontFamily = FontFamily.Serif,
-            fontWeight = FontWeight.Medium,
-            letterSpacing = (-0.02).em,
-        ),
+        style = KobappTheme.type.h1,
         color = KobappTheme.colors.textHi,
     )
 }
@@ -430,6 +423,6 @@ private fun CreditGridItem(
         subtitle = subtitle,
         accentColor = accent,
         statusBadge = status,
-        onClick = { if (credit.libraryId != null) onCreditClick(credit) },
+        onClick = { onCreditClick(credit) },
     )
 }

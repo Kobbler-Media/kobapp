@@ -35,7 +35,6 @@ fun TvShowDetailScreen(
     onPlayEpisode: (seasonIdx: Int, episodeIdx: Int, fromStart: Boolean) -> Unit,
     api: KobblerApi? = null,
     modifier: Modifier = Modifier,
-    onPersonClick: ((String) -> Unit)? = null,
     onStreamEpisode: ((seasonIdx: Int, episodeIdx: Int) -> Unit)? = null,
     onStreamEpisodePick: ((seasonIdx: Int, episodeIdx: Int) -> Unit)? = null,
     keep: KeepAction? = null,
@@ -61,7 +60,7 @@ fun TvShowDetailScreen(
     val initialSeasonIdx = remember(fetched) {
         fetched.seasons.indexOfFirst { it.id != null && it.id == initialSeasonId }.takeIf { it >= 0 }
             ?: fetched.continueEpisode?.seasonIdx?.takeIf { it in fetched.seasons.indices }
-            ?: fetched.seasons.indexOfLast { s -> s.episodes.any { it.filePath != null } }
+            ?: fetched.seasons.indexOfLast { s -> !s.isSpecials && s.episodes.any { it.filePath != null } }
                 .takeIf { it >= 0 }
             ?: 0
     }
@@ -91,17 +90,19 @@ fun TvShowDetailScreen(
         if (point != null) selectedSeasonIdx = point.seasonIdx
     }
 
+    val online = rememberTitleExtras(api, "tv", shown.tmdbId)
     val artTone = rememberArtTone(shown.backdropUrl ?: shown.posterUrl, accent)
     ShowDetailLayout(
         show = shown,
-        episodeTotal = shown.seasons.sumOf { it.episodes.size },
+        episodeTotal = shown.regularEpisodes.size,
         formFactor = formFactor,
         accent = accent,
         selectedSeasonIdx = selectedSeasonIdx,
         onSeasonSelected = { selectedSeasonIdx = it },
         onBack = onBack,
-        onPersonClick = onPersonClick,
         modifier = modifier,
+        api = api,
+        online = online,
         actions = { wide, anchor, exitDown ->
             ShowActions(
                 show = shown,
@@ -117,6 +118,7 @@ fun TvShowDetailScreen(
                 exitDown = exitDown,
                 modifier = anchor,
                 keep = keep,
+                trailer = online.trailer,
             )
         },
         seasonMenu = { fallback -> seasonMenu(shown, selectedSeason, api, watchedOverrides, wantOverrides, toast, accent, fallbackFocus = fallback) },
@@ -148,9 +150,9 @@ fun TvShowDetailScreen(
 
 @Composable
 private fun WatchedCount(show: TvShow, watchedOverrides: Map<String, Boolean>) {
-    val total = show.seasons.sumOf { it.episodes.size }
+    val total = show.regularEpisodes.size
     if (total == 0) return
-    val watched = show.seasons.sumOf { s -> s.episodes.count { it.isWatchedNow(watchedOverrides) } }
+    val watched = show.regularEpisodes.count { it.isWatchedNow(watchedOverrides) }
     TopBarStatus("$watched / $total watched", if (watched == total) KobappTheme.colors.ok else KobappTheme.colors.textLo)
 }
 

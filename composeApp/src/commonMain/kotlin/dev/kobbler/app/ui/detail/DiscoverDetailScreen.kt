@@ -62,6 +62,7 @@ fun DiscoverDetailScreen(
     }
     if (detail.libraryId != null) return
 
+    val online = rememberTitleExtras(api, currentDetail.mediaType, currentDetail.tmdbId)
     val canStreamMedia = api.canStream && supportsVideoPlayback &&
         currentDetail.mediaType in listOf("movie", "tv")
     val streams = rememberDiscoverStreams(currentDetail, api, gps, player, onViewInLibrary)
@@ -147,6 +148,7 @@ fun DiscoverDetailScreen(
             exitDown = exitDown,
             modifier = anchor,
             refusals = refusals,
+            trailer = online.trailer,
         )
     }
 
@@ -160,6 +162,7 @@ fun DiscoverDetailScreen(
                 onBack = onBack,
                 onStreamEpisode = if (canStreamMedia) { ref -> streams.play(ref) } else null,
                 onStreamEpisodePick = if (canStreamMedia) { ref -> streams.pick(ref) } else null,
+                online = online,
                 onWantSeason = onWantSeason.takeIf { api.canWant },
                 actions = { wide, anchor, exitDown, target ->
                     WarmStream(gps, api, target?.takeIf { canStreamMedia && player != null }?.let { StreamTarget.discover(currentDetail, it, currentDetail.rememberedAudioTitle(it)) })
@@ -175,12 +178,13 @@ fun DiscoverDetailScreen(
                 formFactor = formFactor,
                 accent = accent,
                 onBack = onBack,
-                onPersonClick = null,
                 actions = { wide, anchor ->
                     val stream = if (canStreamMedia) DiscoverStreamAction("Stream", null, { streams.play(null) }, { streams.pick(null) }) else null
                     actions(wide, anchor, null, stream)
                 },
                 topBarStatus = { DiscoverStatus(currentDetail.libraryStatus) },
+                meta = { MovieMeta(currentDetail.asMovie(), online.scores) },
+                extras = { gutter -> ExtraRails(online, api, gutter) },
                 aside = {
                     val streaming = streamingAvailability(
                         canStream = canStreamMedia,

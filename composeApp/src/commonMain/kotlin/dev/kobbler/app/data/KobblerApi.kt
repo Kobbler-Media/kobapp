@@ -259,6 +259,7 @@ data class MovieDetailDto(
     val crew: List<CrewDto> = emptyList(),
     @SerialName("release_date") val releaseDate: String? = null,
     @SerialName("release_dates") val releaseDates: ReleaseDatesDto? = null,
+    val identifiers: JsonObject? = null,
 )
 
 @Serializable
@@ -340,7 +341,10 @@ data class ShowDetailDto(
     @SerialName("first_aired") val firstAired: String? = null,
     @SerialName("last_aired") val lastAired: String? = null,
     @SerialName("next_airing") val nextAiring: String? = null,
+    val identifiers: JsonObject? = null,
 )
+
+private val JsonObject?.tmdbId: String? get() = (this?.get("tmdb_id") as? JsonPrimitive)?.contentOrNull
 
 @Serializable
 data class SeasonDto(
@@ -2055,6 +2059,7 @@ internal fun MovieDetailDto.toMovie(base: String): Movie = Movie(
     releaseDate = parseIsoDate(releaseDate),
     releaseDates = releaseDates?.toModel(),
     originalTitle = originalTitle?.takeIf { it.isNotBlank() && it != title },
+    tmdbId = identifiers.tmdbId,
 )
 
 private fun showStatusLabel(status: String?): String? = when (status?.lowercase()) {
@@ -2074,12 +2079,11 @@ private fun List<CrewDto>.writers() = creditsFor("Screenplay", "Writer", "Story"
 
 internal fun ShowDetailDto.toTvShow(base: String): TvShow {
     val seasons = this.seasons
-        .filterNot { it.isSpecial }
-        .sortedBy { it.seasonSortOrder }
+        .sortedWith(compareBy({ it.isSpecial }, { it.seasonSortOrder }))
         .map { s ->
             Season(
                 id = s.id,
-                number = s.seasonSortOrder,
+                number = if (s.isSpecial) 0 else s.seasonSortOrder,
                 episodes = s.episodes.sortedBy { it.episodeSortOrder }.map { e ->
                     Episode(
                         id = e.id,
@@ -2118,8 +2122,7 @@ internal fun ShowDetailDto.toTvShow(base: String): TvShow {
         synopsis = description,
         cast = cast.map { c -> CastMember(name = c.personName, character = c.characterName, imageUrl = resolveUrlOrNull(base, c.personImageUrl), personId = c.personId) },
         seasons = seasons,
-        // The server's indices count the specials season this mapping drops, so they
-        // are re-derived from the id against the seasons the client actually shows.
+        // The server's indices put the specials first, so the place is found by id.
         continueEpisode = continueEpisode?.let { c ->
             seasons.indexOfEpisode(c.episodeId)?.let { (si, ei) ->
                 ContinueEpisode(seasonIdx = si, episodeIdx = ei, episodeId = c.episodeId, positionSeconds = c.positionSeconds)
@@ -2133,6 +2136,7 @@ internal fun ShowDetailDto.toTvShow(base: String): TvShow {
         status = showStatusLabel(status),
         episodeLength = formatRuntime(runtime),
         originalTitle = originalTitle?.takeIf { it.isNotBlank() && it != title },
+        tmdbId = identifiers.tmdbId,
         isSport = contentCategory == "sport",
     )
 }
@@ -2238,7 +2242,7 @@ private fun ExternalVideoResultDto.toDiscoverItem(base: String, mediaType: Strin
     isInLibrary = isInLibrary ?: false,
 )
 
-private fun DiscoverItemDto.toDiscoverItem(base: String): DiscoverItem = DiscoverItem(
+internal fun DiscoverItemDto.toDiscoverItem(base: String): DiscoverItem = DiscoverItem(
     provider = provider,
     providerId = providerId,
     mediaType = mediaType,
@@ -2327,6 +2331,8 @@ class KobblerApi(
     val canManageKids: Boolean = false,
     /** Admin only: removing anything from the library or its files from disk. */
     val canDelete: Boolean = false,
+    /** Whether this is an admin, who sets what everyone's Home shows. */
+    val isAdmin: Boolean = false,
     private val originProfiles: OriginProfiles = OriginProfiles.Persistent,
     private val decodesInterlaced: () -> Boolean = { deviceDecodesInterlaced(playerEngineChoice.active) },
     private val hdrFormats: () -> List<String> = ::deviceHdrFormats,
@@ -4336,7 +4342,26 @@ class KobblerApi(
 
     suspend fun getPersonFilmography(id: String): List<FilmographyCredit> =
         decodeMap<FilmographyResponseDto, List<FilmographyCredit>>(get("/api/v1/admin/people/$id/filmography")) { resp ->
-            resp.credits.filter { !it.dismissed }.map {
+            resp.credits.toModels()
+        }
+
+    /** Someone by their TMDB id, whether or not the library has anything they are in. */
+    suspend fun getDiscoverPerson(tmdbId: String): PersonPage =
+        decodeMap<DiscoverPersonDto, PersonPage>(get("/api/v1/admin/discover/person/tmdb/${tmdbId.encodeURLPathPart()}")) { dto ->
+            PersonPage(
+                Person(
+                    id = "tmdb:$tmdbId", name = dto.name,
+                    imageUrl = resolveUrlOrNull(apiUrl, dto.imageUrl),
+                    bio = dto.bio, birthDate = dto.birthDate, deathDate = dto.deathDate,
+                    knownForDepartment = dto.knownForDepartment, placeOfBirth = dto.placeOfBirth,
+                ),
+                dto.credits.toModels(),
+                dto.libraryId,
+            )
+        }
+
+    private fun List<FilmographyCreditDto>.toModels() =
+            filter { !it.dismissed }.map {
                 FilmographyCredit(
                     providerId = it.providerId, mediaType = it.mediaType,
                     title = it.title, year = it.year,
@@ -4347,7 +4372,6 @@ class KobblerApi(
                     dismissed = it.dismissed,
                 )
             }
-        }
 
     // -- Wanted --
 
@@ -4442,6 +4466,21 @@ class KobblerApi(
 
     suspend fun getTitleChoices(): TitleChoices = decode(get("/api/v1/admin/discover/new/filters"))
 
+    suspend fun findNamed(what: Lookup, text: String): List<NamedChoice> =
+        decode(get("/api/v1/admin/discover/${what.param}?q=${text.encodeURLParameter()}"))
+
+    suspend fun namesOf(what: Lookup, ids: List<Int>): List<NamedChoice> =
+        decode(get("/api/v1/admin/discover/${what.param}?ids=${ids.joinToString("%2C")}"))
+
+    suspend fun getHomeRows(): List<HomeRowSetting> = decode<HomeRowsDto>(get("/api/v1/admin/discover/rows")).rows
+
+    suspend fun setHomeRows(rows: List<HomeRowSetting>): List<HomeRowSetting> =
+        decode<HomeRowsDto>(put("/api/v1/admin/discover/rows", json.encodeToString(HomeRowsDto(rows)))).rows
+
+    /** What TMDB and OMDb add to a title's page; the page is whole without it. */
+    suspend fun getTitleExtras(mediaType: String, tmdbId: String): TitleExtras =
+        decodeMap<TitleExtrasDto, TitleExtras>(get("/api/v1/admin/discover/$mediaType/tmdb/${tmdbId.encodeURLPathPart()}/extras")) { it.toModel(apiUrl) }
+
     suspend fun getWatchNext(): List<InProgressItem> =
         decodeMap<WatchNextResponseDto, List<InProgressItem>>(get("/api/v1/admin/discover")) { it.watchNext }
 
@@ -4463,7 +4502,7 @@ class KobblerApi(
                     val name = (c["name"] ?: c["person_name"])?.jsonPrimitive?.content ?: return@mapNotNull null
                     val char = (c["character"] ?: c["character_name"])?.jsonPrimitive?.content
                     val profileUrl = (c["profile_url"] ?: c["person_image_url"])?.jsonPrimitive?.content
-                    CastMember(name = name, character = char, imageUrl = profileUrl)
+                    CastMember(name = name, character = char, imageUrl = profileUrl, tmdbId = c["external_id"]?.jsonPrimitive?.contentOrNull.takeIf { provider == "tmdb" })
                 } ?: emptyList()
             } catch (_: Exception) { emptyList() }
 

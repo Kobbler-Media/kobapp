@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.Lookup
+import dev.kobbler.app.data.NamedChoice
 import dev.kobbler.app.data.TitleChoices
 import dev.kobbler.app.data.TitleFilter
 import kotlinx.coroutines.CancellationException
@@ -28,6 +30,8 @@ class DiscoverListBrowse(start: TitleFilter = TitleFilter()) {
         private set
     internal var next by mutableStateOf<String?>(null)
         private set
+    internal var names by mutableStateOf(emptyMap<Pair<Lookup, Int>, String>())
+        private set
     internal val grid = LazyGridState()
     private var loaded: TitleFilter? = null
 
@@ -41,6 +45,21 @@ class DiscoverListBrowse(start: TitleFilter = TitleFilter()) {
 
     internal suspend fun loadChoices(api: KobblerApi) {
         if (choices.genres.isEmpty()) attempt { choices = api.getTitleChoices() }
+    }
+
+    internal fun learn(what: Lookup, found: List<NamedChoice>) {
+        names = names + found.associate { (what to it.id) to it.name }
+    }
+
+    /** A row on Home narrows by ids alone, so their names are asked for. */
+    internal suspend fun loadNames(api: KobblerApi) {
+        for ((what, ids) in listOf(
+            Lookup.Keywords to filter.keywords + filter.withoutKeywords,
+            Lookup.Studios to listOfNotNull(filter.studio),
+        )) {
+            val unknown = ids.filter { (what to it) !in names }
+            if (unknown.isNotEmpty()) attempt { learn(what, api.namesOf(what, unknown)) }
+        }
     }
 
     internal suspend fun load(api: KobblerApi) {

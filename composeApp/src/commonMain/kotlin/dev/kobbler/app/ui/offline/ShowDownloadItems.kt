@@ -25,7 +25,7 @@ private fun OfflineIndex.has(episodeId: String?) = episodeId != null && OfflineI
 internal fun rememberShowDownloads(show: TvShow, canStream: Boolean): ShowDownloads? {
     LocalOfflineEngine.current ?: return null
     val index = rememberOfflineIndex() ?: return null
-    val playable = show.seasons.flatMap { it.episodes }.filter { it.savableOffline(canStream) }
+    val playable = show.regularEpisodes.filter { it.savableOffline(canStream) }
     return ShowDownloads(allHeld = playable.all { index.has(it.id) }, following = show.id in index.subscriptions)
 }
 
@@ -38,13 +38,13 @@ internal fun SeasonDownloadItems(show: TvShow, season: Season, canStream: Boolea
     val missing = playable.filterNot { index.has(it.id) }
     val held = playable.filter { index.has(it.id) }
     if (missing.isNotEmpty()) {
-        OverflowItem("downloadSeason", Icons.Outlined.DownloadForOffline, "Save season ${season.number} offline", accent, onClick = {
+        OverflowItem("downloadSeason", Icons.Outlined.DownloadForOffline, "Save ${season.label.lowercase()} offline", accent, onClick = {
             close()
             engine.downloadEpisodes(show, missing, fromStream = canStream)
         })
     }
     if (held.isNotEmpty()) {
-        OverflowItem("removeSeason", Icons.Outlined.Delete, "Remove season ${season.number} downloads", accent, onClick = {
+        OverflowItem("removeSeason", Icons.Outlined.Delete, "Remove ${season.label.lowercase()} downloads", accent, onClick = {
             close()
             scope.launch { held.forEach { engine.remove(OfflineItem.keyOf(OfflineKind.Episode, it.id!!)) } }
         })

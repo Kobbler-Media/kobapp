@@ -13,15 +13,18 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -54,6 +57,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 @OptIn(ExperimentalTestApi::class)
 class DiscoverListTest {
@@ -74,12 +82,24 @@ class DiscoverListTest {
 
     private val routes = mapOf<String, (HttpExchange) -> String>(
         "/api/v1/admin/discover" to { _ -> home },
-        "/api/v1/admin/discover/new/filters" to { _ -> """{"genres":["Comedy","Horror"],"services":[{"id":8,"name":"Netflix"}]}""" },
+        "/api/v1/admin/discover/new/filters" to { _ -> """{"genres":["Comedy","Horror"],"services":[{"id":8,"name":"Netflix"},{"id":337,"name":"Disney Plus"}],"certificates":["PG","R"],"hides_owned":true}""" },
+        "/api/v1/admin/discover/keywords" to { _ -> """[{"id":10051,"name":"heist"}]""" },
+        "/api/v1/admin/discover/rows" to ::rows,
         "/api/v1/admin/discover/new" to ::answer,
         "/api/v1/admin/discover/popular" to ::answer,
         "/api/v1/admin/discover/trending" to ::answer,
         "/api/v1/admin/discover/movie/tmdb/1" to { _ -> """{"media_type":"movie","provider":"tmdb","details":{"title":"Fresh 1"}}""" },
     )
+
+    private var kept = """[{"id":"popular-tv","title":"Popular TV","list":"popular","params":{"type":"tv"}},{"id":"c1","title":"Heists","list":"popular","params":{"keywords":"10051"},"custom":true}]"""
+
+    private fun rows(ex: HttpExchange): String {
+        if (ex.requestMethod == "PUT") {
+            val put = Json.parseToJsonElement(stub.requestBodies.getValue("/api/v1/admin/discover/rows")).jsonObject.getValue("rows").toString()
+            kept = put
+        }
+        return """{"rows":$kept}"""
+    }
 
     private fun answer(ex: HttpExchange): String {
         val query = ex.requestURI.rawQuery.orEmpty().split("&").filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=") }
@@ -106,13 +126,13 @@ class DiscoverListTest {
         ids.any { "/img/$it" in stub.requestBodies.keys }
     }
 
-    private fun app(formFactor: FormFactor, width: Int = 1280, test: DesktopComposeUiTest.(NavigationState) -> Unit) = runUiTest(width = width, height = 900) {
+    private fun app(formFactor: FormFactor, width: Int = 1280, isAdmin: Boolean = true, test: DesktopComposeUiTest.(NavigationState) -> Unit) = runUiTest(width = width, height = 900) {
         DataCache.clear()
         asked.clear()
         StubServer(routes).use { server ->
             stub = server
             val nav = NavigationState()
-            val api = KobblerApi(HttpClient(), stub.url, "token")
+            val api = KobblerApi(HttpClient(), stub.url, "token", isAdmin = isAdmin)
             setContent {
                 val auth = AuthState(rememberCoroutineScope(), formFactor)
                 CompositionLocalProvider(LocalAuthState provides auth, LocalFocusScopeStore provides FocusScopeStore()) {
@@ -149,9 +169,10 @@ class DiscoverListTest {
     fun `see all opens the list the row is the start of, narrowed to that row`() {
         class Case(val seeAll: String, val list: String, val query: Map<String, String>, val chips: List<String>, val without: List<String> = emptyList())
         for (case in listOf(
-            Case("""{"list":"popular","type":"tv"}""", "popular", mapOf("type" to "tv", "sort" to "popular"), listOf("Popular", "Any service", "Most popular")),
-            Case("""{"list":"popular","service":8}""", "popular", mapOf("sort" to "popular", "service" to "8"), listOf("Popular", "Netflix")),
-            Case("""{"list":"trending","type":"movie"}""", "trending", mapOf("type" to "movie"), listOf("Trending", "Any votes"), without = listOf("Any service", "Most popular")),
+            Case("""{"list":"popular","params":{"type":"tv"}}""", "popular", mapOf("type" to "tv", "sort" to "popular"), listOf("Popular", "Most popular")),
+            Case("""{"list":"popular","params":{"service":"8"}}""", "popular", mapOf("sort" to "popular", "service" to "8"), listOf("Popular", "Netflix")),
+            Case("""{"list":"popular","params":{"keywords":"10051"}}""", "popular", mapOf("sort" to "popular", "keywords" to "10051"), listOf("Popular", "heist")),
+            Case("""{"list":"trending","params":{"type":"movie"}}""", "trending", mapOf("type" to "movie"), listOf("Trending", "This week"), without = listOf("Most popular")),
         )) {
             home = home(row("A row", case.seeAll, title(2, "Trendy")))
             app(FormFactor.Desktop) { nav ->
@@ -171,7 +192,7 @@ class DiscoverListTest {
         await("Fresh 1")
         assertEquals(mapOf("sort" to "newest", "days" to "55000", "min_votes" to "10"), asked.first())
 
-        for ((chip, choice) in listOf("Genre" to "Horror", "Any score" to "7+", "Any service" to "Netflix", "All time" to "Past year", "Newest" to "Highest rated")) {
+        for ((chip, choice) in listOf("Genre" to "Horror", "Any score" to "7+", "All time" to "Past year", "Newest" to "Highest rated")) {
             await(chip)
             onNodeWithText(chip).performClick()
             await(choice)
@@ -181,7 +202,7 @@ class DiscoverListTest {
         onNode(hasText("Movies") and hasAnySibling(hasText("All"))).performClick()
         waitUntil("the last question", UiTimeoutMs) { asked.last()["type"] == "movie" }
         assertEquals(
-            mapOf("type" to "movie", "sort" to "rating", "days" to "365", "min_votes" to "10", "min_score" to "7", "genre" to "Horror", "service" to "8"),
+            mapOf("type" to "movie", "sort" to "rating", "days" to "365", "min_votes" to "10", "min_score" to "7", "genre" to "Horror"),
             asked.last(),
         )
         await("Scary")
@@ -189,10 +210,86 @@ class DiscoverListTest {
     }
 
     @Test
+    fun `the rest of the filters are behind one, and stand with the others once they narrow`() {
+        for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
+            nav.openDiscoverList(TitleFilter())
+            await("Fresh 1")
+            fun choose(field: String, vararg choices: String) {
+                onNodeWithText(field).performScrollTo().performClick()
+                for (choice in choices) {
+                    await(choice)
+                    onNodeWithText(choice).performClick()
+                    waitForIdle()
+                }
+            }
+            onNodeWithText("More filters").run { if (formFactor == FormFactor.Phone) performScrollTo() else this }.performClick()
+            await("Streaming on")
+            choose("Streaming on", "Netflix", "Disney Plus", "Done")
+            choose("Age rating", "R")
+            choose("Titles you have", "Shown")
+            onNodeWithText("Done").performClick()
+            waitUntil("$formFactor: the filters are asked for", UiTimeoutMs) {
+                asked.last().let { it["service"] == "8%2C337" && it["certificate"] == "R" && it["owned"] == "show" }
+            }
+            for (chip in listOf("Netflix, Disney Plus", "R", "Shown")) assertTrue(shown(chip), "$formFactor: $chip")
+        }
+    }
+
+    @Test
+    fun `a subject is found by typing it`() = app(FormFactor.Desktop) { nav ->
+        nav.openDiscoverList(TitleFilter())
+        await("Fresh 1")
+        onNodeWithText("More filters").performClick()
+        await("About")
+        onNodeWithText("About").performClick()
+        await("Heist, time travel…")
+        onNode(hasSetTextAction()).performTextInput("hei")
+        await("heist")
+        onNodeWithText("heist").performClick()
+        waitUntil("heists are asked for", UiTimeoutMs) { asked.last()["keywords"] == "10051" }
+    }
+
+    @Test
+    fun `an admin keeps a narrowed list as a row on Home`() = app(FormFactor.Desktop) { nav ->
+        nav.openDiscoverList(TitleFilter(genre = "Horror"))
+        await("Add to Home")
+        onNodeWithText("Add to Home").performClick()
+        await("Save")
+        onNodeWithText("Save").performClick()
+        waitUntil("the row is saved", UiTimeoutMs) { "Horror" in kept }
+        val rows = Json.parseToJsonElement(kept).jsonArray
+        assertEquals(3, rows.size)
+        assertEquals("New releases Horror", rows.first().jsonObject.getValue("title").jsonPrimitive.content)
+    }
+
+    @Test
+    fun `only an admin is offered a row on Home`() = app(FormFactor.Desktop, isAdmin = false) { nav ->
+        nav.openDiscoverList(TitleFilter())
+        await("Fresh 1")
+        assertTrue(!shown("Add to Home"))
+    }
+
+    @Test
+    fun `Home's rows are hidden, taken away and put back`() {
+        for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
+            nav.navigate(Destination.HomeRows)
+            await("Popular TV")
+            fun saved() = Json.parseToJsonElement(kept).jsonArray.map { it.jsonObject }
+            onNodeWithContentDescription("Show Popular TV").performClick()
+            waitUntil("$formFactor: it is hidden", UiTimeoutMs) { saved().first()["hidden"]?.jsonPrimitive?.boolean == true }
+            onNodeWithContentDescription("Delete Heists").performClick()
+            waitUntil("$formFactor: it is gone", UiTimeoutMs) { saved().size == 1 }
+            onNodeWithText("Back to default").performClick()
+            waitUntil("$formFactor: nothing of ours is kept", UiTimeoutMs) { saved().isEmpty() }
+            kept = """[{"id":"popular-tv","title":"Popular TV","list":"popular","params":{"type":"tv"}},{"id":"c1","title":"Heists","list":"popular","params":{"keywords":"10051"},"custom":true}]"""
+        }
+    }
+
+    @Test
     fun `a phone keeps its filters on one line that scrolls`() = app(FormFactor.Phone, width = 412) { nav ->
         nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
-        val tops = listOf("Genre", "All time", "Any score", "10+ votes", "Any service", "Newest").map { onNodeWithText(it).getUnclippedBoundsInRoot().top }
+        val tops = listOf("Genre", "All time", "Any score", "Newest", "More filters").map { onNodeWithText(it).getUnclippedBoundsInRoot().top }
         assertEquals(1, tops.toSet().size, "the filters start at $tops")
         onNodeWithText("Newest").performScrollTo().assertIsDisplayed().performClick()
         await("Highest rated")

@@ -25,6 +25,7 @@ import dev.kobbler.app.data.DiscoverDetail
 import dev.kobbler.app.data.DiscoverEpisode
 import dev.kobbler.app.data.DiscoverEpisodeRef
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.TitleExtras
 import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
@@ -47,6 +48,7 @@ internal fun DiscoverShowPage(
     onStreamEpisode: ((DiscoverEpisodeRef) -> Unit)?,
     onStreamEpisodePick: ((DiscoverEpisodeRef) -> Unit)?,
     onWantSeason: ((Int) -> Unit)?,
+    online: TitleExtras,
     actions: @Composable (wide: Boolean, anchor: Modifier, exitDown: FocusRequester?, target: DiscoverEpisodeRef?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -87,8 +89,9 @@ internal fun DiscoverShowPage(
         selectedSeasonIdx = selectedSeasonIdx,
         onSeasonSelected = { selectedSeasonIdx = it },
         onBack = onBack,
-        onPersonClick = null,
         modifier = modifier,
+        api = api,
+        online = online,
         actions = { wide, anchor, exitDown -> actions(wide, anchor, exitDown, target) },
         seasonMenu = { discoverSeasonMenu(selectedNumber, accent, onWantSeason) },
         episodes = { seasonFocus ->
@@ -145,7 +148,7 @@ private fun discoverSeasonMenu(season: Int?, accent: Color, onWantSeason: ((Int)
         OverflowItem(
             key = "wantSeason",
             icon = Icons.Outlined.BookmarkBorder,
-            label = "Want season $season",
+            label = if (season == 0) "Want the specials" else "Want season $season",
             accent = accent,
             onClick = {
                 close()

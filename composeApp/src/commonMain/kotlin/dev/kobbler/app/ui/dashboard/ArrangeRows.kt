@@ -17,6 +17,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DragHandle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
@@ -37,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -49,12 +51,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.IconBtn
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.tvAutoGlow
-import dev.kobbler.app.ui.navigation.Destination
 import dev.kobbler.app.ui.navigation.InterceptBack
 import dev.kobbler.app.ui.navigation.LocalArrowInterceptors
 import dev.kobbler.kobfocus.focusKey
@@ -63,35 +64,45 @@ import dev.kobbler.kobfocus.focusKeyGroup
 internal fun <T> List<T>.moved(from: Int, to: Int): List<T> =
     if (from !in indices || to !in indices) this else toMutableList().apply { add(to, removeAt(from)) }
 
+internal class ArrangedRow(
+    val id: String,
+    val title: String,
+    val hidden: Boolean,
+    val icon: ImageVector? = null,
+    /** For a row that can be taken away altogether. */
+    val onRemove: (() -> Unit)? = null,
+)
+
 /**
- * The menu as a list to put in order: dragged by its handle, or with a remote or keyboard picked up
+ * Rows to put in order, each of which can be hidden: dragged by its handle, or with a remote or keyboard picked up
  * with OK, moved with up and down, and dropped with OK or Back. Saved once, where a row is let go.
  */
 @Composable
-internal fun MenuRows(
-    pages: List<Pair<MenuEntry, Destination.Tab>>,
+internal fun ArrangeRows(
+    rows: List<ArrangedRow>,
     formFactor: FormFactor,
     onReorder: (List<String>) -> Unit,
     onShow: (id: String, on: Boolean) -> Unit,
 ) {
     val colors = KobappTheme.colors
-    var rows by remember { mutableStateOf(pages) }
-    LaunchedEffect(pages) { rows = pages }
+    val given = rows
+    var rows by remember { mutableStateOf(given) }
+    LaunchedEffect(given) { rows = given }
     var held by remember { mutableStateOf<String?>(null) }
     var dragged by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var rowPx by remember { mutableIntStateOf(0) }
-    val saved by rememberUpdatedState(pages)
+    val saved by rememberUpdatedState(given)
     val reorder by rememberUpdatedState(onReorder)
 
     fun move(id: String, by: Int) {
-        val from = rows.indexOfFirst { it.first.id == id }
+        val from = rows.indexOfFirst { it.id == id }
         rows = rows.moved(from, from + by)
     }
 
     fun commit() {
-        val ids = rows.map { it.first.id }
-        if (ids != saved.map { it.first.id }) reorder(ids)
+        val ids = rows.map { it.id }
+        if (ids != saved.map { it.id }) reorder(ids)
     }
 
     fun drop() {
@@ -123,9 +134,9 @@ internal fun MenuRows(
             .border(1.dp, colors.lineSoft, RoundedCornerShape(12.dp))
             .padding(6.dp),
     ) {
-        rows.forEachIndexed { index, (entry, tab) ->
-            key(entry.id) {
-                val id = entry.id
+        rows.forEachIndexed { index, row ->
+            key(row.id) {
+                val id = row.id
                 val view = remember { BringIntoViewRequester() }
                 if (held == id) LaunchedEffect(index) { view.bringIntoView() }
                 Row(
@@ -178,7 +189,7 @@ internal fun MenuRows(
                                     ) { change, dy ->
                                         change.consume()
                                         dragOffset += dy
-                                        val at = rows.indexOfFirst { it.first.id == id }
+                                        val at = rows.indexOfFirst { it.id == id }
                                         if (dragOffset > rowPx / 2f && at < rows.lastIndex) {
                                             move(id, 1)
                                             dragOffset -= rowPx
@@ -191,30 +202,28 @@ internal fun MenuRows(
                                 .padding(12.dp)
                                 .size(20.dp),
                         )
-                        Icon(
-                            tab.icon,
-                            contentDescription = null,
-                            tint = if (entry.hidden) colors.textLo else colors.textMd,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(14.dp))
+                        row.icon?.let {
+                            Icon(it, null, tint = if (row.hidden) colors.textLo else colors.textMd, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(14.dp))
+                        }
                         Text(
-                            tab.title,
-                            color = if (entry.hidden) colors.textLo else colors.textHi,
+                            row.title,
+                            color = if (row.hidden) colors.textLo else colors.textHi,
                             style = KobappTheme.type.body,
                         )
                     }
+                    row.onRemove?.let { IconBtn(Icons.Outlined.Delete, "Delete ${row.title}", focusKey = "menu-remove.$id", tint = colors.textLo, onClick = it) }
                     Box(
                         Modifier
                             .focusKey("menu-show.$id")
                             .tvAutoGlow(cornerRadiusDp = 8f, scale = TvFocusScale.None)
                             .pointerHoverIcon(PointerIcon.Hand)
-                            .semantics(mergeDescendants = true) { contentDescription = "Show ${tab.title}" }
-                            .clickable { onShow(id, entry.hidden) }
+                            .semantics(mergeDescendants = true) { contentDescription = "Show ${row.title}" }
+                            .clickable { onShow(id, row.hidden) }
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     ) {
                         Switch(
-                            checked = !entry.hidden,
+                            checked = !row.hidden,
                             onCheckedChange = null,
                             colors = SwitchDefaults.colors(
                                 checkedTrackColor = colors.accSet,

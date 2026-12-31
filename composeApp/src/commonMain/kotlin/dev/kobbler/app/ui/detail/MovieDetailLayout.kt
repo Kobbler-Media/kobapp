@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -41,6 +40,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import dev.kobbler.app.data.Movie
+import dev.kobbler.app.data.TitleScores
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.CastRow
@@ -55,7 +55,6 @@ internal fun MovieDetailLayout(
     formFactor: FormFactor,
     accent: Color,
     onBack: () -> Unit,
-    onPersonClick: ((String) -> Unit)?,
     actions: @Composable (wide: Boolean, anchor: Modifier) -> Unit,
     modifier: Modifier = Modifier,
     topBarStatus: @Composable () -> Unit = {},
@@ -86,7 +85,7 @@ internal fun MovieDetailLayout(
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                         if (!hero) DetailPoster(movie.posterUrl, accent, Modifier.width(120.dp))
                         Column(modifier = Modifier.weight(1f)) {
-                            DetailTitle(movie.title, movie.year, movie.logoUrl)
+                            DetailTitle(movie.title, movie.logoUrl)
                             if (heading != null) {
                                 Spacer(Modifier.height(6.dp))
                                 Heading(heading)
@@ -143,7 +142,7 @@ internal fun MovieDetailLayout(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Column(headSize) {
-                                DetailTitle(movie.title, movie.year, movie.logoUrl)
+                                DetailTitle(movie.title, movie.logoUrl)
                                 if (heading != null) {
                                     Spacer(Modifier.height(12.dp))
                                     Heading(heading)
@@ -158,12 +157,7 @@ internal fun MovieDetailLayout(
                                     Spacer(Modifier.height(26.dp))
                                     // Capped where the page is not: a synopsis set across a 1600dp
                                     // window is one long line the eye loses its place in.
-                                    Text(
-                                        movie.synopsis,
-                                        style = KobappTheme.type.body,
-                                        color = colors.textMd,
-                                        modifier = Modifier.widthIn(max = if (hero) textWidth else 900.dp),
-                                    )
+                                    ExpandableText(movie.synopsis, Modifier.widthIn(max = if (hero) textWidth else 900.dp))
                                 }
                             }
                             Spacer(Modifier.height(30.dp))
@@ -187,12 +181,7 @@ internal fun MovieDetailLayout(
 
             if (movie.cast.isNotEmpty()) {
                 Spacer(Modifier.height(if (isPhone) 24.dp else 48.dp))
-                CastSection(
-                    movie = movie,
-                    accent = accent,
-                    gutter = gutter,
-                    onPersonClick = onPersonClick,
-                )
+                CastRow(movie.cast, Modifier.fillMaxWidth().padding(horizontal = gutter), gutter)
             }
 
             if (extras != null) {
@@ -239,30 +228,16 @@ private fun Tagline(text: String) {
 }
 
 @Composable
-private fun MovieMeta(movie: Movie) {
+internal fun MovieMeta(movie: Movie, scores: TitleScores? = null) {
     val facts = KobappTheme.colors.textHi.takeIf { movie.spotlight().hasBackdrop }
     DetailMeta(
         metaOffline(rememberOfflineItem(OfflineKind.Movie, movie.id)),
-        logoYear(movie.year, movie.logoUrl, facts),
+        metaText(movie.year.takeIf { it != 0 }?.toString(), facts),
         metaText(movie.duration, facts),
         metaText(movie.contentRating, facts),
         metaRating(movie.rating),
+        *scoreFacts(scores, facts),
         metaText(movie.genres.take(3).joinToString(", ").ifEmpty { null }, facts),
-    )
-}
-
-@Composable
-private fun CastSection(
-    movie: Movie,
-    accent: Color,
-    gutter: Dp,
-    onPersonClick: ((String) -> Unit)?,
-) {
-    CastRow(
-        cast = movie.cast,
-        onPersonClick = onPersonClick,
-        accent = accent,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
     )
 }
 

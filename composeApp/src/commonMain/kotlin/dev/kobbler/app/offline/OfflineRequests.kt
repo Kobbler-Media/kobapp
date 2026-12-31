@@ -64,7 +64,7 @@ private fun episodeItem(show: TvShow, season: Season, episode: Episode): Offline
 
 /** Every episode there is, and every one that arrives after. */
 fun OfflineEngine.downloadShow(show: TvShow, fromStream: Boolean = false) {
-    downloadEpisodes(show, show.seasons.flatMap { it.episodes }, fromStream)
+    downloadEpisodes(show, show.regularEpisodes, fromStream)
     setAutoDownload(show, true, fromStream)
 }
 

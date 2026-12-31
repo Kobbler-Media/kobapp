@@ -11,8 +11,11 @@ import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.data.formatRuntime
 import dev.kobbler.app.data.parseIsoDate
 
+internal val DiscoverDetail.tmdbId: String? get() = providerId.takeIf { provider == "tmdb" && mediaType != "book" }
+
 internal fun DiscoverDetail.asMovie(): Movie = Movie(
     id = "discover:$provider:$providerId",
+    tmdbId = tmdbId,
     title = title,
     year = year ?: 0,
     posterUrl = posterUrl,
@@ -44,7 +47,7 @@ internal fun DiscoverDetail.asBook(): Book = Book(
     wantStatus = wantStatus,
 )
 
-private val DiscoverDetail.listedSeasons get() = seasons.filter { it.seasonNumber > 0 }.sortedBy { it.seasonNumber }
+private val DiscoverDetail.listedSeasons get() = seasons.sortedWith(compareBy({ it.seasonNumber == 0 }, { it.seasonNumber }))
 
 internal fun DiscoverDetail.asTvShow(episodes: Map<Int, List<DiscoverEpisode>>): TvShow = TvShow(
     id = "discover:$provider:$providerId",
@@ -53,6 +56,7 @@ internal fun DiscoverDetail.asTvShow(episodes: Map<Int, List<DiscoverEpisode>>):
     posterUrl = posterUrl,
     backdropUrl = backdropUrl,
     logoUrl = logoUrl,
+    tmdbId = tmdbId,
     network = network,
     rating = rating,
     genres = genres,
@@ -73,7 +77,7 @@ private fun DiscoverEpisode.asEpisode() = Episode(
     airDate = parseIsoDate(airDate),
 )
 
-internal fun DiscoverDetail.episodeTotal(): Int = listedSeasons.sumOf { it.episodeCount ?: 0 }
+internal fun DiscoverDetail.episodeTotal(): Int = listedSeasons.filter { it.seasonNumber > 0 }.sumOf { it.episodeCount ?: 0 }
 
 internal fun DiscoverDetail.streamTarget(episodes: Map<Int, List<DiscoverEpisode>>): DiscoverEpisodeRef? {
     val season = listedSeasons.firstOrNull { it.episodeCount != 0 }

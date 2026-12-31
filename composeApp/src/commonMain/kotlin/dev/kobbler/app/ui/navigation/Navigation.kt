@@ -40,7 +40,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.kobbler.app.platform.BackHandler
 import dev.kobbler.app.data.*
+import dev.kobbler.app.data.CastMember
+import dev.kobbler.app.data.FilmographyCredit
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.ui.detail.LocalTitleLinks
+import dev.kobbler.app.ui.detail.TitleLinks
 import dev.kobbler.app.theme.KobappColorsDefault
 import dev.kobbler.app.theme.KobappDimensDefault
 import dev.kobbler.kobfocus.FocusScopeHost
@@ -112,6 +116,7 @@ sealed interface Destination {
     data object Profile : Destination
     data object WatchHistory : Destination
     data object Menu : Destination
+    data object HomeRows : Destination
     data object DiscoverList : Destination
 
     data class MovieDetail(val movieId: String, val autoPlay: Boolean = false) : Destination
@@ -130,6 +135,7 @@ sealed interface Destination {
     data class ComicViewer(val bookId: String) : Destination
     data class DiscoverItemDetail(val mediaType: String, val provider: String, val providerId: String) : Destination
     data class PersonDetail(val personId: String) : Destination
+    data class DiscoverPerson(val tmdbId: String) : Destination
     data class IptvChannelDetail(val channelId: String) : Destination
     data class LiveChannelDetail(val channelId: String) : Destination
     data class LiveRecordingDetail(val recordingId: String) : Destination
@@ -233,7 +239,7 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
     val api = remember(auth.apiUrl, auth.token, canWant, isAdmin) {
         val url = auth.apiUrl ?: return@remember null
         val tok = auth.token ?: return@remember null
-        KobblerApi(auth.httpClient, url, tok, canWant = canWant, canManageKids = isAdmin, canDelete = isAdmin, offline = Offline.engine)
+        KobblerApi(auth.httpClient, url, tok, canWant = canWant, canManageKids = isAdmin, canDelete = isAdmin, isAdmin = isAdmin, offline = Offline.engine)
     }
     if (api != null) FollowMenu(auth, api)
     LaunchedEffect(api) {
@@ -619,7 +625,7 @@ internal fun DesktopScaffold(
     val isDetailScreen = remember(current) {
         current is Destination.MovieDetail || current is Destination.TvShowDetail || current is Destination.EpisodeDetail || current is Destination.BookDetail ||
             current is Destination.AuthorDetail || current is Destination.SeriesDetail || current is Destination.DiscoverItemDetail ||
-            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu || current is Destination.DiscoverList ||
+            current is Destination.PersonDetail || current is Destination.IptvChannelDetail || current is Destination.Profile || current is Destination.WatchHistory || current is Destination.Menu || current is Destination.HomeRows || current is Destination.DiscoverPerson || current is Destination.DiscoverList ||
             current is Destination.LiveChannelDetail || current is Destination.LiveRecordingDetail ||
             current is Destination.LiveSeriesRuleDetail
     }
@@ -968,6 +974,13 @@ private fun discoverItemDestination(item: dev.kobbler.app.data.DiscoverItem): De
     item.libraryId?.let { libraryDestination(item.mediaType, it) }
         ?: Destination.DiscoverItemDetail(item.mediaType, item.provider, item.providerId)
 
+private fun personDestination(member: CastMember): Destination? =
+    member.personId?.let(Destination::PersonDetail) ?: member.tmdbId?.let(Destination::DiscoverPerson)
+
+private fun creditDestination(credit: FilmographyCredit): Destination =
+    credit.libraryId?.let { libraryDestination(credit.mediaType, it) }
+        ?: Destination.DiscoverItemDetail(credit.mediaType, "tmdb", credit.providerId)
+
 private fun libraryDestination(mediaType: String, libraryId: String): Destination? = when (mediaType) {
     "movie" -> Destination.MovieDetail(libraryId)
     "tv" -> Destination.TvShowDetail(libraryId)
@@ -1054,6 +1067,12 @@ private fun ScreenContent(
     // The player paints over the whole scaffold and takes it out of focus traversal
     // while it is up. A page that first composed under it never got entry focus, so
     // uncovering has to be a restore trigger as well.
+    val titleLinks = remember(nav) {
+        TitleLinks(
+            openPerson = { member -> personDestination(member)?.let(nav::navigate) },
+            openTitle = { nav.navigate(discoverItemDestination(it)) },
+        )
+    }
     val covered = gps.isFullscreen || gps.castCoversPage || gps.loadingError != null || gps.streamPicker != null
     Box(Modifier.fillMaxSize()) {
         // Only the visible layer is composed. Keeping the tab alive under a detail screen
@@ -1079,7 +1098,9 @@ private fun ScreenContent(
                 Box(Modifier.fillMaxSize()) {
                     FocusScopeHost(id = nav.current, restoreEnabled = contentActive && !covered) {
                         pageFocus?.Track()
-                        DetailContent(nav, api, formFactor, player, gps, modifier)
+                        CompositionLocalProvider(LocalTitleLinks provides titleLinks) {
+                            DetailContent(nav, api, formFactor, player, gps, modifier)
+                        }
                     }
                 }
             }
@@ -1274,6 +1295,7 @@ private fun SingleTabContent(
                     onOpenProfile = { nav.navigate(Destination.Profile) },
                     onOpenWatchHistory = { nav.navigate(Destination.WatchHistory) },
                     onOpenMenu = { nav.navigate(Destination.Menu) },
+                    onOpenHomeRows = { nav.navigate(Destination.HomeRows) }.takeIf { api.isAdmin },
                 )
             }
         }
@@ -1320,7 +1342,6 @@ private fun DetailContent(
                     gps = gps,
                     autoPlay = dest.autoPlay,
                     onBack = { nav.goBack() },
-                    onPersonClick = { personId -> nav.navigate(Destination.PersonDetail(personId)) },
                 )
             }
         }
@@ -1359,7 +1380,6 @@ private fun DetailContent(
                     autoPlay = dest.autoPlay,
                     initialSeasonId = dest.seasonId,
                     onBack = { nav.goBack() },
-                    onPersonClick = { personId -> nav.navigate(Destination.PersonDetail(personId)) },
                     onEpisodeDetails = { nav.navigate(Destination.EpisodeDetail(it)) },
                 )
             }
@@ -1398,7 +1418,6 @@ private fun DetailContent(
                     },
                     onOpenShow = { nav.navigate(Destination.TvShowDetail(dest.episodeId, isEpisodeId = true)) },
                     onOpenEpisode = { nav.replace(dest, Destination.EpisodeDetail(it)) },
-                    onPersonClick = { nav.navigate(Destination.PersonDetail(it)) },
                 )
             }
         }
@@ -1593,6 +1612,14 @@ private fun DetailContent(
                 formFactor = formFactor,
             )
         }
+        is Destination.HomeRows -> {
+            dev.kobbler.app.ui.dashboard.HomeRowsScreen(
+                api = api,
+                onBack = { nav.goBack() },
+                modifier = modifier,
+                formFactor = formFactor,
+            )
+        }
         is Destination.Profile -> {
             dev.kobbler.app.ui.dashboard.ProfileScreen(
                 api = api,
@@ -1615,13 +1642,21 @@ private fun DetailContent(
                     filmography = filmography,
                     api = api,
                     onBack = { nav.goBack() },
-                    onCreditClick = { credit ->
-                        val id = credit.libraryId ?: return@PersonDetailScreen
-                        when (credit.mediaType) {
-                            "movie" -> nav.navigate(Destination.MovieDetail(id))
-                            "tv" -> nav.navigate(Destination.TvShowDetail(id))
-                        }
-                    },
+                    onCreditClick = { nav.navigate(creditDestination(it)) },
+                    formFactor = formFactor,
+                )
+            }
+        }
+        is Destination.DiscoverPerson -> {
+            val (state, retry) = rememberCached("person-tmdb-${dest.tmdbId}", dest.tmdbId) { api.getDiscoverPerson(dest.tmdbId) }
+            AsyncContent(state, skeleton = { DetailSkeleton() }, onRetry = retry, onBack = { nav.goBack() }, modifier = modifier) { page ->
+                LaunchedEffect(page.libraryId) { page.libraryId?.let { nav.replace(dest, Destination.PersonDetail(it)) } }
+                if (page.libraryId == null) dev.kobbler.app.ui.detail.PersonDetailScreen(
+                    person = page.person,
+                    filmography = page.credits,
+                    api = api,
+                    onBack = { nav.goBack() },
+                    onCreditClick = { nav.navigate(creditDestination(it)) },
                     formFactor = formFactor,
                 )
             }

@@ -77,7 +77,6 @@ fun EpisodeDetailScreen(
     onPlay: () -> Unit,
     onOpenShow: () -> Unit,
     onOpenEpisode: (String) -> Unit,
-    onPersonClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val show = page.show
@@ -106,10 +105,9 @@ fun EpisodeDetailScreen(
         formFactor = formFactor,
         accent = accent,
         onBack = onBack,
-        onPersonClick = onPersonClick,
         modifier = modifier,
         heading = "${episodeTag(page.season.number, episode.number)} · ${episode.title}",
-        crumb = "TV · ${show.title} · Season ${page.season.number}",
+        crumb = "TV · ${show.title} · ${page.season.label}",
         meta = {
             DetailMeta(
                 metaText(episode.airDate?.let { airDateLabel(it, today) }, KobappTheme.colors.textHi),

@@ -138,7 +138,7 @@ class EpisodeDetailTest {
         for ((formFactor, width) in listOf(FormFactor.TV to 960, FormFactor.Desktop to 1440, FormFactor.Phone to 412)) runUiTest(width = width, height = 900) {
             setContent {
                 KobappTheme(formFactor = formFactor) {
-                    EpisodeDetailScreen(page, KobblerApi(HttpClient(), "http://127.0.0.1:1", "t"), formFactor, {}, {}, {}, {}, {})
+                    EpisodeDetailScreen(page, KobblerApi(HttpClient(), "http://127.0.0.1:1", "t"), formFactor, {}, {}, {}, {})
                 }
             }
             waitForIdle()

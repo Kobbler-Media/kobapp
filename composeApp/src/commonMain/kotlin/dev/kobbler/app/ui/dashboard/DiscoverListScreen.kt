@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -70,7 +71,9 @@ internal fun DiscoverListScreen(
     }
     val wantScope = rememberCoroutineScope()
     var attempt by remember { mutableIntStateOf(0) }
+    var addingRow by remember { mutableStateOf(false) }
     LaunchedEffect(browse) { browse.loadChoices(api) }
+    LaunchedEffect(browse, browse.filter) { browse.loadNames(api) }
     LaunchedEffect(browse, browse.filter, attempt) { browse.load(api) }
 
     val nearEnd by remember(browse) {
@@ -108,7 +111,7 @@ internal fun DiscoverListScreen(
                             )
                         }
                     },
-                    secondaryRow = { DiscoverListFilters(browse.filter, browse.choices, accent, browse::narrow) },
+                    secondaryRow = { DiscoverListFilters(browse, api, accent, onAddToHome = { addingRow = true }.takeIf { api.isAdmin }) },
                 )
             }
             val state = when {
@@ -152,5 +155,6 @@ internal fun DiscoverListScreen(
             }
         }
     }
+    if (addingRow) AddHomeRowDialog(browse.filter, api) { addingRow = false }
     if (LocalPageBackdrop.current == null) PageBackdropHost(modifier) { page(Modifier) } else page(modifier)
 }

@@ -24,7 +24,7 @@ private val DefaultMediaCarouselAccent: Color = KobappColorsDefault.textLo
 @Composable
 fun MediaCarousel(
     title: String,
-    accentColor: Color = DefaultMediaCarouselAccent,
+    accentColor: Color? = DefaultMediaCarouselAccent,
     badge: String? = null,
     modifier: Modifier = Modifier,
     onSeeAll: (() -> Unit)? = null,
@@ -51,7 +51,7 @@ fun MediaCarousel(
                 {
                     Text(
                         badge.uppercase(),
-                        color = accentColor,
+                        color = accentColor ?: KobappTheme.colors.textLo,
                         style = KobappTheme.type.label,
                     )
                     Spacer(Modifier.padding(end = spacing.s2))

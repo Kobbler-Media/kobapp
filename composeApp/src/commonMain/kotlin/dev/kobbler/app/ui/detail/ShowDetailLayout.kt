@@ -25,6 +25,10 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.TitleExtras
+import dev.kobbler.app.data.TitleScores
+import dev.kobbler.app.ui.components.bleedHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -81,12 +85,13 @@ internal fun ShowDetailLayout(
     selectedSeasonIdx: Int,
     onSeasonSelected: (Int) -> Unit,
     onBack: () -> Unit,
-    onPersonClick: ((String) -> Unit)?,
     actions: @Composable (wide: Boolean, anchor: Modifier, exitDown: FocusRequester?) -> Unit,
     seasonMenu: @Composable (fallbackFocus: FocusRequester?) -> SeasonMenu?,
     episodes: LazyListScope.(seasonFocus: SeasonFocus?) -> Unit,
     topBarStatus: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    api: KobblerApi? = null,
+    online: TitleExtras = TitleExtras(),
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val gutter = gutterFor(formFactor)
@@ -96,7 +101,13 @@ internal fun ShowDetailLayout(
     val pageScope = rememberCoroutineScope()
     val seasonFocus = remember { SeasonFocus() }
     val season = show.seasons.getOrNull(selectedSeasonIdx)
-    val body = ShowBody(show, episodeTotal, accent, selectedSeasonIdx, onSeasonSelected, actions, seasonMenu)
+    val links = LocalTitleLinks.current
+    var picked by remember(show.id) { mutableStateOf(links?.returnTab(show.id) ?: ShowTab.Episodes) }
+    val tabbed = show.seasons.isNotEmpty() && (show.cast.isNotEmpty() || showFacts(show).isNotEmpty())
+    val tab = picked.takeIf { tabbed }
+    val episodesShown = show.seasons.isNotEmpty() && tab != ShowTab.Overview
+    val leavingLinks = remember(links, show.id, picked) { links?.leaving(show.id, picked) }
+    val body = ShowBody(show, episodeTotal, accent, selectedSeasonIdx, onSeasonSelected, actions, seasonMenu, tab, { picked = it }, online.scores)
     // The head is a lazy item, so its actions register during measure; a back button
     // composed before then would be all entry focus could find.
     var headPlaced by remember { mutableStateOf(false) }
@@ -104,7 +115,7 @@ internal fun ShowDetailLayout(
         val stacked = detailStacked(formFactor, maxWidth)
         DetailBackdrop(show.spotlight(), accent, pageScroll, hero = show.spotlight().hasBackdrop, stacked = stacked)
 
-        CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec, LocalTitleLinks provides leavingLinks) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -123,17 +134,24 @@ internal fun ShowDetailLayout(
                         if (stacked) PhoneHead(body, pageTopHold.anchor) else WideHead(body, formFactor, pageTopHold.anchor, seasonFocus)
                     }
                 }
-                if (show.seasons.isNotEmpty()) episodes(seasonFocus.takeIf { !stacked })
-                if (show.cast.isNotEmpty()) {
-                    item(key = CastKey, contentType = CastKey) {
-                        Spacer(Modifier.height(if (stacked) 22.dp else 36.dp))
-                        CastRow(show.cast, onPersonClick = onPersonClick)
+                if (episodesShown) {
+                    episodes(seasonFocus.takeIf { !stacked })
+                } else {
+                    val facts = showFacts(show)
+                    if (facts.isNotEmpty()) {
+                        item(key = FactsKey, contentType = FactsKey) {
+                            Column(Modifier.padding(top = 22.dp)) { FactLines(facts, formFactor) }
+                        }
+                    }
+                    if (show.cast.isNotEmpty()) {
+                        item(key = CastKey, contentType = CastKey) {
+                            CastRow(show.cast, Modifier.padding(top = if (stacked) 26.dp else 36.dp), gutter)
+                        }
                     }
                 }
-                val facts = showFacts(show)
-                if (facts.isNotEmpty()) {
-                    item(key = FactsKey, contentType = FactsKey) {
-                        Column(Modifier.padding(top = if (stacked) 26.dp else 36.dp)) { FactLines(facts, formFactor) }
+                if (api != null && online.rows.isNotEmpty()) {
+                    item(key = RailsKey, contentType = RailsKey) {
+                        ExtraRails(online, api, gutter, Modifier.bleedHorizontally(gutter).padding(top = if (stacked) 26.dp else 36.dp))
                     }
                 }
             }
@@ -163,6 +181,7 @@ internal fun ShowDetailLayout(
 private const val HeadKey = "head"
 private const val CastKey = "cast"
 private const val FactsKey = "facts"
+private const val RailsKey = "rails"
 
 /**
  * Scrolls a remembered episode row into composition so a restore can land on it. Assumes
@@ -186,6 +205,9 @@ private class ShowBody(
     val onSeasonSelected: (Int) -> Unit,
     val actions: @Composable (wide: Boolean, anchor: Modifier, exitDown: FocusRequester?) -> Unit,
     val seasonMenu: @Composable (fallbackFocus: FocusRequester?) -> SeasonMenu?,
+    val tab: ShowTab?,
+    val onTab: (ShowTab) -> Unit,
+    val scores: TitleScores?,
 )
 
 @Composable
@@ -209,30 +231,29 @@ private fun WideHead(body: ShowBody, formFactor: FormFactor, actionsAnchor: Modi
             if (!hero) DetailPoster(show.posterUrl, body.accent, Modifier.width(posterWidth))
 
             Column(modifier = Modifier.weight(1f)) {
-                DetailTitle(show.title, show.year, show.logoUrl)
+                DetailTitle(show.title, show.logoUrl)
                 Spacer(Modifier.height(14.dp))
-                MetaRow(show, body.episodeTotal)
+                MetaRow(show, body.episodeTotal, body.scores)
                 if (show.synopsis != null) {
                     Spacer(Modifier.height(16.dp))
                     // Capped where the episode list is not: a synopsis set across a
                     // 1600dp window is one long line the eye loses its place in.
-                    Text(
-                        show.synopsis,
-                        style = KobappTheme.type.body,
-                        color = colors.textMd,
-                        modifier = Modifier.widthIn(max = if (hero) heroTextWidth(formFactor) else 900.dp),
-                    )
+                    ExpandableText(show.synopsis, Modifier.widthIn(max = if (hero) heroTextWidth(formFactor) else 900.dp))
                 }
                 Spacer(Modifier.height(24.dp))
-                body.actions(true, actionsAnchor, seasonFocus.tabs.takeIf { show.seasons.isNotEmpty() })
+                body.actions(true, actionsAnchor, seasonFocus.tabs.takeIf { show.seasons.isNotEmpty() && body.tab != ShowTab.Overview })
             }
         }
 
         // Full width, below the hero rather than beside it: as a column next to the
         // actions the episode rows kept their narrow measure all the way down the page,
         // clipping every synopsis against a screen of empty gutter.
-        if (show.seasons.isNotEmpty()) {
-            Spacer(Modifier.height(32.dp))
+        if (body.tab != null) {
+            Spacer(Modifier.height(28.dp))
+            PageTabs(body.tab, body.onTab, formFactor, remember { FocusRequester() })
+        }
+        if (show.seasons.isNotEmpty() && body.tab != ShowTab.Overview) {
+            Spacer(Modifier.height(18.dp))
             SeasonTabs(
                 show.seasons, body.selectedSeasonIdx, body.accent, formFactor, body.onSeasonSelected,
                 entryFocus = seasonFocus.tabs,
@@ -253,9 +274,9 @@ private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
             if (!hero) DetailPoster(show.posterUrl, body.accent, Modifier.width(120.dp))
             Column(modifier = Modifier.weight(1f)) {
-                DetailTitle(show.title, show.year, show.logoUrl)
+                DetailTitle(show.title, show.logoUrl)
                 Spacer(Modifier.height(8.dp))
-                MetaRow(show, body.episodeTotal)
+                MetaRow(show, body.episodeTotal, body.scores)
             }
         }
         Spacer(Modifier.height(16.dp))
@@ -264,8 +285,12 @@ private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
             Spacer(Modifier.height(18.dp))
             ExpandableText(show.synopsis)
         }
-        if (show.seasons.isNotEmpty()) {
-            Spacer(Modifier.height(22.dp))
+        if (body.tab != null) {
+            Spacer(Modifier.height(18.dp))
+            PageTabs(body.tab, body.onTab, FormFactor.Phone, remember { FocusRequester() })
+        }
+        if (show.seasons.isNotEmpty() && body.tab != ShowTab.Overview) {
+            Spacer(Modifier.height(16.dp))
             SeasonTabs(
                 show.seasons, body.selectedSeasonIdx, body.accent, FormFactor.Phone, body.onSeasonSelected,
                 menu = body.seasonMenu(null),
@@ -276,13 +301,14 @@ private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
 }
 
 @Composable
-private fun MetaRow(show: TvShow, episodeTotal: Int) {
+private fun MetaRow(show: TvShow, episodeTotal: Int, scores: TitleScores?) {
     val facts = KobappTheme.colors.textHi.takeIf { show.spotlight().hasBackdrop }
     DetailMeta(
         metaShowOffline(show),
-        logoYear(show.year, show.logoUrl, facts),
+        metaText(show.year.takeIf { it != 0 }?.toString(), facts),
         metaText(show.network, facts),
         metaRating(show.rating),
+        *scoreFacts(scores, facts),
         metaText(show.contentRating, facts),
         metaText(show.genres.take(3).joinToString(", ").ifEmpty { null }, facts),
         metaText(show.seasons.size.takeIf { it > 0 }?.let { n -> "$n season${if (n != 1) "s" else ""} · $episodeTotal ep" }, facts),

@@ -1,7 +1,6 @@
 package dev.kobbler.app.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,15 +8,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
@@ -26,21 +24,24 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import dev.kobbler.app.data.CastMember
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.detail.LocalTitleLinks
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 
@@ -50,11 +51,10 @@ private const val MAX_CAST = 20
 fun CastRow(
     cast: List<CastMember>,
     modifier: Modifier = Modifier,
-    onPersonClick: ((String) -> Unit)? = null,
-    accent: Color = KobappTheme.accent,
-    showHeading: Boolean = true,
+    gutter: Dp = 0.dp,
 ) {
     if (cast.isEmpty()) return
+    val links = LocalTitleLinks.current
     val items = cast.take(MAX_CAST)
     val scrollState = rememberLazyListState()
     // The row spans the page, so a search down into it from a full-width episode row
@@ -70,23 +70,20 @@ fun CastRow(
             .focusProperties { onEnter = { runCatching { entry.requestFocus() } } }
             .focusGroup(),
     ) {
-        if (showHeading) {
-            SectionHeading(title = "Cast", accent = accent)
-            Spacer(Modifier.height(16.dp))
-        }
-        val bleed = rowEdgeBleed()
+        SectionHeading(title = "Cast", accent = null)
+        Spacer(Modifier.height(12.dp))
+        val bleed = maxOf(gutter, rowEdgeBleed())
         FocusEdgeSlack {
             LazyRow(
                 state = scrollState,
                 modifier = Modifier.bleedHorizontally(bleed).fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(22.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 contentPadding = PaddingValues(horizontal = bleed),
             ) {
                 items(items.size) { index ->
                     CastCard(
                         member = items[index],
-                        accent = accent,
-                        onClick = items[index].personId?.let { pid -> onPersonClick?.let { { it(pid) } } },
+                        onClick = links?.person(items[index]),
                         modifier = Modifier
                             .focusKey("member.$index")
                             .then(if (index == 0) Modifier.focusRequester(entry) else Modifier),
@@ -98,28 +95,22 @@ fun CastRow(
 }
 
 @Composable
-private fun CastCard(
-    member: CastMember,
-    accent: Color,
-    onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
+private fun CastCard(member: CastMember, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val colors = KobappTheme.colors
     val focusState = rememberTvFocusState()
-    Row(
-        modifier = modifier
-            .width(240.dp)
-            .tvFocusGlow(focusState, cornerRadiusDp = 12f, scale = TvFocusScale.Standard)
+    Column(
+        modifier
+            .width(if (LocalFormFactor.current == FormFactor.Phone) 104.dp else 132.dp)
             .onFocusChanged { focusState.isFocused = it.isFocused }
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier.focusable()),
-        verticalAlignment = Alignment.CenterVertically,
+            .then(if (onClick != null) Modifier.clickable(interactionSource = null, indication = null, onClick = onClick) else Modifier.focusable()),
     ) {
         Box(
             modifier = Modifier
-                .size(64.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(accent, colors.elev3)))
-                .border(1.dp, colors.line, CircleShape),
+                .fillMaxWidth()
+                .aspectRatio(3f / 4f)
+                .tvFocusGlow(focusState, cornerRadiusDp = 10f, scale = TvFocusScale.Standard)
+                .clip(KobappTheme.shapes.poster)
+                .background(colors.elev2),
             contentAlignment = Alignment.Center,
         ) {
             if (member.imageUrl != null) {
@@ -127,38 +118,31 @@ private fun CastCard(
                     model = member.imageUrl,
                     contentDescription = member.name,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                    alignment = BiasAlignment(0f, -0.6f),
+                    modifier = Modifier.fillMaxSize(),
                 )
             } else {
-                Icon(
-                    Icons.Outlined.Person,
-                    contentDescription = member.name,
-                    tint = colors.textLo,
-                    modifier = Modifier.size(28.dp),
-                )
+                Icon(Icons.Outlined.Person, contentDescription = member.name, tint = colors.textLo, modifier = Modifier.size(36.dp))
             }
         }
-        Spacer(Modifier.width(12.dp))
-        Column {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            member.name,
+            style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.textHi,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.tvMarquee(focusState.isFocused),
+        )
+        if (member.character != null) {
             Text(
-                member.name,
-                style = KobappTheme.type.body.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textHi,
+                member.character,
+                style = KobappTheme.type.caption,
+                color = colors.textLo,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.tvMarquee(focusState.isFocused),
             )
-            if (member.character != null) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    "as ${member.character}",
-                    style = KobappTheme.type.bodySm,
-                    color = colors.textLo,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.tvMarquee(focusState.isFocused),
-                )
-            }
         }
     }
 }

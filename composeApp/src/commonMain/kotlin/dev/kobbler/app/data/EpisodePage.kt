@@ -41,7 +41,7 @@ data class EpisodePage(
 
     /** The episode [step] places along, across seasons. */
     fun neighbour(step: Int): Pair<Season, Episode>? {
-        val order = show.seasons.flatMap { s -> s.episodes.map { s to it } }
-        return order.getOrNull(order.indexOfFirst { it.second.id == episode.id } + step)
+        val order = show.runFrom(seasonIdx)
+        return order.getOrNull(order.indexOfFirst { it.third.id == episode.id } + step)?.let { (s, _, episode) -> show.seasons[s] to episode }
     }
 }

@@ -52,6 +52,7 @@ data class Movie(
     val releaseDates: ReleaseDates? = null,
     /** Null when it is the title already shown. */
     val originalTitle: String? = null,
+    val tmdbId: String? = null,
 ) {
     val isWanted: Boolean get() = isWantedStatus(wantStatus)
 
@@ -118,17 +119,32 @@ data class TvShow(
     val status: String? = null,
     val episodeLength: String? = null,
     val originalTitle: String? = null,
+    val tmdbId: String? = null,
     val isSport: Boolean = false,
     /** On a Recently Added rail: the episode that put the show there has been watched; elsewhere: every library episode has. */
     val isWatched: Boolean = false,
-)
+) {
+    val regularSeasons: List<Season> get() = seasons.filterNot { it.isSpecials }
+    val regularEpisodes: List<Episode> get() = regularSeasons.flatMap { it.episodes }
+
+    /** Every episode in the order it is watched in from [seasonIdx]: the seasons run on, the specials by themselves. */
+    fun runFrom(seasonIdx: Int): List<Triple<Int, Int, Episode>> {
+        val specials = seasons.getOrNull(seasonIdx)?.isSpecials ?: return emptyList()
+        return seasons.flatMapIndexed { s, season ->
+            if (season.isSpecials == specials) season.episodes.mapIndexed { e, episode -> Triple(s, e, episode) } else emptyList()
+        }
+    }
+}
 
 @Immutable
 data class Season(
     val number: Int,
     val episodes: List<Episode>,
     val id: String? = null,
-)
+) {
+    val isSpecials: Boolean get() = number == 0
+    val label: String get() = if (isSpecials) "Specials" else "Season $number"
+}
 
 /**
  * The show as a link to one of its episodes opens it: that episode is the one to play and the
@@ -177,6 +193,8 @@ data class CastMember(
     val character: String? = null,
     val imageUrl: String? = null,
     val personId: String? = null,
+    /** Who this is to TMDB, for someone the library may not have. */
+    val tmdbId: String? = null,
 )
 
 @Immutable

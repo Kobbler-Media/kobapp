@@ -59,7 +59,7 @@ internal fun seasonMenu(
                     .onSuccess { toast.show(bulkDone(action, it)) }
                     .onFailure {
                         before.forEach { (id, was) -> if (was == null) overrides.remove(id) else overrides[id] = was }
-                        toast.show("Could not change season ${season.number}")
+                        toast.show("Could not change ${season.label.lowercase()}")
                     }
             } finally {
                 // Acting on the last of it removes this menu, and its focus with it.
@@ -74,7 +74,7 @@ internal fun seasonMenu(
             OverflowItem(
                 key = "markSeasonWatched",
                 icon = Icons.Outlined.Visibility,
-                label = "Mark season ${season.number} watched",
+                label = "Mark ${season.label.lowercase()} watched",
                 accent = accent,
                 onClick = {
                     close()
@@ -86,7 +86,7 @@ internal fun seasonMenu(
             OverflowItem(
                 key = "markSeasonUnwatched",
                 icon = Icons.Outlined.VisibilityOff,
-                label = "Mark season ${season.number} unwatched",
+                label = "Mark ${season.label.lowercase()} unwatched",
                 accent = accent,
                 onClick = {
                     close()
@@ -98,7 +98,7 @@ internal fun seasonMenu(
             OverflowItem(
                 key = "wantSeason",
                 icon = Icons.Outlined.BookmarkBorder,
-                label = "Want season ${season.number}",
+                label = "Want ${season.label.lowercase()}",
                 accent = accent,
                 onClick = {
                     close()
@@ -106,7 +106,7 @@ internal fun seasonMenu(
                     missing.forEach { wantOverrides[it.id!!] = true }
                     scope.launch {
                         runCatching { api.wantSeason(season.id) }
-                            .onSuccess { toast.show("Season ${season.number} added to wanted") }
+                            .onSuccess { toast.show("${season.label} added to wanted") }
                             .onFailure {
                                 missing.forEach { wantOverrides.remove(it.id!!) }
                                 toast.show("Could not want that season")
@@ -119,7 +119,7 @@ internal fun seasonMenu(
             OverflowItem(
                 key = "unwantSeason",
                 icon = Icons.Outlined.BookmarkRemove,
-                label = "Unwant season ${season.number}",
+                label = "Unwant ${season.label.lowercase()}",
                 accent = accent,
                 onClick = {
                     close()

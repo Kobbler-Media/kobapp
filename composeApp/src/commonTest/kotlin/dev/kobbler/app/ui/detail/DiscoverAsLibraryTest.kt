@@ -40,11 +40,11 @@ class DiscoverAsLibraryTest {
     }
 
     @Test
-    fun `a discover show reads as a library show, specials left out, episodes as loaded`() {
+    fun `a discover show reads as a library show, specials last, episodes as loaded`() {
         val show = detail(season(0), season(2), season(1)).asTvShow(
             mapOf(1 to listOf(ep(1, title = null, still = "s1", runtime = 65, air = "2021-03-04", synopsis = "Pilot"))),
         )
-        assertEquals(listOf(1, 2), show.seasons.map { it.number })
+        assertEquals(listOf(1, 2, 0), show.seasons.map { it.number })
         assertEquals(emptyList(), show.seasons[1].episodes)
         val e = show.seasons[0].episodes.single()
         assertEquals("Episode 1", e.title)

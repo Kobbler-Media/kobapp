@@ -48,7 +48,6 @@ fun InlineTvPlayer(
     autoPlay: Boolean = false,
     initialSeasonId: String? = null,
     onBack: () -> Unit,
-    onPersonClick: ((String) -> Unit)? = null,
     onEpisodeDetails: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
@@ -423,7 +422,6 @@ fun InlineTvPlayer(
                     }
                 }
             },
-            onPersonClick = onPersonClick,
             onEpisodeDetails = onEpisodeDetails,
             keep = rememberKeepAction(api, gps, "episode", streamedEpisodeIds),
             onStreamEpisode = if (api.canStream && supportsVideoPlayback) { sIdx, eIdx ->
@@ -487,9 +485,7 @@ internal suspend fun GlobalPlayerState.loadEpisode(
  */
 internal fun neighbourEpisode(show: TvShow, currentEpId: String?, delta: Int): Triple<Int, Int, Episode>? {
     if (currentEpId == null) return null
-    val allEps = show.seasons.flatMapIndexed { sIdx, season ->
-        season.episodes.mapIndexed { eIdx, ep -> Triple(sIdx, eIdx, ep) }
-    }
+    val allEps = show.runFrom(show.seasons.indexOfEpisode(currentEpId)?.first ?: return null)
     val currentIdx = allEps.indexOfFirst { it.third.id == currentEpId }
     if (currentIdx < 0) return null
     return allEps.getOrNull(currentIdx + delta)?.takeIf { it.third.id != null }

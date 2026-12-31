@@ -109,7 +109,7 @@ fun EpisodePanel(
             LaunchedEffect(seasonIdx) { tabs.animateScrollToItem((seasonIdx - 1).coerceAtLeast(0)) }
             LazyRow(state = tabs, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 itemsIndexed(show.seasons, key = { _, s -> s.id ?: s.number }) { idx, s ->
-                    PanelTab(if (s.number == 0) "Specials" else "Season ${s.number}", idx == seasonIdx, "season.${s.number}", { seasonIdx = idx })
+                    PanelTab(s.label, idx == seasonIdx, "season.${s.number}", { seasonIdx = idx })
                 }
             }
             val rowHeight = if (phone) 62.dp else 64.dp
@@ -170,7 +170,7 @@ private fun EpisodeDetails(show: TvShow, season: Season?, episode: Episode, curr
         if (formFactor == FormFactor.TV) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             val player = playerColors()
             if (!current) KeyHint("OK", "Play", player)
-            if (nextSeason != null) KeyHint("Right", if (nextSeason.number == 0) "Specials" else "Season ${nextSeason.number}", player)
+            if (nextSeason != null) KeyHint("Right", nextSeason.label, player)
         }
     }
 }

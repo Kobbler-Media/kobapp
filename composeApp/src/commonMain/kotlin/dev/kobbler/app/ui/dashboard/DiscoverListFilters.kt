@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,62 +19,48 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
-import dev.kobbler.app.data.TitleChoices
-import dev.kobbler.app.data.TitleFilter
-import dev.kobbler.app.data.ReleasePeriod
+import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
-import dev.kobbler.app.ui.components.ChoiceList
-import dev.kobbler.app.ui.components.ChoiceRow
-import dev.kobbler.app.ui.components.KobButton
-import dev.kobbler.app.ui.components.KobButtonStyle
-import dev.kobbler.app.ui.components.KobDialog
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
 import dev.kobbler.kobfocus.focusKey
 
-private class Choice(val label: String, val filter: TitleFilter)
-
-private class FilterChip(val title: String, val label: String, val narrowed: Boolean, val choices: List<Choice>)
-
-private fun chips(now: TitleFilter, offered: TitleChoices): List<FilterChip> {
-    val plain = TitleFilter(now.list)
-    val services = if (now.list.byService) offered.services else emptyList()
-    fun scoreLabel(n: Int?) = n?.let { "$it+" } ?: "Any score"
-    fun votesLabel(n: Int) = if (n == 0) "Any votes" else "$n+ votes"
-    return listOf(
-        FilterChip(
-            "Genre", now.genre ?: "Genre", now.genre != null,
-            listOf(Choice("All genres", now.copy(genre = null))) + offered.genres.map { Choice(it, now.copy(genre = it)) },
-        ),
-        FilterChip("Released", now.period.label, now.period != plain.period, ReleasePeriod.entries.map { Choice(it.label, now.copy(period = it)) }),
-        FilterChip("Score", scoreLabel(now.minScore), now.minScore != null, listOf(null, 5, 6, 7, 8).map { Choice(scoreLabel(it), now.copy(minScore = it)) }),
-        FilterChip("Votes", votesLabel(now.minVotes), now.minVotes != plain.minVotes, listOf(0, 10, 50, 500).map { Choice(votesLabel(it), now.copy(minVotes = it)) }),
-        FilterChip(
-            "Service", services.find { it.id == now.serviceId }?.name ?: "Any service", now.serviceId != null,
-            listOf(Choice("Any service", now.copy(serviceId = null))) + services.map { Choice(it.name, now.copy(serviceId = it.id)) },
-        ),
-        FilterChip("Sort", now.sort?.label.orEmpty(), now.sort != plain.sort, now.list.sorts.map { Choice(it.label, now.copy(sort = it)) }),
-    ).filter { it.choices.size > 1 }
-}
+private const val More = "More filters"
 
 @Composable
-internal fun DiscoverListFilters(filter: TitleFilter, offered: TitleChoices, accent: Color, onPick: (TitleFilter) -> Unit) {
+internal fun DiscoverListFilters(browse: DiscoverListBrowse, api: KobblerApi, accent: Color, onAddToHome: (() -> Unit)?) {
+    val filter = browse.filter
     var open by remember { mutableStateOf<String?>(null) }
-    val chips = remember(filter, offered) { chips(filter, offered) }
+    var throughMore by remember { mutableStateOf(false) }
+    var last by remember { mutableStateOf<String?>(null) }
+    val common = remember(filter, browse.choices) { commonFields(filter, browse.choices) }
+    val more = remember(filter, browse.choices, browse.names) { moreFields(filter, browse.choices) { what, id -> browse.names[what to id] } }
     val phone = LocalFormFactor.current == FormFactor.Phone
+    val chip: @Composable (String, String, Boolean, () -> Unit) -> Unit = { key, label, narrowed, onClick ->
+        KobChip(
+            text = label,
+            style = if (narrowed) KobChipStyle.AccentTint else KobChipStyle.Default,
+            accent = accent,
+            modifier = (if (phone) Modifier.minimumInteractiveComponentSize() else Modifier)
+                .focusKey("filter.$key", entryEligible = false),
+            onClick = onClick,
+        )
+    }
     val shown: @Composable () -> Unit = {
-        chips.forEach { chip ->
-            KobChip(
-                text = chip.label,
-                style = if (chip.narrowed) KobChipStyle.AccentTint else KobChipStyle.Default,
-                accent = accent,
-                modifier = (if (phone) Modifier.minimumInteractiveComponentSize() else Modifier)
-                    .focusKey("filter.${chip.title}", entryEligible = false),
-                onClick = { open = chip.title },
-            )
+        // A field from behind "More filters" stands with the rest while it narrows the list.
+        (common + more.filter { it.narrowed }).forEach { field ->
+            chip(field.title, field.value, field.narrowed) {
+                throughMore = false
+                open = field.title
+            }
         }
+        chip(More, More, false) {
+            last = null
+            open = More
+        }
+        if (onAddToHome != null) chip("home", "Add to Home", false, onAddToHome)
     }
     val spacing = Arrangement.spacedBy(8.dp)
     if (phone) {
@@ -87,10 +72,15 @@ internal fun DiscoverListFilters(filter: TitleFilter, offered: TitleChoices, acc
     } else {
         FlowRow(horizontalArrangement = spacing, verticalArrangement = spacing) { shown() }
     }
-    chips.firstOrNull { it.title == open }?.let { chip ->
-        ChoiceDialog(chip, filter, accent, onDismiss = { open = null }) {
-            open = null
-            onPick(it)
+    if (open == More) {
+        MoreFiltersDialog(more, accent, last, onOpen = { throughMore = true; last = it.title; open = it.title }, onDismiss = { open = null })
+        return
+    }
+    (common + more).firstOrNull { it.title == open }?.let { field ->
+        val close = { open = if (throughMore) More else null }
+        FilterFieldDialog(field, filter, browse, api, accent, onDismiss = close) { picked, done ->
+            if (done) close()
+            browse.narrow(picked)
         }
     }
 }
@@ -99,32 +89,4 @@ internal fun DiscoverListFilters(filter: TitleFilter, offered: TitleChoices, acc
 private fun Modifier.runPastEnd(gutter: Dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.offset(horizontal = gutter.roundToPx()))
     layout(constraints.constrainWidth(placeable.width - gutter.roundToPx()), placeable.height) { placeable.placeRelative(0, 0) }
-}
-
-@Composable
-private fun ChoiceDialog(chip: FilterChip, now: TitleFilter, accent: Color, onDismiss: () -> Unit, onPick: (TitleFilter) -> Unit) {
-    val colors = KobappTheme.colors
-    KobDialog(
-        title = chip.title,
-        onDismiss = onDismiss,
-        confirmButton = {
-            KobButton(onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("choice.cancel")) {
-                Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
-            }
-        },
-    ) {
-        ChoiceList {
-            chip.choices.forEach { choice ->
-                ChoiceRow(
-                    label = choice.label,
-                    detail = null,
-                    selected = choice.filter == now,
-                    accent = accent,
-                    focusKeyName = "choice.${choice.label}",
-                    preferredEntry = choice.filter == now,
-                    onClick = { onPick(choice.filter) },
-                )
-            }
-        }
-    }
 }

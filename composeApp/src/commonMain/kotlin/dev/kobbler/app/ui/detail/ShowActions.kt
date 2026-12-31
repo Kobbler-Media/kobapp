@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.ContinueEpisode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RatedKind
+import dev.kobbler.app.data.Trailer
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.offline.OfflineKind
@@ -67,6 +68,7 @@ internal fun ShowActions(
     modifier: Modifier = Modifier,
     exitDown: FocusRequester? = null,
     keep: KeepAction? = null,
+    trailer: Trailer? = null,
 ) {
     // Owned out here, not inside the menu: an item closes the menu before its request
     // finishes, and menu content is disposed on close -- a scope remembered in there
@@ -203,7 +205,7 @@ internal fun ShowActions(
             ShowAction.Keep -> keepAction(keep!!)
             ShowAction.Kids -> kidsAction(kids!!)
         }
-    } + listOfNotNull(rating?.let(::rateAction))
+    }.withTrailer(trailer, toast) + listOfNotNull(rating?.let(::rateAction))
 
     if (rating != null) MyRatingDialog(rating, show.title, accent)
 

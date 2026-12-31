@@ -21,13 +21,13 @@ import androidx.compose.ui.test.performClick
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RatedKind
-import dev.kobbler.app.data.TitleChoices
 import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.auth.HouseholdProfilesDialog
 import dev.kobbler.app.ui.auth.signedIn
+import dev.kobbler.app.ui.dashboard.DiscoverListBrowse
 import dev.kobbler.app.ui.dashboard.DiscoverListFilters
 import dev.kobbler.app.ui.dashboard.ProfilePinDialog
 import dev.kobbler.app.ui.dashboard.ProfilePinMode
@@ -78,7 +78,7 @@ class DialogFocusTest {
             RewatchDialog("Show", Color.Red, onDismiss = {}, onConfirm = {})
         },
         Case("genre", hasText("Genre 30"), Key.DirectionUp, hasText("Genre 29"), open = { onNodeWithText("Genre 30").performClick() }) {
-            DiscoverListFilters(TitleFilter(genre = "Genre 30"), TitleChoices(genres = (1..40).map { "Genre $it" }), Color.Red, onPick = {})
+            Filters(TitleFilter(genre = "Genre 30"))
         },
         Case("set pin", hasSetTextAction(), Key.DirectionDown, hasText("Cancel")) {
             ProfilePinDialog(ProfilePinMode.Set, Color.Red, onDismiss = {}, onConfirm = {})
@@ -96,6 +96,19 @@ class DialogFocusTest {
             ConfirmDialog("Delete it?", "It goes.", "Delete", danger = true, onConfirm = {}, onDismiss = {})
         },
     )
+
+    @Composable
+    private fun Filters(filter: TitleFilter) {
+        val genres = (1..40).joinToString(",") { "\"Genre $it\"" }
+        val browse = remember {
+            DiscoverListBrowse(filter).apply {
+                StubServer(mapOf("/api/v1/admin/discover/new/filters" to { _ -> """{"genres":[$genres]}""" })).use { stub ->
+                    runBlocking { loadChoices(KobblerApi(HttpClient(), stub.url, "t")) }
+                }
+            }
+        }
+        DiscoverListFilters(browse, KobblerApi(HttpClient(), "http://127.0.0.1:1", "t"), Color.Red, onAddToHome = null)
+    }
 
     @Composable
     private fun WantShow(mode: String) =
@@ -128,7 +141,7 @@ class DialogFocusTest {
     fun `the ring around the first and last choice is drawn whole`() {
         for (formFactor in steered) runUiTest(width = 960, height = 720) {
             setContent {
-                KobappTheme(formFactor = formFactor) { DiscoverListFilters(TitleFilter(), TitleChoices(), Color.Red, onPick = {}) }
+                KobappTheme(formFactor = formFactor) { Filters(TitleFilter()) }
             }
             onNodeWithText("All time").performClick()
             waitForIdle()

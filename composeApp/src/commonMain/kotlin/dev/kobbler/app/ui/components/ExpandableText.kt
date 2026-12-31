@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.kobfocus.focusKey
 
 @Composable
 fun ExpandableText(
@@ -38,8 +41,12 @@ fun ExpandableText(
             Text(
                 if (expanded) "Show less" else "Show more",
                 style = KobappTheme.type.caption,
-                color = colors.accWanted,
-                modifier = Modifier.clickable { expanded = !expanded },
+                color = colors.action,
+                modifier = Modifier
+                    .focusKey("synopsis.more", entryEligible = false)
+                    .tvAutoGlow(cornerRadiusDp = 6f, scale = TvFocusScale.Subtle)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable { expanded = !expanded },
             )
         }
     }

@@ -2,14 +2,15 @@ package dev.kobbler.app.data
 
 import androidx.compose.runtime.Immutable
 import io.ktor.http.encodeURLParameter
+import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** A whole list behind a row on Home. The server can't sort Trending or narrow it to a service. */
-enum class TitleList(val title: String, val param: String, val sorts: List<TitleSort>, val byService: Boolean = true) {
+/** A whole list behind a row on Home. The server can't sort Trending, and can narrow it by less. */
+enum class TitleList(val title: String, val param: String, val sorts: List<TitleSort>, val narrows: Boolean = true) {
     New("New releases", "new", TitleSort.entries),
     Popular("Popular", "popular", listOf(TitleSort.Popular, TitleSort.Newest, TitleSort.Rating)),
-    Trending("Trending", "trending", emptyList(), byService = false),
+    Trending("Trending", "trending", emptyList(), narrows = false),
 }
 
 enum class TitleKind(val label: String, val param: String?) {
@@ -32,17 +33,35 @@ enum class ReleasePeriod(val label: String, val days: Int) {
     Year("Past year", 365),
 }
 
+enum class ShowStatus(val label: String, val param: String) {
+    Returning("Still running", "returning"),
+    Ended("Ended", "ended"),
+    Cancelled("Cancelled", "cancelled"),
+}
+
 @Immutable
 @Serializable
-data class StreamingServiceChoice(val id: Int, val name: String)
+data class NamedChoice(val id: Int, val name: String)
+
+@Immutable
+@Serializable
+data class LanguageChoice(val id: String, val name: String)
 
 /** What the server can narrow a list by. */
 @Immutable
 @Serializable
 data class TitleChoices(
     val genres: List<String> = emptyList(),
-    val services: List<StreamingServiceChoice> = emptyList(),
+    val services: List<NamedChoice> = emptyList(),
+    val networks: List<NamedChoice> = emptyList(),
+    val studios: List<NamedChoice> = emptyList(),
+    val languages: List<LanguageChoice> = emptyList(),
+    val certificates: List<String> = emptyList(),
+    @SerialName("hides_owned") val hidesOwned: Boolean = false,
 )
+
+/** Things too many to list, found by part of their name. */
+enum class Lookup(val param: String) { Keywords("keywords"), Studios("studios") }
 
 @Immutable
 data class TitleFilter(
@@ -53,30 +72,115 @@ data class TitleFilter(
     val minVotes: Int = if (list == TitleList.New) 10 else 0,
     val minScore: Int? = null,
     val genre: String? = null,
-    val serviceId: Int? = null,
+    val services: List<Int> = emptyList(),
+    val keywords: List<Int> = emptyList(),
+    val withoutKeywords: List<Int> = emptyList(),
+    val studio: Int? = null,
+    val network: Int? = null,
+    val language: String? = null,
+    val runtimeMin: Int? = null,
+    val runtimeMax: Int? = null,
+    val certificate: String? = null,
+    val status: ShowStatus? = null,
+    val from: LocalDate? = null,
+    val to: LocalDate? = null,
+    val today: Boolean = false,
+    /** Whether titles there is a file of show; null leaves it to the server's setting. */
+    val owned: Boolean? = null,
 ) {
     // Any date and any votes are what Popular and Trending are without being asked. Asking for all time
     // would leave out what is still to come.
     private val saysAll get() = list == TitleList.New
 
-    fun query(cursor: String?): String = listOfNotNull(
-        kind.param?.let { "type=$it" },
-        sort?.let { "sort=${it.param}" },
-        "days=${period.days}".takeIf { saysAll || period != ReleasePeriod.All },
-        "min_votes=$minVotes".takeIf { saysAll || minVotes > 0 },
-        minScore?.let { "min_score=$it" },
-        genre?.let { "genre=${it.encodeURLParameter()}" },
-        serviceId?.let { "service=$it" },
-        cursor?.let { "cursor=$it" },
-    ).joinToString("&")
+    /** What narrows the list, as a Home row keeps it. */
+    fun params(): Map<String, String> = buildMap {
+        fun say(name: String, value: Any?) { if (value != null) put(name, value.toString()) }
+        fun ids(name: String, ids: List<Int>) = say(name, ids.joinToString(",").ifEmpty { null })
+        val films = kind != TitleKind.Shows
+        val shows = kind != TitleKind.Movies
+        say("type", kind.param)
+        say("sort", sort?.param)
+        say("genre", genre)
+        say("from", from)
+        say("to", to)
+        if (from == null && to == null) say("days", period.days.takeIf { saysAll || period != ReleasePeriod.All })
+        say("min_votes", minVotes.takeIf { saysAll || it > 0 })
+        say("min_score", minScore)
+        ids("service", services)
+        ids("keywords", keywords)
+        ids("without_keywords", withoutKeywords)
+        say("studio", studio.takeIf { films })
+        say("certificate", certificate.takeIf { films })
+        say("network", network.takeIf { shows })
+        say("status", status?.param.takeIf { shows })
+        say("language", language)
+        say("runtime_min", runtimeMin)
+        say("runtime_max", runtimeMax)
+        say("window", "day".takeIf { today })
+    }
+
+    fun query(cursor: String?): String {
+        val asked = params() + listOfNotNull(owned?.let { "owned" to if (it) "show" else "hide" }, cursor?.let { "cursor" to it })
+        return asked.entries.joinToString("&") { (name, value) -> "$name=${value.encodeURLParameter()}" }
+    }
+
+    companion object {
+        fun of(list: TitleList, params: Map<String, String>): TitleFilter {
+            fun ids(name: String) = params[name]?.split(",")?.mapNotNull { it.toIntOrNull() }.orEmpty()
+            fun int(name: String) = params[name]?.toIntOrNull()
+            val plain = TitleFilter(list)
+            return TitleFilter(
+                list = list,
+                kind = TitleKind.entries.find { it.param == params["type"] } ?: TitleKind.All,
+                sort = list.sorts.find { it.param == params["sort"] } ?: plain.sort,
+                period = ReleasePeriod.entries.find { it.days == int("days") } ?: plain.period,
+                minVotes = int("min_votes") ?: plain.minVotes,
+                minScore = int("min_score"),
+                genre = params["genre"],
+                services = ids("service"),
+                keywords = ids("keywords"),
+                withoutKeywords = ids("without_keywords"),
+                studio = int("studio"),
+                network = int("network"),
+                language = params["language"],
+                runtimeMin = int("runtime_min"),
+                runtimeMax = int("runtime_max"),
+                certificate = params["certificate"],
+                status = ShowStatus.entries.find { it.param == params["status"] },
+                from = parseIsoDate(params["from"]),
+                to = parseIsoDate(params["to"]),
+                today = params["window"] == "day",
+            )
+        }
+    }
+}
+
+/** A date as someone types it: a whole one, or a year for its first or last day. */
+fun dateTyped(text: String, end: Boolean): LocalDate? {
+    val typed = text.trim()
+    return parseIsoDate(if (typed.length == 4) (if (end) "$typed-12-31" else "$typed-01-01") else typed)
 }
 
 @Serializable
-data class SeeAllDto(val list: String, val type: String? = null, val service: Int? = null) {
-    fun toFilter(): TitleFilter? = TitleList.entries.find { it.param == list }?.let { found ->
-        TitleFilter(found, TitleKind.entries.first { it.param == type }, serviceId = service)
-    }
+data class SeeAllDto(val list: String, val params: Map<String, String> = emptyMap()) {
+    fun toFilter(): TitleFilter? = TitleList.entries.find { it.param == list }?.let { TitleFilter.of(it, params) }
 }
+
+/** A row of films and shows on everyone's Home. */
+@Immutable
+@Serializable
+data class HomeRowSetting(
+    val id: String? = null,
+    val title: String,
+    val list: String,
+    val params: Map<String, String> = emptyMap(),
+    val hidden: Boolean = false,
+    /** Made here rather than one of the usual rows. */
+    val custom: Boolean = false,
+)
+
+@Serializable
+data class HomeRowsDto(val rows: List<HomeRowSetting>)
 
 @Serializable
 data class DiscoverListDto(

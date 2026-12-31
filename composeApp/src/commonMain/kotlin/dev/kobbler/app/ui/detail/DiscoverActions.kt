@@ -14,6 +14,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.DiscoverDetail
 import dev.kobbler.app.data.LibraryStatus
+import dev.kobbler.app.data.Trailer
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.playIcon
 
@@ -33,6 +34,7 @@ internal fun DiscoverActions(
     modifier: Modifier = Modifier,
     exitDown: FocusRequester? = null,
     refusals: List<CardAction> = emptyList(),
+    trailer: Trailer? = null,
 ) {
     val colors = KobappTheme.colors
     val wantable = showWant && detail.libraryStatus == LibraryStatus.NotInLibrary
@@ -54,5 +56,5 @@ internal fun DiscoverActions(
             add(RowAction("wanted", "Wanted", Icons.Outlined.Bookmark, {}, tint = colors.warn))
         }
     }
-    DetailActionRow(actions = actions, accent = accent, wide = wide, modifier = modifier, exitDown = exitDown)
+    DetailActionRow(actions = actions.withTrailer(trailer, toast = null), accent = accent, wide = wide, modifier = modifier, exitDown = exitDown)
 }

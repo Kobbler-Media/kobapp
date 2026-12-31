@@ -199,7 +199,7 @@ fun SeasonTabs(
                             // tab after it sideways on each keypress. Colour and rule carry it.
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
-                                    "Season ${season.number}",
+                                    season.label,
                                     style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.Medium),
                                     color = if (active) colors.textHi else colors.textLo,
                                 )
@@ -225,7 +225,7 @@ fun SeasonTabs(
             val labelCentre = ActiveRule + LabelToRule + with(density) { KobappTheme.type.bodySm.lineHeight.toDp() } / 2
             OverflowActions(
                 accent = accent,
-                label = "Season ${seasons.getOrNull(selectedIdx)?.number} options",
+                label = "${seasons.getOrNull(selectedIdx)?.label} options",
                 focusKeyName = "season.more",
                 quiet = true,
                 content = menu,

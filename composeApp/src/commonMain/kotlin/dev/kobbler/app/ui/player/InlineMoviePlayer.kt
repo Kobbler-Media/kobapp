@@ -41,7 +41,6 @@ fun InlineMoviePlayer(
     gps: GlobalPlayerState,
     autoPlay: Boolean = false,
     onBack: () -> Unit,
-    onPersonClick: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -371,7 +370,6 @@ fun InlineMoviePlayer(
                     }
                 }
             },
-            onPersonClick = onPersonClick,
             keep = rememberKeepAction(api, gps, "movie", if (movie.filePath == null) setOf(movie.id) else emptySet()),
             streaming = streamingAvailability(
                 canStream = isDebrid && supportsVideoPlayback,

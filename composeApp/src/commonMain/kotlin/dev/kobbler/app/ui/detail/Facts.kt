@@ -2,13 +2,20 @@ package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.detail.tvshow.monthDay
 import kotlinx.datetime.LocalDate
+
+private val FactWidth = 230.dp
 
 internal typealias Fact = Pair<String, String>
 
@@ -37,7 +44,18 @@ internal fun showFacts(show: TvShow): List<Fact> = listOfNotNull(
 
 @Composable
 internal fun FactLines(facts: List<Fact>, formFactor: FormFactor) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        facts.forEach { (label, value) -> InfoLine(label, value, formFactor) }
+    if (formFactor == FormFactor.Phone) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            facts.forEach { (label, value) -> InfoLine(label, value, formFactor) }
+        }
+        return
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(32.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        facts.forEach { (label, value) ->
+            Column(Modifier.width(FactWidth), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, style = KobappTheme.type.bodySm, color = KobappTheme.colors.textLo)
+                Text(value, style = KobappTheme.type.body, color = KobappTheme.colors.textHi)
+            }
+        }
     }
 }

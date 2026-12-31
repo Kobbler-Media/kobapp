@@ -39,6 +39,8 @@ import dev.kobbler.app.data.localToday
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.MovieExtra
 import dev.kobbler.app.data.RatedKind
+import dev.kobbler.app.data.Trailer
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.produceState
@@ -58,7 +60,6 @@ fun MovieDetailScreen(
     onPlay: (fromStart: Boolean) -> Unit,
     onWatchedChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    onPersonClick: ((String) -> Unit)? = null,
     onStream: ((fromStart: Boolean) -> Unit)? = null,
     onStreamPick: (() -> Unit)? = null,
     streaming: StreamingAvailability = StreamingAvailability.Hidden,
@@ -70,6 +71,7 @@ fun MovieDetailScreen(
     val extras by produceState(emptyList<MovieExtra>(), movie.id, movie.filePath) {
         if (onPlayExtra != null && movie.filePath != null) value = runCatching { api.getMovieExtras(movie.id) }.getOrDefault(emptyList())
     }
+    val online = rememberTitleExtras(api, "movie", movie.tmdbId)
     val toast = rememberToastState()
     // The player opens on the logo; fetched only then, it was the last thing to appear.
     PrefetchToDisk(listOfNotNull(movie.logoUrl))
@@ -87,12 +89,15 @@ fun MovieDetailScreen(
         formFactor = formFactor,
         accent = accent,
         onBack = onBack,
-        onPersonClick = onPersonClick,
         modifier = modifier,
         aside = releaseStrip.takeIf { movie.filePath == null && movie.isWanted },
-        extras = if (onPlayExtra != null && extras.isNotEmpty()) {
-            { gutter -> MovieExtrasRow(extras, accent, onPlayExtra, Modifier.fillMaxWidth().padding(horizontal = gutter)) }
-        } else null,
+        meta = { MovieMeta(movie, online.scores) },
+        extras = { gutter ->
+            if (onPlayExtra != null && extras.isNotEmpty()) {
+                MovieExtrasRow(extras, accent, onPlayExtra, Modifier.fillMaxWidth().padding(horizontal = gutter).padding(bottom = 28.dp))
+            }
+            ExtraRails(online, api, gutter)
+        },
         actions = { wide, anchor ->
             ActionRow(
                 movie = movie, api = api, accent = accent,
@@ -100,6 +105,7 @@ fun MovieDetailScreen(
                 onWatchedChanged = onWatchedChanged,
                 onPlayDiscMenus = onPlayDiscMenus.takeIf { movie.filePath != null && movie.isDiscImage },
                 keep = keep,
+                trailer = online.trailer,
                 toast = toast,
                 wide = wide,
                 modifier = anchor,
@@ -120,6 +126,7 @@ private fun ActionRow(
     onWatchedChanged: (Boolean) -> Unit,
     onPlayDiscMenus: (() -> Unit)?,
     keep: KeepAction?,
+    trailer: Trailer?,
     toast: ToastState,
     wide: Boolean,
     modifier: Modifier = Modifier,
@@ -206,7 +213,7 @@ private fun ActionRow(
             MovieAction.Kids -> kidsAction(kids!!)
             MovieAction.Replace -> replaceFileAction(replace!!)
         }
-    } + listOfNotNull(rating?.let(::rateAction))
+    }.withTrailer(trailer, toast) + listOfNotNull(rating?.let(::rateAction))
     if (rating != null) MyRatingDialog(rating, movie.title, accent)
     if (kids != null) KidsAccessDialog(kids, accent)
     if (replace != null) ReplaceFileDialogs(replace, accent)

@@ -1,5 +1,6 @@
 package dev.kobbler.app.data
 
+import dev.kobbler.app.ui.player.neighbourEpisode
 import kotlinx.datetime.LocalDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,28 +21,36 @@ class ShowDetailMappingTest {
     )
 
     @Test
-    fun continueEpisodeIndexesTheSeasonsTheClientKeeps() {
-        // The server counts its specials season; the client drops it. Its indices name
-        // an episode the page does not have, so Resume found nothing to play.
-        val dto = ShowDetailDto(
+    fun specialsComeAfterEverySeason() {
+        val show = ShowDetailDto(
             id = "show", title = "Show",
             seasons = listOf(specials, seasonOne),
             continueEpisode = ContinueEpisodeDto(seasonIdx = 1, episodeIdx = 1, episodeId = "e2", positionSeconds = 30),
-        )
-        val cont = dto.toTvShow("http://host").continueEpisode!!
-        assertEquals(0, cont.seasonIdx)
-        assertEquals(1, cont.episodeIdx)
-        assertEquals(30, cont.positionSeconds)
+        ).toTvShow("http://host")
+        assertEquals(listOf("Season 1", "Specials"), show.seasons.map { it.label })
+        // The server's indices put the specials first, so the place is found by the episode's id.
+        assertEquals(ContinueEpisode(seasonIdx = 0, episodeIdx = 1, episodeId = "e2", positionSeconds = 30), show.continueEpisode)
+        assertEquals(listOf("e1", "e2"), show.regularEpisodes.map { it.id })
     }
 
     @Test
-    fun continueEpisodeTheClientDoesNotListIsDropped() {
+    fun aSpecialCanBeTheOneToContinue() {
         val dto = ShowDetailDto(
             id = "show", title = "Show",
             seasons = listOf(specials, seasonOne),
             continueEpisode = ContinueEpisodeDto(seasonIdx = 0, episodeIdx = 0, episodeId = "sp1"),
         )
-        assertNull(dto.toTvShow("http://host").continueEpisode)
+        assertEquals(1, dto.toTvShow("http://host").continueEpisode?.seasonIdx)
+        assertNull(dto.copy(continueEpisode = ContinueEpisodeDto(0, 0, "gone")).toTvShow("http://host").continueEpisode)
+    }
+
+    @Test
+    fun specialsAndSeasonsDoNotRunIntoEachOther() {
+        val show = ShowDetailDto(id = "show", title = "Show", seasons = listOf(specials, seasonOne)).toTvShow("http://host")
+        assertEquals("e2", neighbourEpisode(show, "e1", 1)?.third?.id)
+        assertNull(neighbourEpisode(show, "e2", 1))
+        assertNull(neighbourEpisode(show, "sp1", -1))
+        assertNull(EpisodePage(show, seasonIdx = 0, episodeIdx = 1).neighbour(1))
     }
 
     @Test

@@ -52,7 +52,7 @@ fun dueForCleanup(items: Collection<OfflineItem>, policy: CleanupPolicy, nowMs: 
  * aired before today (releases turn up hours after airing), and has not been downloaded for it before.
  */
 fun newEpisodes(show: TvShow, subscription: ShowSubscription, today: LocalDate = localToday()): List<Episode> =
-    show.seasons.flatMap { it.episodes }.filter { ep ->
+    show.regularEpisodes.filter { ep ->
         ep.id != null && ep.id !in subscription.knownEpisodeIds &&
             (ep.filePath != null || (subscription.fromStream && ep.airDate?.let { it < today } == true))
     }

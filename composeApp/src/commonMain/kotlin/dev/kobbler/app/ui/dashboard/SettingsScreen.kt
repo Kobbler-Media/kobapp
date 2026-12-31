@@ -5,10 +5,8 @@ import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -69,7 +67,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -185,6 +182,7 @@ fun SettingsScreen(
     onOpenProfile: (() -> Unit)? = null,
     onOpenWatchHistory: (() -> Unit)? = null,
     onOpenMenu: (() -> Unit)? = null,
+    onOpenHomeRows: (() -> Unit)? = null,
 ) {
     val auth = LocalAuthState.current
     val scope = rememberCoroutineScope()
@@ -260,6 +258,19 @@ fun SettingsScreen(
                         key = "menu",
                         value = "Order it, hide what you don't use",
                         onClick = onOpenMenu,
+                    )
+                }
+                Spacer(Modifier.height(dimens.s5))
+            }
+
+            if (onOpenHomeRows != null) {
+                SettingsGroup(label = "Home") {
+                    SettingsRow(
+                        icon = Icons.Outlined.Reorder,
+                        title = "Home rows",
+                        key = "homeRows",
+                        value = "What everyone's Home suggests",
+                        onClick = onOpenHomeRows,
                     )
                 }
                 Spacer(Modifier.height(dimens.s5))
