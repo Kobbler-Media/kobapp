@@ -22,8 +22,6 @@ expect fun hostedServer(): dev.kobbler.app.data.HostedServer?
 /** What the platform's own media stack decodes, or null where VLC plays everything. */
 expect fun browserCapabilities(): dev.kobbler.app.data.ClientCapabilities?
 
-expect val deviceRegion: String?
-
 /** The player's own recent warnings and errors, where the platform keeps them. */
 expect fun recentPlayerLog(): List<String>
 

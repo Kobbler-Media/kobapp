@@ -16,9 +16,6 @@ actual fun defaultFormFactor(): FormFactor {
 }
 actual val supportsVideoPlayback: Boolean = true
 
-actual val deviceRegion: String?
-    get() = kotlinx.browser.window.navigator.language.substringAfter('-', "").uppercase().takeIf { it.length == 2 }
-
 actual val deviceLabel: String = "Web app"
 
 actual val clientKind: String = "web"

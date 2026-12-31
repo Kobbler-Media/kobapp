@@ -13,10 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
-import platform.Foundation.NSLocale
-import platform.Foundation.countryCode
 import platform.Foundation.create
-import platform.Foundation.currentLocale
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.writeToFile
 
@@ -27,8 +24,6 @@ actual fun defaultFormFactor(): FormFactor {
     ) FormFactor.Desktop else FormFactor.Phone
 }
 actual val supportsVideoPlayback: Boolean = true
-
-actual val deviceRegion: String? get() = NSLocale.currentLocale.countryCode
 
 actual val deviceLabel: String
     get() = platform.UIKit.UIDevice.currentDevice.name

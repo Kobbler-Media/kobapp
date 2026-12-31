@@ -13,8 +13,6 @@ import kotlinx.coroutines.Dispatchers
 actual fun defaultFormFactor(): FormFactor = FormFactor.Desktop
 actual val supportsVideoPlayback: Boolean = true
 
-actual val deviceRegion: String? get() = java.util.Locale.getDefault().country.takeIf { it.isNotEmpty() }
-
 private val resolvedDeviceLabel = lazy {
     val host = runCatching { java.net.InetAddress.getLocalHost().hostName }
         .getOrNull()
