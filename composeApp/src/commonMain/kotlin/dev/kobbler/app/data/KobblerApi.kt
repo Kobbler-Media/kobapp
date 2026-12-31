@@ -2269,6 +2269,16 @@ private fun ExternalVideoResultDto.toDiscoverItem(base: String, mediaType: Strin
     isInLibrary = isInLibrary ?: false,
 )
 
+private fun List<DiscoverSectionDto>.toModels(base: String): List<DiscoverSection> = sortedBy { it.sortOrder }.map { s ->
+    DiscoverSection(
+        title = s.title,
+        sectionKey = s.sectionKey,
+        seeAll = s.seeAll?.toFilter(),
+        sortOrder = s.sortOrder,
+        items = s.items.map { it.toDiscoverItem(base) },
+    )
+}
+
 internal fun DiscoverItemDto.toDiscoverItem(base: String): DiscoverItem = DiscoverItem(
     provider = provider,
     providerId = providerId,
@@ -3450,25 +3460,25 @@ class KobblerApi(
 
     // -- Search --
 
-    suspend fun search(query: String, limit: Int = 10): SearchResponse =
-        decode(get("/api/v1/admin/search?q=${query.encodeURLParameter()}&limit=$limit"))
+    suspend fun search(query: String, limit: Int = 10, narrow: TitleNarrow = TitleNarrow()): SearchResponse =
+        decode(get("/api/v1/admin/search?q=${query.encodeURLParameter()}&limit=$limit${narrow.query}"))
 
     suspend fun searchSuggestions(query: String, mediaTypes: Set<String>, limit: Int = 8): List<SearchSuggestion> =
         decode<SearchSuggestionsResponse>(
             get("/api/v1/admin/search/suggestions?q=${query.encodeURLParameter()}&media=${mediaTypes.joinToString(",")}&limit=$limit"),
         ).suggestions
 
-    private suspend fun searchExternalMovies(query: String, provider: String?): List<DiscoverItem> {
+    private suspend fun searchExternalMovies(query: String, provider: String?, narrow: TitleNarrow): List<DiscoverItem> {
         val providerQs = provider?.let { "&provider=${it.encodeURLParameter()}" } ?: ""
-        val resp = get("/api/v1/admin/video-metadata/search/movies?q=${query.encodeURLParameter()}$providerQs")
+        val resp = get("/api/v1/admin/video-metadata/search/movies?q=${query.encodeURLParameter()}$providerQs${narrow.query}")
         return decodeMap<ExternalMovieSearchResponse, List<DiscoverItem>>(resp) { r ->
             r.results.map { it.toDiscoverItem(apiUrl, "movie") }
         }
     }
 
-    private suspend fun searchExternalTv(query: String, provider: String?): List<DiscoverItem> {
+    private suspend fun searchExternalTv(query: String, provider: String?, narrow: TitleNarrow): List<DiscoverItem> {
         val providerQs = provider?.let { "&provider=${it.encodeURLParameter()}" } ?: ""
-        val resp = get("/api/v1/admin/video-metadata/search/tv?q=${query.encodeURLParameter()}$providerQs")
+        val resp = get("/api/v1/admin/video-metadata/search/tv?q=${query.encodeURLParameter()}$providerQs${narrow.query}")
         return decodeMap<ExternalTvSearchResponse, List<DiscoverItem>>(resp) { r ->
             r.results.map { it.toDiscoverItem(apiUrl, "tv") }
         }
@@ -3504,12 +3514,13 @@ class KobblerApi(
     suspend fun searchDiscover(
         query: String,
         mediaTypes: Set<String> = setOf("movie", "tv", "book"),
+        narrow: TitleNarrow = TitleNarrow(),
     ): DiscoverSearchResults = coroutineScope {
         fun source(type: String, search: suspend () -> Result<List<DiscoverItem>>) =
             if (type in mediaTypes) type to async { search() } else null
         val answers = listOfNotNull(
-            source("movie") { discoverSource(topVideoProvider("movie_search")) { searchExternalMovies(query, it) } },
-            source("tv") { discoverSource(topVideoProvider("tv_search")) { searchExternalTv(query, it) } },
+            source("movie") { discoverSource(topVideoProvider("movie_search")) { searchExternalMovies(query, it, narrow) } },
+            source("tv") { discoverSource(topVideoProvider("tv_search")) { searchExternalTv(query, it, narrow) } },
             source("book") { discoverSource(topBookProvider("title_search")) { searchExternalBooks(query, it) } },
         ).associate { (type, answer) -> type to answer.await() }
         DiscoverSearchResults(
@@ -4458,18 +4469,15 @@ class KobblerApi(
                 recentlyAdded = if (shelves.isEmpty()) resp.recentlyAdded.map { it.toRecentlyAddedItem(apiUrl) }.groupedDrops() else emptyList(),
                 stremioContinue = resp.stremioContinue.map { it.toStremioContinueItem(apiUrl) },
                 forYou = resp.forYou.map { it.toForYouItem(apiUrl) },
-                sections = resp.sections
-                    .sortedBy { it.sortOrder }
-                    .map { s -> DiscoverSection(
-                        title = s.title,
-                        sectionKey = s.sectionKey,
-                        seeAll = s.seeAll?.toFilter(),
-                        sortOrder = s.sortOrder,
-                        items = s.items.map { it.toDiscoverItem(apiUrl) },
-                    ) },
+                sections = resp.sections.toModels(apiUrl),
             )
         }
     }
+
+    suspend fun getDiscoverRows(filter: TitleFilter): DiscoverRows =
+        decodeMap<DiscoverBrowseDto, DiscoverRows>(get("/api/v1/admin/discover/browse?${filter.query(null)}")) { page ->
+            DiscoverRows(page.forYou.map { it.toForYouItem(apiUrl) }, page.rows.toModels(apiUrl))
+        }
 
     suspend fun getDiscoverList(filter: TitleFilter, cursor: String? = null): DiscoverListPage =
         decodeMap<DiscoverListDto, DiscoverListPage>(get("/api/v1/admin/discover/${filter.list.param}?${filter.query(cursor)}")) { page ->

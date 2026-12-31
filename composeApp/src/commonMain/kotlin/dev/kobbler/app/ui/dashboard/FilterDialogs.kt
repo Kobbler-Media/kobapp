@@ -56,7 +56,7 @@ internal fun MoreFiltersDialog(fields: List<FilterField<*>>, accent: Color, last
 internal fun FilterFieldDialog(
     field: FilterField<TitleFilter>,
     now: TitleFilter,
-    browse: DiscoverListBrowse,
+    browse: TitleBrowse,
     api: KobblerApi,
     accent: Color,
     onDismiss: () -> Unit,
@@ -113,7 +113,7 @@ private fun Toggles(options: List<NamedChoice>, picked: List<Int>, accent: Color
 @Composable
 private fun FindDialog(
     field: FilterField.Find,
-    browse: DiscoverListBrowse,
+    browse: TitleBrowse,
     api: KobblerApi,
     accent: Color,
     onDismiss: () -> Unit,

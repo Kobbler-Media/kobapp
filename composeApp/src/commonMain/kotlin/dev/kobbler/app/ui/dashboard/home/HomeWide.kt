@@ -260,7 +260,7 @@ private fun heroHeight(viewportPx: Int, stripPx: Int, firstRowPx: Int, strip: Bo
 }
 
 @Composable
-private fun CenterFocusedPageRow(state: LazyListState, row: State<Int>, topRow: Int) {
+internal fun CenterFocusedPageRow(state: LazyListState, row: State<Int>, topRow: Int) {
     CenterFocusedItem(state, row.value, topRow = topRow)
 }
 

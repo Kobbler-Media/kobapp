@@ -48,8 +48,8 @@ class KidsProfileTest {
 
     /** A server too old to send a menu still refuses these to a Kids profile. */
     @Test
-    fun `kids navigation has no live tv, iptv or sports anywhere`() {
-        val hidden = setOf(Destination.Tab.LiveTv, Destination.Tab.Iptv, Destination.Tab.Sports)
+    fun `kids navigation has no discover, live tv, iptv or sports anywhere`() {
+        val hidden = setOf(Destination.Tab.Discover, Destination.Tab.LiveTv, Destination.Tab.Iptv, Destination.Tab.Sports)
         val kids = navConfigFor(defaultMenu(isKids = true))
         for (tabs in listOf(kids.bottomBarTabs, kids.menuTabs)) {
             assertTrue(tabs.none { it in hidden }, "$tabs")

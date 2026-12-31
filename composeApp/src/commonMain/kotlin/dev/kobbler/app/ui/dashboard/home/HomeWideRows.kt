@@ -144,6 +144,9 @@ internal fun HomeWideRow(
                 }
                 row.section.seeAll?.let { whole -> item { SeeAllCard({ onSeeAll(whole) }, Modifier.card(row.section.items.size) { Spotlight() }) } }
             }
+            is HomeRow.Browse -> itemsIndexed(row.tiles) { c, tile ->
+                BrowseTileCard(tile, onSeeAll, Modifier.card(c) { Spotlight() })
+            }
             is HomeRow.Live -> itemsIndexed(row.items) { c, item ->
                 LiveCardView(item, onLiveClick, Modifier.card(c) { item.spotlight() })
             }

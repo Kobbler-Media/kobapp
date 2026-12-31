@@ -11,7 +11,7 @@ import dev.kobbler.app.data.KobblerApi
 private const val More = "More filters"
 
 @Composable
-internal fun DiscoverListFilters(browse: DiscoverListBrowse, api: KobblerApi, accent: Color, onAddToHome: (() -> Unit)?) {
+internal fun DiscoverListFilters(browse: TitleBrowse, api: KobblerApi, accent: Color, onAddToHome: (() -> Unit)?) {
     val filter = browse.filter
     var open by remember { mutableStateOf<String?>(null) }
     var throughMore by remember { mutableStateOf(false) }

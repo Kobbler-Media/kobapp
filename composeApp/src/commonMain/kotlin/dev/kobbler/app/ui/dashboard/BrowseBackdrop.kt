@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -14,6 +15,7 @@ import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.SpotlightBackdrop
 import dev.kobbler.app.ui.components.SpotlightOnScroll
 import dev.kobbler.app.ui.components.SpotlightState
+import dev.kobbler.app.ui.components.bottomItemKey
 import dev.kobbler.app.ui.components.bottomRowKeys
 import dev.kobbler.app.ui.components.hostedBackdrop
 
@@ -32,21 +34,48 @@ internal fun BrowseBackdrop(
     gridState: LazyGridState,
     touch: Boolean,
     spotlightsFor: (key: Any) -> List<Spotlight>,
+) = PageSpotlight(
+    spotlight, accent, touch,
+    position = remember(gridState) { { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset } },
+    bottomRow = { gridState.bottomRowKeys().flatMap(spotlightsFor) },
+)
+
+/** The same behind a page of rows. */
+@Composable
+internal fun BrowseBackdrop(
+    spotlight: SpotlightState,
+    accent: Color,
+    listState: LazyListState,
+    touch: Boolean,
+    spotlightsFor: (key: Any) -> List<Spotlight>,
+) = PageSpotlight(
+    spotlight, accent, touch,
+    position = remember(listState) { { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset } },
+    bottomRow = { listState.bottomItemKey()?.let(spotlightsFor).orEmpty() },
+)
+
+@Composable
+private fun PageSpotlight(
+    spotlight: SpotlightState,
+    accent: Color,
+    touch: Boolean,
+    position: () -> Pair<Int, Int>,
+    bottomRow: () -> List<Spotlight>,
 ) {
     val hasSpotlight by remember(spotlight) { derivedStateOf { spotlight.shown != null } }
     if (touch) {
         SpotlightOnScroll(
             state = spotlight,
-            position = { gridState.firstVisibleItemIndex to gridState.firstVisibleItemScrollOffset },
-            atTop = { gridState.firstVisibleItemIndex == 0 && gridState.firstVisibleItemScrollOffset == 0 },
-            bottomRow = { gridState.bottomRowKeys().flatMap(spotlightsFor) },
+            position = position,
+            atTop = { position() == 0 to 0 },
+            bottomRow = bottomRow,
         )
     }
     val fadePx = with(LocalDensity.current) { BrowseDimFade.toPx() }
-    val dim = remember(gridState, fadePx) {
+    val dim = remember(position, fadePx) {
         {
-            val scrolled = if (gridState.firstVisibleItemIndex > 0) 1f
-            else (gridState.firstVisibleItemScrollOffset / fadePx).coerceIn(0f, 1f)
+            val (first, offset) = position()
+            val scrolled = if (first > 0) 1f else (offset / fadePx).coerceIn(0f, 1f)
             scrolled * ScrolledBrowseDim
         }
     }

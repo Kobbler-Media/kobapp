@@ -8,6 +8,8 @@ import dev.kobbler.app.data.DiscoverSearchResults
 import dev.kobbler.app.data.IptvChannel
 import dev.kobbler.app.data.SearchResponse
 import dev.kobbler.app.data.SearchSuggestion
+import dev.kobbler.app.data.TitleChoices
+import dev.kobbler.app.data.TitleNarrow
 
 /**
  * What the search page shows, kept by whoever outlives it. Opening a result takes the page
@@ -23,6 +25,8 @@ class SearchSession {
     internal val expanded = mutableStateMapOf<String, Boolean>()
     internal var suggestions by mutableStateOf<List<SearchSuggestion>>(emptyList())
     internal var suggestionsKey: Pair<String, SearchScope>? = null
+    internal var narrow by mutableStateOf(TitleNarrow())
+    internal var choices by mutableStateOf<TitleChoices?>(null)
     internal var resultsKey: SearchKey? = null
     internal var completeKey: SearchKey? = null
     private var pendingReturn: SearchReturn? = null
@@ -36,6 +40,7 @@ class SearchSession {
 
     fun reset() {
         pendingReturn = null
+        narrow = TitleNarrow()
         clear()
     }
 
@@ -50,6 +55,6 @@ class SearchSession {
     }
 }
 
-internal data class SearchKey(val query: String, val scope: SearchScope, val live: Boolean, val iptv: Boolean)
+internal data class SearchKey(val query: String, val scope: SearchScope, val live: Boolean, val iptv: Boolean, val narrow: TitleNarrow)
 
 internal data class SearchReturn(val key: SearchKey, val focusKey: String?, val index: Int, val offset: Int)

@@ -75,6 +75,7 @@ private fun HomeRow.opening(spot: Spotlight, on: HomeOpens): (() -> Unit)? {
         is HomeRow.Stremio -> items.opens({ it.item.spotlight() }) { on.discover(it.item) }
         is HomeRow.ForYou -> items.opens({ it.item.spotlight() }) { on.discover(it.item) }
         is HomeRow.Discover -> section.items.opens({ it.spotlight() }, on.discover)
+        is HomeRow.Browse -> null
         is HomeRow.Live -> items.opens({ it.spotlight() }, on.live)
     }
 }

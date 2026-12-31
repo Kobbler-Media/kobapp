@@ -24,6 +24,7 @@ private val UsualBottomTabs = setOf(
 
 /** Null for an entry only the web has a page for. */
 private fun tabForEntry(id: String): Destination.Tab? = when (id) {
+    "discover" -> Destination.Tab.Discover
     "movies" -> Destination.Tab.Movies
     "tv" -> Destination.Tab.TvShows
     "sports" -> Destination.Tab.Sports

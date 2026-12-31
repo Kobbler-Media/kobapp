@@ -4,13 +4,14 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 enum class Section {
-    Home, Movies, Tv, Sports, Books, Audio, LiveTv, Iptv,
+    Home, Discover, Movies, Tv, Sports, Books, Audio, LiveTv, Iptv,
     Watchlist, Downloads, Offline, Calendar, Settings,
     Activity,
 }
 
 fun KobappColors.accentFor(section: Section): Color = when (section) {
     Section.Home -> accHome
+    Section.Discover -> accHome
     Section.Movies -> accMovies
     Section.Tv -> accTv
     Section.Sports -> accSports

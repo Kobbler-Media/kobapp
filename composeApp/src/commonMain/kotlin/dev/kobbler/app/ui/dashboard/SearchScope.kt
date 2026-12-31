@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.SearchHitDto
+import dev.kobbler.app.data.TitleKind
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
@@ -71,6 +72,19 @@ enum class SearchScope(val label: String, val placeholder: String) {
             LiveTv -> setOf("livetv")
             Iptv -> setOf("iptv")
         }
+
+    /** The kind a genre, score or year can narrow here; null where nothing has them. */
+    fun narrows(scopes: List<SearchScope>): TitleKind? = when (this) {
+        Movies -> TitleKind.Movies
+        Tv -> TitleKind.Shows
+        All -> when {
+            Movies in scopes && Tv in scopes -> TitleKind.All
+            Movies in scopes -> TitleKind.Movies
+            Tv in scopes -> TitleKind.Shows
+            else -> null
+        }
+        Sports, Books, LiveTv, Iptv -> null
+    }
 
     val searchesLibrary: Boolean get() = this != LiveTv && this != Iptv
 

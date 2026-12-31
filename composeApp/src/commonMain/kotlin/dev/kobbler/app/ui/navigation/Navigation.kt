@@ -63,8 +63,10 @@ import dev.kobbler.app.ui.components.LocalTvFocusDecor
 import dev.kobbler.app.ui.components.LocalCoveredByPlayer
 import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.dashboard.home.forYouRefusals
+import dev.kobbler.app.ui.dashboard.DiscoverBrowse
 import dev.kobbler.app.ui.dashboard.DiscoverListBrowse
 import dev.kobbler.app.ui.dashboard.DiscoverListScreen
+import dev.kobbler.app.ui.dashboard.DiscoverScreen
 import dev.kobbler.app.ui.components.hiddenWhenCovered
 import dev.kobbler.app.ui.player.rememberPlayerCoversScreen
 import dev.kobbler.app.ui.components.AsyncContent
@@ -100,6 +102,7 @@ import dev.kobbler.app.ui.player.playerEngineChoice
 sealed interface Destination {
     sealed class Tab(val title: String, val icon: ImageVector, val accentColor: Color) : Destination {
         data object Home : Tab("Home", Lucide.House, KobappColorsDefault.accHome)
+        data object Discover : Tab("Discover", Lucide.Compass, KobappColorsDefault.accHome)
         data object Movies : Tab("Movies", Lucide.Clapperboard, KobappColorsDefault.accMovies)
         data object TvShows : Tab("TV Shows", Lucide.Tv, KobappColorsDefault.accTv)
         data object Sports : Tab("Sports", Lucide.Trophy, KobappColorsDefault.accSports)
@@ -160,6 +163,7 @@ class NavigationState {
     val searchSession = SearchSession()
     var discoverList = DiscoverListBrowse()
         private set
+    val discoverPage = DiscoverBrowse()
     private var searchResultDepth = -1
 
     fun openSearch(from: Destination.Tab = currentTab) {
@@ -171,6 +175,11 @@ class NavigationState {
     fun openDiscoverList(filter: TitleFilter) {
         discoverList = DiscoverListBrowse(filter)
         navigate(Destination.DiscoverList)
+    }
+
+    fun openDiscoverListFromSearch(filter: TitleFilter) {
+        discoverList = DiscoverListBrowse(filter)
+        navigateFromSearch(Destination.DiscoverList)
     }
 
     fun navigate(dest: Destination) {
@@ -430,6 +439,7 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
 
 internal val Destination.Tab.section: Section get() = when (this) {
     Destination.Tab.Home -> Section.Home
+    Destination.Tab.Discover -> Section.Discover
     Destination.Tab.Movies -> Section.Movies
     Destination.Tab.TvShows -> Section.Tv
     Destination.Tab.Sports -> Section.Sports
@@ -447,6 +457,7 @@ internal val Destination.Tab.section: Section get() = when (this) {
 
 internal fun tabForSection(section: Section): Destination.Tab = when (section) {
     Section.Home -> Destination.Tab.Home
+    Section.Discover -> Destination.Tab.Discover
     Section.Movies -> Destination.Tab.Movies
     Section.Tv -> Destination.Tab.TvShows
     Section.Sports -> Destination.Tab.Sports
@@ -533,6 +544,7 @@ internal fun MobileScaffold(nav: NavigationState, navConfig: NavConfig, api: Kob
             onDismiss = { showSearch = false },
             onResultClick = { result -> navigateToSearchResult(nav, result) },
             onDiscoverItemClick = { item -> nav.navigateFromSearch(discoverItemDestination(item)) },
+            onBrowse = nav::openDiscoverListFromSearch.takeUnless { LocalAuthState.current.isKids },
             formFactor = formFactor,
         )
         return
@@ -675,6 +687,10 @@ internal fun DesktopScaffold(
             },
             onDiscoverItemClick = { item ->
                 nav.navigateFromSearch(discoverItemDestination(item))
+                zone = Zone.Content
+            },
+            onBrowse = if (LocalAuthState.current.isKids) null else { filter ->
+                nav.openDiscoverListFromSearch(filter)
                 zone = Zone.Content
             },
             formFactor = formFactor,
@@ -1167,6 +1183,20 @@ private fun SingleTabContent(
                 topBar = homeTopBar,
             )
         }
+        is Destination.Tab.Discover -> {
+            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+                DiscoverScreen(
+                    browse = nav.discoverPage,
+                    api = api,
+                    modifier = modifier,
+                    formFactor = formFactor,
+                    menu = LocalAuthState.current.menu,
+                    onItemClick = { item -> nav.navigate(discoverItemDestination(item)) },
+                    onOpenList = nav::openDiscoverList,
+                    onSearchClick = sectionSearch,
+                )
+            }
+        }
         is Destination.Tab.Movies -> {
             TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
                 MoviesScreen(
@@ -1211,7 +1241,6 @@ private fun SingleTabContent(
                 )
             }
         }
-        // Discover tab removed — merged into Home
         is Destination.Tab.Iptv -> {
             TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
                 dev.kobbler.app.ui.dashboard.IptvScreen(

@@ -54,6 +54,12 @@ internal sealed interface HomeRow {
         override val spotlights get() = section.items.map { it.spotlight() }
     }
 
+    data class Browse(val kind: BrowseKind, val tiles: List<BrowseTile>) : HomeRow {
+        override val key = "browse-${kind.name}"
+        override val title = kind.title
+        override val spotlights get() = emptyList<Spotlight>()
+    }
+
     data class Live(override val key: String, override val title: String, val items: List<LiveCard>) : HomeRow {
         override val spotlights get() = items.map { it.spotlight() }
     }

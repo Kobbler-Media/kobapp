@@ -124,6 +124,7 @@ internal fun HomePhoneRow(
                 modifier = Modifier.showingBadge(spotlight, item.spotlight()),
             )
         }
+        is HomeRow.Browse -> PhoneRail(row.title, row.tiles, spotlight, { Spotlight() }) { tile -> BrowseTileCard(tile, onSeeAll) }
         is HomeRow.Live -> PhoneRail(row.title, row.items, spotlight, { it.spotlight() }, UpNextCardGap) { item ->
             LiveCardView(item, onLiveClick, Modifier.showingBadge(spotlight, item.spotlight()))
         }

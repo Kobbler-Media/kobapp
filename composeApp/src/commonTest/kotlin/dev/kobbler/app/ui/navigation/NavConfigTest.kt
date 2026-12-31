@@ -22,7 +22,7 @@ class NavConfigTest {
     fun theBottomBarKeepsItsUsualFiveUntilAnOrderIsSet() {
         val cases = listOf(
             everything to listOf(Tab.Home, Tab.Movies, Tab.TvShows, Tab.Audiobooks, Tab.Calendar),
-            everything.withHidden("audiobooks", true) to listOf(Tab.Home, Tab.Movies, Tab.TvShows, Tab.Sports, Tab.Calendar),
+            everything.withHidden("audiobooks", true) to listOf(Tab.Home, Tab.Discover, Tab.Movies, Tab.TvShows, Tab.Calendar),
             menu("audiobooks", "books", "calendar") to listOf(Tab.Home, Tab.Audiobooks, Tab.Books, Tab.Calendar),
             menu("books", "iptv", "movies", "tv", "calendar") to listOf(Tab.Home, Tab.Books, Tab.Iptv, Tab.Movies, Tab.TvShows),
         )

@@ -5,12 +5,16 @@ import io.ktor.http.encodeURLParameter
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 /** A whole list behind a row on Home. The server can't sort Trending, and can narrow it by less. */
 enum class TitleList(val title: String, val param: String, val sorts: List<TitleSort>, val narrows: Boolean = true) {
     New("New releases", "new", TitleSort.entries),
     Popular("Popular", "popular", listOf(TitleSort.Popular, TitleSort.Newest, TitleSort.Rating)),
     Trending("Trending", "trending", emptyList(), narrows = false),
+    Upcoming("Upcoming", "upcoming", emptyList()),
+    /** Every row of the Discover page at once. */
+    Everything("Discover", "browse", emptyList()),
 }
 
 enum class TitleKind(val label: String, val param: String?) {
@@ -25,12 +29,12 @@ enum class TitleSort(val label: String, val param: String) {
     Rating("Highest rated", "rating"),
 }
 
-enum class ReleasePeriod(val label: String, val days: Int) {
+enum class ReleasePeriod(val label: String, val ahead: String, val days: Int) {
     // Further back than film goes.
-    All("All time", 55_000),
-    Month("Past month", 30),
-    Quarter("Past 3 months", 90),
-    Year("Past year", 365),
+    All("All time", "Any time", 55_000),
+    Month("Past month", "Next month", 30),
+    Quarter("Past 3 months", "Next 3 months", 90),
+    Year("Past year", "Next year", 365),
 }
 
 enum class ShowStatus(val label: String, val param: String) {
@@ -186,6 +190,16 @@ data class HomeRowsDto(val rows: List<HomeRowSetting>)
 data class DiscoverListDto(
     val items: List<DiscoverItemDto> = emptyList(),
     @SerialName("next_cursor") val nextCursor: String? = null,
+)
+
+/** The rows of the Discover page. */
+@Immutable
+data class DiscoverRows(val forYou: List<ForYouItem> = emptyList(), val sections: List<DiscoverSection> = emptyList())
+
+@Serializable
+internal data class DiscoverBrowseDto(
+    val rows: List<DiscoverSectionDto> = emptyList(),
+    @SerialName("for_you") val forYou: List<JsonObject> = emptyList(),
 )
 
 class DiscoverListPage(val items: List<DiscoverItem>, val next: String?)

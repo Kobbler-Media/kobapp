@@ -25,9 +25,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.MenuEntry
-import dev.kobbler.app.data.TitleKind
 import dev.kobbler.app.data.defaultMenu
-import dev.kobbler.app.data.shows
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Async
@@ -39,7 +37,6 @@ import dev.kobbler.app.ui.components.GridSkeleton
 import dev.kobbler.app.ui.components.KobBackHeader
 import dev.kobbler.app.ui.components.LocalPageBackdrop
 import dev.kobbler.app.ui.components.PageBackdropHost
-import dev.kobbler.app.ui.components.SegmentedFilter
 import dev.kobbler.app.ui.components.rememberSpotlightState
 import dev.kobbler.app.ui.components.showingBadge
 import dev.kobbler.app.ui.components.spotlight
@@ -101,16 +98,7 @@ internal fun DiscoverListScreen(
                     title = browse.filter.list.title,
                     accent = accent,
                     compact = phone,
-                    trailing = if (!menu.shows("movies") || !menu.shows("tv")) null else {
-                        {
-                            SegmentedFilter(
-                                options = TitleKind.entries.map { it.label },
-                                selectedIndex = browse.filter.kind.ordinal,
-                                accent = accent,
-                                onSelected = { browse.narrow(browse.filter.copy(kind = TitleKind.entries[it])) },
-                            )
-                        }
-                    },
+                    trailing = kindFilter(browse, menu, accent),
                     secondaryRow = { DiscoverListFilters(browse, api, accent, onAddToHome = { addingRow = true }.takeIf { api.isAdmin }) },
                 )
             }

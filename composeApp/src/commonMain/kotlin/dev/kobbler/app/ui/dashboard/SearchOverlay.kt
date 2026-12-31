@@ -82,6 +82,8 @@ import dev.kobbler.app.data.LiveChannel
 import dev.kobbler.app.data.SearchHitDto
 import dev.kobbler.app.data.SearchResult
 import dev.kobbler.app.data.SearchSuggestion
+import dev.kobbler.app.data.TitleFilter
+import dev.kobbler.app.data.TitleNarrow
 import dev.kobbler.app.data.UserSettings
 import dev.kobbler.app.data.searchFailure
 import dev.kobbler.app.platform.BackHandler
@@ -91,6 +93,7 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobBackButton
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.tvAutoGlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
@@ -114,6 +117,8 @@ fun SearchOverlay(
     onDismiss: () -> Unit,
     onResultClick: (SearchResult) -> Unit,
     onDiscoverItemClick: (DiscoverItem) -> Unit = {},
+    /** Opens a whole list of films and shows. Null where those lists are closed, as they are to kids. */
+    onBrowse: ((TitleFilter) -> Unit)? = null,
     formFactor: FormFactor = FormFactor.Desktop,
     keyboardShown: Boolean = kobKeyboardShown,
     /**
@@ -127,11 +132,15 @@ fun SearchOverlay(
 ) {
     val colors = KobappTheme.colors
     val tv = formFactor == FormFactor.TV
-    val searchesLive = scope == SearchScope.LiveTv || (scope == SearchScope.All && SearchScope.LiveTv in scopes)
-    val searchesIptv = scope == SearchScope.Iptv || (scope == SearchScope.All && SearchScope.Iptv in scopes)
+    val narrowKind = if (onBrowse == null) null else scope.narrows(scopes)
+    val narrow = if (narrowKind == null) TitleNarrow() else session.narrow
+    // Only films and shows have a genre, a score or a year.
+    val everywhere = scope == SearchScope.All && !narrow.narrows
+    val searchesLive = scope == SearchScope.LiveTv || (everywhere && SearchScope.LiveTv in scopes)
+    val searchesIptv = scope == SearchScope.Iptv || (everywhere && SearchScope.Iptv in scopes)
 
     val text = query.text.toString()
-    val searchKey = SearchKey(text, scope, searchesLive, searchesIptv)
+    val searchKey = SearchKey(text, scope, searchesLive, searchesIptv, narrow)
     val returning = remember { session.takeReturn(searchKey) }
     var libraryLoading by remember { mutableStateOf(false) }
     var discoverLoading by remember { mutableStateOf(false) }
@@ -176,7 +185,7 @@ fun SearchOverlay(
                 libraryLoading = true
                 launch {
                     try {
-                        session.library = api.search(text, limit = 50)
+                        session.library = api.search(text, limit = 50, narrow = narrow)
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
@@ -185,11 +194,11 @@ fun SearchOverlay(
                     libraryLoading = false
                 }
             }
-            val discoverTypes = scope.discoverMediaTypes(scopes)
+            val discoverTypes = scope.discoverMediaTypes(scopes).filterTo(mutableSetOf()) { it != "book" || !narrow.narrows }
             if (discoverTypes.isNotEmpty()) {
                 discoverLoading = true
                 launch {
-                    session.discover = api.searchDiscover(text, discoverTypes)
+                    session.discover = api.searchDiscover(text, discoverTypes, narrow)
                     discoverLoading = false
                 }
             }
@@ -250,6 +259,12 @@ fun SearchOverlay(
         onDismiss()
     }
 
+    val handleBrowse: (TitleFilter) -> Unit = { filter ->
+        commitRecent(text)
+        onBrowse?.invoke(filter)
+        onDismiss()
+    }
+
     val content: @Composable () -> Unit = {
         val focusScope = LocalFocusScope.current
         val leaving: (() -> Unit) -> Unit = { open ->
@@ -266,6 +281,10 @@ fun SearchOverlay(
             scope = scope,
             scopes = scopes,
             onScopeChange = onScopeChange,
+            filters = narrowKind?.let { kind ->
+                { pad -> SearchFilters(session, api, text, kind, onBrowse = { leaving { handleBrowse(it) } }, modifier = pad) }
+            },
+            onBrowseMatches = narrowKind?.takeIf { narrow.narrows }?.let { kind -> { leaving { handleBrowse(narrow.toFilter(kind)) } } },
             layout = layout,
             failures = failures,
             loading = libraryLoading || discoverLoading || liveLoading || iptvLoading,
@@ -375,6 +394,8 @@ private fun SearchContent(
     scope: SearchScope,
     scopes: List<SearchScope>,
     onScopeChange: (SearchScope) -> Unit,
+    filters: (@Composable (Modifier) -> Unit)?,
+    onBrowseMatches: (() -> Unit)?,
     layout: SearchLayout,
     failures: List<SearchFailure>,
     loading: Boolean,
@@ -445,6 +466,9 @@ private fun SearchContent(
                 null
             },
         )
+        filters?.invoke(
+            Modifier.fillMaxWidth().padding(horizontal = if (phone) KobappTheme.dimens.pageGutterPhone else 18.dp).padding(bottom = if (phone) 0.dp else 10.dp),
+        )
         if (formFactor == FormFactor.Desktop && suggestions.isNotEmpty()) {
             SearchSuggestionStrip(
                 suggestions = suggestions,
@@ -483,6 +507,11 @@ private fun SearchContent(
             // first and the grid scrolls to keep that row, shoving the new results off the top.
             fullWidthItem(key = "top") { Spacer(Modifier.height(4.dp)) }
             if (query.text.isBlank()) {
+                if (onBrowseMatches != null) {
+                    fullWidthItem(key = "browse-matches") {
+                        SearchTermRow(term = "Browse everything that matches", icon = Lucide.Compass, focusKey = "browse-matches", onClick = onBrowseMatches)
+                    }
+                }
                 if (recents.isNotEmpty()) {
                     fullWidthItem(key = "recents-head") {
                         SearchTermsHeader("RECENT SEARCHES", Icons.Outlined.History, onClear = onClearRecents)

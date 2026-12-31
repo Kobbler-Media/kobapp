@@ -10,11 +10,11 @@ data class MenuEntry(val id: String, val hidden: Boolean = false)
 internal data class MenuResponse(val menu: List<MenuEntry> = emptyList())
 
 private val DefaultOrder = listOf(
-    "movies", "tv", "sports", "livetv", "iptv", "audiobooks", "books",
+    "discover", "movies", "tv", "sports", "livetv", "iptv", "audiobooks", "books",
     "watchlist", "offline", "downloads", "calendar", "activity",
 )
 
-private val KidsBlocked = setOf("sports", "livetv", "iptv")
+private val KidsBlocked = setOf("discover", "sports", "livetv", "iptv")
 
 /** For a server that has not sent a menu yet, or is too old to have them. */
 fun defaultMenu(isKids: Boolean): List<MenuEntry> =
