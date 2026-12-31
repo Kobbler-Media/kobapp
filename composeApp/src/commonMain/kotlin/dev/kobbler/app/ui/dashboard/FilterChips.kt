@@ -10,7 +10,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainWidth
@@ -40,10 +39,9 @@ internal fun FilterChipRow(chips: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun FilterChip(key: String, label: String, narrowed: Boolean, accent: Color, onClick: () -> Unit) = KobChip(
+internal fun FilterChip(key: String, label: String, narrowed: Boolean, onClick: () -> Unit) = KobChip(
     text = label,
-    style = if (narrowed) KobChipStyle.AccentTint else KobChipStyle.Default,
-    accent = accent,
+    style = if (narrowed) KobChipStyle.FilterChosen else KobChipStyle.Filter,
     modifier = (if (LocalFormFactor.current == FormFactor.Phone) Modifier.minimumInteractiveComponentSize() else Modifier)
         .focusKey("filter.$key", entryEligible = false),
     onClick = onClick,

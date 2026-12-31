@@ -309,7 +309,6 @@ private fun LiveTvTabs(
         SegmentedFilter(
             options = LiveTvTabLabels,
             selectedIndex = selected.ordinal,
-            accent = accent,
             fillWidth = compact,
             modifier = modifier,
             onSelected = { onSelected(LiveTvTab.entries[it]) },

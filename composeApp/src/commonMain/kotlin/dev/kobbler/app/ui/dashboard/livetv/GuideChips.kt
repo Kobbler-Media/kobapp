@@ -96,7 +96,7 @@ internal fun GuideChips(
 private fun Chip(focusKey: String, text: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
     KobChip(
         text = text,
-        style = if (selected) KobChipStyle.AccentTint else KobChipStyle.Default,
+        style = if (selected) KobChipStyle.FilterChosen else KobChipStyle.Filter,
         accent = accent,
         onClick = onClick,
         modifier = Modifier.focusKey(focusKey, entryEligible = false),

@@ -37,13 +37,12 @@ internal fun LibraryFilterBar(kind: LibraryKind, filter: LibraryFilter, api: Kob
             SegmentedFilter(
                 options = kind.scopes.map { it.label },
                 selectedIndex = kind.scopes.indexOf(filter.scope),
-                accent = accent,
                 onSelected = { onFilter(filter.copy(scope = kind.scopes[it])) },
             )
         }
-        if (kind.hasGenres) FilterChip("Categories", filter.genre ?: "Categories", filter.genre != null, accent) { opened = Opened.Categories }
-        FilterChip("Sort", kind.label(filter.sort), filter.sort != LibrarySort.Title, accent) { opened = Opened.Sort }
-        FilterChip("Name", filter.name.ifEmpty { "Find by name" }, filter.name.isNotEmpty(), accent) { opened = Opened.Name }
+        if (kind.hasGenres) FilterChip("Categories", filter.genre ?: "Categories", filter.genre != null) { opened = Opened.Categories }
+        FilterChip("Sort", kind.label(filter.sort), filter.sort != LibrarySort.Title) { opened = Opened.Sort }
+        FilterChip("Name", filter.name.ifEmpty { "Find by name" }, filter.name.isNotEmpty()) { opened = Opened.Name }
     }
     val pick = { picked: LibraryFilter ->
         close()

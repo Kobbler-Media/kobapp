@@ -5,7 +5,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusManager
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -43,7 +42,6 @@ class FocusKeyRegistrationTest {
             SegmentedFilter(
                 options = listOf("All", "In Progress"),
                 selectedIndex = 0,
-                accent = Color.White,
                 onSelected = {},
             )
         }

@@ -682,6 +682,11 @@ data class DiscoverSeasonDetailDto(
 @Serializable
 data class LibraryStatsDto(
     @SerialName("kobload_configured") val kobloadConfigured: Boolean = false,
+    @SerialName("movies_count") val movies: Long? = null,
+    @SerialName("tv_shows_count") val shows: Long? = null,
+    @SerialName("sports_count") val sports: Long? = null,
+    @SerialName("books_count") val books: Long? = null,
+    @SerialName("audiobooks_count") val audiobooks: Long? = null,
 )
 
 @Serializable
@@ -4484,7 +4489,10 @@ class KobblerApi(
             DiscoverListPage(page.items.map { it.toDiscoverItem(apiUrl) }, page.nextCursor)
         }
 
-    suspend fun getTitleChoices(): TitleChoices = decode(get("/api/v1/admin/discover/new/filters"))
+    suspend fun getTitleChoices(): TitleChoices =
+        decode<TitleChoices>(get("/api/v1/admin/discover/new/filters")).let { choices ->
+            choices.copy(genreArt = choices.genreArt.mapValues { resolveUrl(apiUrl, it.value) })
+        }
 
     suspend fun findNamed(what: Lookup, text: String): List<NamedChoice> =
         decode(get("/api/v1/admin/discover/${what.param}?q=${text.encodeURLParameter()}"))
@@ -4719,6 +4727,8 @@ class KobblerApi(
 
     // -- Debrid streaming --
 
+    suspend fun getLibraryStats(): LibraryStatsDto = decode(get("/api/v1/library/stats"))
+
     /**
      * Per-server capability probe. Memoised for the lifetime of the instance: concurrent
      * callers share one in-flight pair of requests, and a success is never re-fetched.
@@ -4729,7 +4739,7 @@ class KobblerApi(
             if (streamingProbed) return
             coroutineScope {
                 val stats = async {
-                    quiet<Boolean?>(null) { decode<LibraryStatsDto>(get("/api/v1/library/stats")).kobloadConfigured }
+                    quiet<Boolean?>(null) { getLibraryStats().kobloadConfigured }
                 }
                 val config = async {
                     quiet<AdminConfigDto?>(null) { decode<AdminConfigDto>(get("/api/v1/admin/config")) }

@@ -21,16 +21,16 @@ internal fun DiscoverListFilters(browse: TitleBrowse, api: KobblerApi, accent: C
     FilterChipRow {
         // A field from behind "More filters" stands with the rest while it narrows the list.
         (common + more.filter { it.narrowed }).forEach { field ->
-            FilterChip(field.title, field.value, field.narrowed, accent) {
+            FilterChip(field.title, field.value, field.narrowed) {
                 throughMore = false
                 open = field.title
             }
         }
-        FilterChip(More, More, false, accent) {
+        FilterChip(More, More, false) {
             last = null
             open = More
         }
-        if (onAddToHome != null) FilterChip("home", "Add to Home", false, accent, onAddToHome)
+        if (onAddToHome != null) FilterChip("home", "Add to Home", false, onAddToHome)
     }
     if (open == More) {
         MoreFiltersDialog(more, accent, last, onOpen = { throughMore = true; last = it.title; open = it.title }, onDismiss = { open = null })

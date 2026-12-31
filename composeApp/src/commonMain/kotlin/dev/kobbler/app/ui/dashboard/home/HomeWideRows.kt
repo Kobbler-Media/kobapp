@@ -82,6 +82,7 @@ internal fun HomeWideRow(
                     subtitle = item.subtitle,
                     imageUrl = item.mediaArtUrl.orEmpty(),
                     backdropUrl = item.backdropUrl,
+                    logoUrl = item.logoUrl,
                     progress = item.progress ?: 0f,
                     accentColor = colors.accentForMediaType(item.mediaType),
                     offline = continueAvailableOffline(item.mediaType, item.mediaId),

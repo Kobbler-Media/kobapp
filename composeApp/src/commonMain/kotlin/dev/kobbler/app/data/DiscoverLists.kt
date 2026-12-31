@@ -20,7 +20,7 @@ enum class TitleList(val title: String, val param: String, val sorts: List<Title
 enum class TitleKind(val label: String, val param: String?) {
     All("All", null),
     Movies("Movies", "movie"),
-    Shows("TV", "tv"),
+    Shows("TV shows", "tv"),
 }
 
 enum class TitleSort(val label: String, val param: String) {
@@ -56,6 +56,7 @@ data class LanguageChoice(val id: String, val name: String)
 @Serializable
 data class TitleChoices(
     val genres: List<String> = emptyList(),
+    @SerialName("genre_art") val genreArt: Map<String, String> = emptyMap(),
     val services: List<NamedChoice> = emptyList(),
     val networks: List<NamedChoice> = emptyList(),
     val studios: List<NamedChoice> = emptyList(),

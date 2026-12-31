@@ -129,7 +129,6 @@ fun CalendarScreen(
                                 SegmentedFilter(
                                     options = listOf("Month", "List"),
                                     selectedIndex = if (view == CalendarView.Month) 0 else 1,
-                                    accent = accent,
                                     onSelected = { idx ->
                                         view = if (idx == 0) CalendarView.Month else CalendarView.Agenda
                                     },

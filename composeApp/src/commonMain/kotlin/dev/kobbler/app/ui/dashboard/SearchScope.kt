@@ -120,7 +120,7 @@ internal fun SearchScopeChip(
     Box {
         KobChip(
             text = scope.label,
-            style = if (scope == SearchScope.All) KobChipStyle.Default else KobChipStyle.AccentTint,
+            style = if (scope == SearchScope.All) KobChipStyle.Filter else KobChipStyle.FilterChosen,
             leading = { Icon(Icons.Outlined.FilterList, contentDescription = null, modifier = Modifier.size(14.dp)) },
             onClick = { open = true },
             modifier = Modifier

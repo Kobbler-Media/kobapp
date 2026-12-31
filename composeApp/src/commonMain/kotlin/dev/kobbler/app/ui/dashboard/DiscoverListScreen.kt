@@ -93,12 +93,12 @@ internal fun DiscoverListScreen(
             }
         }
         Column(pageModifier.fillMaxSize().safeTopPadding().safeBottomPadding()) {
-            KobBackHeader(onBack, formFactor, gutter, Modifier.padding(bottom = if (phone) 0.dp else dimens.s3)) {
+            KobBackHeader(onBack, formFactor, gutter, Modifier.padding(bottom = if (phone) dimens.s1 else dimens.s3)) {
                 BrowseHeader(
-                    title = browse.filter.list.title,
+                    title = browse.heading(),
                     accent = accent,
                     compact = phone,
-                    trailing = kindFilter(browse, menu, accent),
+                    trailing = kindFilter(browse, menu),
                     secondaryRow = { DiscoverListFilters(browse, api, accent, onAddToHome = { addingRow = true }.takeIf { api.isAdmin }) },
                 )
             }

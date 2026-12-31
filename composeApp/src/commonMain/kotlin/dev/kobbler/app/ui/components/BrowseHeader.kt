@@ -60,7 +60,7 @@ import dev.kobbler.app.ui.components.tvFocusGlow
  */
 fun gridCount(total: Long?, loaded: Int): String = (total ?: loaded.toLong()).withThousands()
 
-private fun Long.withThousands(): String {
+internal fun Long.withThousands(): String {
     val digits = toString()
     if (digits.length <= 3) return digits
     return digits.reversed().chunked(3).joinToString(",").reversed()
@@ -176,13 +176,12 @@ private fun BrowseSearchButton(title: String, onClick: () -> Unit) {
 
 /**
  * Rounded-pill segmented filter (e.g. All / Wanted / Discover). Pure UI; caller
- * holds the selected index. `accent` colors the active segment's label.
+ * holds the selected index.
  */
 @Composable
 fun SegmentedFilter(
     options: List<String>,
     selectedIndex: Int,
-    accent: Color,
     modifier: Modifier = Modifier,
     fillWidth: Boolean = false,
     onSelected: (Int) -> Unit,
@@ -196,7 +195,6 @@ fun SegmentedFilter(
             // No .clip here: the segments' focus rings draw outside their own
             // bounds and a container clip crops them away.
             .background(colors.elev1, shape)
-            .border(1.dp, colors.lineSoft, shape)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(0.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -210,7 +208,7 @@ fun SegmentedFilter(
                     .focusKey("seg.${segmentKey(opt, i)}", entryEligible = false)
                     .tvFocusGlow(focusState, cornerRadiusDp = 999f, scale = TvFocusScale.Subtle)
                     .clip(shape)
-                    .background(if (active) colors.elev3 else Color.Transparent)
+                    .background(if (active) colors.textHi else Color.Transparent)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .tvClickable(focusState) { onSelected(i) }
                     .padding(horizontal = if (dense) 10.dp else 14.dp, vertical = 6.dp),
@@ -218,7 +216,7 @@ fun SegmentedFilter(
             ) {
                 Text(
                     opt,
-                    color = if (active) accent else colors.textMd,
+                    color = if (active) colors.bg else colors.textMd,
                     style = KobappTheme.type.caption.copy(
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     ),

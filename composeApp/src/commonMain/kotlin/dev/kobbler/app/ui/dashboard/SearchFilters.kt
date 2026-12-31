@@ -47,9 +47,9 @@ internal fun SearchFilters(
     }
     Box(modifier) {
         FilterChipRow {
-            fields.forEach { field -> FilterChip(field.title, if (field.narrowed) field.value else field.title, field.narrowed, accent) { open = field.title } }
+            fields.forEach { field -> FilterChip(field.title, if (field.narrowed) field.value else field.title, field.narrowed) { open = field.title } }
             matches.forEach { tile ->
-                FilterChip("browse.${tile.kind}.${tile.name}", "Browse ${tile.name}", false, accent) {
+                FilterChip("browse.${tile.kind}.${tile.name}", "Browse ${tile.name}", false) {
                     onBrowse(if (tile.filter.kind == TitleKind.All) tile.filter.copy(kind = kind) else tile.filter)
                 }
             }

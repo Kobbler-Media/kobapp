@@ -270,7 +270,7 @@ fun MoviesScreen(
                             itemsIndexed(watchNext, key = { _, item -> item.id }) { idx, item ->
                                 WideCard(
                                     title = item.title, subtitle = item.subtitle,
-                                    imageUrl = item.imageUrl, backdropUrl = item.backdropUrl,
+                                    imageUrl = item.imageUrl, backdropUrl = item.backdropUrl, logoUrl = item.logoUrl,
                                     progress = item.progress,
                                     accentColor = accent,
                                     offline = continueAvailableOffline(item.mediaType, item.id),

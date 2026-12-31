@@ -153,7 +153,6 @@ fun WatchHistoryScreen(
                     SegmentedFilter(
                         options = Sources.map { it.first },
                         selectedIndex = sourceIdx,
-                        accent = accent,
                         onSelected = { sourceIdx = it },
                     )
                 },

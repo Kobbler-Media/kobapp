@@ -218,7 +218,6 @@ internal fun DownloadsScreen(
                             SegmentedFilter(
                                 options = DownloadFilterLabels,
                                 selectedIndex = filterIdx,
-                                accent = accent,
                                 onSelected = { filterIdx = it },
                             )
                             if (api.canDelete && rows.any { it.status in FinishedStatuses }) {

@@ -65,7 +65,7 @@ class KobBackButtonTest {
     fun `the header title centres on the back arrow with or without a trailing control`() {
         val variants: List<Pair<String, (@Composable () -> Unit)?>> = listOf(
             "bare" to null,
-            "with filter" to { SegmentedFilter(options = listOf("All", "Library"), selectedIndex = 0, accent = Color.Red, onSelected = {}) },
+            "with filter" to { SegmentedFilter(options = listOf("All", "Library"), selectedIndex = 0, onSelected = {}) },
         )
         for ((name, trailing) in variants) runUiTest {
             setContent {

@@ -367,7 +367,7 @@ internal fun LiveFacetChips(
             val (label, value) = leading[i]
             KobChip(
                 text = label,
-                style = if (selected == value) KobChipStyle.AccentTint else KobChipStyle.Default,
+                style = if (selected == value) KobChipStyle.FilterChosen else KobChipStyle.Filter,
                 accent = accent,
                 onClick = { onSelect(value) },
                 modifier = Modifier.focusKey("lead.$i", entryEligible = false),
@@ -378,7 +378,7 @@ internal fun LiveFacetChips(
             val active = selected == facet.value
             KobChip(
                 text = if (facet.count > 0) "${facet.label} ${facet.count}" else facet.label,
-                style = if (active) KobChipStyle.AccentTint else KobChipStyle.Default,
+                style = if (active) KobChipStyle.FilterChosen else KobChipStyle.Filter,
                 accent = accent,
                 onClick = { onSelect(if (active) null else facet.value) },
                 modifier = Modifier.focusKey("f.${facet.value}", entryEligible = false),

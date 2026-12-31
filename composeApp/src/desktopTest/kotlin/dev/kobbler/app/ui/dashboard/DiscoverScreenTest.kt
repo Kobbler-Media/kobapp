@@ -148,6 +148,21 @@ class DiscoverScreenTest {
     }
 
     @Test
+    fun `films or shows alone keep the genres, which then open lists of that kind`() {
+        for (formFactor in FormFactor.entries) app(formFactor) { nav ->
+            await("Genres")
+            onNodeWithText("TV shows").performClick()
+            awaitAsked("rows of shows") { "/discover/browse?" in it && "type=tv" in it }
+            await("Popular Movies")
+            onNodeWithText("Comedy").performClick()
+            awaitAsked("comedy shows") { "/discover/popular?" in it && "genre=Comedy" in it && "type=tv" in it }
+            await("Comedy shows")
+            assertTrue(!shown("Popular"))
+            runOnIdle { nav.goBack() }
+        }
+    }
+
+    @Test
     fun `a failure can be tried again`() = app(FormFactor.Desktop, Destination.Tab.Home) { nav ->
         failing = true
         runOnIdle { nav.navigate(Destination.Tab.Discover) }

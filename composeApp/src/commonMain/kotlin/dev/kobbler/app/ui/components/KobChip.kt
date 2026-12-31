@@ -20,11 +20,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
 
-enum class KobChipStyle { Default, AccentTint, Ghost }
+enum class KobChipStyle { Default, AccentTint, Ghost, Filter, FilterChosen }
 
 @Composable
 fun KobChip(
@@ -41,14 +42,19 @@ fun KobChip(
         KobChipStyle.Default -> colors.elev2
         KobChipStyle.AccentTint -> lerp(colors.elev1, acc, 0.14f)
         KobChipStyle.Ghost -> Color.Transparent
+        KobChipStyle.Filter -> colors.elev1
+        KobChipStyle.FilterChosen -> colors.textHi
     }
+    val filter = style == KobChipStyle.Filter || style == KobChipStyle.FilterChosen
     val border = when (style) {
         KobChipStyle.Default -> colors.lineSoft
         KobChipStyle.AccentTint -> lerp(Color.Transparent, acc, 0.30f)
         KobChipStyle.Ghost -> colors.lineSoft
+        KobChipStyle.Filter, KobChipStyle.FilterChosen -> Color.Transparent
     }
     val fg = when (style) {
         KobChipStyle.AccentTint -> acc
+        KobChipStyle.FilterChosen -> colors.bg
         else -> colors.textMd
     }
     val shape = KobappTheme.shapes.pill
@@ -69,13 +75,13 @@ fun KobChip(
             .background(bg)
             .border(1.dp, border, shape)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = if (filter) 14.dp else 10.dp, vertical = if (filter) 8.dp else 5.dp),
     ) {
         CompositionLocalProvider(LocalContentColor provides fg) {
             if (leading != null) leading()
             Text(
                 text = text,
-                style = KobappTheme.type.caption,
+                style = if (filter) KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold) else KobappTheme.type.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.tvMarquee(focused),

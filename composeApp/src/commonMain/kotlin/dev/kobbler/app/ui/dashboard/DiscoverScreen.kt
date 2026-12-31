@@ -49,6 +49,7 @@ import dev.kobbler.app.ui.dashboard.home.HomePhoneRow
 import dev.kobbler.app.ui.dashboard.home.HomeRow
 import dev.kobbler.app.ui.dashboard.home.HomeWideRow
 import dev.kobbler.app.ui.dashboard.home.browseTiles
+import dev.kobbler.app.ui.dashboard.home.genreTiles
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 
 private const val HeaderKey = "header"
@@ -82,6 +83,7 @@ fun DiscoverScreen(
     val gutter = pageGutter()
     val filter = browse.filter
     val filtered = filter != TitleFilter(TitleList.Everything)
+    val onlyKind = filtered && filter == TitleFilter(TitleList.Everything, kind = filter.kind)
     LaunchedEffect(browse) { browse.loadChoices(api) }
     LaunchedEffect(browse, filter) { browse.loadNames(api) }
 
@@ -90,8 +92,13 @@ fun DiscoverScreen(
     LaunchedEffect(state) { (state as? Async.Ready)?.let { last = it.value } }
     // Genres sit above the titles, so titles wait for them rather than being pushed down.
     val found = ((state as? Async.Ready)?.value ?: last.takeIf { state is Async.Loading }).takeIf { browse.choicesAsked }
-    val rows = remember(found, filtered, browse.choices, menu) {
-        found?.let { discoverRows(it, if (filtered) emptyList() else browseTiles(browse.choices, menu)) }.orEmpty()
+    val rows = remember(found, filter, browse.choices, menu) {
+        val tiles = when {
+            !filtered -> browseTiles(browse.choices, menu)
+            onlyKind -> genreTiles(browse.choices, filter.kind)
+            else -> emptyList()
+        }
+        found?.let { discoverRows(it, tiles) }.orEmpty()
     }
 
     val first = rows.firstNotNullOfOrNull { it.spotlights.firstOrNull() }
@@ -137,7 +144,7 @@ fun DiscoverScreen(
                             accent = accent,
                             compact = phone,
                             onSearch = onSearchClick,
-                            trailing = kindFilter(browse, menu, accent),
+                            trailing = kindFilter(browse, menu),
                             secondaryRow = { DiscoverListFilters(browse, api, accent, onAddToHome = null) },
                         )
                     }

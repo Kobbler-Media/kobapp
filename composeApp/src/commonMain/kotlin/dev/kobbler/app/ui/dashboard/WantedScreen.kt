@@ -60,7 +60,6 @@ fun WantedScreen(
         SegmentedFilter(
             options = WantedTab.entries.map { it.label },
             selectedIndex = tab.ordinal,
-            accent = if (tab == WantedTab.Wanted) colors.accWanted else colors.accDown,
             modifier = Modifier.focusKeyGroup("tabs"),
             onSelected = { tab = WantedTab.entries[it] },
         )
@@ -137,7 +136,6 @@ private fun WantedList(
                             SegmentedFilter(
                                 options = WantedFilter.entries.map { it.label },
                                 selectedIndex = selectedFilterIdx,
-                                accent = colors.accWanted,
                                 onSelected = { selectedFilterIdx = it },
                             )
                             Box(Modifier.focusKeyGroup("selection")) {

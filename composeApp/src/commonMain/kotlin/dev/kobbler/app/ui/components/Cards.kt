@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.components
 
 import dev.kobbler.app.ui.offline.OfflineBadge
 
+import coil3.compose.AsyncImage
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -198,6 +199,7 @@ fun WideCard(
     subtitle: String?,
     imageUrl: String,
     backdropUrl: String? = null,
+    logoUrl: String? = null,
     progress: Float,
     accentColor: Color? = null,
     modifier: Modifier = Modifier,
@@ -257,7 +259,7 @@ fun WideCard(
             if (offline) OfflineBadge(Modifier.padding(6.dp).align(Alignment.TopStart), label = null)
             if (streams) StreamBadge(Modifier.padding(6.dp).align(Alignment.TopEnd))
             Column(Modifier.align(Alignment.BottomStart).padding(dimens.s3)) {
-                MarqueeLine(title, KobappTheme.type.bodySm, Color.White, focus)
+                TitleOrLogo(title, logoUrl, focus)
                 if (subtitle != null) {
                     MarqueeLine(subtitle, KobappTheme.type.caption, Color.White.copy(alpha = 0.7f), focus)
                 }
@@ -334,6 +336,23 @@ fun BookCover(
             }
         }
     }
+}
+
+@Composable
+private fun TitleOrLogo(title: String, logoUrl: String?, focus: TvFocusState) {
+    var failed by remember(logoUrl) { mutableStateOf(false) }
+    if (logoUrl == null || failed) {
+        MarqueeLine(title, KobappTheme.type.bodySm, Color.White, focus)
+        return
+    }
+    AsyncImage(
+        model = logoUrl,
+        contentDescription = title,
+        contentScale = ContentScale.Fit,
+        alignment = Alignment.BottomStart,
+        onError = { failed = true },
+        modifier = Modifier.fillMaxWidth(0.6f).height(40.dp).padding(bottom = 4.dp),
+    )
 }
 
 @Composable

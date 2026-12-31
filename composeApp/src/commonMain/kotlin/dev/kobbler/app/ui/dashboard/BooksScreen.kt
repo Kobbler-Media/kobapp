@@ -121,7 +121,6 @@ fun BooksScreen(
                         SegmentedFilter(
                             options = BooksTab.entries.map { it.name },
                             selectedIndex = BooksTab.entries.indexOf(tab),
-                            accent = accentColor,
                             onSelected = {
                                 entryFocusPending = false
                                 tab = BooksTab.entries[it]

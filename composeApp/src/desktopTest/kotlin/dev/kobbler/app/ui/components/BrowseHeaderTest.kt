@@ -25,7 +25,6 @@ class BrowseHeaderTest {
             SegmentedFilter(
                 options = tabs,
                 selectedIndex = 0,
-                accent = KobappTheme.colors.accHome,
                 onSelected = {},
             )
         }
