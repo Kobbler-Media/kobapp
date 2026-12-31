@@ -1,9 +1,8 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.ui.detail.performAction
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.ContinueEpisode
@@ -58,7 +57,7 @@ class LocalReleaseFirstTest {
             val gps = GlobalPlayerState()
             setContent { content(api, gps)() }
             waitForIdle()
-            onNodeWithContentDescription("From start").performClick()
+            performAction("From start")
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == mediaId && gps.isFullscreen }
             val resolve = stub.requestBodies.getValue(RESOLVE)
             assertTrue(resolve.contains("localhash"), "resolved another release: $resolve")

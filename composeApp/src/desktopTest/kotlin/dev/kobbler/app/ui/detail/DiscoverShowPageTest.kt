@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,7 +60,7 @@ class DiscoverShowPageTest {
             """{"episodes":[{"episode_number":1,"title":"The Mayor","description":"Mike runs the town."},
                             {"episode_number":2,"title":"The Price of Doing Business"}]}"""
         },
-        "/api/v1/admin/stream/search" to { _ -> """{"options":[]}""" },
+        "/api/v1/admin/stream/search" to { _ -> """{"options":[{"id":"o1","release_title":"Mayor.of.Kingstown.S01E01.1080p","debrid_provider":"rd","debrid_provider_id":"rd1"}]}""" },
         "/api/v1/library/stats" to { _ -> """{"kobload_configured":true}""" },
     )
 
@@ -99,7 +100,7 @@ class DiscoverShowPageTest {
 
     @Test
     fun `entry focus is the stream action, naming the first episode`() = discoverPage {
-        assertEquals("Stream S01 E01", focusedText())
+        waitUntil(timeoutMillis = UiTimeoutMs) { focusedText() == "Stream S01 E01" }
     }
 
     @Test
@@ -111,6 +112,7 @@ class DiscoverShowPageTest {
 
     @Test
     fun `the stream action searches for that episode`() = discoverPage { stub ->
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("S01 E01").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("S01 E01").performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { "/api/v1/admin/stream/search" in stub.requestBodies }
         val search = Json.parseToJsonElement(stub.requestBodies.getValue("/api/v1/admin/stream/search")).jsonObject
@@ -145,11 +147,7 @@ class DiscoverShowPageTest {
     }
 
     @Test
-    fun `closing an episode's stream options returns to the button that opened them`() = discoverPage(
-        mapOf("/api/v1/admin/stream/search" to { _ ->
-            """{"options":[{"id":"o1","release_title":"Mayor.of.Kingstown.S01E01.1080p","debrid_provider":"rd","debrid_provider_id":"rd1"}]}"""
-        }),
-    ) {
+    fun `closing an episode's stream options returns to the button that opened them`() = discoverPage {
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("The Mayor").fetchSemanticsNodes().isNotEmpty() }
         moveUntil(Key.DirectionDown, { it?.contains("The Mayor") == true })
         moveUntil(Key.DirectionRight, { it == "Stream options" })
@@ -158,5 +156,15 @@ class DiscoverShowPageTest {
         waitUntil(timeoutMillis = UiTimeoutMs) { focusedText()?.contains("Mayor.of.Kingstown.S01E01.1080p") == true }
         press(Key.Back)
         assertFocusSettlesOn("Stream options")
+    }
+
+    @Test
+    fun `an episode can be wanted from its row`() = discoverPage(mapOf("/api/v1/admin/discover/want-episode" to { _ -> "{}" })) { stub ->
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == 2 }
+        onAllNodesWithContentDescription("Want episode")[1].performClick()
+        waitUntil(timeoutMillis = UiTimeoutMs) { "/api/v1/admin/discover/want-episode" in stub.requestBodies }
+        val want = Json.parseToJsonElement(stub.requestBodies.getValue("/api/v1/admin/discover/want-episode")).jsonObject
+        assertEquals(1 to 2, want["season_number"]?.jsonPrimitive?.int to want["episode_number"]?.jsonPrimitive?.int)
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == 1 }
     }
 }

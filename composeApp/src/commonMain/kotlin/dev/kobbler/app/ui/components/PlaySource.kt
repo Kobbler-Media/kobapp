@@ -16,8 +16,9 @@ import dev.kobbler.app.theme.KobappTheme
 
 /** Play is the library's or this device's copy; Stream is the internet's. */
 fun playLabel(started: Boolean, streams: Boolean): String = when {
-    streams -> if (started) "Resume stream" else "Stream"
-    else -> if (started) "Resume" else "Play"
+    started -> "Resume"
+    streams -> "Stream"
+    else -> "Play"
 }
 
 fun playIcon(streams: Boolean): ImageVector = if (streams) Icons.Outlined.Cloud else Icons.Outlined.PlayArrow

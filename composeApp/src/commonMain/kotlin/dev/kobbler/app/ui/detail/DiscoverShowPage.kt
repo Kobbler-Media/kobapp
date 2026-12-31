@@ -1,5 +1,7 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import dev.kobbler.app.ui.components.rememberArtTone
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -54,7 +56,31 @@ internal fun DiscoverShowPage(
 ) {
     val colors = KobappTheme.colors
     val episodes = remember(detail.providerId) { mutableStateMapOf<Int, List<DiscoverEpisode>>() }
-    val show = detail.asTvShow(episodes)
+    var wanted by remember(detail.providerId) { mutableStateOf(emptySet<DiscoverEpisodeRef>()) }
+    val listed = detail.asTvShow(episodes)
+    val show = listed.copy(
+        seasons = listed.seasons.map { s ->
+            s.copy(episodes = s.episodes.map { if (DiscoverEpisodeRef(s.number, it.number) in wanted) it.copy(wantStatus = "wanted") else it })
+        },
+    )
+    val scope = rememberCoroutineScope()
+    val toast = rememberToastState()
+    val wantEpisode: (DiscoverEpisodeRef) -> Unit = { ref ->
+        if (ref !in wanted) {
+            wanted = wanted + ref
+            scope.launch {
+                try {
+                    api.wantDiscoverEpisode(detail, ref)
+                    toast.show("Added to wanted")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    wanted = wanted - ref
+                    toast.show("Could not want that episode")
+                }
+            }
+        }
+    }
     val target = detail.streamTarget(episodes)
     var selectedSeasonIdx by remember(detail.providerId) {
         mutableStateOf(show.seasons.indexOfFirst { it.number == target?.season }.coerceAtLeast(0))
@@ -123,6 +149,7 @@ internal fun DiscoverShowPage(
                     onPlayEpisode = { s, e, _ -> refAt(s, e)?.let { onStreamEpisode?.invoke(it) } },
                     onStreamEpisode = onStreamEpisode?.let { stream -> { s, e -> refAt(s, e)?.let(stream) } },
                     onStreamEpisodePick = onStreamEpisodePick?.let { pick -> { s, e -> refAt(s, e)?.let(pick) } },
+                    onWantUnlisted = if (api.canWant) { ep -> wantEpisode(DiscoverEpisodeRef(n, ep.number)) } else null,
                     seasonFocus = seasonFocus,
                     // Nothing here is held, so being unplayable says nothing about airing.
                     isUpcoming = { ep -> ep.airDate?.let { it > today } ?: false },
@@ -130,6 +157,7 @@ internal fun DiscoverShowPage(
             }
         },
         topBarStatus = { DiscoverStatus(detail.libraryStatus) },
+        overlay = { ToastOverlay(toast, Modifier.align(Alignment.BottomCenter)) },
     )
 }
 

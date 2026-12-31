@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.ui.detail.performAction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -8,8 +9,6 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.ContinueEpisode
@@ -65,7 +64,7 @@ class DebridStartShellTest {
         }),
         Case("play a show from its page", null, { api, gps, autoPlay ->
             InlineTvPlayer(show = show, api = api, formFactor = FormFactor.Phone, player = FakePlayer(), gps = gps, autoPlay = autoPlay, onBack = {})
-        }, tap = { onNodeWithContentDescription("From start").performClick() }),
+        }, tap = { performAction("From start") }),
     )
 
     @Test

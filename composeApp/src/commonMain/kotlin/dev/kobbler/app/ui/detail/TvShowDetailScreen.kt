@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.app.ui.offline.LocalOfflineEngine
 import dev.kobbler.app.ui.offline.episodesPlayableOffline
 
@@ -37,6 +38,7 @@ fun TvShowDetailScreen(
     modifier: Modifier = Modifier,
     onStreamEpisode: ((seasonIdx: Int, episodeIdx: Int) -> Unit)? = null,
     onStreamEpisodePick: ((seasonIdx: Int, episodeIdx: Int) -> Unit)? = null,
+    outlook: StreamOutlook = StreamOutlook.Ready,
     keep: KeepAction? = null,
     initialSeasonId: String? = null,
     onWatchedChanged: (episodeId: String, watched: Boolean) -> Unit = { _, _ -> },
@@ -119,6 +121,8 @@ fun TvShowDetailScreen(
                 modifier = anchor,
                 keep = keep,
                 trailer = online.trailer,
+                outlook = outlook,
+                onStreamEpisodePick = onStreamEpisodePick,
             )
         },
         seasonMenu = { fallback -> seasonMenu(shown, selectedSeason, api, watchedOverrides, wantOverrides, toast, accent, fallbackFocus = fallback) },

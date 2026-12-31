@@ -1,13 +1,14 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.ui.components.playLabel
+import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.app.ui.components.CardAction
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.HistoryToggleOff
 import androidx.compose.material.icons.outlined.ThumbDown
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -18,7 +19,7 @@ import dev.kobbler.app.data.Trailer
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.playIcon
 
-internal class DiscoverStreamAction(val label: String, val detail: String?, val play: () -> Unit, val pick: () -> Unit)
+internal class DiscoverStreamAction(val detail: String?, val outlook: StreamOutlook, val play: () -> Unit, val pick: () -> Unit)
 
 @Composable
 internal fun DiscoverActions(
@@ -39,15 +40,16 @@ internal fun DiscoverActions(
     val colors = KobappTheme.colors
     val wantable = showWant && detail.libraryStatus == LibraryStatus.NotInLibrary
     val wantLabel = if (wantLoading) "Adding…" else "Want"
+    val nothing = stream?.outlook == StreamOutlook.None
     val actions = buildList {
         if (stream != null) {
-            add(RowAction("play", stream.label, playIcon(streams = true), stream.play, detail = stream.detail))
-            add(RowAction("streams", "Stream options", Icons.Outlined.Tune, stream.pick))
+            add(waitingAction("play", stream.outlook) ?: RowAction("play", playLabel(started = false, streams = true), playIcon(streams = true), stream.play, detail = stream.detail))
+            if (!nothing) add(streamsAction(stream.pick))
         }
-        if (wantable) add(RowAction("want", wantLabel, Icons.Outlined.BookmarkBorder, onWant, enabled = !wantLoading))
+        if (wantable) add(RowAction("want", wantLabel, Icons.Outlined.BookmarkBorder, onWant, enabled = !wantLoading, prominent = nothing))
         if (onAddToList != null && detail.libraryStatus == LibraryStatus.NotInLibrary) {
-            val label = if (listLoading) "Adding…" else "Add to watchlist"
-            add(RowAction("watchlist", label, Icons.AutoMirrored.Outlined.PlaylistAdd, onAddToList, enabled = !listLoading && !wantLoading))
+            val label = if (listLoading) "Adding…" else "Watchlist"
+            add(RowAction("watchlist", label, Icons.Outlined.Add, onAddToList, enabled = !listLoading && !wantLoading))
         }
         refusals.forEachIndexed { i, (label, refuse) ->
             add(RowAction("refuse.$i", label, if (i == 0) Icons.Outlined.ThumbDown else Icons.Outlined.HistoryToggleOff, refuse))

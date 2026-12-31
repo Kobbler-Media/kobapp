@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.offline.downloadMovie
@@ -23,7 +24,6 @@ import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Replay
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -34,7 +34,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LibraryMedia
-import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.MovieExtra
@@ -45,7 +44,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.produceState
 import dev.kobbler.app.platform.FormFactor
-import dev.kobbler.app.platform.deviceRegion
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.player.KeepAction
@@ -62,7 +60,7 @@ fun MovieDetailScreen(
     modifier: Modifier = Modifier,
     onStream: ((fromStart: Boolean) -> Unit)? = null,
     onStreamPick: (() -> Unit)? = null,
-    streaming: StreamingAvailability = StreamingAvailability.Hidden,
+    outlook: StreamOutlook = StreamOutlook.Ready,
     keep: KeepAction? = null,
     onPlayExtra: ((MovieExtra) -> Unit)? = null,
     onPlayDiscMenus: (() -> Unit)? = null,
@@ -75,22 +73,13 @@ fun MovieDetailScreen(
     val toast = rememberToastState()
     // The player opens on the logo; fetched only then, it was the last thing to appear.
     PrefetchToDisk(listOfNotNull(movie.logoUrl))
-    val releaseStrip: @Composable () -> Unit = {
-        ReleaseAvailabilityStrip(
-            releaseAvailability(
-                movie.releaseDate, movie.year.takeIf { it > 0 }, movie.releaseDates, deviceRegion,
-                localToday(), streaming, LibraryStatus.Wanted,
-            ),
-            accent,
-        )
-    }
     MovieDetailLayout(
         movie = movie,
         formFactor = formFactor,
         accent = accent,
         onBack = onBack,
         modifier = modifier,
-        aside = releaseStrip.takeIf { movie.filePath == null && movie.isWanted },
+        release = if (movie.filePath == null) releaseLine(movie.releaseDates, movie.releaseDate, localToday()) else null,
         meta = { MovieMeta(movie, online.scores) },
         extras = { gutter ->
             if (onPlayExtra != null && extras.isNotEmpty()) {
@@ -101,7 +90,7 @@ fun MovieDetailScreen(
         actions = { wide, anchor ->
             ActionRow(
                 movie = movie, api = api, accent = accent,
-                onPlay = onPlay, onStream = onStream, onStreamPick = onStreamPick,
+                onPlay = onPlay, onStream = onStream, onStreamPick = onStreamPick, outlook = outlook,
                 onWatchedChanged = onWatchedChanged,
                 onPlayDiscMenus = onPlayDiscMenus.takeIf { movie.filePath != null && movie.isDiscImage },
                 keep = keep,
@@ -123,6 +112,7 @@ private fun ActionRow(
     onPlay: (fromStart: Boolean) -> Unit,
     onStream: ((fromStart: Boolean) -> Unit)?,
     onStreamPick: (() -> Unit)?,
+    outlook: StreamOutlook,
     onWatchedChanged: (Boolean) -> Unit,
     onPlayDiscMenus: (() -> Unit)?,
     keep: KeepAction?,
@@ -152,6 +142,7 @@ private fun ActionRow(
             canPlayVideo = supportsVideoPlayback,
             canStream = onStream != null,
             canPickStream = onStreamPick != null,
+            outlook = outlook,
             offline = !rememberOnline(),
             playableOffline = download?.state == OfflineState.Complete,
             canDownload = engine != null,
@@ -165,6 +156,7 @@ private fun ActionRow(
     )
     val actions = plan.map { action ->
         when (action) {
+            is MovieAction.Waiting -> waitingAction("play", action.outlook)!!
             is MovieAction.Resume -> RowAction(
                 key = "play", label = playLabel(started = true, streams), icon = playIcon(streams), onClick = { play(false) },
                 progress = total?.takeIf { it > 0 }?.let { action.positionSeconds.toFloat() / it },
@@ -175,12 +167,13 @@ private fun ActionRow(
             MovieAction.FromStart -> RowAction("fromStart", "From start", Icons.Outlined.Replay, { play(true) })
             MovieAction.DiscMenus -> RowAction("discMenus", "Disc menu", Icons.Outlined.Album, { onPlayDiscMenus?.invoke() })
             MovieAction.Download -> offlineRowAction(download, accent, { engine?.downloadMovie(movie) }, label = "Download", key = "download")
-            MovieAction.Streams -> RowAction("streams", "Streams", Icons.Outlined.Tune, { onStreamPick?.invoke() })
+            MovieAction.Streams -> streamsAction { onStreamPick?.invoke() }
             is MovieAction.Want -> RowAction(
                 key = "want",
                 label = if (action.wanted) "Wanted" else "Want",
                 icon = if (action.wanted) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                 tint = if (action.wanted) colors.warn else null,
+                prominent = action.prominent,
                 onClick = {
                     val want = !action.wanted
                     wantedHere = want

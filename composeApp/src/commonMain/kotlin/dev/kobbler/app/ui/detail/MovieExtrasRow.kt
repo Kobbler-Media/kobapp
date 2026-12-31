@@ -53,7 +53,7 @@ internal fun MovieExtrasRow(
 ) {
     Column(modifier.focusKeyGroup("extras").focusGroup()) {
         SectionHeading(title = "Extras")
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(DetailTitleGap))
         val bleed = rowEdgeBleed()
         FocusEdgeSlack {
             LazyRow(

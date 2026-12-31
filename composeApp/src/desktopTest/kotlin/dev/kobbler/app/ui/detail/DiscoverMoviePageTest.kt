@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -39,7 +40,7 @@ class DiscoverMoviePageTest {
                        {"name":"Jim Morris","department":"Production","job":"Producer"}],
                "release_date":"2008-06-22","identifiers":{"tmdb_id":"10681"}$details}}"""
         },
-        "/api/v1/admin/stream/search" to { _ -> """{"options":[]}""" },
+        "/api/v1/admin/stream/search" to { _ -> """{"options":[{"id":"o1","release_title":"WALL-E.2008.1080p","debrid_provider":"rd","debrid_provider_id":"rd1"}]}""" },
     )
 
     private fun discoverMovie(formFactor: FormFactor = FormFactor.TV, test: DesktopComposeUiTest.() -> Unit) =
@@ -72,36 +73,37 @@ class DiscoverMoviePageTest {
     }
 
     @Test
-    fun `on a TV the actions sit on one row with the release strip under them`() = discoverMovie {
-        assertEquals("Stream", focusedText())
-        actionsInOneRowAboveTheStrip()
+    fun `on a TV the actions sit on one row under the release line`() = discoverMovie {
+        waitUntil(timeoutMillis = UiTimeoutMs) { focusedText() == "Stream" }
+        actionsInOneRowUnderTheReleaseLine()
     }
 
     @Test
     fun `a window too narrow for a third column lays out as the TV does`() = discoverMovie(FormFactor.Desktop) {
-        actionsInOneRowAboveTheStrip()
+        actionsInOneRowUnderTheReleaseLine()
     }
 
-    private fun DesktopComposeUiTest.actionsInOneRowAboveTheStrip() {
+    private fun DesktopComposeUiTest.actionsInOneRowUnderTheReleaseLine() {
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Stream").fetchSemanticsNodes().isNotEmpty() }
         val play = onNodeWithText("Stream").fetchSemanticsNode().boundsInRoot
         // How many fit depends on the system font's width (CI's DejaVu Sans is wider than
         // Noto Sans); what does not fit moves into More, which then sits on the row too.
-        val labels = listOf("Stream options", "Want")
+        val labels = listOf("Streams", "Want")
         val shown = labels.mapNotNull { action(it) }
         val row = if (shown.size < labels.size) shown + assertNotNull(action("More"), "an action is hidden with no More") else shown
         row.forEach { assertEquals(play.center.y, it.center.y, 1f) }
-        assertTrue(bounds("RELEASE AVAILABILITY").top > play.bottom, "strip ${bounds("RELEASE AVAILABILITY")} vs play $play")
+        assertTrue(bounds("Released").bottom < play.top, "release line ${bounds("Released")} vs play $play")
         assertTrue(bounds(synopsis).width > 500f, "synopsis squeezed to ${bounds(synopsis).width}dp")
     }
 
     @Test
-    fun `a wanted library movie on a TV keeps its release strip under the actions too`() =
+    fun `a wanted library movie on a TV says when it is out`() =
         detailPage(
             Destination.MovieDetail("m1"),
             mapOf("/api/v1/admin/movies/m1" to { _ -> """{"id":"m1","title":"Upcoming","year":2099,"description":"$synopsis","want_status":"wanted","release_date":"2099-05-01"}""" }),
         ) {
             waitForIdle()
-            assertTrue(bounds("RELEASE AVAILABILITY").top > bounds(synopsis).bottom, "strip ${bounds("RELEASE AVAILABILITY")} beside the synopsis")
+            onNodeWithText("Out May 1, 2099").assertExists()
             assertTrue(bounds(synopsis).width > 500f, "synopsis squeezed to ${bounds(synopsis).width}dp")
         }
 }

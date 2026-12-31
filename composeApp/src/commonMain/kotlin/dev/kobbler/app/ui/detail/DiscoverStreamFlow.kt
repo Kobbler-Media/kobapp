@@ -1,5 +1,7 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.ui.player.StreamFinder
+import dev.kobbler.app.ui.player.StreamOutlook
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -27,6 +29,7 @@ import dev.kobbler.app.ui.player.WantAction
 import dev.kobbler.app.ui.player.rememberedAudioTitle
 import dev.kobbler.app.ui.player.applyWarmReady
 import dev.kobbler.app.ui.player.awaitDebridCache
+import dev.kobbler.app.ui.player.lowerIdleShell
 import dev.kobbler.kobplayer.Player
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -57,44 +60,30 @@ internal class DiscoverStreams(
     private val player: () -> Player?,
     private val onViewInLibrary: (mediaType: String, libraryId: String) -> Unit,
 ) {
-    var result by mutableStateOf<StreamSearchResult?>(null)
-        private set
-    var loading by mutableStateOf(false)
-        private set
+    private val finder = StreamFinder<DiscoverEpisodeRef?>(scope) { api.streamSearch(discover = detail(), discoverEpisode = it) }
+    val result: StreamSearchResult? get() = finder.result(pickedFor)
     var showOptions by mutableStateOf(false)
     var caching by mutableStateOf<Caching?>(null)
         private set
-    private var pickedFor: DiscoverEpisodeRef? = null
-    private var search: Pair<DiscoverEpisodeRef?, Deferred<StreamSearchResult>>? = null
+    private var pickedFor by mutableStateOf<DiscoverEpisodeRef?>(null)
 
     fun report(marks: List<StreamReport>) {
-        scope.launch { result = gps.sendReports(api, result, marks) }
+        scope.launch {
+            val told = gps.sendReports(api, result, marks)
+            finder.change(pickedFor) { told }
+        }
     }
 
-    private fun searchFor(episode: DiscoverEpisodeRef?): Deferred<StreamSearchResult> {
-        search?.takeIf { it.first == episode }?.let { return it.second }
-        result = null
-        loading = true
-        val pending = scope.async {
-            runCatching { api.streamSearch(discover = detail(), discoverEpisode = episode) }
-                .getOrElse { StreamSearchResult(emptyList(), listOf("Search failed")) }
-                .also {
-                    result = it
-                    loading = false
-                }
-        }
-        search = episode to pending
-        return pending
-    }
+    fun outlook(episode: DiscoverEpisodeRef?): StreamOutlook = finder.outlook(episode) ?: StreamOutlook.Finding
 
     fun prefetch(episode: DiscoverEpisodeRef?) {
-        searchFor(episode)
+        finder.find(episode)
     }
 
     fun pick(episode: DiscoverEpisodeRef?) {
         pickedFor = episode
         showOptions = true
-        searchFor(episode)
+        finder.find(episode)
     }
 
     fun play(episode: DiscoverEpisodeRef?, chosen: StreamOption? = null) {
@@ -113,13 +102,14 @@ internal class DiscoverStreams(
                 job?.cancel()
                 gps.cancelPreparing()
             },
+            onChooseRelease = { pick(episode) },
         )
         job = scope.launch {
             val claim: (suspend () -> InstantStart?)? = if (chosen == null) {
                 { gps.instant.claim(api, StreamTarget.discover(d, episode)) }
             } else null
             walkFor(episode, claim).start(chosen, resumeSec = 0)
-            if (gps.mediaId == null && caching == null && gps.loadingError == null) gps.cancelPreparing()
+            gps.lowerIdleShell()
         }
     }
 
@@ -128,7 +118,7 @@ internal class DiscoverStreams(
     private fun cancelCaching() {
         caching = null
         gps.endCachingPreparation()
-        gps.isFullscreen = false
+        gps.cancelPreparing()
     }
 
     private fun walkFor(episode: DiscoverEpisodeRef?, claim: (suspend () -> InstantStart?)?): DebridPlayback {
@@ -136,7 +126,7 @@ internal class DiscoverStreams(
         lateinit var walk: DebridPlayback
         var played: String? = null
         walk = DebridPlayback(
-            api = api, gps = gps, search = { searchFor(episode).await() },
+            api = api, gps = gps, search = { finder.find(episode).await() },
             resolve = { option, resume -> resolve(option, episode, resume, gps.heardAudio(played)) },
             play = { _, session, resume ->
                 played = session.mediaId
@@ -147,10 +137,7 @@ internal class DiscoverStreams(
                 gps.beginCachingPreparation(
                     title = d.title,
                     onCancel = ::cancelCaching,
-                    onChooseRelease = {
-                        cancelCaching()
-                        pick(episode)
-                    },
+                    onChooseRelease = { pick(episode) },
                 )
             },
             want = wantFor(d, episode),
@@ -224,7 +211,7 @@ internal class DiscoverStreams(
     // Warming finishes after the search returns, so an option listed as unknown can
     // become verified-instant while the picker is open.
     suspend fun foldWarmReady() {
-        api.libraryEvents().collect { frame -> result = applyWarmReady(result, frame) }
+        api.libraryEvents().collect { frame -> finder.change(pickedFor) { applyWarmReady(it, frame) } }
     }
 }
 

@@ -1,5 +1,10 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
+import androidx.compose.material.icons.outlined.CloudOff
+import dev.kobbler.app.ui.components.playIcon
+import dev.kobbler.app.ui.player.StreamOutlook
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,11 +24,23 @@ internal class RowAction(
     val tint: Color? = null,
     val enabled: Boolean = true,
     val selected: Boolean = false,
+    /** Highlighted beside a lead that has nothing to do. */
+    val prominent: Boolean = false,
     /** What it is called where a phone stands it under its icon. */
     val caption: String = label,
     val control: (@Composable (lead: Boolean) -> Unit)? = null,
     val menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 )
+
+/** What stands in for Stream until there is one to play. */
+internal fun waitingAction(key: String, outlook: StreamOutlook): RowAction? = when (outlook) {
+    StreamOutlook.Finding -> RowAction(key, "Finding streams…", playIcon(streams = true), {}, enabled = false)
+    StreamOutlook.None -> RowAction(key, "No streams yet", Icons.Outlined.CloudOff, {}, enabled = false)
+    StreamOutlook.Ready, StreamOutlook.Failed -> null
+}
+
+internal fun streamsAction(onPick: () -> Unit) =
+    RowAction("streams", "Streams", Icons.AutoMirrored.Outlined.PlaylistPlay, onPick)
 
 @Composable
 internal fun RowActionControl(action: RowAction, lead: Boolean, accent: Color, fill: Modifier = Modifier) {
@@ -50,6 +67,8 @@ internal fun RowActionControl(action: RowAction, lead: Boolean, accent: Color, f
             modifier = focus,
             tint = action.tint ?: if (action.selected) accent else KobappTheme.colors.textHi,
             enabled = action.enabled,
+            selected = action.selected,
+            prominent = action.prominent,
         )
     }
 }

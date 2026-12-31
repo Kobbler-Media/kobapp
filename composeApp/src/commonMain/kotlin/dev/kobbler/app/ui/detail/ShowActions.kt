@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.ui.player.StreamOutlook
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.Event
@@ -69,6 +70,8 @@ internal fun ShowActions(
     exitDown: FocusRequester? = null,
     keep: KeepAction? = null,
     trailer: Trailer? = null,
+    outlook: StreamOutlook = StreamOutlook.Ready,
+    onStreamEpisodePick: ((Int, Int) -> Unit)? = null,
 ) {
     // Owned out here, not inside the menu: an item closes the menu before its request
     // finishes, and menu content is disposed on close -- a scope remembered in there
@@ -99,6 +102,9 @@ internal fun ShowActions(
             canWant = api?.canWant == true,
             downloads = downloads,
             canStream = canStream,
+            canPickStream = onStreamEpisodePick != null,
+            streamsOnDevice = !streams,
+            outlook = outlook,
             canKeep = keep != null,
             canManageKids = kids != null,
         ),
@@ -131,6 +137,8 @@ internal fun ShowActions(
 
     val actions = plan.map { action ->
         when (action) {
+            is ShowAction.Waiting -> waitingAction("action.stream", action.outlook)!!
+            ShowAction.Streams -> streamsAction { show.continueEpisode?.let { onStreamEpisodePick?.invoke(it.seasonIdx, it.episodeIdx) } }
             is ShowAction.Resume -> resumeAction("action.resume", false, action.at, action.positionSeconds)
             is ShowAction.Stream ->
                 if (action.positionSeconds > 0) resumeAction("action.stream", streams, action.at, action.positionSeconds)
@@ -186,13 +194,14 @@ internal fun ShowActions(
             }
             ShowAction.StartOver ->
                 RowAction("rewatch", "Rewatch from the start", Icons.Outlined.RestartAlt, { confirmRewatch = true }, caption = "Rewatch")
-            ShowAction.WantShow -> RowAction(
+            is ShowAction.WantShow -> RowAction(
                 key = "wantShow",
                 // Naming the mode is the only way to tell "wanting everything" from "wanting
                 // new ones" once it is already on.
                 label = if (wantMode != "none") "Wanting: ${wantModeLabel(wantMode)}" else "Want",
                 icon = if (wantMode != "none") Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                 selected = wantMode != "none",
+                prominent = action.prominent && wantMode == "none",
                 onClick = { showWantPicker = true },
             )
             ShowAction.Watchlist -> watchlistAction(

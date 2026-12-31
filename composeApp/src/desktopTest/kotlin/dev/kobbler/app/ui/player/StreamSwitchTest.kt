@@ -1,11 +1,11 @@
 package dev.kobbler.app.ui.player
 
+import dev.kobbler.app.ui.detail.performAction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.sun.net.httpserver.HttpExchange
@@ -91,7 +91,7 @@ class StreamSwitchTest {
             }
         }
         waitForIdle()
-        onNodeWithContentDescription("From start").performClick()
+        performAction("From start")
         waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == mediaId && gps.isFullscreen }
 
         runOnIdle { gps.onSwitchStream!!() }
@@ -138,12 +138,12 @@ class StreamSwitchTest {
         val player = FakePlayer().also { it.durationMs.value = 3_000_000 }
         setContent { screen(api, gps, player)() }
         waitForIdle()
-        onNodeWithContentDescription("From start").performClick()
+        performAction("From start")
         waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == mediaId && gps.isFullscreen }
 
         runOnIdle { gps.stop(player, api, gps.teardownScope) }
         waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == null }
-        onNodeWithContentDescription("From start").performClick()
+        performAction("From start")
         waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == mediaId && gps.isFullscreen }
         waitForIdle()
 
@@ -214,7 +214,7 @@ class StreamSwitchTest {
                 }
             }
             waitForIdle()
-            onNodeWithContentDescription("From start").performClick()
+            performAction("From start")
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == mediaId && player.isPlaying.value && !gps.isStarting }
             if (pausedFirst) runOnIdle { player.pause() }
 

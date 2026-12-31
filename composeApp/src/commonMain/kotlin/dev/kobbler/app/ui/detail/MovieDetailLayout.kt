@@ -56,7 +56,7 @@ internal fun MovieDetailLayout(
     actions: @Composable (wide: Boolean, anchor: Modifier) -> Unit,
     modifier: Modifier = Modifier,
     topBarStatus: @Composable () -> Unit = {},
-    aside: (@Composable () -> Unit)? = null,
+    release: String? = null,
     extras: (@Composable (gutter: Dp) -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
     heading: String? = null,
@@ -65,11 +65,10 @@ internal fun MovieDetailLayout(
 ) {
     val colors = KobappTheme.colors
     val gutter = gutterFor(formFactor)
-    val isPhone = formFactor == FormFactor.Phone
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val stacked = detailStacked(formFactor, maxWidth)
-        val asideInline = maxWidth < detailThirdColumnMinWidth
+        val sectionGap = detailSectionGap(formFactor)
         val pageScroll = rememberScrollState()
         val hero = movie.spotlight().hasBackdrop
         DetailBackdrop(movie.spotlight(), accent, pageScroll.asPageScroll(), hero = hero, stacked = stacked)
@@ -77,7 +76,7 @@ internal fun MovieDetailLayout(
         CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec) {
         Column(Modifier.fillMaxSize().scrollWhenFocusIsStuck(pageScroll.asPageScroll()).verticalScroll(pageScroll)) {
             if (stacked) {
-                Spacer(Modifier.height(detailStackedTop + if (hero) heroTop(FormFactor.Phone) else 0.dp))
+                Spacer(Modifier.height(detailStackedTop + if (hero) heroTop(FormFactor.Phone, stacked = true) else 0.dp))
                 Column(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                         if (!hero) DetailPoster(movie.posterUrl, accent, Modifier.width(120.dp))
@@ -93,6 +92,10 @@ internal fun MovieDetailLayout(
                             }
                             Spacer(Modifier.height(10.dp))
                             meta()
+                            if (release != null) {
+                                Spacer(Modifier.height(6.dp))
+                                ReleaseLine(release)
+                            }
                         }
                     }
                     if (movie.synopsis != null) {
@@ -105,15 +108,10 @@ internal fun MovieDetailLayout(
                         Spacer(Modifier.height(18.dp))
                         picture(Modifier.fillMaxWidth())
                     }
-                    if (aside != null) {
-                        Spacer(Modifier.height(18.dp))
-                        aside()
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    FactLines(movieFacts(movie, released = aside == null), formFactor)
+                    MovieFacts(movie, formFactor, sectionGap, released = release == null)
                 }
             } else {
-                Spacer(Modifier.height(kobTopInset + detailWideTop(formFactor) + if (hero && !isPhone) heroTop(formFactor) else 0.dp))
+                Spacer(Modifier.height(kobTopInset + detailWideTop(formFactor) + if (hero) heroTop(formFactor) else 0.dp))
                 val textWidth = heroTextWidth(formFactor)
                 // Beside the text and above the buttons, which run the full width of the page.
                 val pictureWidth = (this@BoxWithConstraints.maxWidth - gutter * 2 - textWidth - 24.dp).coerceAtMost(PictureMaxWidth)
@@ -150,39 +148,32 @@ internal fun MovieDetailLayout(
                                 }
                                 Spacer(Modifier.height(16.dp))
                                 meta()
+                                if (release != null) {
+                                    Spacer(Modifier.height(8.dp))
+                                    ReleaseLine(release)
+                                }
                                 if (movie.synopsis != null) {
-                                    Spacer(Modifier.height(26.dp))
+                                    Spacer(Modifier.height(16.dp))
                                     // Capped where the page is not: a synopsis set across a 1600dp
                                     // window is one long line the eye loses its place in.
                                     ExpandableText(movie.synopsis, Modifier.widthIn(max = if (hero) textWidth else 900.dp))
                                 }
                             }
-                            Spacer(Modifier.height(30.dp))
-                            actions(true, pageTopHold.anchor)
-                            if (aside != null && asideInline) {
-                                Spacer(Modifier.height(24.dp))
-                                Column(Modifier.widthIn(max = 420.dp)) { aside() }
-                            }
                             Spacer(Modifier.height(24.dp))
-                            FactLines(movieFacts(movie, released = aside == null), formFactor)
-                        }
-                        if (aside != null && !asideInline) {
-                            Column(
-                                modifier = Modifier.widthIn(min = 260.dp, max = 360.dp),
-                                verticalArrangement = Arrangement.spacedBy(16.dp),
-                            ) { aside() }
+                            actions(true, pageTopHold.anchor)
+                            MovieFacts(movie, formFactor, sectionGap, released = release == null)
                         }
                     }
                 }
             }
 
             if (movie.cast.isNotEmpty()) {
-                Spacer(Modifier.height(if (isPhone) 24.dp else 48.dp))
+                Spacer(Modifier.height(sectionGap))
                 CastRow(movie.cast, Modifier.fillMaxWidth().padding(horizontal = gutter), gutter)
             }
 
             if (extras != null) {
-                Spacer(Modifier.height(if (isPhone) 24.dp else 48.dp))
+                Spacer(Modifier.height(sectionGap))
                 extras(gutter)
             }
 
@@ -201,6 +192,13 @@ internal fun MovieDetailLayout(
 
         overlay()
     }
+}
+
+@Composable
+private fun MovieFacts(movie: Movie, formFactor: FormFactor, gapAbove: Dp, released: Boolean) {
+    val facts = movieFacts(movie, released).ifEmpty { return }
+    Spacer(Modifier.height(gapAbove))
+    FactLines(facts, formFactor)
 }
 
 private val PictureMinWidth = 200.dp
@@ -224,12 +222,11 @@ private fun Tagline(text: String) {
 internal fun MovieMeta(movie: Movie, scores: TitleScores? = null) {
     val facts = KobappTheme.colors.textHi.takeIf { movie.spotlight().hasBackdrop }
     DetailMeta(
-        metaOffline(rememberOfflineItem(OfflineKind.Movie, movie.id)),
-        metaRating(movie.rating),
-        *scoreFacts(scores),
+        metaBadge(metaOffline(rememberOfflineItem(OfflineKind.Movie, movie.id))),
+        *scoreFacts(movie.rating, scores),
         metaText(movie.year.takeIf { it != 0 }?.toString(), facts),
-        metaText(movie.duration, facts),
-        metaText(movie.contentRating, facts),
+        metaCertificate(movie.contentRating, facts),
+        metaRuntime(movie.duration, facts),
         metaText(movie.genres.take(3).joinToString(", ").ifEmpty { null }, facts),
     )
 }

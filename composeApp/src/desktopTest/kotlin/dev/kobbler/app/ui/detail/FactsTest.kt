@@ -16,10 +16,12 @@ class FactsTest {
             movieFacts(movie.copy(directors = listOf("A", "B"), writers = listOf("C"), releaseDate = LocalDate(2017, 3, 10), originalTitle = "Grave")),
         )
 
+        assertEquals(emptyList(), movieFacts(movie.copy(releaseDate = LocalDate(2017, 3, 10)), released = false), "a release line above says it already")
+
         val show = TvShow(id = "s", title = "Dark", year = 2017, posterUrl = "")
         assertEquals(emptyList(), showFacts(show))
         assertEquals(
-            listOf("Created by" to "A, B", "First aired" to "Dec 1, 2017", "Status" to "Ended", "Runtime" to "50m"),
+            listOf("Created by" to "A, B", "First aired" to "Dec 1, 2017", "Status" to "Ended"),
             showFacts(show.copy(creators = listOf("A", "B"), firstAired = LocalDate(2017, 12, 1), status = "Ended", episodeLength = "50m")),
         )
     }

@@ -73,7 +73,8 @@ class TitleExtrasTest {
     @Test
     fun `a film shows its series, what is like it, its scores and a trailer, in the library or not`() {
         for (formFactor in FormFactor.entries) for (destination in listOf(Destination.MovieDetail("m1"), found)) page(destination, formFactor) {
-            for (text in listOf("Heat Collection", "Heat 2", "More like this", "Ronin", "IMDb 8.3", "Rotten Tomatoes 84%")) await(text)
+            for (text in listOf("Heat Collection", "Heat 2", "More like this", "Ronin", "8.3", "84%")) await(text)
+            for (source in listOf("IMDb", "Rotten Tomatoes")) assertTrue(rowHas(source), "$formFactor $destination: $source is not named")
             assertTrue(rowHas("Trailer") || openOverflowIfAny() && rowHas("Trailer"), "$formFactor $destination: no trailer")
         }
     }

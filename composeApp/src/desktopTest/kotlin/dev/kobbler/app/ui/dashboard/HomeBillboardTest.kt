@@ -130,7 +130,7 @@ class HomeBillboardTest {
         home(discover(fresh.dropLast(1) + away, following.dropLast(1) + away, following.dropLast(1).replace("e1", "e2") + ""","is_in_library":true}""")) { _, _ ->
             check(billboard(HomeBillboardPlayTag, "Stream")) { "an unstarted film with no file does not offer Stream" }
             press(listOf(Key.DirectionRight))
-            check(billboard(HomeBillboardPlayTag, "Resume stream")) { "a started episode with no file does not offer Resume stream" }
+            check(billboard(HomeBillboardPlayTag, "Resume")) { "a started episode with no file does not offer Resume stream" }
             press(listOf(Key.DirectionRight))
             check(billboard(HomeBillboardPlayTag, "Resume") && !billboard(HomeBillboardPlayTag, "stream")) { "an episode in the library reads as a stream" }
         }

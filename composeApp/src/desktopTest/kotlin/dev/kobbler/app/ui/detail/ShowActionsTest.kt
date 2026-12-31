@@ -72,7 +72,7 @@ class ShowActionsTest {
     @Test
     fun `a streamed episode left part-way resumes with its progress`() =
         showPage(json = showJson(position = 600, inLibrary = { s, _ -> s < 3 })) {
-            onNodeWithText("Resume stream").assertExists()
+            onNodeWithText("Resume").assertExists()
             onNodeWithText("35m left").assertExists()
             assertOfferedOnce("From start")
         }

@@ -26,6 +26,8 @@ fun MediaCarousel(
     // focus-ring bleed, and the row clips what overflows.
     bleedStart: Dp = pageGutter(),
     bleedEnd: Dp = bleedStart,
+    topGap: Dp = KobappTheme.dimens.s2,
+    titleGap: Dp = KobappTheme.dimens.s2,
     rowState: LazyListState = rememberLazyListState(),
     content: LazyListScope.() -> Unit,
 ) {
@@ -33,14 +35,14 @@ fun MediaCarousel(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = spacing.s2),
+            .padding(top = topGap),
     ) {
         SectionHeading(
             title = title,
             seeAllLabel = if (onSeeAll != null) "see all →" else null,
             onSeeAll = onSeeAll,
         )
-        Spacer(Modifier.height(spacing.s2))
+        Spacer(Modifier.height(titleGap))
         LazyRow(
             state = rowState,
             modifier = Modifier
