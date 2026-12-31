@@ -52,6 +52,7 @@ internal fun StreamOptionRow(
     option: StreamOption,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier,
+    copies: Int = 0,
     playing: Boolean = false,
     marked: Boolean = option.reportedBad,
     onFlag: (() -> Unit)? = null,
@@ -65,6 +66,7 @@ internal fun StreamOptionRow(
     val hi = if (lit) colors.bg else colors.textHi
     val lo = if (lit) colors.bg.copy(alpha = 0.72f) else colors.textMd
     val size = formatFileSize(option.size).ifEmpty { null }
+    val source = if (copies > 0) "${sourceName(option)} +$copies" else sourceName(option)
 
     // The flag sits beside the row's own focus target, not inside it: a focusable
     // ancestor swallows a D-pad press aimed at its descendants.
@@ -97,14 +99,15 @@ internal fun StreamOptionRow(
                 val specs = listOfNotNull(
                     listOfNotNull(option.quality.hdr, option.quality.codec, option.quality.audio).joinToString(", ", transform = ::streamSpecLabel).ifEmpty { null },
                     option.audioLanguages.joinToString(" ") { it.uppercase() }.ifEmpty { null },
+                    option.seeders?.let { if (it == 1) "1 seeder" else "$it seeders" },
                     size.takeIf { compact },
-                    sourceName(option).takeIf { compact },
+                    source.takeIf { compact },
                 )
                 if (specs.isNotEmpty()) Text(specs.joinToString(" · "), style = KobappTheme.type.caption, color = lo, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!compact) Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(max = 130.dp)) {
                 size?.let { Text(it, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = hi, maxLines = 1) }
-                Text(sourceName(option), style = KobappTheme.type.caption, color = lo, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(source, style = KobappTheme.type.caption, color = lo, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val (state, tint) = when {
                 marked -> "Marked bad" to colors.err

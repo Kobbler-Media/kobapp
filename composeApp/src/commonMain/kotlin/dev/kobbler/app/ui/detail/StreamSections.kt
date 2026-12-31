@@ -6,6 +6,17 @@ import dev.kobbler.app.ui.player.PLAYBACK_FAILED
 
 internal data class StreamSection(val title: String?, val options: List<StreamOption>)
 
+/** A row of the list: one release, and how many more listings of it there are. */
+internal data class StreamListing(val option: StreamOption, val copies: Int)
+
+internal val StreamOption.releaseId: String get() = copyOf ?: id
+
+/** One row per release: the copy playing if there is one, else the best, in the best one's place. */
+internal fun List<StreamOption>.foldCopies(playing: StreamOption?): List<StreamListing> =
+    groupBy { it.releaseId }.values.map { copies ->
+        StreamListing(copies.firstOrNull { it.sameCopyAs(playing) } ?: copies.first(), copies.size - 1)
+    }
+
 private fun groupTitle(group: String?): String? = when (group) {
     "played" -> "Played before"
     "available" -> "Available"
@@ -38,7 +49,7 @@ internal fun streamSections(options: List<StreamOption>): List<StreamSection> {
 
 internal fun StreamSearchResult.withReport(option: StreamOption, bad: Boolean): StreamSearchResult = copy(
     options = options.map {
-        if (it.id != option.id) it
+        if (it.releaseId != option.releaseId) it
         else it.copy(reportedBad = bad, playback = PLAYBACK_FAILED.takeIf { bad }, group = it.group.takeUnless { g -> !bad && g == "failed" })
     },
 )

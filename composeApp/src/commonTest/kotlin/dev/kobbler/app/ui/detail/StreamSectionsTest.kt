@@ -72,6 +72,38 @@ class StreamSectionsTest {
     }
 
     @Test
+    fun copiesOfAReleaseShareTheRowOfTheBestOrOfTheOnePlaying() {
+        val a = option("a", "available")
+        val copy = option("copy", "available").copy(copyOf = "a")
+        val b = option("b", "available")
+        val listed = listOf(a, b, copy)
+        assertEquals(listOf(a to 1, b to 0), listed.foldCopies(playing = null).map { it.option to it.copies })
+        assertEquals(listOf(copy to 1, b to 0), listed.foldCopies(playing = copy).map { it.option to it.copies })
+        assertEquals(listOf(b to 0, copy to 0), listOf(b, copy).foldCopies(playing = null).map { it.option to it.copies })
+    }
+
+    @Test
+    fun aMarkedStreamIsNotFollowedByACopyOfItself() {
+        val a = option("a", "available").copy(availability = "ready")
+        val copy = option("copy", "available").copy(availability = "ready", copyOf = "a")
+        val b = option("b", "available").copy(availability = "ready")
+        for (playing in listOf(a, copy)) {
+            val marks = StreamMarks().apply { flip(playing) }
+            assertEquals(b, listOf(a, copy, b).takeOverFrom(playing, marks), playing.id)
+        }
+    }
+
+    @Test
+    fun aReportCoversTheOtherCopiesOfTheRelease() {
+        val found = StreamSearchResult(
+            listOf(option("a", "available"), option("copy", "available").copy(copyOf = "a"), option("b", "available")),
+            emptyList(),
+        )
+        val reported = found.withReport(found.options[0], bad = true)
+        assertEquals(listOf(true, true, false), reported.options.map { it.reportedBad })
+    }
+
+    @Test
     fun aReportMarksTheCopyInPlaceAndWithdrawingItClearsTheMark() {
         val found = StreamSearchResult(listOf(option("a", "played").copy(playback = "worked"), option("b", "available")), emptyList())
         val reported = found.withReport(found.options[0], bad = true)

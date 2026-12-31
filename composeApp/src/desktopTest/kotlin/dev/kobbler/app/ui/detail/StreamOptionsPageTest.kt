@@ -123,6 +123,18 @@ class StreamOptionsPageTest {
     }
 
     @Test
+    fun `copies share one row, and a torrent says how many seed it`() {
+        for ((ff, size) in listOf(FormFactor.Phone to (412 to 900), FormFactor.TV to (1280 to 720))) runUiTest(size.first, size.second) {
+            val post = web.copy(id = "post", releaseTitle = "Dune.Part.Two.2024.1080p.WEB-DL-NZB", sourceType = "usenet", indexer = "NZBgeek", group = "available")
+            showPage(ff, listOf(remux.copy(seeders = 42), post, post.copy(id = "copy", indexer = "altHUB", copyOf = "post")))
+            onAllNodesWithText(post.releaseTitle, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithText("NZBgeek +1", substring = true, useUnmergedTree = true).onFirst().assertIsDisplayed()
+            onAllNodesWithText("42 seeders", substring = true, useUnmergedTree = true).onFirst().assertIsDisplayed()
+            onNodeWithText("2 streams", substring = true).assertIsDisplayed()
+        }
+    }
+
+    @Test
     fun `marks are sent when the list closes, and one taken back is not sent`() = runUiTest(412, 900) {
         val other = web.copy(id = "other", releaseKey = "h3", releaseTitle = "Other.Copy")
         val page = showPage(FormFactor.Phone, listOf(remux, web.copy(releaseKey = "h2", reportedBad = true, playback = "failed", group = "failed"), other))

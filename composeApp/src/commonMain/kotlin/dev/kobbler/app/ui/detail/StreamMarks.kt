@@ -32,6 +32,7 @@ internal fun StreamOption.sameCopyAs(other: StreamOption?): Boolean =
 internal fun List<StreamOption>.takeOverFrom(playing: StreamOption?, marks: StreamMarks): StreamOption? {
     val at = indexOfFirst { it.sameCopyAs(playing) }
     if (at < 0 || this[at].reportedBad || !marks.isBad(this[at])) return null
-    fun fits(option: StreamOption) = option.isInstant && !marks.isBad(option)
+    val marked = this[at].releaseId
+    fun fits(option: StreamOption) = option.isInstant && option.releaseId != marked && !marks.isBad(option)
     return drop(at + 1).firstOrNull(::fits) ?: take(at).firstOrNull(::fits)
 }

@@ -862,6 +862,8 @@ data class StreamOption(
     val group: String? = null,
     val audioLanguages: List<String> = emptyList(),
     val reportedBad: Boolean = false,
+    val seeders: Int? = null,
+    val copyOf: String? = null,
 )
 
 @Immutable

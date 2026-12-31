@@ -75,6 +75,7 @@ fun StreamOptionsOverlay(
     }
     InterceptBack(enabled = true, onBack = close)
 
+    val listings = remember(options, playing) { options.foldCopies(playing) }
     val focus = remember { FocusRequester() }
     // A touch screen draws focus as a ring, which on a phone reads as a selection.
     val ready = !loading && options.isNotEmpty()
@@ -94,12 +95,12 @@ fun StreamOptionsOverlay(
         if (title != null && maxWidth - width > 200.dp) PickerTitle(title, subtitle, formFactor, onReports != null, Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 30.dp).width(maxWidth - width - 36.dp))
         SidePanel("streamOptions", formFactor, width, close, closeLabel = "Close streams", closeAtEnd = true, fade = if (upright) 0.dp else sidePanelFade(formFactor)) {
             PanelTitleRow("Stream options")
-            countLine(options, loading)?.let { Text(it, style = KobappTheme.type.caption, color = KobappTheme.colors.textLo, modifier = Modifier.padding(start = 4.dp)) }
+            countLine(listings.map { it.option }, loading)?.let { Text(it, style = KobappTheme.type.caption, color = KobappTheme.colors.textLo, modifier = Modifier.padding(start = 4.dp)) }
             errors.forEach { Text(it, style = KobappTheme.type.bodySm, color = KobappTheme.colors.err, modifier = Modifier.padding(start = 4.dp, top = 2.dp)) }
             when {
                 loading -> PanelLoading()
                 options.isEmpty() -> EmptyState(icon = Icons.Outlined.CloudOff, title = "No streams found")
-                else -> StreamList(options, playing, marks, phone, focus, onSelect, marks::flip.takeIf { onReports != null })
+                else -> StreamList(listings, playing, marks, phone, focus, onSelect, marks::flip.takeIf { onReports != null })
             }
         }
     }
@@ -107,7 +108,7 @@ fun StreamOptionsOverlay(
 
 @Composable
 private fun ColumnScope.StreamList(
-    options: List<StreamOption>,
+    listings: List<StreamListing>,
     playing: StreamOption?,
     marks: StreamMarks,
     phone: Boolean,
@@ -115,6 +116,8 @@ private fun ColumnScope.StreamList(
     onSelect: (StreamOption) -> Unit,
     onFlag: ((StreamOption) -> Unit)?,
 ) {
+    val options = listings.map { it.option }
+    val copies = listings.associate { it.option.id to it.copies }
     val opensOn = (options.firstOrNull { it.sameCopyAs(playing) } ?: options.first()).id
     val sections = streamSections(options)
     // Focus needs the row composed, and the one playing can be far down the list.
@@ -130,6 +133,7 @@ private fun ColumnScope.StreamList(
             items(section.options, key = { it.id }) { option ->
                 StreamOptionRow(
                     option = option,
+                    copies = copies.getValue(option.id),
                     onSelect = { onSelect(option) },
                     playing = option.sameCopyAs(playing),
                     marked = marks.isBad(option),

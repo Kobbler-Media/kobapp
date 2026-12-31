@@ -611,6 +611,8 @@ data class StreamOptionDto(
     val group: String? = null,
     @SerialName("audio_languages") val audioLanguages: List<String> = emptyList(),
     @SerialName("reported_bad") val reportedBad: Boolean = false,
+    val seeders: Int? = null,
+    @SerialName("copy_of") val copyOf: String? = null,
 )
 
 @Serializable
@@ -4315,6 +4317,8 @@ class KobblerApi(
             group = group,
             audioLanguages = audioLanguages,
             reportedBad = reportedBad,
+            seeders = seeders,
+            copyOf = copyOf,
         )
     }
 
