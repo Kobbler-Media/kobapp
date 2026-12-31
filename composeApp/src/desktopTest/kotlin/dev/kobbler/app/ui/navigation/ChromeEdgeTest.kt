@@ -45,7 +45,7 @@ class ChromeEdgeTest {
     fun `the phone bottom bar has a top hairline and nothing on its sides`() {
         val pixels = capture(300, 200) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                KobPhoneBottomBar(items = emptyList(), active = Section.entries.first())
+                KobPhoneBottomBar(tabs = emptyList(), active = Destination.Tab.Home)
             }
         }
         val bottom = pixels.height - 4

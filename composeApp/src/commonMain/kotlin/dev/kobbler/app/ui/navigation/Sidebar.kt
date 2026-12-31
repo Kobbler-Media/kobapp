@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -89,12 +88,12 @@ fun KobSidebar(
     tvMode: Boolean = false,
     profile: Profile? = null,
     searchSelected: Boolean = false,
-    windowInsets: WindowInsets = WindowInsets(0, 0, 0, 0),
     modifier: Modifier = Modifier,
     onSelect: (Section) -> Unit = {},
     onSearchClick: (() -> Unit)? = null,
+    unread: Int = 0,
     onProfileClick: () -> Unit = {},
-    onSettingsClick: (() -> Unit)? = null,
+    profileMenu: @Composable () -> Unit = {},
 ) {
     val colors = KobappTheme.colors
     val dimens = KobappTheme.dimens
@@ -110,16 +109,12 @@ fun KobSidebar(
     val reveal = remember(width, collapsedWidth, expandedWidth) {
         { ((width.value - collapsedWidth) / (expandedWidth - collapsedWidth)).coerceIn(0f, 1f) }
     }
-    val revealed by remember(reveal) { derivedStateOf { reveal() > 0f } }
 
     Box(
         modifier = modifier
             .fillMaxHeight()
             .background(lerp(colors.bg, Color.Black, 0.08f))
             .edgeLine(Edge.End, colors.lineSoft)
-            // Insets are consumed inside the surface but outside the width, so an edge
-            // cutout widens the rail instead of squeezing its rows.
-            .windowInsetsPadding(windowInsets)
             .layout { measurable, constraints ->
                 val w = constraints.constrainWidth(width.value.roundToPx())
                 val placeable = measurable.measure(constraints.copy(minWidth = w, maxWidth = w))
@@ -227,15 +222,18 @@ fun KobSidebar(
                     .padding(top = 4.dp, bottom = 4.dp),
             ) {
                 RailGlyph(collapsedWidth) {
-                    if (profile != null) {
-                        ProfileAvatar(profile, size = avatar, modifier = Modifier.requiredSize(avatar))
-                    } else {
-                        Box(
-                            Modifier.requiredSize(avatar).clip(CircleShape)
-                                .background(Brush.linearGradient(listOf(colors.accBooks, colors.accAudio))),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("K", color = colors.bg, style = KobappTheme.type.bodySm)
+                    profileMenu()
+                    WithUnreadDot(unread) {
+                        if (profile != null) {
+                            ProfileAvatar(profile, size = avatar, modifier = Modifier.requiredSize(avatar))
+                        } else {
+                            Box(
+                                Modifier.requiredSize(avatar).clip(CircleShape)
+                                    .background(Brush.linearGradient(listOf(colors.accBooks, colors.accAudio))),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text("K", color = colors.bg, style = KobappTheme.type.bodySm)
+                            }
                         }
                     }
                 }
@@ -257,26 +255,6 @@ fun KobSidebar(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
                         softWrap = false,
                     )
-                }
-                // Only while the rail is open — collapsed there is no room beside the
-                // avatar, and the row itself already carries the same action.
-                if (onSettingsClick != null && revealed) {
-                    Box(
-                        modifier = Modifier
-                            .graphicsLayer { alpha = reveal() }
-                            .clip(CircleShape)
-                            .clickable(onClick = onSettingsClick)
-                            .padding(8.dp),
-                    ) {
-                        Icon(
-                            Lucide.Settings,
-                            "Settings",
-                            // Settings has no row of its own here, so the cog carries the
-                            // active state for it.
-                            tint = if (active == Section.Settings) colors.action else colors.textMd,
-                            modifier = Modifier.requiredSize(if (tvMode) 24.dp else 20.dp),
-                        )
-                    }
                 }
             }
         }

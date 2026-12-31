@@ -13,12 +13,15 @@ import androidx.test.uiautomator.Until
 
 private const val SETTLE_MS = 1_200L
 private const val SWIPE_STEPS = 12
-private const val MENU = "Menu"
 private const val CLOSE_MINI_PLAYER = "Close"
 private const val RECENTLY_ADDED = "Recently Added"
-private val BOTTOM_TABS = listOf("Movies", "TV Shows", "Audiobooks", "Calendar")
-// Drawer-only on a phone: the bottom bar holds the first five tabs.
-private val DRAWER_TABS = listOf("Live TV", "IPTV", "Books", "Downloads", "Activity")
+private const val MORE_TAB = "More"
+private const val LIBRARY_TAB = "Library"
+private val SCROLLED_SECTIONS = setOf("Movies", "TV Shows", "Audiobooks", "Calendar")
+private val SECTIONS = mapOf(
+    LIBRARY_TAB to listOf("Movies", "TV Shows", "Audiobooks", "Live TV", "IPTV", "Books"),
+    MORE_TAB to listOf("Calendar", "Downloads", "Activity"),
+)
 
 internal val isTv: Boolean
     get() = InstrumentationRegistry.getInstrumentation().targetContext.packageManager
@@ -82,7 +85,7 @@ private fun MacrobenchmarkScope.returnHomeFromMiniPlayer() {
     device.findObject(By.desc(CLOSE_MINI_PLAYER))?.click()
     device.waitForIdle(SETTLE_MS)
     repeat(3) {
-        if (device.hasObject(By.desc(MENU))) return@repeat
+        if (device.hasObject(By.text(MORE_TAB))) return@repeat
         device.pressBack()
         device.waitForIdle(SETTLE_MS)
     }
@@ -90,12 +93,10 @@ private fun MacrobenchmarkScope.returnHomeFromMiniPlayer() {
 }
 
 internal fun MacrobenchmarkScope.phoneWalkTabs() {
-    BOTTOM_TABS.forEach { tab ->
-        if (tapLabel(tab)) phoneScrollFeed(flings = 2)
-    }
-    DRAWER_TABS.forEach { tab ->
-        if (tapLabel(MENU)) {
-            if (!tapLabel(tab)) device.pressBack()
+    if (tapLabel("Discover")) phoneScrollFeed(flings = 2)
+    SECTIONS.forEach { (from, sections) ->
+        sections.forEach { section ->
+            if (tapLabel(from) && tapLabel(section) && section in SCROLLED_SECTIONS) phoneScrollFeed(flings = 2)
         }
     }
     tapLabel(HOME_TAB)

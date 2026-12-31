@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Memory
@@ -697,18 +698,24 @@ internal fun SettingsGroup(
             style = KobappTheme.type.label,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(colors.elev1)
-                .border(1.dp, colors.lineSoft, RoundedCornerShape(12.dp))
-                // The card clips at its own bounds and a focused row's ring paints
-                // outside the row's, so every row is inset far enough to keep it whole.
-                .padding(RowFocusInset),
-        ) {
-            content()
-        }
+        SettingsCard(content)
+    }
+}
+
+@Composable
+internal fun SettingsCard(content: @Composable () -> Unit) {
+    val colors = KobappTheme.colors
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(colors.elev1)
+            .border(1.dp, colors.lineSoft, RoundedCornerShape(12.dp))
+            // The card clips at its own bounds and a focused row's ring paints
+            // outside the row's, so every row is inset far enough to keep it whole.
+            .padding(RowFocusInset),
+    ) {
+        content()
     }
 }
 
@@ -731,6 +738,8 @@ internal fun SettingsRow(
     key: String,
     value: String? = null,
     danger: Boolean = false,
+    /** Marks a row that leads to a page of its own. */
+    opens: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = KobappTheme.colors
@@ -774,6 +783,10 @@ internal fun SettingsRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+        if (opens) {
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.textLo, modifier = Modifier.size(18.dp))
         }
     }
 }

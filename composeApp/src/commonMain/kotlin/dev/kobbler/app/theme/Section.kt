@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.Color
 enum class Section {
     Home, Discover, Movies, Tv, Sports, Books, Audio, LiveTv, Iptv,
     Watchlist, Downloads, Offline, Calendar, Settings,
-    Activity,
+    Activity, Library, More,
 }
 
 fun KobappColors.accentFor(section: Section): Color = when (section) {
@@ -25,6 +25,7 @@ fun KobappColors.accentFor(section: Section): Color = when (section) {
     Section.Calendar -> accCal
     Section.Settings -> accSet
     Section.Activity -> accNotif
+    Section.Library, Section.More -> accHome
 }
 
 val LocalSection = compositionLocalOf { Section.Home }

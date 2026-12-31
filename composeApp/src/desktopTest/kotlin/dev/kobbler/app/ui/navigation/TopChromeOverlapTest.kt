@@ -123,7 +123,7 @@ class TopChromeOverlapTest {
                         KobappTheme(formFactor = FormFactor.Phone) {
                             FocusScopeHost(id = case.name) {
                                 when (case.chrome) {
-                                    Chrome.Bar -> TabScreenWithTopBar(onMenuClick = {}, onSearchClick = {}, formFactor = FormFactor.Phone) {
+                                    Chrome.Bar -> TabScreenWithTopBar(onBack = {}, formFactor = FormFactor.Phone) {
                                         case.content(api)
                                     }
                                     // Desktop reports no status bar; stand one in.
@@ -138,7 +138,7 @@ class TopChromeOverlapTest {
                 val wanted = case.item ?: case.header
                 waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(wanted).fetchSemanticsNodes().isNotEmpty() }
                 waitForIdle()
-                val chromeBottom = if (case.chrome == Chrome.Bar) onNodeWithContentDescription("Menu").getUnclippedBoundsInRoot().bottom else StatusBar
+                val chromeBottom = if (case.chrome == Chrome.Bar) onNodeWithContentDescription("Back").getUnclippedBoundsInRoot().bottom else StatusBar
                 val header = top(case.header)
                 assertTrue(header.top >= chromeBottom, "${case.name}: '${case.header}' $header starts under the chrome ending at $chromeBottom")
                 val pinnedBottom = case.lowestPinned?.let { onNodeWithContentDescription(it).getUnclippedBoundsInRoot() } ?: header
@@ -204,7 +204,7 @@ class TopChromeOverlapTest {
                 }
                 waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
                 waitForIdle()
-                val bar = onNodeWithContentDescription("Notifications").getUnclippedBoundsInRoot()
+                val bar = onNodeWithContentDescription("Search").getUnclippedBoundsInRoot()
                 val shown = top(text)
                 assertTrue(shown.top >= bar.bottom, "'$text' $shown starts under the bar ending at ${bar.bottom}")
                 val scroller = onAllNodes(hasScrollAction() and verticalScroll).onFirst().getUnclippedBoundsInRoot()

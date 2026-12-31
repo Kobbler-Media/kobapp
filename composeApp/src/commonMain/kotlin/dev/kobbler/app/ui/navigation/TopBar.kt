@@ -1,7 +1,6 @@
 package dev.kobbler.app.ui.navigation
 
 import dev.kobbler.app.ui.components.Edge
-import dev.kobbler.kobplayer.ui.HoverLabel
 import dev.kobbler.app.ui.components.edgeLine
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,7 +10,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,18 +37,15 @@ private const val IconRingRadius = 20f
 fun KobTopBar(
     sectionLabel: String? = null,
     castingTo: String? = null,
-    notificationCount: Int = 0,
     dense: Boolean = false,
     showCast: Boolean = true,
     transparent: Boolean = false,
     isFullscreen: Boolean = false,
     modifier: Modifier = Modifier,
     onSearchClick: () -> Unit = {},
-    onNotificationsClick: () -> Unit = {},
     onToggleFullscreen: (() -> Unit)? = null,
 ) {
     val colors = KobappTheme.colors
-    val accent = KobappTheme.accent
     // Right from the last control otherwise wanders off to whatever lies furthest right on
     // the page below, a browse grid's alphabet bar.
     val barEnd = Modifier.focusProperties { right = FocusRequester.Cancel }
@@ -116,28 +111,10 @@ fun KobTopBar(
             }
         }
         if (showCast) {
-            PlayOnButton(Modifier.tvAutoGlow(IconRingRadius, TvFocusScale.None), colors.textMd)
-        }
-        Box {
-            HoverLabel("Notifications") {
-                IconButton(
-                    onClick = onNotificationsClick,
-                    modifier = Modifier.tvAutoGlow(IconRingRadius, TvFocusScale.None)
-                        .then(if (onToggleFullscreen == null) barEnd else Modifier),
-                ) {
-                    Icon(Icons.Outlined.Notifications, "Notifications", tint = colors.textMd)
-                }
-            }
-            if (notificationCount > 0) {
-                Box(
-                    Modifier
-                        .padding(top = 8.dp, end = 8.dp)
-                        .align(Alignment.TopEnd)
-                        .size(7.dp)
-                        .clip(androidx.compose.foundation.shape.CircleShape)
-                        .background(accent),
-                )
-            }
+            PlayOnButton(
+                Modifier.tvAutoGlow(IconRingRadius, TvFocusScale.None).then(if (onToggleFullscreen == null) barEnd else Modifier),
+                colors.textMd,
+            )
         }
         if (onToggleFullscreen != null) {
             IconButton(onClick = onToggleFullscreen, modifier = Modifier.tvAutoGlow(IconRingRadius, TvFocusScale.None).then(barEnd)) {

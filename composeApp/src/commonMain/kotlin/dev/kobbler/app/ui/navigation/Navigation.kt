@@ -74,7 +74,10 @@ import dev.kobbler.app.ui.components.RefreshOnEvents
 import dev.kobbler.app.ui.components.rememberCached
 import dev.kobbler.app.ui.dashboard.SearchScope
 import dev.kobbler.app.ui.dashboard.SearchSession
+import dev.kobbler.app.ui.dashboard.ActivityTab
 import dev.kobbler.app.ui.dashboard.HomeScreen
+import dev.kobbler.app.ui.dashboard.LibraryHubScreen
+import dev.kobbler.app.ui.dashboard.MoreScreen
 import dev.kobbler.app.ui.player.AudiobookPlayerScreen
 import dev.kobbler.app.ui.player.GlobalPlayerState
 import dev.kobbler.app.ui.player.PersistentVideoSurface
@@ -116,6 +119,10 @@ sealed interface Destination {
         data object Calendar : Tab("Calendar", Lucide.Calendar, KobappColorsDefault.accCal)
         data object Settings : Tab("Settings", Lucide.Settings, KobappColorsDefault.accSet)
         data object Activity : Tab("Activity", Lucide.History, KobappColorsDefault.accNotif)
+
+        /** The two pages behind a phone's bottom bar that lead to the rest. */
+        data object Library : Tab("Library", Lucide.Library, KobappColorsDefault.accHome)
+        data object More : Tab("More", Lucide.Ellipsis, KobappColorsDefault.accHome)
     }
 
     data object Profile : Destination
@@ -165,6 +172,8 @@ class NavigationState {
         private set
     val discoverPage = DiscoverBrowse()
     private var searchResultDepth = -1
+    var unread by mutableIntStateOf(0)
+    internal val activityTab = mutableStateOf(ActivityTab.History)
 
     fun openSearch(from: Destination.Tab = currentTab) {
         searchScope = SearchScope.forTab(from)
@@ -184,6 +193,7 @@ class NavigationState {
 
     fun navigate(dest: Destination) {
         if (dest is Destination.Tab) {
+            if (dest == Destination.Tab.Activity) activityTab.value = if (unread > 0) ActivityTab.Notifications else ActivityTab.History
             _stack.clear()
             _stack.add(dest)
             searchResultDepth = -1
@@ -191,6 +201,16 @@ class NavigationState {
         } else {
             _stack.add(dest)
         }
+    }
+
+    /** Opens a tab over the page that leads to it, so BACK returns there. */
+    internal fun openTab(tab: Destination.Tab) {
+        _stack.add(tab)
+    }
+
+    internal fun openActivity(tab: ActivityTab) {
+        openTab(Destination.Tab.Activity)
+        activityTab.value = tab
     }
 
     /**
@@ -227,7 +247,7 @@ class NavigationState {
     /** Home stands in for a tab that has left the menu; a page opened from it stays open. */
     fun leaveMissingTab(config: NavConfig) {
         val tab = currentTab
-        if (tab != Destination.Tab.Settings && tab !in config.menuTabs) replace(tab, Destination.Tab.Home)
+        if (tab != Destination.Tab.Settings && tab !in config.menuTabs && tab !in config.bottomBarTabs) replace(tab, Destination.Tab.Home)
     }
 
     fun backFromRail(): Boolean {
@@ -244,7 +264,8 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
     val nav = remember { NavigationState() }
     val canWant = auth.canWant
     val menu = auth.menu
-    val navConfig = remember(menu, canWant) { navConfigFor(menu, canWant) }
+    val isKids = auth.isKids
+    val navConfig = remember(menu, canWant, isKids) { navConfigFor(menu, canWant, isKids = isKids) }
     LaunchedEffect(navConfig) { nav.leaveMissingTab(navConfig) }
     val isAdmin = auth.role == "admin"
     val api = remember(auth.apiUrl, auth.token, canWant, isAdmin) {
@@ -453,6 +474,8 @@ internal val Destination.Tab.section: Section get() = when (this) {
     Destination.Tab.Calendar -> Section.Calendar
     Destination.Tab.Settings -> Section.Settings
     Destination.Tab.Activity -> Section.Activity
+    Destination.Tab.Library -> Section.Library
+    Destination.Tab.More -> Section.More
 }
 
 internal fun tabForSection(section: Section): Destination.Tab = when (section) {
@@ -471,6 +494,8 @@ internal fun tabForSection(section: Section): Destination.Tab = when (section) {
     Section.Calendar -> Destination.Tab.Calendar
     Section.Settings -> Destination.Tab.Settings
     Section.Activity -> Destination.Tab.Activity
+    Section.Library -> Destination.Tab.Library
+    Section.More -> Destination.Tab.More
 }
 
 /**
@@ -493,45 +518,19 @@ internal fun railSelection(
     currentTab.section
 }
 
-internal fun sidebarItemsFor(tabs: List<Destination.Tab>): List<SidebarItem> =
-    tabs.map { tab -> SidebarItem(section = tab.section, label = tab.title, icon = tab.icon) }
-
-// -- Drawer content (mobile) — re-uses KobSidebar in expanded form. --
-
-@Composable
-private fun DrawerContent(
-    navConfig: NavConfig,
-    selectedTab: Destination.Tab,
-    onNavigate: (Destination.Tab) -> Unit,
-) {
-    val drawerItems = remember(navConfig) { sidebarItemsFor(navConfig.menuTabs) }
-    val drawerProfile = LocalAuthState.current.currentProfile
-    val openSettings = { onNavigate(Destination.Tab.Settings) }
-    KobSidebar(
-        items = drawerItems,
-        active = selectedTab.section,
-        expanded = true,
-        tvMode = false,
-        // Start only: the sheet's other three edges are mid-screen, not screen edges.
-        windowInsets = kobChromeInsets.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical),
-        profile = drawerProfile,
-        onSelect = { section -> onNavigate(tabForSection(section)) },
-        onProfileClick = openSettings,
-        onSettingsClick = openSettings,
-    )
+internal fun sidebarItemsFor(tabs: List<Destination.Tab>, unread: Int = 0): List<SidebarItem> = tabs.map { tab ->
+    SidebarItem(section = tab.section, label = tab.title, icon = tab.icon, badgeCount = if (tab == Destination.Tab.Activity) unread else 0)
 }
 
 // -- Mobile scaffold --
 
 @Composable
 internal fun MobileScaffold(nav: NavigationState, navConfig: NavConfig, api: KobblerApi, formFactor: FormFactor, player: dev.kobbler.kobplayer.Player?, gps: GlobalPlayerState, serverUrl: String = "", onLogout: () -> Unit = {}) {
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
+    FollowUnread(nav, api)
     val isTabScreen = nav.current is Destination.Tab
     var showSearch by nav::searchOpen
     val tabStates = rememberSaveableStateHolder()
     val currentSection = nav.currentTab.section
-    val bottomBarItems = remember(navConfig) { sidebarItemsFor(navConfig.bottomBarTabs) }
 
     if (showSearch) {
         dev.kobbler.app.ui.dashboard.SearchOverlay(
@@ -551,45 +550,37 @@ internal fun MobileScaffold(nav: NavigationState, navConfig: NavConfig, api: Kob
     }
 
     CompositionLocalProvider(LocalSection provides currentSection) {
-        PhoneDrawer(
-            drawerState = drawerState,
-            gesturesEnabled = isTabScreen,
-            drawerContent = {
-                DrawerContent(navConfig, nav.currentTab) { tab ->
-                    nav.navigate(tab)
-                    scope.launch { drawerState.close() }
-                }
-            },
-        ) {
-            Column(Modifier.fillMaxSize()) {
-                // Consumed once here so every screen below — top bar included — clears a
-                // long-edge cutout in landscape without each of them knowing about it.
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                var contentWidthDp by remember { mutableStateOf(0.dp) }
-                val adaptiveSpacing = remember(contentWidthDp) { phoneDimens(KobappDimensDefault, contentWidthDp) }
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .windowInsetsPadding(kobChromeInsets.only(WindowInsetsSides.Horizontal))
-                        .onSizeChanged { size -> contentWidthDp = with(density) { size.width.toDp() } },
-                ) {
-                    CompositionLocalProvider(LocalKobappDimens provides adaptiveSpacing) {
-                        ScreenContent(
-                            nav, api, formFactor, player, gps, tabStates,
-                            onMenuClick = { scope.launch { drawerState.open() } },
-                            onSearchClick = { nav.openSearch() },
-                            serverUrl = serverUrl, onLogout = onLogout,
-                        )
-                    }
-                }
-
-                if (isTabScreen) {
-                    KobPhoneBottomBar(
-                        items = bottomBarItems,
-                        active = currentSection,
-                        onSelect = { section -> nav.navigate(tabForSection(section)) },
+        Column(Modifier.fillMaxSize()) {
+            // Consumed once here so every screen below — top bar included — clears a
+            // long-edge cutout in landscape without each of them knowing about it.
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            var contentWidthDp by remember { mutableStateOf(0.dp) }
+            val adaptiveSpacing = remember(contentWidthDp) { phoneDimens(KobappDimensDefault, contentWidthDp) }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .windowInsetsPadding(kobChromeInsets.only(WindowInsetsSides.Horizontal))
+                    .onSizeChanged { size -> contentWidthDp = with(density) { size.width.toDp() } },
+            ) {
+                CompositionLocalProvider(LocalKobappDimens provides adaptiveSpacing) {
+                    ScreenContent(
+                        nav, api, formFactor, player, gps, tabStates,
+                        onSearchClick = { nav.openSearch() },
+                        navConfig = navConfig,
+                        serverUrl = serverUrl, onLogout = onLogout,
                     )
                 }
+            }
+
+            if (isTabScreen) {
+                KobPhoneBottomBar(
+                    tabs = navConfig.bottomBarTabs,
+                    active = navConfig.barTabFor(nav.currentTab),
+                    profile = LocalAuthState.current.currentProfile,
+                    unread = nav.unread,
+                    onSearch = { nav.openSearch() },
+                    onSelect = nav::navigate,
+                )
             }
         }
     }
@@ -617,6 +608,7 @@ internal fun DesktopScaffold(
     serverUrl: String = "",
     onLogout: () -> Unit = {},
 ) {
+    FollowUnread(nav, api)
     var zone by remember { mutableStateOf(Zone.Content) }
     val backInterceptors = LocalBackInterceptors.current
     val allSidebarTabs = remember(navConfig) { navConfig.menuTabs + Destination.Tab.Settings }
@@ -770,8 +762,6 @@ internal fun DesktopScaffold(
 
     val tabTopBar: (@Composable (Boolean) -> Unit)? = if (tvMode) null else { transparent ->
         KobTopBar(
-            notificationCount = 0,
-            onNotificationsClick = { nav.navigate(Destination.Tab.Activity) },
             dense = true,
             showCast = true,
             transparent = transparent,
@@ -787,7 +777,14 @@ internal fun DesktopScaffold(
         )
     }
 
-    val sidebarItems = remember(navConfig) { sidebarItemsFor(allSidebarTabs) }
+    val sidebarItems = remember(navConfig, nav.unread) { sidebarItemsFor(allSidebarTabs, nav.unread) }
+    var accountOpen by remember { mutableStateOf(false) }
+    val openFromAccount = { dest: Destination ->
+        showSearch = false
+        allSidebarTabs.indexOf(dest).takeIf { it >= 0 }?.let { sidebarIdx = it }
+        nav.navigate(dest)
+        zone = Zone.Content
+    }
     val sidebarProfile = LocalAuthState.current.currentProfile
     val currentSection = nav.currentTab.section
     val selectedSection = railSelection(zone == Zone.Sidebar, sidebarIdx, allSidebarTabs, nav.currentTab)
@@ -928,13 +925,14 @@ internal fun DesktopScaffold(
                             zone = Zone.Content
                         },
                         onSearchClick = if (tvMode) openSearch else null,
-                        // The rail keeps its own Settings row (it is a D-pad target), so the
-                        // foot only needs the tap — no second cog beside the avatar.
-                        onProfileClick = {
-                            showSearch = false
-                            sidebarIdx = allSidebarTabs.indexOf(Destination.Tab.Settings).coerceAtLeast(0)
-                            nav.navigate(Destination.Tab.Settings)
-                            zone = Zone.Content
+                        unread = nav.unread,
+                        onProfileClick = { accountOpen = true },
+                        profileMenu = {
+                            AccountMenu(accountOpen, nav.unread, onDismiss = { accountOpen = false }) { dest ->
+                                accountOpen = false
+                                openFromAccount(dest)
+                                if (dest == Destination.Tab.Activity) nav.activityTab.value = ActivityTab.Notifications
+                            }
                         },
                     )
                 }
@@ -1084,8 +1082,8 @@ private fun ScreenContent(
     stateHolder: SaveableStateHolder,
     modifier: Modifier = Modifier,
     contentActive: Boolean = true,
-    onMenuClick: (() -> Unit)? = null,
     onSearchClick: (() -> Unit)? = null,
+    navConfig: NavConfig = defaultNavConfig,
     serverUrl: String = "",
     onLogout: () -> Unit = {},
     homeTopBar: (@Composable (transparent: Boolean) -> Unit)? = null,
@@ -1114,7 +1112,7 @@ private fun ScreenContent(
             stateHolder.SaveableStateProvider(nav.currentTab.title) {
                 FocusScopeHost(id = nav.currentTab.title, restoreEnabled = contentActive && !covered) {
                     pageFocus?.Track()
-                    SingleTabContent(nav.currentTab, nav, api, player, gps, formFactor, modifier, onMenuClick, onSearchClick, serverUrl, onLogout, homeTopBar, isActive = true)
+                    SingleTabContent(nav.currentTab, nav, api, player, gps, formFactor, modifier, navConfig, onSearchClick, serverUrl, onLogout, homeTopBar, isActive = true)
                 }
             }
         }
@@ -1145,7 +1143,7 @@ private fun SingleTabContent(
     gps: GlobalPlayerState,
     formFactor: FormFactor,
     modifier: Modifier,
-    onMenuClick: (() -> Unit)?,
+    navConfig: NavConfig,
     onSearchClick: (() -> Unit)?,
     serverUrl: String,
     onLogout: () -> Unit,
@@ -1153,11 +1151,12 @@ private fun SingleTabContent(
     isActive: Boolean = true,
 ) {
     val playerScope = rememberCoroutineScope()
+    val onBack: (() -> Unit)? = if (nav.depth > 1) ({ nav.goBack() }) else null
     // Browse screens carry no search bar; on a TV the header's search button is the only
     // way into search scoped to the section without a trip up the rail.
     val sectionSearch = onSearchClick.takeIf { formFactor == FormFactor.TV }
     when (tab) {
-        is Destination.Tab.Home -> TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+        is Destination.Tab.Home -> TabScreenWithTopBar(onBack, formFactor) {
             HomeScreen(
                 api = api,
                 formFactor = formFactor,
@@ -1184,7 +1183,7 @@ private fun SingleTabContent(
             )
         }
         is Destination.Tab.Discover -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 DiscoverScreen(
                     browse = nav.discoverPage,
                     api = api,
@@ -1198,7 +1197,7 @@ private fun SingleTabContent(
             }
         }
         is Destination.Tab.Movies -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 MoviesScreen(
                     api = api,
                     modifier = modifier,
@@ -1212,7 +1211,7 @@ private fun SingleTabContent(
         }
         is Destination.Tab.TvShows, is Destination.Tab.Sports -> {
             val isSports = tab is Destination.Tab.Sports
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 TvShowsScreen(
                     api = api,
                     sportsOnly = isSports,
@@ -1227,7 +1226,7 @@ private fun SingleTabContent(
         }
         is Destination.Tab.Books, is Destination.Tab.Audiobooks -> {
             val showAudiobooks = tab is Destination.Tab.Audiobooks
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 BooksScreen(
                     api = api,
                     formFactor = formFactor,
@@ -1242,7 +1241,7 @@ private fun SingleTabContent(
             }
         }
         is Destination.Tab.Iptv -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 dev.kobbler.app.ui.dashboard.IptvScreen(
                     api = api,
                     modifier = modifier,
@@ -1255,7 +1254,7 @@ private fun SingleTabContent(
             }
         }
         is Destination.Tab.LiveTv -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 dev.kobbler.app.ui.dashboard.LiveTvScreen(
                     api = api,
                     modifier = modifier,
@@ -1272,7 +1271,7 @@ private fun SingleTabContent(
             }
         }
         is Destination.Tab.Watchlist -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 WatchlistScreen(
                     api = api,
                     modifier = modifier,
@@ -1284,7 +1283,7 @@ private fun SingleTabContent(
             }
         }
         is Destination.Tab.Downloads -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 dev.kobbler.app.ui.dashboard.WantedScreen(
                     api = api,
                     modifier = modifier,
@@ -1307,7 +1306,7 @@ private fun SingleTabContent(
             }
         }
         is Destination.Tab.Offline -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 dev.kobbler.app.ui.offline.OfflineScreen(
                     onOpenMovie = { nav.navigate(Destination.MovieDetail(it)) },
                     onOpenShow = { nav.navigate(Destination.TvShowDetail(it)) },
@@ -1317,7 +1316,7 @@ private fun SingleTabContent(
             }
         }
         is Destination.Tab.Calendar -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 dev.kobbler.app.ui.dashboard.CalendarScreen(
                     api = api,
                     modifier = modifier,
@@ -1327,7 +1326,7 @@ private fun SingleTabContent(
             }
         }
         is Destination.Tab.Settings -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 dev.kobbler.app.ui.dashboard.SettingsScreen(
                     serverUrl = serverUrl,
                     onLogout = onLogout,
@@ -1341,11 +1340,27 @@ private fun SingleTabContent(
             }
         }
         is Destination.Tab.Activity -> {
-            TabScreenWithTopBar(onMenuClick, onSearchClick, formFactor) {
+            TabScreenWithTopBar(onBack, formFactor) {
                 dev.kobbler.app.ui.dashboard.ActivityPage(
                     api = api,
                     modifier = modifier,
                     formFactor = formFactor,
+                    tab = nav.activityTab,
+                )
+            }
+        }
+        is Destination.Tab.Library -> {
+            TabScreenWithTopBar(onBack, formFactor) { LibraryHubScreen(api, navConfig.libraryTabs, nav::openTab, modifier) }
+        }
+        is Destination.Tab.More -> {
+            TabScreenWithTopBar(onBack, formFactor) {
+                MoreScreen(
+                    tabs = navConfig.moreTabs,
+                    unread = nav.unread,
+                    onOpen = nav::openTab,
+                    onOpenActivity = nav::openActivity,
+                    onOpenProfile = { nav.navigate(Destination.Profile) },
+                    modifier = modifier,
                 )
             }
         }
@@ -1709,17 +1724,16 @@ private fun DetailContent(
 // Desktop/TV pin their bar once, at the scaffold, rather than per tab.
 @Composable
 internal fun TabScreenWithTopBar(
-    onMenuClick: (() -> Unit)?,
-    onSearchClick: (() -> Unit)?,
+    onBack: (() -> Unit)?,
     formFactor: FormFactor,
     content: @Composable () -> Unit,
 ) {
-    if (onMenuClick == null || formFactor != FormFactor.Phone) {
+    if (formFactor != FormFactor.Phone) {
         Box(Modifier.fillMaxSize()) { content() }
         return
     }
     UnderTopBar(
-        bar = { KobPhoneTopBar(onSearchClick = { onSearchClick?.invoke() }, onMenuClick = onMenuClick) },
+        bar = { KobPhoneTopBar(onBack = onBack) },
         barHeight = phoneTopBarOverlap,
         content = content,
     )

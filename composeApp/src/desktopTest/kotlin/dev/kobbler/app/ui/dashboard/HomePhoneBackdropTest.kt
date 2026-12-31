@@ -61,7 +61,7 @@ class HomePhoneBackdropTest {
             val homeData = kotlinx.coroutines.runBlocking { api.getDiscover() }
             setContent {
                 KobappTheme(formFactor = FormFactor.Phone) {
-                    TabScreenWithTopBar(onMenuClick = {}, onSearchClick = {}, formFactor = FormFactor.Phone) {
+                    TabScreenWithTopBar(onBack = {}, formFactor = FormFactor.Phone) {
                         HomePhone(homeData = homeData, api = api, onContinueClick = {}, onRecentClick = {}, onDiscoverItemClick = {})
                     }
                 }
@@ -91,8 +91,8 @@ class HomePhoneBackdropTest {
     @Test
     fun `the picture runs up under the bars`() = home {
         val backdrop = onNodeWithTag(PageBackdropTag).getUnclippedBoundsInRoot()
-        val menu = onNodeWithContentDescription("Menu").getUnclippedBoundsInRoot()
-        assertTrue(backdrop.top <= 0.dp && backdrop.top < menu.top, "backdrop $backdrop starts below the bar's $menu")
+        val bar = onNodeWithContentDescription("Back").getUnclippedBoundsInRoot()
+        assertTrue(backdrop.top <= 0.dp && backdrop.top < bar.top, "backdrop $backdrop starts below the bar at $bar")
     }
 
     @Test

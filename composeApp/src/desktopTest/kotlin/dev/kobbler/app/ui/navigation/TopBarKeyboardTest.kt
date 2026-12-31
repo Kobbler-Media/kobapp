@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class TopBarKeyboardTest {
 
-    private val barLabels = setOf("Search library & Discover", "Notifications", "Fullscreen", "Cast")
+    private val barLabels = setOf("Search library & Discover", "Fullscreen", "Cast")
 
     private val movies = (1..30).joinToString(",", """{"items":[""", """],"total_count":30}""") {
         """{"id":"m$it","title":"Movie $it","year":2020}"""

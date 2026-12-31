@@ -107,6 +107,20 @@ internal object Lucide {
         "M12 7v5l4 2",
     )
 
+    val Library = icon("Library", "m16 6 4 14", "M12 6v14", "M8 8v12", "M4 4v16")
+    val Ellipsis = icon(
+        "Ellipsis",
+        "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z",
+        "M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z",
+        "M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0z",
+    )
+    val Bell = icon(
+        "Bell",
+        "M10.268 21a2 2 0 0 0 3.464 0",
+        "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326",
+    )
+    val UserRound = icon("UserRound", "M12 3a5 5 0 1 0 0 10a5 5 0 1 0 0 -10z", "M20 21a8 8 0 0 0-16 0")
+
     private fun icon(name: String, vararg paths: String): ImageVector =
         ImageVector.Builder("Lucide.$name", 24.dp, 24.dp, 24f, 24f).apply {
             for (path in paths) addPath(

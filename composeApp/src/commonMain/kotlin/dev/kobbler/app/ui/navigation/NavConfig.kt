@@ -6,21 +6,34 @@ import dev.kobbler.app.data.inDefaultOrder
 import dev.kobbler.app.offline.Offline
 import dev.kobbler.app.ui.dashboard.SearchScope
 
-/** [menuTabs] is the drawer, sidebar and rail. Settings is not in it; the scaffolds add their own way in. */
+/**
+ * [menuTabs] is the sidebar and rail; a phone spreads them over its bottom bar, Library and More.
+ * Settings is not in it; the scaffolds add their own way in.
+ */
 data class NavConfig(
     val bottomBarTabs: List<Destination.Tab>,
     val menuTabs: List<Destination.Tab>,
-)
+    val libraryTabs: List<Destination.Tab>,
+) {
+    val moreTabs: List<Destination.Tab> = menuTabs - bottomBarTabs.toSet() - libraryTabs.toSet()
+}
 
-private const val BottomBarSize = 5
-
-private val UsualBottomTabs = setOf(
-    Destination.Tab.Home,
+private val UsualLibrary = listOf(
     Destination.Tab.Movies,
     Destination.Tab.TvShows,
+    Destination.Tab.LiveTv,
+    Destination.Tab.Iptv,
+    Destination.Tab.Sports,
     Destination.Tab.Audiobooks,
-    Destination.Tab.Calendar,
+    Destination.Tab.Books,
 )
+
+/** The bottom bar's entry a tab is reached from, or the tab itself when it has its own. */
+internal fun NavConfig.barTabFor(tab: Destination.Tab): Destination.Tab = when (tab) {
+    in bottomBarTabs -> tab
+    in libraryTabs -> Destination.Tab.Library
+    else -> Destination.Tab.More
+}
 
 /** Null for an entry only the web has a page for. */
 private fun tabForEntry(id: String): Destination.Tab? = when (id) {
@@ -54,16 +67,24 @@ internal fun menuPages(
     }
 }
 
-fun navConfigFor(menu: List<MenuEntry>, canWant: Boolean = true, offline: Boolean = Offline.engine != null): NavConfig {
+fun navConfigFor(
+    menu: List<MenuEntry>,
+    canWant: Boolean = true,
+    offline: Boolean = Offline.engine != null,
+    isKids: Boolean = false,
+): NavConfig {
     val tabs = listOf(Destination.Tab.Home) + menuPages(menu, canWant, offline).filterNot { it.first.hidden }.map { it.second }
-    val bottom = if (menu.inDefaultOrder) {
-        val usual = tabs.filter { it in UsualBottomTabs }
-        val picked = usual + (tabs - usual.toSet()).take(BottomBarSize - usual.size)
-        tabs.filter { it in picked }
-    } else {
-        tabs.take(BottomBarSize)
+    val library = if (menu.inDefaultOrder) UsualLibrary.filter { it in tabs } else tabs.filter { it in UsualLibrary }
+    val second = when {
+        Destination.Tab.Discover in tabs -> Destination.Tab.Discover
+        isKids -> null
+        else -> library.find { it == Destination.Tab.LiveTv } ?: library.find { it == Destination.Tab.Iptv } ?: library.firstOrNull()
     }
-    return NavConfig(bottomBarTabs = bottom, menuTabs = tabs)
+    return NavConfig(
+        bottomBarTabs = listOfNotNull(Destination.Tab.Home, second, Destination.Tab.Library, Destination.Tab.More),
+        menuTabs = tabs,
+        libraryTabs = library,
+    )
 }
 
 val defaultNavConfig = navConfigFor(defaultMenu(isKids = false))

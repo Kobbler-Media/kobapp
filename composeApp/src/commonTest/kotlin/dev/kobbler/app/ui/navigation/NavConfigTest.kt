@@ -19,14 +19,50 @@ class NavConfigTest {
         navConfigFor(menu, canWant, offline)
 
     @Test
-    fun theBottomBarKeepsItsUsualFiveUntilAnOrderIsSet() {
+    fun withoutDiscoverItsPlaceGoesToLiveTelevisionOrTheFirstSection() {
         val cases = listOf(
-            everything to listOf(Tab.Home, Tab.Movies, Tab.TvShows, Tab.Audiobooks, Tab.Calendar),
-            everything.withHidden("audiobooks", true) to listOf(Tab.Home, Tab.Discover, Tab.Movies, Tab.TvShows, Tab.Calendar),
-            menu("audiobooks", "books", "calendar") to listOf(Tab.Home, Tab.Audiobooks, Tab.Books, Tab.Calendar),
-            menu("books", "iptv", "movies", "tv", "calendar") to listOf(Tab.Home, Tab.Books, Tab.Iptv, Tab.Movies, Tab.TvShows),
+            everything to Tab.Discover,
+            menu("books", "movies", "discover") to Tab.Discover,
+            everything.withHidden("discover", true) to Tab.LiveTv,
+            menu("movies", "iptv") to Tab.Iptv,
+            menu("calendar", "books", "movies") to Tab.Books,
+            menu("calendar") to null,
         )
-        for ((menu, bar) in cases) assertEquals(bar, config(menu).bottomBarTabs)
+        for ((menu, second) in cases) {
+            assertEquals(listOfNotNull(Tab.Home, second, Tab.Library, Tab.More), config(menu).bottomBarTabs)
+        }
+        assertEquals(
+            listOf(Tab.Home, Tab.Library, Tab.More),
+            navConfigFor(defaultMenu(isKids = true), isKids = true).bottomBarTabs,
+        )
+    }
+
+    @Test
+    fun aPhoneReachesTheWholeMenuFromItsBarLibraryAndMore() {
+        for (menu in listOf(everything, everything.withHidden("discover", true), menu("books", "watchlist", "movies", "activity"))) {
+            val config = config(menu)
+            assertEquals(config.menuTabs.toSet(), (config.bottomBarTabs + config.libraryTabs + config.moreTabs).toSet() - setOf(Tab.Library, Tab.More))
+        }
+    }
+
+    @Test
+    fun theLibraryFollowsAMenuOrderAndOtherwiseKeepsLiveTelevisionNearTheTop() {
+        assertEquals(
+            listOf(Tab.Movies, Tab.TvShows, Tab.LiveTv, Tab.Iptv, Tab.Sports, Tab.Audiobooks, Tab.Books),
+            config(everything).libraryTabs,
+        )
+        assertEquals(listOf(Tab.Books, Tab.LiveTv, Tab.Movies), config(menu("books", "livetv", "calendar", "movies")).libraryTabs)
+    }
+
+    @Test
+    fun thePageAPhoneTabIsReachedFromIsLit() {
+        val config = config(everything)
+        val cases = listOf(
+            Tab.Home to Tab.Home, Tab.Discover to Tab.Discover, Tab.Movies to Tab.Library, Tab.LiveTv to Tab.Library,
+            Tab.Library to Tab.Library, Tab.Watchlist to Tab.More, Tab.Settings to Tab.More,
+        )
+        for ((tab, lit) in cases) assertEquals(lit, config.barTabFor(tab))
+        assertEquals(Tab.LiveTv, config(everything.withHidden("discover", true)).barTabFor(Tab.LiveTv))
     }
 
     @Test

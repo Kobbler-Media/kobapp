@@ -7,8 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -35,8 +34,7 @@ val phoneTopBarOverlap: Dp
 @Composable
 fun KobPhoneTopBar(
     modifier: Modifier = Modifier,
-    onSearchClick: () -> Unit = {},
-    onMenuClick: () -> Unit = {},
+    onBack: (() -> Unit)? = null,
 ) {
     val colors = KobappTheme.colors
     val shade = rememberTopChromeShade()
@@ -50,13 +48,12 @@ fun KobPhoneTopBar(
             .height(PhoneTopBarHeight)
             .padding(horizontal = 6.dp),
     ) {
-        IconButton(onClick = onMenuClick) {
-            Icon(Icons.Outlined.Menu, "Menu", tint = colors.textHi)
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", tint = colors.textHi)
+            }
         }
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = onSearchClick) {
-            Icon(Icons.Outlined.Search, "Search", tint = colors.textHi)
-        }
         PlayOnButton(tint = colors.textHi)
     }
 }
