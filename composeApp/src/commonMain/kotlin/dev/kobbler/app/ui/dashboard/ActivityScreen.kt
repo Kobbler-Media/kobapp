@@ -162,7 +162,6 @@ fun ActivityScreen(
                                 Box(Modifier.padding(top = dimens.s3, bottom = dimens.s2)) {
                                     SectionHeading(
                                         title = day,
-                                        accent = accent,
                                     )
                                 }
                             }

@@ -47,35 +47,6 @@ import dev.kobbler.kobfocus.focusKey
 
 private const val AllCategories = "All categories"
 
-/** Shows the category in force, so the page says what it is narrowed to without opening anything. */
-// A phone's title, count and three segments came to a few dp more than its width, which
-// sent the selector to a line of its own; the shorter label keeps them on one.
-fun allLabel(compact: Boolean): String = if (compact) "All" else "All library"
-
-/**
- * A browse screen's scopes with the category as their last segment: "Categories" until one
- * is picked, then its name. Choosing a scope clears the category, and the category segment
- * always opens the picker, so one control says what the grid is showing.
- */
-@Composable
-fun BrowseScopeFilter(
-    scopes: List<String>,
-    selectedScope: Int,
-    category: String?,
-    accent: Color,
-    onScope: (Int) -> Unit,
-    onCategories: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    SegmentedFilter(
-        options = scopes + (category ?: "Categories"),
-        selectedIndex = if (category != null) scopes.size else selectedScope,
-        accent = accent,
-        modifier = modifier,
-        onSelected = { if (it < scopes.size) onScope(it) else onCategories() },
-    )
-}
-
 /**
  * Every category as a wide tile over art from one of its own titles. A page of its own
  * window rather than a list in a dialog: the window keeps the remote's keys and BACK to

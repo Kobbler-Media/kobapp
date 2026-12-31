@@ -74,30 +74,31 @@ fun KobTopBar(
         if (sectionLabel != null) {
             Text(sectionLabel, style = KobappTheme.type.h1, color = colors.textHi)
         }
-        Spacer(Modifier.weight(1f))
-        // Search affordance
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier
-                .tvAutoGlow(cornerRadiusDp = 10f, scale = TvFocusScale.None)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.elev2)
-                .border(1.dp, colors.lineSoft, RoundedCornerShape(10.dp))
+                .widthIn(max = 412.dp)
+                .weight(1f, fill = false)
+                .tvAutoGlow(cornerRadiusDp = 999f, scale = TvFocusScale.None)
+                .clip(KobappTheme.shapes.pill)
+                .background(colors.elev1.copy(alpha = 0.85f))
+                .border(1.dp, colors.line, KobappTheme.shapes.pill)
                 .clickable(onClick = onSearchClick)
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Icon(Icons.Outlined.Search, "Search", tint = colors.textMd, modifier = Modifier.size(16.dp))
             Text("Search library & Discover", color = colors.textLo, style = KobappTheme.type.bodySm)
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.weight(1f))
             Box(
                 Modifier.clip(RoundedCornerShape(4.dp))
                     .border(1.dp, colors.line, RoundedCornerShape(4.dp))
                     .padding(horizontal = 6.dp, vertical = 2.dp),
             ) {
-                Text("⌘K", color = colors.textXlo, style = KobappTheme.type.caption)
+                Text("Ctrl K", color = colors.textXlo, style = KobappTheme.type.caption)
             }
         }
+        Spacer(Modifier.weight(1f))
         // Casting indicator
         if (castingTo != null) {
             Row(

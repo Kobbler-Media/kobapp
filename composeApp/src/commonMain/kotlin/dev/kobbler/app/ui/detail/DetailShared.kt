@@ -344,26 +344,12 @@ fun GenreChips(
 fun RatingBadge(rating: Float, outOf: Int, modifier: Modifier = Modifier) {
     val color = ratingColor(rating, outOf, KobappTheme.colors)
     Row(
-        modifier = modifier
-            .clip(KobappTheme.shapes.small)
-            .background(color)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(
-            formatRating(rating),
-            style = KobappTheme.type.caption.copy(
-                fontWeight = FontWeight.Bold,
-                color = KobappTheme.colors.bg,
-            ),
-        )
-        Icon(
-            Icons.Outlined.Star,
-            contentDescription = "Rating",
-            tint = KobappTheme.colors.bg,
-            modifier = Modifier.size(11.dp),
-        )
+        Icon(Icons.Outlined.Star, contentDescription = "Rating", tint = color, modifier = Modifier.size(15.dp))
+        Text(formatRating(rating), style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.Bold), color = KobappTheme.colors.textHi)
     }
 }
 

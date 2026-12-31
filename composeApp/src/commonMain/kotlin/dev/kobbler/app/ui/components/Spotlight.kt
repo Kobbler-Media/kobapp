@@ -25,6 +25,10 @@ data class Spotlight(
     val backdropUrl: String? = null,
     val posterUrl: String? = null,
     val title: String? = null,
+    val eyebrow: String? = null,
+    val logoUrl: String? = null,
+    val facts: String? = null,
+    val overview: String? = null,
 ) {
     val hasArt: Boolean get() = !backdropUrl.isNullOrBlank() || !posterUrl.isNullOrBlank()
     val hasBackdrop: Boolean get() = !backdropUrl.isNullOrBlank()
@@ -53,6 +57,10 @@ private const val SpotlightSettleMs = 250L
 @Stable
 class SpotlightState(initial: Spotlight?) {
     internal var pointedAt by mutableStateOf(initial)
+
+    /** What a hero describes: whatever was pointed at last, at once and with or without a picture. */
+    var subject by mutableStateOf(initial)
+        private set
     var shown by mutableStateOf(initial)
         internal set
 
@@ -61,6 +69,13 @@ class SpotlightState(initial: Spotlight?) {
 
     fun point(spot: Spotlight) {
         if (spot.hasArt) pointedAt = spot
+        if (spot.title != null) subject = spot
+    }
+
+    internal fun open(spot: Spotlight) {
+        pointedAt = spot
+        shown = spot
+        subject = spot
     }
 
     fun goHome() {
@@ -74,8 +89,7 @@ fun rememberSpotlightState(initial: Spotlight?): SpotlightState {
     LaunchedEffect(initial) {
         state.home = initial
         if (state.shown == null && initial != null) {
-            state.pointedAt = initial
-            state.shown = initial
+            state.open(initial)
         }
     }
     LaunchedEffect(state) {

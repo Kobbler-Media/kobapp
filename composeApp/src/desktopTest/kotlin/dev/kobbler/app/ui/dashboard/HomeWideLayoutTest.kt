@@ -87,17 +87,24 @@ class HomeWideLayoutTest {
         assertTrue(top < 540.dp, "Recently Added starts at $top of a 540dp screen")
     }
 
-    /** As wide as a Recently Added poster turned on its side, at the 16:9 of the backdrop it shows. */
     @Test
-    fun `up next cards show the whole backdrop within the width of a sideways poster`() {
+    fun `up next cards show the whole backdrop, on a TV within the width of a sideways poster`() {
         for ((formFactor, width, height) in listOf(Triple(FormFactor.Desktop, 1920, 1080), Triple(FormFactor.TV, 960, 540))) {
             home(formFactor, width, height) {
                 val card = onNodeWithTag("$UpNextCardTag.1").getUnclippedBoundsInRoot()
                 val poster = onNodeWithTag("$RecentCardTag.1").getUnclippedBoundsInRoot()
-                assertEquals(poster.width.value * 1.5f, card.width.value, 2f, "$formFactor: card $card against poster $poster")
+                if (formFactor == FormFactor.TV) assertEquals(poster.width.value * 1.5f, card.width.value, 2f, "card $card against poster $poster")
                 assertEquals(card.width.value * 9f / 16f, card.height.value, 2f, "$formFactor: card $card against poster $poster")
             }
         }
+    }
+
+    @Test
+    fun `the hero follows the focused card, whatever row it is in`() = home(FormFactor.TV, width = 960, height = 540) {
+        assertTrue(onAllNodesWithText("More info").fetchSemanticsNodes().isEmpty())
+        onAllNodesWithText("Recent 1").onFirst().performSemanticsAction(SemanticsActions.RequestFocus)
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("More info").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(onAllNodesWithText("Recent 1").fetchSemanticsNodes().size > 1, "the hero does not name the card")
     }
 
     /** The backdrop stays put and keeps following focus however far down the rows go. */

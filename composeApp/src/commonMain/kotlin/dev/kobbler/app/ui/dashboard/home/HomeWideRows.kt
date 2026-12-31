@@ -66,7 +66,7 @@ internal fun HomeWideRow(
     val rail = rememberRailFocus()
     @Composable
     fun Modifier.card(c: Int, art: () -> Spotlight) = focusKey("item.$c")
-        .spotlightOn(spotlight, art)
+        .spotlightOn(spotlight) { art().copy(eyebrow = row.title) }
         .onFocusChanged {
             if (it.isFocused) {
                 rail.focused = c
@@ -181,7 +181,7 @@ private fun HomeRail(
     val gutter = pageGutter()
     val railGap = KobappTheme.dimens.railGap
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).focusKeyGroup(key)) {
-        SectionHeading(title = title, accent = null, modifier = Modifier.padding(horizontal = gutter))
+        SectionHeading(title = title, modifier = Modifier.padding(horizontal = gutter))
         Spacer(Modifier.height(10.dp))
         RailPager(state, gutter, enabled = LocalFormFactor.current != FormFactor.TV) {
             LazyRow(

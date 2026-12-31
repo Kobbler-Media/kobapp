@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -36,11 +35,10 @@ fun HomeSkeleton(modifier: Modifier = Modifier) {
 private fun PhoneHomeSkeleton() {
     val gutter = KobappTheme.dimens.pageGutterPhone
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val content = maxWidth - gutter * 2
-        val heroHeight = minOf(content * (10f / 16f), maxHeight * 0.55f)
-        // Rails run on to the screen's edge, as HomePhone's bleed does; only the hero keeps both gutters.
+        val heroHeight = phoneHeroHeight(maxHeight)
+        // Rails run on to the screen's edge, as HomePhone's bleed does.
         Column(Modifier.padding(start = gutter)) {
-            ShimmerBox(Modifier.padding(end = gutter).fillMaxWidth().height(heroHeight), cornerRadius = 14.dp)
+            Spacer(Modifier.height(heroHeight))
             Spacer(Modifier.height(16.dp))
             SectionHeadingSkeleton()
             Spacer(Modifier.height(8.dp))

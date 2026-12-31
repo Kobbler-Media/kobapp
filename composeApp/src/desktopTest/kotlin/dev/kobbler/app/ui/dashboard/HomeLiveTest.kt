@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.ui.test.performTouchInput
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.geometry.Offset
@@ -64,10 +65,20 @@ class HomeLiveTest {
         assertEquals(upNextTop.getValue(FormFactor.TV), upNextTop.getValue(FormFactor.Desktop), 1f, "Up Next sits lower on desktop: $upNextTop")
     }
 
+    private fun DesktopComposeUiTest.pixelsChangedByDraggingDown(): Int {
+        val before = settledTop()
+        onRoot().performTouchInput {
+            down(Offset(640f, 150f))
+            repeat(5) { moveBy(Offset(0f, 60f)) }
+        }
+        val after = settledTop()
+        return before.indices.count { before[it] != after[it] }
+    }
+
     private fun DesktopComposeUiTest.pixelsChangedByWheelingUp(): Int {
         val before = settledTop()
         onRoot().performMouseInput {
-            moveTo(Offset(640f, 450f))
+            moveTo(Offset(640f, 150f))
             repeat(5) { scroll(-10f) }
         }
         val after = settledTop()
@@ -92,7 +103,7 @@ class HomeLiveTest {
 
     @Test
     fun `wheeling up at the top of a wide home pulls nothing down`() {
-        home(FormFactor.Phone) { assertTrue(pixelsChangedByWheelingUp() > 0, "the probe cannot see a refresh indicator") }
+        home(FormFactor.Phone) { assertTrue(pixelsChangedByDraggingDown() > 0, "the probe cannot see a refresh indicator") }
         for (formFactor in listOf(FormFactor.Desktop, FormFactor.TV)) home(formFactor) {
             assertEquals(0, pixelsChangedByWheelingUp(), "$formFactor: wheeling up drew something at the top of the page")
         }

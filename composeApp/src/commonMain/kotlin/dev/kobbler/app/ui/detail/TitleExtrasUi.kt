@@ -9,7 +9,12 @@ import androidx.compose.material.icons.outlined.Theaters
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Text
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import dev.kobbler.app.theme.KobappTheme
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,7 +46,6 @@ internal fun ExtraRails(extras: TitleExtras, api: KobblerApi, gutter: Dp, modifi
         extras.rows.forEach { row ->
             MediaCarousel(
                 title = row.title,
-                accentColor = null,
                 bleedStart = gutter,
                 modifier = Modifier.padding(horizontal = gutter).focusKeyGroup("extras.${row.title}"),
             ) {
@@ -57,10 +61,21 @@ internal fun ExtraRails(extras: TitleExtras, api: KobblerApi, gutter: Dp, modifi
     }
 }
 
-internal fun scoreFacts(scores: TitleScores?, color: Color?): Array<(@Composable () -> Unit)?> = arrayOf(
-    metaText(scores?.imdb?.let { "IMDb $it" }, color),
-    metaText(scores?.rottenTomatoes?.let { "Rotten Tomatoes $it%" }, color),
+internal fun scoreFacts(scores: TitleScores?): Array<(@Composable () -> Unit)?> = arrayOf(
+    scores?.imdb?.let { scoreFact("IMDb", "$it") },
+    scores?.rottenTomatoes?.let { scoreFact("Rotten Tomatoes", "$it%") },
 )
+
+private fun scoreFact(from: String, score: String): @Composable () -> Unit = {
+    val colors = KobappTheme.colors
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(color = colors.textMd)) { append("$from ") }
+            withStyle(SpanStyle(color = colors.textHi, fontWeight = FontWeight.SemiBold)) { append(score) }
+        },
+        style = KobappTheme.type.bodySm,
+    )
+}
 
 /** The trailer sits with the ways to watch, ahead of the lists and settings, and never leads. */
 @Composable

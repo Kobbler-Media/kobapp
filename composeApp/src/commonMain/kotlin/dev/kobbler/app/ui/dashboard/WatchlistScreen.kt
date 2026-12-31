@@ -237,7 +237,7 @@ private fun WatchlistGrid(
                         color = colors.textLo,
                     )
                 } else {
-                    SectionHeading(title = "On your watchlist", accent = accent)
+                    SectionHeading(title = "On your watchlist")
                 }
             }
             itemsIndexed(entries, key = { _, entry -> entry.key }) { i, entry ->
@@ -268,4 +268,4 @@ private fun LazyGridScope.fullWidth(key: String, content: @Composable () -> Unit
 
 @Composable
 private fun WatchlistRail(title: String, key: String, row: LazyListState, bleedEnd: Dp, cards: LazyListScope.() -> Unit) =
-    MediaCarousel(title = title, accentColor = KobappTheme.colors.accHome, rowState = row, bleedEnd = bleedEnd, modifier = Modifier.focusKeyGroup(key), content = cards)
+    MediaCarousel(title = title, rowState = row, bleedEnd = bleedEnd, modifier = Modifier.focusKeyGroup(key), content = cards)

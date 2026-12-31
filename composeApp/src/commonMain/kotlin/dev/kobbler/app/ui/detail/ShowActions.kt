@@ -176,16 +176,16 @@ internal fun ShowActions(
                 },
             )
             ShowAction.DownloadAll ->
-                RowAction("downloadShow", "Save all episodes offline", Icons.Outlined.DownloadForOffline, { engine?.downloadShow(show, canStream) })
+                RowAction("downloadShow", "Save all episodes offline", Icons.Outlined.DownloadForOffline, { engine?.downloadShow(show, canStream) }, caption = "Save all")
             ShowAction.AutoDownload -> {
                 val following = downloads?.following == true
                 RowAction(
                     "autoDownload", "Save new episodes offline", Icons.Outlined.SystemUpdateAlt,
-                    { engine?.setAutoDownload(show, !following, canStream) }, selected = following,
+                    { engine?.setAutoDownload(show, !following, canStream) }, selected = following, caption = "Save new",
                 )
             }
             ShowAction.StartOver ->
-                RowAction("rewatch", "Rewatch from the start", Icons.Outlined.RestartAlt, { confirmRewatch = true })
+                RowAction("rewatch", "Rewatch from the start", Icons.Outlined.RestartAlt, { confirmRewatch = true }, caption = "Rewatch")
             ShowAction.WantShow -> RowAction(
                 key = "wantShow",
                 // Naming the mode is the only way to tell "wanting everything" from "wanting

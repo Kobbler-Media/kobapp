@@ -1,5 +1,13 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.foundation.clickable
+import dev.kobbler.app.ui.components.rememberTvFocusState
+import dev.kobbler.app.ui.components.tvFocusGlow
+import dev.kobbler.app.ui.components.TvFocusScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.padding
 import dev.kobbler.app.ui.components.focusDecorated
 import dev.kobbler.kobplayer.ui.HoverLabel
 import androidx.compose.foundation.background
@@ -143,7 +151,12 @@ internal fun LabelledAction(
     modifier: Modifier = Modifier,
     tint: Color = KobappTheme.colors.textHi,
     enabled: Boolean = true,
+    caption: String = label,
 ) {
+    if (LocalActionsUnderLead.current) {
+        CaptionedAction(icon, label, caption, onClick, modifier, tint, enabled)
+        return
+    }
     KobButton(
         onClick = onClick,
         accent = accent,
@@ -154,6 +167,38 @@ internal fun LabelledAction(
         Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
         // The button carries the name; read twice, it would also count twice for anything matching by text.
         Text(label, style = KobappTheme.type.body, color = KobappTheme.colors.textHi, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+    }
+}
+
+/** Set for the actions that stand under a phone page's full-width lead. */
+internal val LocalActionsUnderLead = compositionLocalOf { false }
+
+@Composable
+private fun CaptionedAction(icon: ImageVector, label: String, caption: String, onClick: () -> Unit, modifier: Modifier, tint: Color, enabled: Boolean) {
+    val colors = KobappTheme.colors
+    val focus = rememberTvFocusState()
+    Column(
+        modifier
+            .fillMaxWidth()
+            .tvFocusGlow(focus, cornerRadiusDp = 10f, scale = TvFocusScale.Subtle)
+            .clip(KobappTheme.shapes.card)
+            .onFocusChanged { focus.isFocused = it.isFocused }
+            .clickable(enabled = enabled, onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = 4.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(icon, null, tint = if (enabled) tint else colors.textXlo, modifier = Modifier.size(22.dp))
+        Text(
+            caption,
+            style = KobappTheme.type.small.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.textMd,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.clearAndSetSemantics { },
+        )
     }
 }
 

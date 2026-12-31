@@ -91,7 +91,7 @@ class WantedBulkTest {
     @Test
     fun `seasons are listed one by one and a wanted copy of something owned reads as an upgrade`() = wanted(FormFactor.Desktop) {
         assertTrue(has("Season 2 · 3 of 10 episodes"))
-        assertTrue(has("UPGRADE"))
+        assertTrue(has("Upgrade"))
     }
 
     @Test

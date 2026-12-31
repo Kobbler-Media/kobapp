@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.navigation
 
+import androidx.compose.ui.test.withKeyDown
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.key.Key
@@ -50,7 +51,7 @@ class TopBarKeyboardTest {
         "/api/v1/admin/movies/available-letters" to { _ -> """{"letters":["M"]}""" },
     )
 
-    private fun onTab(tab: Destination.Tab, ready: String, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = 1280, height = 800) {
+    private fun onTab(tab: Destination.Tab, ready: String, width: Int = 1280, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = width, height = 800) {
         DataCache.clear()
         StubServer(routes).use { stub ->
             val nav = NavigationState()
@@ -148,6 +149,20 @@ class TopBarKeyboardTest {
         val before = focusedLabels()
         press(Key.DirectionDown)
         assertTrue(focusedLabels() != before && !inBar(), "Down from $before went to ${focusedLabels()}")
+    }
+
+    @Test
+    fun `Ctrl+K opens search from anywhere on a page`() = onTab(Destination.Tab.Movies, "Movie 1") {
+        onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.K) } }
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Search library & Discover").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun `the sidebar names its pages where there is room`() {
+        for ((width, named) in listOf(1280 to true, 1000 to false)) onTab(Destination.Tab.Movies, "Movie 1", width) {
+            val page = onAllNodesWithText("Movie 1").fetchSemanticsNodes().first().boundsInRoot.left
+            assertEquals(named, page > 200f, "${width}dp: the page starts at $page")
+        }
     }
 
     @Test

@@ -8,9 +8,6 @@ import dev.kobbler.app.ui.components.CategoryPage
 import dev.kobbler.app.ui.components.rememberCached
 
 /** Each category is its own cached page; the separator keeps them under one invalidation prefix. */
-internal fun browseCacheKey(base: String, genre: String?): String =
-    if (genre == null) base else "$base:genre:$genre"
-
 @Composable
 internal fun BrowseCategoryPage(
     cacheKey: String,

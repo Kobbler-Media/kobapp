@@ -1,5 +1,9 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Book
+import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.offline.bookAvailableOffline
 import dev.kobbler.app.ui.offline.continueAvailableOffline
 
@@ -84,6 +88,8 @@ fun BooksScreen(
     onSearchClick: (() -> Unit)? = null,
 ) {
     var tab by remember { mutableStateOf(BooksTab.All) }
+    val kind = if (audiobooksOnly) LibraryKind.Audiobooks else LibraryKind.Books
+    var filter by rememberSaveable(kind, stateSaver = LibraryFilterSaver) { mutableStateOf(LibraryFilter()) }
     // Latched by any deliberate tab press: after that, landing back on All must leave
     // focus on the strip the user is driving instead of diving into the grid.
     var entryFocusPending by remember { mutableStateOf(true) }
@@ -122,13 +128,16 @@ fun BooksScreen(
                             },
                         )
                     },
+                    secondaryRow = if (tab != BooksTab.All) null else {
+                        { LibraryFilterBar(kind, filter, api, accentColor) { filter = it } }
+                    },
                 )
             }
         }
     }, modifier = pageModifier.fillMaxSize()) {
         when (tab) {
             BooksTab.All -> AllBooksGrid(
-                api, audiobooksOnly, formFactor, onBookClick, onContinueClick, accentColor,
+                api, kind, filter, formFactor, onBookClick, onContinueClick, accentColor,
                 entryFocusPending = entryFocusPending,
                 onEntryFocused = { entryFocusPending = false },
             )
@@ -144,7 +153,8 @@ fun BooksScreen(
 @Composable
 private fun AllBooksGrid(
     api: KobblerApi,
-    audiobooksOnly: Boolean,
+    kind: LibraryKind,
+    filter: LibraryFilter,
     formFactor: FormFactor,
     onBookClick: (Book) -> Unit,
     onContinueClick: (ContinueItem) -> Unit,
@@ -152,7 +162,8 @@ private fun AllBooksGrid(
     entryFocusPending: Boolean,
     onEntryFocused: () -> Unit,
 ) {
-    val cacheKey = if (audiobooksOnly) "books_audiobooks" else "books_all"
+    val audiobooksOnly = kind == LibraryKind.Audiobooks
+    val cacheKey = filter.cacheKey(if (audiobooksOnly) "books_audiobooks" else "books_all")
     // rememberCached hands back the cached page synchronously but the list itself is
     // only refilled inside `load`, so without this seed a warm revisit still renders an
     // empty grid on frame one — long enough for the host's restore/entry pass to expire.
@@ -165,16 +176,10 @@ private fun AllBooksGrid(
     var progressBook by remember { mutableStateOf<Book?>(null) }
     val scope = rememberCoroutineScope()
 
-    // Server-side, not a filter over a full page of books: the grid pages by cursor, and
-    // a page filtered after the fact yields a handful of items, an alphabet jump that
-    // lands on a book the grid then drops, and a backward cursor that stops at the first
-    // all-ebook page.
-    val format = if (audiobooksOnly) "audiobook" else null
-
     var totalCount by remember(cacheKey) { mutableStateOf<Long?>(null) }
     val (state, retry) = rememberCached(cacheKey) {
-        val result = api.getBooks(format = format)
-        val books = withContext(Dispatchers.Default) { api.bookListToModels(result.items) }
+        val result = api.getBooks(kind, filter)
+        val books = withContext(Dispatchers.Default) { api.bookListToModels(result.items, kind, filter.sort) }
         CachedPage(books, result.nextCursor, result.prevCursor, result.totalCount)
     }
 
@@ -192,17 +197,17 @@ private fun AllBooksGrid(
     // Read next from cached dashboard data
     val (dashState, _) = rememberCached("dashboard") { api.getDashboard() }
     val dash = (dashState as? Async.Ready)?.value
-    val readNext = remember(dash, audiobooksOnly) {
-        dash?.readNextItems?.filter {
+    val readNext = remember(dash, audiobooksOnly, filter.plain) {
+        dash?.readNextItems?.takeIf { filter.plain }?.filter {
             it.mediaType == if (audiobooksOnly) MediaType.Audiobook else MediaType.Book
         } ?: emptyList()
     }
 
-    val recentBooks = (if (audiobooksOnly) dash?.audiobooks else dash?.ebooks) ?: emptyList()
+    val recentBooks = (if (audiobooksOnly) dash?.audiobooks else dash?.ebooks)?.takeIf { filter.plain } ?: emptyList()
 
     // Alphabet letters
-    var letters by remember { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(format) { try { letters = api.getBookLetters(format) } catch (_: Exception) {} }
+    var letters by remember(kind, filter) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(kind, filter) { if (filter.lettered) try { letters = api.getLetters(kind, filter) } catch (_: Exception) {} }
 
     // Entry focus goes to the first row that actually exists, in reading order.
     val continueIsEntry = readNext.isNotEmpty()
@@ -258,8 +263,8 @@ private fun AllBooksGrid(
             if (shouldLoadMore && nextCursor != null) {
                 isLoadingMore = true
                 try {
-                    val result = api.getBooks(cursor = nextCursor, format = format)
-                    books.addAll(api.bookListToModels(result.items))
+                    val result = api.getBooks(kind, filter, cursor = nextCursor, loaded = books.size)
+                    books.addAll(api.bookListToModels(result.items, kind, filter.sort))
                     nextCursor = result.nextCursor
                 } catch (_: Exception) {}
                 isLoadingMore = false
@@ -277,8 +282,8 @@ private fun AllBooksGrid(
             if (shouldLoadPrev && prevCursor != null) {
                 isLoadingMore = true
                 try {
-                    val result = api.getBooks(cursor = prevCursor, direction = "backward", format = format)
-                    val newBooks = api.bookListToModels(result.items)
+                    val result = api.getBooks(kind, filter, cursor = prevCursor, direction = "backward")
+                    val newBooks = api.bookListToModels(result.items, kind, filter.sort)
                     if (newBooks.isNotEmpty()) {
                         books.addAll(0, newBooks)
                         prevCursor = result.prevCursor
@@ -336,7 +341,6 @@ private fun AllBooksGrid(
                             bleedEnd = railBleedEnd,
                             rowState = readNextRow,
                             title = if (audiobooksOnly) "Continue Listening" else "Continue Reading",
-                            accentColor = accentColor,
                             modifier = Modifier.focusKeyGroup("readnext"),
                         ) {
                             itemsIndexed(readNext, key = { _, item -> item.id }) { idx, item ->
@@ -354,7 +358,6 @@ private fun AllBooksGrid(
                             bleedEnd = railBleedEnd,
                             rowState = recentBooksRow,
                             title = "Recently Added",
-                            accentColor = accentColor,
                             modifier = Modifier.focusKeyGroup("recent"),
                         ) {
                             itemsIndexed(recentBooks, key = { _, b -> b.id }) { idx, b ->
@@ -367,7 +370,7 @@ private fun AllBooksGrid(
                 if (books.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "all-heading") {
                         BrowseGridHeading(
-                            title = if (audiobooksOnly) "All audiobooks" else "All books",
+                            title = filter.heading(kind),
                             count = gridCount(totalCount, books.size),
                             accent = accentColor,
                             modifier = Modifier.bleedHorizontally(start = 0.dp, end = railBleedEnd - railEnd),
@@ -375,12 +378,19 @@ private fun AllBooksGrid(
                     }
                 }
 
+                if (books.isEmpty() && !filter.plain) {
+                    item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
+                        EmptyState(Icons.Outlined.Book, "Nothing matches", "Try another filter.")
+                    }
+                }
+
                 itemsIndexed(books, key = { _, it -> it.id }) { bookIdx, book ->
                     PosterCard(
                         title = book.title,
                         imageUrl = book.coverUrl,
-                        subtitle = book.author,
+                        subtitle = book.sortNote ?: book.author,
                         accentColor = accentColor,
+                        statusBadge = LibraryStatus.Wanted.takeIf { !book.isInLibrary && isWantedStatus(book.wantStatus) },
                         offline = bookAvailableOffline(book.id),
                         onClick = { onBookClick(book) },
                         onLongClick = { progressBook = book },
@@ -402,9 +412,9 @@ private fun AllBooksGrid(
                     onLetterClick = { letter ->
                         scope.launch {
                             try {
-                                val firstByLetter = api.getBookFirstByLetter(letter, format)
-                                val result = api.getBooks(around = firstByLetter.id, aroundBefore = LetterJumpLead, format = format)
-                                val newBooks = api.bookListToModels(result.items)
+                                val firstByLetter = api.getFirstByLetter(kind, filter, letter)
+                                val result = api.getBooks(kind, filter, around = firstByLetter.id, aroundBefore = LetterJumpLead)
+                                val newBooks = api.bookListToModels(result.items, kind, filter.sort)
                                 books.clear()
                                 books.addAll(newBooks)
                                 nextCursor = result.nextCursor

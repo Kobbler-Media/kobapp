@@ -1,9 +1,9 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -38,10 +38,9 @@ import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.data.LocalAuthState
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
-import dev.kobbler.app.theme.KobappColorsDefault
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.DataCache
-import dev.kobbler.app.ui.components.ratedLine
+import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.dashboard.home.releasedLabel
 import dev.kobbler.app.ui.navigation.DesktopScaffold
 import dev.kobbler.app.ui.navigation.Destination
@@ -157,7 +156,7 @@ class DiscoverListTest {
                     }
                 }
                 await("Trendy")
-                assertTrue(shown("2020 · 7.1"), "$formFactor: the card says when it came out")
+                assertTrue(shown("2020") && shown("7.1"), "$formFactor: the card says when it came out")
                 onNodeWithText("See all").performClick()
                 waitForIdle()
                 assertEquals(1, opened, "$formFactor")
@@ -179,7 +178,7 @@ class DiscoverListTest {
                 await("See all")
                 onNodeWithText("See all").performClick()
                 waitUntil(case.seeAll, UiTimeoutMs) { nav.current == Destination.DiscoverList && shown("Fresh 1") && shown("Genre") }
-                assertEquals(case.list to case.query, lists.last() to asked.last())
+                assertEquals(case.list to case.query, lists.last() to asked.last { "cursor" !in it })
                 for (chip in case.chips) assertTrue(shown(chip), "${case.seeAll}: $chip")
                 for (chip in case.without) assertTrue(!shown(chip), "${case.seeAll}: $chip")
             }
@@ -361,12 +360,14 @@ class DiscoverListTest {
     }
 
     @Test
-    fun `a score is tinted by how good it is`() {
-        val colors = KobappColorsDefault
-        val tints = listOf(8f, 6f, 3f).map { ratedLine("Dec 8", it, colors).spanStyles.single().item.color }
-        assertEquals(listOf(colors.ok, colors.warn, colors.err).map { lerp(colors.textLo, it, 0.7f) }, tints)
-        assertEquals("Dec 8 · 7.1", ratedLine("Dec 8", 7.14f, colors).text)
-        for (none in listOf(null, 0f)) assertEquals("Dec 8", ratedLine("Dec 8", none, colors).text)
+    fun `a poster carries its score, and none for a title nobody has rated`() = runUiTest(width = 600, height = 400) {
+        setContent {
+            KobappTheme(formFactor = FormFactor.Desktop) {
+                Row { for (score in listOf(7.14f, 0f, null)) PosterCard(title = "Title $score", imageUrl = "", score = score) }
+            }
+        }
+        assertTrue(shown("7.1"))
+        assertTrue(!shown("0.0"))
     }
 
     @Test

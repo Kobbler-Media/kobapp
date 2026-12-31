@@ -17,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalDensity
@@ -52,11 +51,10 @@ fun MoviesScreen(
     var isLoadingMore by remember { mutableStateOf(false) }
     var isReloading by remember { mutableStateOf(true) }
     var totalCount by remember { mutableStateOf<Long?>(null) }
-    var genre by rememberSaveable { mutableStateOf<String?>(null) }
-    var pickingCategory by remember { mutableStateOf(false) }
-    val pickGenre: (String?) -> Unit = { picked ->
-        if (picked != genre) {
-            genre = picked
+    var filter by rememberSaveable(stateSaver = LibraryFilterSaver) { mutableStateOf(LibraryFilter()) }
+    val narrow: (LibraryFilter) -> Unit = { picked ->
+        if (picked != filter) {
+            filter = picked
             movies.clear()
             nextCursor = null
             prevCursor = null
@@ -64,13 +62,13 @@ fun MoviesScreen(
     }
 
     suspend fun fetch(cursor: String? = null, direction: String? = null, around: String? = null, aroundBefore: Int? = null) =
-        api.getMoviesList(cursor = cursor, direction = direction, around = around, aroundBefore = aroundBefore, genre = genre)
+        api.getMoviesList(filter, cursor, direction, around, aroundBefore)
 
-    val (state, retry) = rememberCached(browseCacheKey("movies", genre)) {
+    val (state, retry) = rememberCached(filter.cacheKey("movies")) {
         isReloading = true
         try {
             val result = fetch()
-            val items = withContext(Dispatchers.Default) { api.movieListToModels(result.items) }
+            val items = withContext(Dispatchers.Default) { api.movieListToModels(result.items, filter.sort) }
             CachedPage(items, result.nextCursor, result.prevCursor, result.totalCount)
         } finally {
             isReloading = false
@@ -90,28 +88,28 @@ fun MoviesScreen(
     }
 
     val (homeState, _) = rememberCached("home") { api.getDiscover() }
-    // A category is a narrower question than the rails above the grid answer.
-    val watchNext = remember(homeState, genre) {
-        if (genre != null) emptyList()
+    // A filter is a narrower question than the rails above the grid answer.
+    val watchNext = remember(homeState, filter.plain) {
+        if (!filter.plain) emptyList()
         else (homeState as? Async.Ready)?.value?.watchNext?.filter { it.mediaType == MediaType.Movie } ?: emptyList()
     }
 
     // Recently added from cached dashboard data
     val (dashState, _) = rememberCached("dashboard") { api.getDashboard() }
-    val recentMovies = if (genre != null) emptyList() else (dashState as? Async.Ready)?.value?.movies ?: emptyList()
+    val recentMovies = if (!filter.plain) emptyList() else (dashState as? Async.Ready)?.value?.movies ?: emptyList()
 
     // Both rails sit above the grid, and each arrives on its own request. Rendering the
     // grid before they land means inserting a rail above it afterwards, which shunts the
     // whole page down under the viewer's focus. Wait for them to settle first.
     val railsSettled = homeState !is Async.Loading && dashState !is Async.Loading
 
-    var letters by remember(genre) { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(genre) { try { letters = api.getMovieLetters(genre) } catch (_: Exception) {} }
+    var letters by remember(filter) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(filter) { if (filter.lettered) try { letters = api.getLetters(LibraryKind.Movies, filter) } catch (_: Exception) {} }
 
     // Entry focus goes to the first row that actually exists, in reading order. A new
-    // category re-arms it: the picker's dialog closes onto a selector that has just been
+    // filter re-arms it: its dialog closes onto a selector that has just been
     // replaced and a grid still loading, which leaves the D-pad focused on nothing.
-    var entryFocusPending by remember(genre) { mutableStateOf(true) }
+    var entryFocusPending by remember(filter) { mutableStateOf(true) }
     val continueIsEntry = watchNext.isNotEmpty()
     val recentIsEntry = !continueIsEntry && recentMovies.isNotEmpty()
     val gridIsEntry = !continueIsEntry && !recentIsEntry && movies.isNotEmpty()
@@ -119,6 +117,7 @@ fun MoviesScreen(
         continueIsEntry -> "watchnext.item.${watchNext.first().id}"
         recentIsEntry -> "recent.movie.${recentMovies.first().id}"
         gridIsEntry -> "grid.${movies.first().id}"
+        !filter.plain && !isReloading -> FilterEntryKey
         else -> null
     }
 
@@ -171,7 +170,7 @@ fun MoviesScreen(
                 isLoadingMore = true
                 try {
                     val result = fetch(cursor = nextCursor)
-                    movies.addAll(api.movieListToModels(result.items))
+                    movies.addAll(api.movieListToModels(result.items, filter.sort))
                     nextCursor = result.nextCursor
                 } catch (_: Exception) {}
                 isLoadingMore = false
@@ -189,7 +188,7 @@ fun MoviesScreen(
                 isLoadingMore = true
                 try {
                     val result = fetch(cursor = prevCursor, direction = "backward")
-                    val newItems = api.movieListToModels(result.items)
+                    val newItems = api.movieListToModels(result.items, filter.sort)
                     if (newItems.isNotEmpty()) {
                         movies.addAll(0, newItems)
                         prevCursor = result.prevCursor
@@ -211,7 +210,7 @@ fun MoviesScreen(
         // under half the minimum target and cost 44dp of a 360dp screen.
         // The bar's slot is held before its letters arrive: the header ends at it, and
         // letters landing late slid the selector sideways.
-        val alphabetSlot = formFactor != FormFactor.Phone
+        val alphabetSlot = formFactor != FormFactor.Phone && filter.lettered
         val showAlphabet = alphabetSlot && letters.isNotEmpty()
         val railEnd = if (alphabetSlot) gutter + AlphabetBarWidth else gutter
         val density = LocalDensity.current
@@ -251,16 +250,7 @@ fun MoviesScreen(
                             accent = accent,
                             compact = compact,
                             onSearch = onSearchClick,
-                            trailing = {
-                                BrowseScopeFilter(
-                                    scopes = listOf(allLabel(compact)),
-                                    selectedScope = 0,
-                                    category = genre,
-                                    accent = accent,
-                                    onScope = { pickGenre(null) },
-                                    onCategories = { pickingCategory = true },
-                                )
-                            },
+                            secondaryRow = { LibraryFilterBar(LibraryKind.Movies, filter, api, accent, narrow) },
                         )
                         Spacer(Modifier.height(dimens.s4))
                     }
@@ -275,7 +265,6 @@ fun MoviesScreen(
                             bleedEnd = railBleedEnd,
                             rowState = watchNextRow,
                             title = "Continue Watching",
-                            accentColor = accent,
                             modifier = Modifier.focusKeyGroup("watchnext"),
                         ) {
                             itemsIndexed(watchNext, key = { _, item -> item.id }) { idx, item ->
@@ -306,7 +295,6 @@ fun MoviesScreen(
                             bleedEnd = railBleedEnd,
                             rowState = recentMoviesRow,
                             title = "Recently Added",
-                            accentColor = accent,
                             modifier = Modifier.focusKeyGroup("recent"),
                         ) {
                             itemsIndexed(recentMovies, key = { _, movie -> movie.id }) { idx, movie ->
@@ -332,7 +320,7 @@ fun MoviesScreen(
                 if (totalItems > 0) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "all-heading") {
                         BrowseGridHeading(
-                            title = genre ?: "All movies",
+                            title = filter.heading(LibraryKind.Movies),
                             count = gridCount(totalCount, totalItems),
                             accent = accent,
                             modifier = Modifier.bleedHorizontally(start = 0.dp, end = railBleedEnd - railEnd),
@@ -344,8 +332,8 @@ fun MoviesScreen(
                     item(span = { GridItemSpan(maxLineSpan) }, key = "empty") {
                         EmptyState(
                             icon = Icons.Outlined.Movie,
-                            title = "No movies yet",
-                            subtitle = "Movies appear here once they are in your library.",
+                            title = if (filter.plain) "No movies yet" else "Nothing matches",
+                            subtitle = if (filter.plain) "Movies appear here once they are in your library." else "Try another filter.",
                         )
                     }
                 }
@@ -356,8 +344,9 @@ fun MoviesScreen(
                     PosterCard(
                         title = movie.title,
                         imageUrl = movie.posterUrl,
-                        subtitle = if (movie.year != 0) movie.year.toString() else null,
+                        subtitle = movie.sortNote ?: movie.year.takeIf { it != 0 }?.toString(),
                         accentColor = accent,
+                        statusBadge = LibraryStatus.Wanted.takeIf { movie.filePath == null && isWantedStatus(movie.wantStatus) },
                         offline = isAvailableOffline(OfflineKind.Movie, movie.id),
                         watched = movie.isWatched,
                         onClick = { onMovieClick(movie) },
@@ -380,9 +369,9 @@ fun MoviesScreen(
                     onLetterClick = { letter ->
                         scope.launch {
                             try {
-                                val firstByLetter = api.getMovieFirstByLetter(letter, genre)
+                                val firstByLetter = api.getFirstByLetter(LibraryKind.Movies, filter, letter)
                                 val result = fetch(around = firstByLetter.id, aroundBefore = LetterJumpLead)
-                                val items = api.movieListToModels(result.items)
+                                val items = api.movieListToModels(result.items, filter.sort)
                                 movies.clear()
                                 movies.addAll(items)
                                 nextCursor = result.nextCursor
@@ -391,20 +380,6 @@ fun MoviesScreen(
                                 items.getOrNull(target)?.let { focus.letterJump = LetterJump(headerCount + 1 + target, it.id) }
                             } catch (_: Exception) {}
                         }
-                    },
-                )
-            }
-
-            if (pickingCategory) {
-                BrowseCategoryPage(
-                    cacheKey = "movie-genres",
-                    loadGenres = api::getMovieGenres,
-                    selected = genre,
-                    accent = accent,
-                    onDismiss = { pickingCategory = false },
-                    onPick = { picked ->
-                        pickingCategory = false
-                        pickGenre(picked)
                     },
                 )
             }

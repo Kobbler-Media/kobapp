@@ -980,7 +980,18 @@ data class BookListDto(
     @SerialName("cover_url") val coverUrl: String? = null,
     val formats: List<String> = emptyList(),
     @SerialName("has_audiobook") val hasAudiobook: Boolean = false,
-)
+    @SerialName("is_in_library") val isInLibrary: Boolean = true,
+    @SerialName("want_status") val wantStatus: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("size_bytes") val sizeBytes: Long? = null,
+    @SerialName("last_watched") val lastWatched: String? = null,
+    @SerialName("file_date") val fileDate: String? = null,
+) {
+    internal val use get() = LibraryUse(createdAt, sizeBytes, lastWatched, fileDate)
+}
+
+@Serializable
+private data class BookGenreDto(val name: String, @SerialName("book_count") val bookCount: Int)
 
 // -- Authors list DTO --
 
@@ -1060,8 +1071,15 @@ data class MovieListDto(
     @SerialName("logo_url") val logoUrl: String? = null,
     @SerialName("is_in_library") val isInLibrary: Boolean = false,
     @SerialName("want_status") val wantStatus: String = "",
+    @SerialName("streamed_at") val streamedAt: String? = null,
     val watched: Boolean? = null,
-)
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("size_bytes") val sizeBytes: Long? = null,
+    @SerialName("last_watched") val lastWatched: String? = null,
+    @SerialName("file_date") val fileDate: String? = null,
+) {
+    internal val use get() = LibraryUse(createdAt, sizeBytes, lastWatched, fileDate)
+}
 
 @Serializable
 data class GenreCount(
@@ -1096,7 +1114,16 @@ data class ShowListDto(
     val network: String? = null,
     @SerialName("content_category") val contentCategory: String? = null,
     val watched: Boolean = false,
-)
+    @SerialName("streamed_at") val streamedAt: String? = null,
+    @SerialName("in_library_count") val inLibraryCount: Int = 0,
+    @SerialName("auto_want_mode") val autoWantMode: String = "none",
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("size_bytes") val sizeBytes: Long? = null,
+    @SerialName("last_watched") val lastWatched: String? = null,
+    @SerialName("file_date") val fileDate: String? = null,
+) {
+    internal val use get() = LibraryUse(createdAt, sizeBytes, lastWatched, fileDate)
+}
 
 @Serializable
 private data class WatchlistEntryDto(
@@ -2682,10 +2709,15 @@ class KobblerApi(
     }
 
 
+    private fun invalidateLists(vararg lists: String) {
+        DataCache.invalidate(*lists)
+        lists.forEach { DataCache.invalidatePrefix("$it:") }
+    }
+
     private fun invalidateMovies() {
-        DataCache.invalidate("home", "dashboard", "movies", "wanted", "watchlist")
+        DataCache.invalidate("home", "dashboard", "wanted", "watchlist")
         DataCache.invalidatePrefix("movie-")
-        DataCache.invalidatePrefix("movies:")
+        invalidateLists("movies")
     }
 
     // A Discover page held in the back stack for this title would otherwise come back
@@ -2697,13 +2729,14 @@ class KobblerApi(
     }
 
     private fun invalidateTvShows() {
-        DataCache.invalidate("home", "dashboard", "tvshows", "sports", "wanted", "watchlist")
+        DataCache.invalidate("home", "dashboard", "wanted", "watchlist")
         DataCache.invalidatePrefix("show-")
-        DataCache.invalidatePrefix("tvshows:")
+        invalidateLists("tvshows", "sports")
     }
 
     private fun invalidateBooks() {
-        DataCache.invalidate("home", "dashboard", "books_all", "books_audiobooks", "wanted", "authors", "series")
+        DataCache.invalidate("home", "dashboard", "wanted", "authors", "series")
+        invalidateLists("books_all", "books_audiobooks")
     }
 
     // After the write, not before it: a detail page that refetched on return from the
@@ -2886,7 +2919,7 @@ class KobblerApi(
     suspend fun setMovieWatched(movieId: String, watched: Boolean) {
         put("/api/v1/admin/movies/$movieId/watch-state", watchStateBody(watched))
         DataCache.invalidateWatchProgress()
-        DataCache.invalidate("movies")
+        invalidateLists("movies")
     }
 
     /** Set the signed-in user's display name; blank clears it. */
@@ -2899,7 +2932,7 @@ class KobblerApi(
     suspend fun setEpisodeWatched(episodeId: String, watched: Boolean) {
         put("/api/v1/admin/tv/episodes/$episodeId/watch-state", watchStateBody(watched))
         DataCache.invalidateWatchProgress()
-        DataCache.invalidate("tvshows", "sports")
+        invalidateLists("tvshows", "sports")
     }
 
     /** Every episode of the show before this one, specials aside. */
@@ -2938,25 +2971,45 @@ class KobblerApi(
 
     // -- Books --
 
+    private suspend fun libraryPage(
+        kind: LibraryKind,
+        filter: LibraryFilter,
+        cursor: String?,
+        direction: String?,
+        around: String?,
+        aroundBefore: Int?,
+        extra: Map<String, String> = emptyMap(),
+    ): String {
+        val at = listOf("cursor" to cursor, "direction" to direction, "around" to around, "around_before" to aroundBefore?.toString())
+        val asked = query(filter.params(kind).toList() + extra.toList() + at)
+        return when (kind) {
+            LibraryKind.Movies -> get("/api/v1/admin/movies" + asked)
+            LibraryKind.Shows -> get("/api/v1/admin/tv/shows" + asked)
+            LibraryKind.Sports -> get("/api/v1/admin/sports/leagues" + asked)
+            LibraryKind.Books, LibraryKind.Audiobooks -> get("/api/v1/library/books" + asked)
+        }
+    }
+
+    private fun query(params: List<Pair<String, String?>>): String =
+        params.filter { it.second != null }
+            .joinToString("&") { (k, v) -> "$k=${v!!.encodeURLParameter()}" }
+            .let { if (it.isEmpty()) "" else "?$it" }
+
+    /** A search is ranked, and paged by position: [loaded] is how many are already here. */
     suspend fun getBooks(
+        kind: LibraryKind,
+        filter: LibraryFilter = LibraryFilter(),
         cursor: String? = null,
         direction: String? = null,
         around: String? = null,
         aroundBefore: Int? = null,
-        format: String? = null,
-    ): PaginatedBooks {
-        val path = buildString {
-            append("/api/v1/library/books?in_library=true")
-            if (cursor != null) append("&cursor=$cursor")
-            if (direction != null) append("&direction=$direction")
-            if (around != null) append("&around=$around")
-            if (aroundBefore != null) append("&around_before=$aroundBefore")
-            if (format != null) append("&format=$format")
-        }
-        return decode<PaginatedBooks>(get(path))
-    }
+        loaded: Int = 0,
+    ): PaginatedBooks = decode<PaginatedBooks>(
+        if (filter.name.isEmpty()) libraryPage(kind, filter, cursor, direction, around, aroundBefore)
+        else libraryPage(kind, filter.copy(sort = LibrarySort.Title), null, null, null, null, if (cursor == null) emptyMap() else mapOf("search_offset" to "$loaded")),
+    )
 
-    fun bookListToModels(items: List<BookListDto>): List<Book> = items.map {
+    fun bookListToModels(items: List<BookListDto>, kind: LibraryKind, sort: LibrarySort = LibrarySort.Title, today: LocalDate = localToday()): List<Book> = items.map {
         Book(
             id = it.id,
             title = it.title,
@@ -2964,84 +3017,49 @@ class KobblerApi(
             coverUrl = resolveUrl(apiUrl, it.coverUrl),
             hasAudiobook = it.hasAudiobook,
             formats = it.formats,
+            isInLibrary = it.isInLibrary,
+            wantStatus = it.wantStatus,
+            sortNote = it.use.note(sort, kind, today),
         )
     }
 
     suspend fun getMoviesList(
+        filter: LibraryFilter = LibraryFilter(),
         cursor: String? = null,
         direction: String? = null,
         around: String? = null,
         aroundBefore: Int? = null,
-        genre: String? = null,
-    ): PaginatedMovies {
-        val path = buildString {
-            append("/api/v1/admin/movies?is_in_library=true")
-            if (genre != null) append("&genre=${genre.encodeURLParameter()}")
-            if (cursor != null) append("&cursor=$cursor")
-            if (direction != null) append("&direction=$direction")
-            if (around != null) append("&around=$around")
-            if (aroundBefore != null) append("&around_before=$aroundBefore")
-        }
-        return decode<PaginatedMovies>(get(path))
-    }
+    ): PaginatedMovies = decode<PaginatedMovies>(libraryPage(LibraryKind.Movies, filter, cursor, direction, around, aroundBefore))
 
-    fun movieListToModels(items: List<MovieListDto>): List<Movie> = items.map {
+    fun movieListToModels(items: List<MovieListDto>, sort: LibrarySort = LibrarySort.Title, today: LocalDate = localToday()): List<Movie> = items.map {
         Movie(
             id = it.id, title = it.title, year = it.year ?: 0,
             posterUrl = resolveUrl(apiUrl, it.posterUrl), backdropUrl = resolveUrlOrNull(apiUrl, it.backdropUrl),
             filePath = if (it.isInLibrary) "stream" else null,
+            wantStatus = it.wantStatus.takeIf { _ -> it.streamedAt == null },
             isWatched = it.watched ?: false,
+            sortNote = it.use.note(sort, LibraryKind.Movies, today),
         )
     }
 
+    /** Shows, or leagues for [LibraryKind.Sports]. */
     suspend fun getShowsList(
+        kind: LibraryKind = LibraryKind.Shows,
+        filter: LibraryFilter = LibraryFilter(),
         cursor: String? = null,
         direction: String? = null,
         around: String? = null,
         aroundBefore: Int? = null,
-        status: String? = null,
-        genre: String? = null,
-    ): PaginatedShows {
-        val path = buildString {
-            append("/api/v1/admin/tv/shows")
-            val sep = "?"
-            var first = true
-            fun param(key: String, value: String) { append(if (first) { first = false; sep } else "&"); append("$key=$value") }
-            if (status != null) param("status", status)
-            if (genre != null) param("genre", genre.encodeURLParameter())
-            if (cursor != null) param("cursor", cursor)
-            if (direction != null) param("direction", direction)
-            if (around != null) param("around", around)
-            if (aroundBefore != null) param("around_before", aroundBefore.toString())
-        }
-        return decode<PaginatedShows>(get(path))
-    }
+    ): PaginatedShows = decode<PaginatedShows>(libraryPage(kind, filter, cursor, direction, around, aroundBefore))
 
-    suspend fun getSportsList(
-        cursor: String? = null,
-        direction: String? = null,
-        around: String? = null,
-        aroundBefore: Int? = null,
-    ): PaginatedShows {
-        val path = buildString {
-            append("/api/v1/admin/sports/leagues")
-            val sep = "?"
-            var first = true
-            fun param(key: String, value: String) { append(if (first) { first = false; sep } else "&"); append("$key=$value") }
-            if (cursor != null) param("cursor", cursor)
-            if (direction != null) param("direction", direction)
-            if (around != null) param("around", around)
-            if (aroundBefore != null) param("around_before", aroundBefore.toString())
-        }
-        return decode<PaginatedShows>(get(path))
-    }
-
-    fun showListToModels(items: List<ShowListDto>): List<TvShow> = items.map {
+    fun showListToModels(items: List<ShowListDto>, sort: LibrarySort = LibrarySort.Title, today: LocalDate = localToday()): List<TvShow> = items.map {
         TvShow(
             id = it.id, title = it.title, year = it.year ?: 0,
             posterUrl = resolveUrl(apiUrl, it.posterUrl), backdropUrl = resolveUrlOrNull(apiUrl, it.backdropUrl),
             network = it.network,
             isWatched = it.watched,
+            isAwaited = it.inLibraryCount == 0 && it.autoWantMode !in setOf("none", "inherit") && it.streamedAt == null,
+            sortNote = it.use.note(sort, LibraryKind.Shows, today),
         )
     }
 
@@ -3049,45 +3067,36 @@ class KobblerApi(
 
     suspend fun getShowGenres(): List<GenreCount> = genres("/api/v1/admin/tv/shows/genres")
 
+    suspend fun getBookGenres(kind: LibraryKind): List<GenreCount> =
+        decode<List<BookGenreDto>>(get("/api/v1/library/genres" + query(LibraryFilter().narrowing(kind).toList())))
+            .map { GenreCount(it.name, it.bookCount) }
+
     private suspend fun genres(path: String): List<GenreCount> =
         decode<GenresResponse>(get(path)).genres.map { it.copy(backdropUrl = resolveUrlOrNull(apiUrl, it.backdropUrl)) }
 
     // -- Alphabet navigation --
 
-    suspend fun getMovieLetters(genre: String? = null): List<String> =
-        decode<AvailableLettersResponse>(get("/api/v1/admin/movies/available-letters" + letterQuery("genre" to genre))).letters
+    suspend fun getLetters(kind: LibraryKind, filter: LibraryFilter): List<String> {
+        val asked = query(filter.narrowing(kind).toList())
+        val body = when (kind) {
+            LibraryKind.Movies -> get("/api/v1/admin/movies/available-letters" + asked)
+            LibraryKind.Shows -> get("/api/v1/admin/tv/shows/available-letters" + asked)
+            LibraryKind.Sports -> get("/api/v1/admin/sports/leagues/available-letters" + asked)
+            LibraryKind.Books, LibraryKind.Audiobooks -> get("/api/v1/library/books/available-letters" + asked)
+        }
+        return decode<AvailableLettersResponse>(body).letters
+    }
 
-    suspend fun getMovieFirstByLetter(letter: String, genre: String? = null): FirstByLetterResponse =
-        decode<FirstByLetterResponse>(get("/api/v1/admin/movies/first-by-letter" + letterQuery("letter" to letter, "genre" to genre)))
-
-    suspend fun getTvLetters(genre: String? = null, status: String? = null): List<String> =
-        decode<AvailableLettersResponse>(get("/api/v1/admin/tv/shows/available-letters" + letterQuery("genre" to genre, "status" to status))).letters
-
-    suspend fun getTvFirstByLetter(letter: String, genre: String? = null, status: String? = null): FirstByLetterResponse =
-        decode<FirstByLetterResponse>(get("/api/v1/admin/tv/shows/first-by-letter" + letterQuery("letter" to letter, "genre" to genre, "status" to status)))
-
-    private fun letterQuery(vararg params: Pair<String, String?>): String =
-        params.filter { it.second != null }
-            .joinToString("&") { (k, v) -> "$k=${v!!.encodeURLParameter()}" }
-            .let { if (it.isEmpty()) "" else "?$it" }
-
-    suspend fun getSportsLetters(): List<String> =
-        decode<AvailableLettersResponse>(get("/api/v1/admin/sports/leagues/available-letters")).letters
-
-    suspend fun getSportsFirstByLetter(letter: String): FirstByLetterResponse =
-        decode<FirstByLetterResponse>(get("/api/v1/admin/sports/leagues/first-by-letter?letter=${letter.encodeURLParameter()}"))
-
-    suspend fun getBookLetters(format: String? = null): List<String> =
-        decode<AvailableLettersResponse>(
-            get("/api/v1/library/books/available-letters?in_library=true" + formatParam(format))
-        ).letters
-
-    suspend fun getBookFirstByLetter(letter: String, format: String? = null): FirstByLetterResponse =
-        decode<FirstByLetterResponse>(
-            get("/api/v1/library/books/first-by-letter?in_library=true&letter=${letter.encodeURLParameter()}" + formatParam(format))
-        )
-
-    private fun formatParam(format: String?) = if (format != null) "&format=$format" else ""
+    suspend fun getFirstByLetter(kind: LibraryKind, filter: LibraryFilter, letter: String): FirstByLetterResponse {
+        val asked = query(listOf("letter" to letter) + filter.narrowing(kind).toList())
+        val body = when (kind) {
+            LibraryKind.Movies -> get("/api/v1/admin/movies/first-by-letter" + asked)
+            LibraryKind.Shows -> get("/api/v1/admin/tv/shows/first-by-letter" + asked)
+            LibraryKind.Sports -> get("/api/v1/admin/sports/leagues/first-by-letter" + asked)
+            LibraryKind.Books, LibraryKind.Audiobooks -> get("/api/v1/library/books/first-by-letter" + asked)
+        }
+        return decode<FirstByLetterResponse>(body)
+    }
 
     suspend fun getBook(id: String): Book =
         decode<BookDetailDto>(get("/api/v1/library/books/$id")).toBook(apiUrl)
@@ -4388,7 +4397,10 @@ class KobblerApi(
             }
         }.toString()
         val result = decode<WantedBulkResponse>(post("/api/v1/admin/wanted/bulk", body))
-        if (action != WantedAction.Search) DataCache.invalidate("home", "dashboard", "movies", "tvshows", "books_all", "wanted")
+        if (action != WantedAction.Search) {
+            DataCache.invalidate("home", "dashboard", "wanted")
+            invalidateLists("movies", "tvshows", "books_all", "books_audiobooks")
+        }
         return result
     }
 
@@ -4475,7 +4487,7 @@ class KobblerApi(
     suspend fun getHomeRows(): List<HomeRowSetting> = decode<HomeRowsDto>(get("/api/v1/admin/discover/rows")).rows
 
     suspend fun setHomeRows(rows: List<HomeRowSetting>): List<HomeRowSetting> =
-        decode<HomeRowsDto>(put("/api/v1/admin/discover/rows", json.encodeToString(HomeRowsDto(rows)))).rows
+        decode<HomeRowsDto>(put("/api/v1/admin/discover/rows", json.encodeToString(HomeRowsDto(rows)))).rows.also { DataCache.invalidate("home") }
 
     /** What TMDB and OMDb add to a title's page; the page is whole without it. */
     suspend fun getTitleExtras(mediaType: String, tmdbId: String): TitleExtras =

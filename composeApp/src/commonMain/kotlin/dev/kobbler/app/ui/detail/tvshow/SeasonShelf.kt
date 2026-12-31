@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail.tvshow
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -26,10 +27,10 @@ internal fun Season.shelf(today: LocalDate) = SeasonShelf(
 )
 
 @Composable
-internal fun ShelfMark(shelf: SeasonShelf, modifier: Modifier = Modifier) {
+internal fun ShelfMark(shelf: SeasonShelf, modifier: Modifier = Modifier, tint: Color = KobappTheme.colors.ok) {
     val colors = KobappTheme.colors
     if (shelf.have == shelf.aired) {
-        Icon(Icons.Outlined.Check, contentDescription = "All in your library", tint = colors.ok, modifier = modifier.size(14.dp))
+        Icon(Icons.Outlined.Check, contentDescription = "All in your library", tint = tint, modifier = modifier.size(14.dp))
         return
     }
     val label = if (shelf.have == 0) "None in your library" else "${shelf.have} of ${shelf.aired} in your library"
@@ -38,6 +39,6 @@ internal fun ShelfMark(shelf: SeasonShelf, modifier: Modifier = Modifier) {
         val inset = stroke.width / 2
         val arc = Size(size.width - stroke.width, size.height - stroke.width)
         drawArc(colors.textXlo, 0f, 360f, useCenter = false, topLeft = Offset(inset, inset), size = arc, style = stroke)
-        drawArc(colors.ok, -90f, 360f * shelf.have / shelf.aired, useCenter = false, topLeft = Offset(inset, inset), size = arc, style = stroke)
+        drawArc(tint, -90f, 360f * shelf.have / shelf.aired, useCenter = false, topLeft = Offset(inset, inset), size = arc, style = stroke)
     }
 }

@@ -10,8 +10,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,14 +31,20 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.detail.VIDEO_RATING_OUT_OF
+import dev.kobbler.app.ui.detail.formatRating
+import dev.kobbler.app.theme.ratingColor
 
 // Shared instances, not per-composition copies: background() caches its shader against
 // the Brush identity, so a fresh equal instance still rebuilds the shader.
+private val TitleScrim = Brush.verticalGradient(0f to Color.Transparent, 0.4f to Color(0x8C0A0806), 1f to Color(0xE60A0806))
+private val TagBacking = Color(0xB80C0A08)
 private val BottomScrim = Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))
 private val CoverShape = RoundedCornerShape(4.dp)
 
@@ -84,8 +90,7 @@ fun PosterCard(
             .tvFocusGlow(focus, 8.dp.value, TvFocusScale.Standard, acc),
     ) {
         // Every layer here is paid on every card of every rail and grid, each frame the
-        // row moves: the placeholder goes once the art covers it, and the scrim is drawn
-        // only behind the progress bar it exists for — the title sits below the poster.
+        // row moves: the placeholder goes once the art covers it.
         var artShown by remember(imageUrl) { mutableStateOf(false) }
         Box(
             modifier = Modifier
@@ -96,36 +101,34 @@ fun PosterCard(
         ) {
             FadeInImage(
                 model = imageUrl,
-                contentDescription = title,
+                contentDescription = null,
                 onShown = { artShown = true },
                 modifier = Modifier.fillMaxSize(),
             )
-            if (progress != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fillMaxHeight(0.45f)
-                        .align(Alignment.BottomCenter)
-                        .background(BottomScrim),
+            Column(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(TitleScrim)
+                    .padding(start = 9.dp, end = 9.dp, top = 28.dp, bottom = 9.dp),
+            ) {
+                Text(
+                    title,
+                    style = KobappTheme.type.caption.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.textHi,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                 )
+                if (!subtitle.isNullOrEmpty()) MarqueeLine(subtitle, KobappTheme.type.small, colors.textHi.copy(alpha = 0.85f), focus)
             }
-            // top-left external badge (e.g. "NEW"), with the offline mark under it
-            Column(Modifier.padding(6.dp).align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (badge != null) {
-                    Box(
-                        modifier = Modifier
-                            .clip(KobappTheme.shapes.pill)
-                            .background(Color.Black.copy(alpha = 0.55f))
-                            .border(1.dp, Color.White.copy(alpha = 0.15f), KobappTheme.shapes.pill)
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                    ) {
-                        Text(badge.uppercase(), color = colors.textHi, style = KobappTheme.type.caption)
-                    }
+            Column(Modifier.padding(7.dp).align(Alignment.TopStart), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                when {
+                    badge != null -> CardTag { Text(badge, color = colors.textHi, style = KobappTheme.type.small) }
+                    score != null && score > 0f -> ScoreTag(score)
                 }
                 if (offline) OfflineBadge(label = null)
             }
-            // top-right library status pill, with the watched mark under it
-            Column(Modifier.padding(6.dp).align(Alignment.TopEnd), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(7.dp).align(Alignment.TopEnd), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (statusBadge != null) {
                     val pill = when (statusBadge) {
                         LibraryStatus.InLibrary -> PillStatus.InLibrary
@@ -137,28 +140,33 @@ fun PosterCard(
                 if (watched) WatchedMark()
                 if (checked != null) SelectMark(checked, acc)
             }
-            if (progress != null) {
-                Box(
-                    Modifier.align(Alignment.BottomCenter).padding(6.dp).fillMaxWidth().height(3.dp)
-                        .clip(KobappTheme.shapes.pill)
-                        .background(colors.elev3),
-                ) {
-                    Box(
-                        Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f))
-                            .background(acc),
-                    )
-                }
-            }
+            if (progress != null && progress > 0f) CardProgress(progress, Modifier.align(Alignment.BottomCenter))
             CardMenu(contextMenuItems, showMenu, menuAnchor, acc) { showMenu = false }
         }
-        Spacer(Modifier.height(dimens.s2))
-        MarqueeLine(title, KobappTheme.type.bodySm, colors.textHi, focus, Modifier.padding(horizontal = 2.dp))
-        // Reserved even when absent: a card without a subtitle is shorter, which makes grid
-        // rows ragged and shifts the row's centre as focus moves along it.
-        Spacer(Modifier.height(2.dp))
-        val facts = remember(subtitle, score, colors) { ratedLine(subtitle.orEmpty(), score, colors) }
-        MarqueeLine(facts, KobappTheme.type.caption, colors.textLo, focus, Modifier.padding(horizontal = 2.dp))
-        Spacer(Modifier.height(dimens.s1))
+    }
+}
+
+@Composable
+private fun CardTag(content: @Composable RowScope.() -> Unit) = Row(
+    Modifier.clip(KobappTheme.shapes.pill).background(TagBacking).padding(horizontal = 7.dp, vertical = 2.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    content = content,
+)
+
+@Composable
+private fun ScoreTag(score: Float) = CardTag {
+    val colors = KobappTheme.colors
+    Icon(Icons.Outlined.StarOutline, contentDescription = null, tint = ratingColor(score, VIDEO_RATING_OUT_OF, colors), modifier = Modifier.size(12.dp))
+    Text(formatRating(score), color = colors.textHi, style = KobappTheme.type.small.copy(fontWeight = FontWeight.SemiBold))
+}
+
+/** How far in, along a card's bottom edge. */
+@Composable
+private fun CardProgress(progress: Float, modifier: Modifier = Modifier) {
+    val colors = KobappTheme.colors
+    Box(modifier.fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = 0.22f))) {
+        Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0.02f, 1f)).background(colors.action))
     }
 }
 
@@ -254,13 +262,7 @@ fun WideCard(
                     MarqueeLine(subtitle, KobappTheme.type.caption, Color.White.copy(alpha = 0.7f), focus)
                 }
             }
-            LinearProgressIndicator(
-                progress = { progress },
-                modifier = Modifier.fillMaxWidth().height(3.dp).align(Alignment.BottomCenter),
-                color = acc,
-                trackColor = colors.elev3,
-                drawStopIndicator = {},
-            )
+            if (progress > 0f) CardProgress(progress, Modifier.align(Alignment.BottomCenter))
         }
     }
 }

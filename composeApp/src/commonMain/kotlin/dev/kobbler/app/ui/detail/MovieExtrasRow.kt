@@ -52,7 +52,7 @@ internal fun MovieExtrasRow(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier.focusKeyGroup("extras").focusGroup()) {
-        SectionHeading(title = "Extras", accent = accent)
+        SectionHeading(title = "Extras")
         Spacer(Modifier.height(16.dp))
         val bleed = rowEdgeBleed()
         FocusEdgeSlack {

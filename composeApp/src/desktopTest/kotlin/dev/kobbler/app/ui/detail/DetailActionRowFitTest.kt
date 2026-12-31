@@ -1,5 +1,7 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onChildren
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -38,13 +40,12 @@ class DetailActionRowFitTest {
     private class Natural(val lead: Dp, val actions: List<Dp>, val more: Dp)
 
     @Test
-    fun `fills one line and overflows only what does not fit, at every width`() = runUiTest(width = 2400, height = 400) {
+    fun `a wide row fills one line and overflows only what does not fit, at every width`() = runUiTest(width = 2400, height = 400) {
         var rowWidth by mutableStateOf(2000.dp)
-        var wide by mutableStateOf(true)
         setContent {
             KobappTheme(formFactor = FormFactor.Desktop) {
                 Box(Modifier.width(rowWidth).testTag("row")) {
-                    DetailActionRow(actions = actions, accent = Color.Red, wide = wide)
+                    DetailActionRow(actions = actions, accent = Color.Red, wide = true)
                 }
             }
         }
@@ -56,24 +57,45 @@ class DetailActionRowFitTest {
         waitForIdle()
         val natural = Natural(lead, widths, onNodeWithContentDescription("More").width())
 
-        for (mode in listOf(true, false)) {
-            wide = mode
-            for (w in 120..1000 step 20) {
-                rowWidth = w.dp
-                waitForIdle()
-                checkRow(w.dp, mode, natural)
-            }
+        for (w in 120..1000 step 20) {
+            rowWidth = w.dp
+            waitForIdle()
+            checkRow(w.dp, natural)
         }
     }
 
-    private fun DesktopComposeUiTest.checkRow(width: Dp, wide: Boolean, natural: Natural) {
-        val at = "width $width wide=$wide"
+    @Test
+    fun `a phone's lead takes the width, with the rest captioned on one line under it`() = runUiTest(width = 1000, height = 400) {
+        var rowWidth by mutableStateOf(320.dp)
+        setContent {
+            KobappTheme(formFactor = FormFactor.Phone) {
+                Box(Modifier.width(rowWidth).testTag("row")) { DetailActionRow(actions = actions, accent = Color.Red, wide = false) }
+            }
+        }
+        for (w in 320..600 step 20) {
+            rowWidth = w.dp
+            waitForIdle()
+            val row = onNodeWithTag("row").getBoundsInRoot()
+            val lead = onNodeWithTag("row").onChildren().onFirst().getBoundsInRoot()
+            assertTrue(lead.right >= row.right - 0.5.dp, "${w}dp: the lead stops at ${lead.right}")
+            val shown = names.filter { onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(names.take(shown.size), shown, "${w}dp: actions out of order")
+            val more = onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()
+            assertEquals(shown.size < names.size, more, "${w}dp: More")
+            val under = (shown + listOfNotNull("More".takeIf { more })).map { onNodeWithContentDescription(it).getBoundsInRoot() }
+            assertTrue(under.size >= 3 && under.map { it.top }.distinct().size == 1, "${w}dp: not one line: $under")
+            assertTrue(under.all { it.top >= lead.bottom - 0.5.dp && it.right <= row.right + 0.5.dp }, "${w}dp: $under under $lead")
+        }
+    }
+
+    private fun DesktopComposeUiTest.checkRow(width: Dp, natural: Natural) {
+        val at = "width $width"
         val shown = names.filter { onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() }
         assertEquals(names.take(shown.size), shown, "$at: actions out of order")
         val overflowing = onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty()
         assertEquals(shown.size < names.size, overflowing, "$at: More shown=$overflowing with ${shown.size} of ${names.size} actions")
 
-        val gap = if (wide) 12.dp else 8.dp
+        val gap = 12.dp
         fun fits(count: Int): Boolean {
             val more = if (count < names.size) gap + natural.more else 0.dp
             val actions = natural.actions.take(count).fold(0.dp) { sum, w -> sum + w + gap }
@@ -95,7 +117,6 @@ class DetailActionRowFitTest {
             assertTrue((c.top + c.bottom) / 2 - middle in (-1).dp..1.dp, "$at: a control left the line: $c vs $lead")
             assertTrue(c.right <= row.right + 0.5.dp, "$at: a control runs past the row: $c vs $row")
         }
-        if (!wide) assertTrue(controls.last().right >= row.right - 0.5.dp, "$at: the lead left room on a narrow row")
     }
 
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.width(): Dp = getBoundsInRoot().let { it.right - it.left }

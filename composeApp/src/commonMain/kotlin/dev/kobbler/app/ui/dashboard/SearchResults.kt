@@ -137,7 +137,6 @@ internal fun SectionHeader(title: String, accent: Color, count: Int?) {
         Spacer(Modifier.height(14.dp))
         SectionHeading(
             title = title,
-            accent = accent,
             trailing = count?.let { { Text("$it", style = KobappTheme.type.bodySm, color = colors.textLo) } },
         )
         Spacer(Modifier.height(6.dp))

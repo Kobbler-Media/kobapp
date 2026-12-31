@@ -47,7 +47,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -279,12 +278,12 @@ private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
                 MetaRow(show, body.episodeTotal, body.scores)
             }
         }
+        if (show.synopsis != null) {
+            Spacer(Modifier.height(14.dp))
+            ExpandableText(show.synopsis, collapsedMaxLines = 3)
+        }
         Spacer(Modifier.height(16.dp))
         body.actions(false, actionsAnchor, null)
-        if (show.synopsis != null) {
-            Spacer(Modifier.height(18.dp))
-            ExpandableText(show.synopsis)
-        }
         if (body.tab != null) {
             Spacer(Modifier.height(18.dp))
             PageTabs(body.tab, body.onTab, FormFactor.Phone, remember { FocusRequester() })
@@ -305,10 +304,10 @@ private fun MetaRow(show: TvShow, episodeTotal: Int, scores: TitleScores?) {
     val facts = KobappTheme.colors.textHi.takeIf { show.spotlight().hasBackdrop }
     DetailMeta(
         metaShowOffline(show),
+        metaRating(show.rating),
+        *scoreFacts(scores),
         metaText(show.year.takeIf { it != 0 }?.toString(), facts),
         metaText(show.network, facts),
-        metaRating(show.rating),
-        *scoreFacts(scores, facts),
         metaText(show.contentRating, facts),
         metaText(show.genres.take(3).joinToString(", ").ifEmpty { null }, facts),
         metaText(show.seasons.size.takeIf { it > 0 }?.let { n -> "$n season${if (n != 1) "s" else ""} · $episodeTotal ep" }, facts),
@@ -363,18 +362,7 @@ private fun TopBar(
         }
 
         if (formFactor != FormFactor.Phone) {
-            val crumb = buildString {
-                append("TV · ${show.title}")
-                if (show.year != 0) append(" · ${show.year}")
-            }
-            Text(
-                crumb.uppercase(),
-                style = KobappTheme.type.bodySm.copy(letterSpacing = 0.12.em),
-                color = colors.textLo,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Spacer(Modifier.weight(1f))
             status()
         }
     }

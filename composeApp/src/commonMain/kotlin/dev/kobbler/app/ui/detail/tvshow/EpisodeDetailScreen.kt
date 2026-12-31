@@ -107,7 +107,6 @@ fun EpisodeDetailScreen(
         onBack = onBack,
         modifier = modifier,
         heading = "${episodeTag(page.season.number, episode.number)} · ${episode.title}",
-        crumb = "TV · ${show.title} · ${page.season.label}",
         meta = {
             DetailMeta(
                 metaText(episode.airDate?.let { airDateLabel(it, today) }, KobappTheme.colors.textHi),

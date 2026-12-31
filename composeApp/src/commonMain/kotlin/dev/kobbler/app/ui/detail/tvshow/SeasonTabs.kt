@@ -5,10 +5,8 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,7 +37,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
@@ -66,14 +63,7 @@ import kotlinx.coroutines.delay
 private const val SeasonFocusSelectDelayMs = 180L
 
 private val MenuFade = 24.dp
-private val LabelToRule = 6.dp
-private val ActiveRule = 2.dp
-
-// A phone's touch target is taller than the strip; counted, it stood the tabs off their rule.
-private fun Modifier.centredWithoutHeight(): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints.copy(minHeight = 0))
-    layout(placeable.width, 0) { placeable.place(0, -placeable.height / 2) }
-}
+private val PillHeight = 40.dp
 
 /**
  * The strip scrolls out to both edges of the screen. Where a season menu sits at its end,
@@ -115,7 +105,7 @@ fun SeasonTabs(
             val gutterPx = with(density) { gutter.roundToPx() }
             // The span is measured inside the strip's padding; the scroll runs over it.
             val start = span.first
-            val end = span.last + gutterPx * 2 + menuWidthPx
+            val end = span.last + gutterPx * 2 + menuWidthPx + with(density) { MenuFade.roundToPx() }
             val distance = focusEdgeScrollDistance(
                 offset = (start - scrollState.value).toFloat(),
                 size = (end - start).toFloat(),
@@ -135,27 +125,16 @@ fun SeasonTabs(
             onSelected(focusedIdx)
         }
     }
-    Box(Modifier.fillMaxWidth()) {
-        // Behind the row, not after it: the focus ring bleeds a few dp past the tab's
-        // bounds and a following sibling painted this rule straight across it.
-        Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .bleedHorizontally(gutter)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.lineSoft),
-        )
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
         // Its own slack, and its own spec: the page above installs a vertical bring-into-view
         // rule that would otherwise be applied to this strip's horizontal axis.
         FocusEdgeSlack {
             Row(
                 modifier = Modifier
-                    .align(Alignment.BottomStart)
                     .bleedHorizontally(gutter)
                     .then(if (menuButton) Modifier.fadeOutBefore(gutter + menuWidth) else Modifier)
                     .horizontalScroll(scrollState)
-                    .padding(start = gutter, end = gutter + menuWidth)
+                    .padding(start = gutter, end = gutter + menuWidth + if (menuButton) MenuFade else 0.dp)
                     // Geometry picks whatever sits under the tab, which past the first few
                     // seasons is an episode's action icon rather than an episode. A season
                     // still loading has no rows to take it, and geometry stands.
@@ -165,23 +144,24 @@ fun SeasonTabs(
                         }
                     }
                     .focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 seasons.forEachIndexed { idx, season ->
                     val active = idx == selectedIdx
                     val focusState = rememberTvFocusState()
                     val anchor = remember { FocusRequester() }
                     Box(if (active) Modifier.onPlaced { selectedSpan = it.positionInParent().x.toInt().let { x -> x..x + it.size.width } } else Modifier) {
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .focusKey("season.${season.number}")
                                 .focusRequester(anchor)
                                 // Entry lands on the selected season rather than whichever tab is
                                 // geometrically nearest, which on a remote is always season one.
                                 .then(if (active && entryFocus != null) Modifier.focusRequester(entryFocus) else Modifier)
-                                .tvFocusGlow(focusState, cornerRadiusDp = 8f, scale = 1.02f)
-                                .clip(KobappTheme.shapes.small)
+                                .tvFocusGlow(focusState, cornerRadiusDp = 999f, scale = 1.02f)
+                                .clip(KobappTheme.shapes.pill)
+                                .background(if (active) colors.textHi else colors.elev1)
                                 .pointerHoverIcon(PointerIcon.Hand)
                                 .onFocusChanged { if (it.isFocused) focusedIdx = idx }
                                 .tvClickable(focusState) {
@@ -190,28 +170,20 @@ fun SeasonTabs(
                                     // open the season's own menu without stepping off the tab.
                                     if (focusSelects && menu != null) menuIdx = idx
                                 }
-                                // No bottom inset: the active rule sits on the strip's own line, and
-                                // the space above the label matches the 6 + 2 below it.
-                                .padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                                .height(PillHeight)
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             // Weight is fixed across states on purpose: selection follows focus on
                             // TV, and a bolder active label re-measures the row and shunts every
-                            // tab after it sideways on each keypress. Colour and rule carry it.
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    season.label,
-                                    style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.Medium),
-                                    color = if (active) colors.textHi else colors.textLo,
-                                )
-                                shelves[idx].takeIf { marked && it.aired > 0 }?.let { ShelfMark(it) }
-                            }
-                            Spacer(Modifier.height(LabelToRule))
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .height(ActiveRule)
-                                    .background(if (active) accent else Color.Transparent),
+                            // season after it sideways on each keypress.
+                            Text(
+                                season.label,
+                                style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold),
+                                color = if (active) colors.bg else colors.textMd,
                             )
+                            shelves[idx].takeIf { marked && it.aired > 0 }?.let { ShelfMark(it, tint = if (active) colors.bg else colors.ok) }
                         }
                         if (menu != null && menuIdx == idx) {
                             OverflowMenu(expanded = true, anchor = anchor, onClose = { menuIdx = -1 }, content = menu)
@@ -222,7 +194,6 @@ fun SeasonTabs(
         }
         // A pointer selects by clicking, so the menu needs a control of its own there.
         if (menuButton) {
-            val labelCentre = ActiveRule + LabelToRule + with(density) { KobappTheme.type.bodySm.lineHeight.toDp() } / 2
             OverflowActions(
                 accent = accent,
                 label = "${seasons.getOrNull(selectedIdx)?.label} options",
@@ -230,9 +201,7 @@ fun SeasonTabs(
                 quiet = true,
                 content = menu,
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = labelCentre)
-                    .centredWithoutHeight()
+                    .align(Alignment.CenterEnd)
                     .onSizeChanged { menuWidthPx = it.width },
             )
         }

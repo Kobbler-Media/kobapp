@@ -69,9 +69,9 @@ class BrowseHeaderSteadyTest {
                 waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Q").fetchSemanticsNodes().isNotEmpty() }
                 val settled = edges(title)
                 if (tv) {
-                    onNodeWithText("Continuing").performClick()
+                    onNodeWithText("Returning").performClick()
                     waitForIdle()
-                    assertEquals(settled.search.value, edges(title).search.value, absoluteTolerance = 0.5f, "Continuing moved the search button")
+                    assertEquals(settled.search.value, edges(title).search.value, absoluteTolerance = 0.5f, "Returning moved the search button")
                 }
                 result = before to settled
             }

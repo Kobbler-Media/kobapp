@@ -4,6 +4,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,6 +21,10 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.focusKeyGroup
 
+private val UnderLeadCell = 76.dp
+private const val UnderLeadMax = 5
+
+/** On an upright phone the lead has the page's width, and the rest stand under it as captioned icons. */
 @Composable
 internal fun DetailActionRow(
     actions: List<RowAction>,
@@ -46,25 +51,46 @@ internal fun DetailActionRow(
     var fits by remember { mutableIntStateOf(Int.MAX_VALUE) }
     val shown = fits.coerceAtMost(actions.size)
     val hidden: (Boolean) -> Modifier = { off -> (if (off) Modifier.clearAndSetSemantics { } else Modifier).focusInert(off) }
-    val gap = if (wide) 12.dp else 8.dp
+    val gap = 12.dp
     Layout(
         modifier = modifier.fillMaxWidth().focusKeyGroup("actions").then(exits).focusGroup(),
         content = {
             actions.forEachIndexed { i, action ->
                 key(action.key) {
                     Box(hidden(i >= shown), propagateMinConstraints = true) {
-                        RowActionControl(action, lead = i == 0, accent, if (i == 0 && !wide) Modifier.fillMaxWidth() else Modifier)
+                        CompositionLocalProvider(LocalActionsUnderLead provides (!wide && i > 0)) {
+                            RowActionControl(action, lead = i == 0, accent, if (i == 0 && !wide) Modifier.fillMaxWidth() else Modifier)
+                        }
                     }
                 }
             }
             Box(hidden(shown >= actions.size)) {
-                OverflowActions(accent = accent, labelled = true) { close -> actions.drop(shown).forEach { RowActionMenuEntry(it, accent, close) } }
+                CompositionLocalProvider(LocalActionsUnderLead provides !wide) {
+                    OverflowActions(accent = accent, labelled = true) { close -> actions.drop(shown).forEach { RowActionMenuEntry(it, accent, close) } }
+                }
             }
         },
     ) { measurables, constraints ->
         if (actions.isEmpty()) return@Layout layout(0, 0) { }
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val gapPx = gap.roundToPx()
+        if (!wide && constraints.hasBoundedWidth) {
+            val max = constraints.maxWidth
+            val others = actions.size - 1
+            val cells = (max / UnderLeadCell.roundToPx()).coerceIn(1, UnderLeadMax)
+            val placed = if (others <= cells) others else cells - 1
+            fits = 1 + placed
+            val leadPlaceable = measurables.first().measure(loose.copy(minWidth = max))
+            val under = measurables.subList(1, 1 + placed) + listOfNotNull(measurables.last().takeIf { placed < others })
+            if (under.isEmpty()) return@Layout layout(max, leadPlaceable.height) { leadPlaceable.place(0, 0) }
+            val cell = max / under.size
+            val buttons = under.map { it.measure(loose.copy(minWidth = cell, maxWidth = cell)) }
+            val top = leadPlaceable.height + gapPx
+            return@Layout layout(max, top + buttons.maxOf { it.height }) {
+                leadPlaceable.place(0, 0)
+                buttons.forEachIndexed { i, button -> button.placeRelative(i * cell, top) }
+            }
+        }
         val lead = measurables.first()
         val rest = measurables.subList(1, actions.size).map { it.measure(loose) }
         val more = measurables.last().measure(loose)
@@ -81,12 +107,12 @@ internal fun DetailActionRow(
         val others = (1 until count).sumOf { widths[it] + gapPx } + if (overflowing) gapPx + more.width else 0
         val room = if (bounded) (max - others).coerceAtLeast(0) else widths[0]
         val leadPlaceable = lead.measure(
-            if (!wide) loose.copy(minWidth = room, maxWidth = room) else loose.copy(maxWidth = room.coerceAtLeast(0)),
+            loose.copy(maxWidth = room.coerceAtLeast(0)),
         )
         val row = listOf(leadPlaceable) + rest.take(count - 1) + listOfNotNull(more.takeIf { overflowing })
         val height = row.maxOf { it.height }
         val used = row.sumOf { it.width } + gapPx * (row.size - 1)
-        val width = if (bounded && !wide) max else used.coerceIn(constraints.minWidth, constraints.maxWidth)
+        val width = used.coerceIn(constraints.minWidth, constraints.maxWidth)
         layout(width, height) {
             var x = 0
             row.forEach {

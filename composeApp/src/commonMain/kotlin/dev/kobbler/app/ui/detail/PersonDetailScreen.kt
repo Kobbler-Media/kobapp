@@ -327,7 +327,6 @@ private fun FilmographyHeader(
     Column {
         SectionHeading(
             title = "Filmography",
-            accent = accent,
             trailing = {
                 Text(
                     "$count",

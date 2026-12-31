@@ -24,7 +24,7 @@ import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertFalse
 
-/** Continuing is a narrower question than the rails answer, and a trip to search keeps it asked. */
+/** Returning is a narrower question than the rails answer, and a trip to search keeps it asked. */
 @OptIn(ExperimentalTestApi::class)
 class TvContinuingTest {
 
@@ -61,7 +61,7 @@ class TvContinuingTest {
                 }
             }
             waitUntil(timeoutMillis = UiTimeoutMs) { has("Ended Show") && has("Continue Watching") }
-            onNodeWithText("Continuing").performClick()
+            onNodeWithText("Returning").performClick()
             waitUntil(timeoutMillis = UiTimeoutMs) { has("Carousel") }
             test(nav)
         }
@@ -72,8 +72,8 @@ class TvContinuingTest {
     @Test
     fun `continuing shows have no continue watching or recently added rails`() = tvShows {
         waitForIdle()
-        assertFalse(has("Continue Watching"), "Continue Watching shown under Continuing")
-        assertFalse(has("Recently Added"), "Recently Added shown under Continuing")
+        assertFalse(has("Continue Watching"), "Continue Watching shown under Returning")
+        assertFalse(has("Recently Added"), "Recently Added shown under Returning")
     }
 
     @Test
@@ -87,6 +87,6 @@ class TvContinuingTest {
         runOnIdle { nav.searchOpen = false }
         waitUntil("the page came back", timeoutMillis = UiTimeoutMs) { has("Carousel") || has("Ended Show") }
         waitForIdle()
-        assertFalse(has("Ended Show") || has("All shows"), "$formFactor: the filter fell back to All library")
+        assertFalse(has("Ended Show") || has("All shows"), "$formFactor: the filter fell back to All")
     }
 }

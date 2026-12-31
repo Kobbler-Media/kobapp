@@ -10,14 +10,14 @@ import dev.kobbler.app.data.TitleKind
 import dev.kobbler.app.data.TitleList
 import dev.kobbler.app.data.dateTyped
 
-internal class Choice(val label: String, val filter: TitleFilter)
+internal class Choice<out F>(val label: String, val filter: F)
 
 /** One way to narrow a list, and what it is set to now. */
-internal sealed class FilterField(val title: String, val value: String, val narrowed: Boolean) {
-    class Pick(title: String, value: String, narrowed: Boolean, val choices: List<Choice>) : FilterField(title, value, narrowed)
+internal sealed class FilterField<out F>(val title: String, val value: String, val narrowed: Boolean) {
+    class Pick<out F>(title: String, value: String, narrowed: Boolean, val choices: List<Choice<F>>) : FilterField<F>(title, value, narrowed)
 
     class Several(title: String, value: String, val options: List<NamedChoice>, val picked: List<Int>, val with: (List<Int>) -> TitleFilter) :
-        FilterField(title, value, picked.isNotEmpty())
+        FilterField<TitleFilter>(title, value, picked.isNotEmpty())
 
     class Find(
         title: String,
@@ -27,18 +27,18 @@ internal sealed class FilterField(val title: String, val value: String, val narr
         val picked: List<Int>,
         val single: Boolean = false,
         val with: (List<Int>) -> TitleFilter,
-    ) : FilterField(title, value, picked.isNotEmpty())
+    ) : FilterField<TitleFilter>(title, value, picked.isNotEmpty())
 
     /** [with] is null for text it can't read. */
-    class Typed(title: String, val text: String?, val hint: String, val with: (String) -> TitleFilter?) :
-        FilterField(title, text ?: "Any", text != null)
+    class Typed<out F>(title: String, val text: String?, val hint: String, val with: (String) -> F?) :
+        FilterField<F>(title, text ?: "Any", text != null)
 }
 
 private fun <T> picks(title: String, now: T, plain: T, options: List<T>, label: (T) -> String, with: (T) -> TitleFilter) =
     FilterField.Pick(title, label(now), now != plain, options.map { Choice(label(it), with(it)) })
 
 /** What everyone reaches for, a chip each. */
-internal fun commonFields(now: TitleFilter, offered: TitleChoices): List<FilterField> {
+internal fun commonFields(now: TitleFilter, offered: TitleChoices): List<FilterField<TitleFilter>> {
     val plain = TitleFilter(now.list)
     return listOfNotNull(
         FilterField.Pick(
@@ -54,7 +54,7 @@ internal fun commonFields(now: TitleFilter, offered: TitleChoices): List<FilterF
 }
 
 /** The rest, behind "More filters". */
-internal fun moreFields(now: TitleFilter, offered: TitleChoices, name: (Lookup, Int) -> String?): List<FilterField> {
+internal fun moreFields(now: TitleFilter, offered: TitleChoices, name: (Lookup, Int) -> String?): List<FilterField<TitleFilter>> {
     val plain = TitleFilter(now.list)
     fun named(what: Lookup, ids: List<Int>) = ids.joinToString(", ") { name(what, it) ?: "…" }.ifEmpty { "Any" }
     fun runtime(title: String, minutes: Int?, with: (Int?) -> TitleFilter) =

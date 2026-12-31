@@ -90,7 +90,6 @@ fun ChapterListPanel(
                 PanelTab.Transcript -> "Transcript"
                 PanelTab.Bookmarks -> "Bookmarks"
             },
-            accent = accent,
             trailing = {
                 Text(countLine, color = colors.textLo, style = type.bodySm)
             },

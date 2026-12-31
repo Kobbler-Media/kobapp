@@ -142,7 +142,7 @@ private fun <T> PhoneRail(
 ) {
     val gutter = KobappTheme.dimens.pageGutterPhone
     Column {
-        SectionHeading(title = title, accent = null)
+        SectionHeading(title = title)
         Spacer(Modifier.height(10.dp))
         val rowState = rememberLazyListState()
         SpotlightOnRowScroll(spotlight, rowState) { items.getOrNull(it)?.let(spotlightOf) }

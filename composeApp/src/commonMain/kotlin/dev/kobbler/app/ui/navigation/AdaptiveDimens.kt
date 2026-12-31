@@ -30,10 +30,14 @@ internal fun phoneDimens(base: KobappDimens, contentWidth: Dp): KobappDimens {
     )
 }
 
-// A wide card is a poster turned on its side, so Up Next and the rails below read as one grid.
+// On a TV a wide card is a poster turned on its side, so the first rail still fits under Up Next.
+// On a desktop both are the web page's sizes.
 internal fun wideDimens(base: KobappDimens, contentWidth: Dp, tv: Boolean): KobappDimens {
     if (contentWidth <= 0.dp) return base
-    val target = if (tv) 7f else 5.5f
-    val poster = ((contentWidth - base.s4 * 2) / target - base.s2).coerceIn(100.dp, 220.dp)
+    if (!tv) return base.copy(
+        posterWidth = (contentWidth * 0.085f + 30.dp).coerceIn(132.dp, 220.dp),
+        wideCardWidth = (contentWidth * 0.19f).coerceIn(240.dp, 440.dp),
+    )
+    val poster = ((contentWidth - base.s4 * 2) / 7f - base.s2).coerceIn(100.dp, 220.dp)
     return base.copy(posterWidth = poster, wideCardWidth = poster * 1.5f)
 }

@@ -130,7 +130,7 @@ fun OfflineScreen(
             }
         }
         items(rows, key = { it.title }) { row ->
-            MediaCarousel(title = row.title, accentColor = row.accent, modifier = Modifier.padding(horizontal = gutter).focusKeyGroup("offline.${row.title}")) {
+            MediaCarousel(title = row.title, modifier = Modifier.padding(horizontal = gutter).focusKeyGroup("offline.${row.title}")) {
                 items(row.cards, key = { it.key }) { card ->
                     PosterCard(
                         title = card.title,

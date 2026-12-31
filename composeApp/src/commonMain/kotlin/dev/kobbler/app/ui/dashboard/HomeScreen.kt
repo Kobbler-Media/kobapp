@@ -111,6 +111,7 @@ internal fun HomeScreen(
                             homeData = data,
                             api = api,
                             onContinueClick = onContinueClick,
+                            onContinueDetails = onContinueDetails,
                             onRecentClick = onRecentClick,
                             onDiscoverItemClick = onDiscoverItemClick,
                             onLiveClick = onLiveClick,

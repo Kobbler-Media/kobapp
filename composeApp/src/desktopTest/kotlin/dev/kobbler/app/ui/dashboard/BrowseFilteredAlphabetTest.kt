@@ -97,7 +97,7 @@ class BrowseFilteredAlphabetTest {
 
     @Test
     fun `continuing shows have a bar of their own letters`() = browse(tv = true) { jumps ->
-        onNodeWithText("Continuing").performClick()
+        onNodeWithText("Returning").performClick()
         waitUntil("the bar shows continuing letters", timeoutMillis = UiTimeoutMs) { has("C") && !has("G") }
         onNodeWithText("C").performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { jumps.isNotEmpty() }

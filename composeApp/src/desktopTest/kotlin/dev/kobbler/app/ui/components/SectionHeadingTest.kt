@@ -44,7 +44,6 @@ class SectionHeadingTest {
         val inHeading = badgeSize { onSize ->
             SectionHeading(
                 title = "Because you watched Mr Inbetween",
-                accent = KobappTheme.colors.accHome,
                 trailing = { Badge(onSize) },
             )
         }
@@ -57,7 +56,6 @@ class SectionHeadingTest {
         val inHeading = badgeSize { onSize ->
             SectionHeading(
                 title = "Because you watched Mr Inbetween",
-                accent = KobappTheme.colors.accHome,
                 seeAllLabel = "see all →",
                 onSeeAll = {},
                 trailing = { Badge(onSize) },

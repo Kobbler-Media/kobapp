@@ -1,5 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onFirst
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.test.DesktopComposeUiTest
@@ -16,12 +18,10 @@ import dev.kobbler.app.theme.KobappDimens
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalKobappDimens
 import dev.kobbler.app.ui.navigation.phoneDimens
-import dev.kobbler.app.ui.components.fontSize
 import dev.kobbler.app.ui.dashboard.home.HomePhone
 import dev.kobbler.app.ui.player.StubServer
 import io.ktor.client.HttpClient
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** A phone turned sideways is twice as wide, not a reason for cards twice the size. */
@@ -76,15 +76,12 @@ class HomePhoneLayoutTest {
 
     @Test
     fun `landscape hero leaves room for the page below it`() = phoneHome(width = 900, height = 400) {
-        val titleBottom = onNodeWithText("Queued 1").getUnclippedBoundsInRoot().bottom
+        val titleBottom = onAllNodesWithText("Queued 1").onFirst().getUnclippedBoundsInRoot().bottom
         assertTrue(titleBottom <= 240.dp, "hero title ends at $titleBottom of a 400dp screen")
     }
 
     @Test
-    fun `hero and up next titles sit on the rails' type scale`() = phoneHome(width = 412, height = 900) {
-        val rail = fontSize("Recent 1")
-        assertEquals(rail, fontSize("Queued 2"), "up next card title")
-        val hero = fontSize("Queued 1")
-        assertTrue(hero.value <= rail.value + 2, "hero title $hero against rail $rail")
+    fun `the up next strip starts with the title the hero shows`() = phoneHome(width = 412, height = 900) {
+        onAllNodesWithText("Queued 1").assertCountEquals(2)
     }
 }

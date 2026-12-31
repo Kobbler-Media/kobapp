@@ -4,10 +4,8 @@ import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.ui.offline.continueAvailableOffline
 import dev.kobbler.app.ui.offline.continueStreams
 
-import androidx.compose.foundation.background
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -16,35 +14,19 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import dev.kobbler.app.ui.components.tvClickable
-import dev.kobbler.app.ui.components.rememberTvFocusState
-import dev.kobbler.app.ui.components.CardMenu
-import dev.kobbler.app.ui.components.CardAction
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,7 +36,6 @@ import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.RecentlyAddedItem
 import dev.kobbler.app.data.defaultMenu
-import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.theme.KobappTheme
@@ -65,8 +46,6 @@ import dev.kobbler.app.ui.components.SpotlightOnRowScroll
 import dev.kobbler.app.ui.components.SpotlightOnScroll
 import dev.kobbler.app.ui.components.hostedBackdrop
 import dev.kobbler.app.ui.components.showingBadge
-import dev.kobbler.app.ui.components.StreamBadge
-import dev.kobbler.app.ui.components.StripedArt
 import dev.kobbler.app.ui.components.bottomItemKey
 import dev.kobbler.app.ui.components.rememberSpotlightState
 import dev.kobbler.app.ui.components.spotlight
@@ -80,6 +59,7 @@ internal fun HomePhone(
     onContinueClick: (ContinueItem) -> Unit,
     onRecentClick: (RecentlyAddedItem) -> Unit,
     onDiscoverItemClick: (DiscoverItem) -> Unit,
+    onContinueDetails: (ContinueItem) -> Unit = {},
     onLiveClick: (LiveCard) -> Unit = {},
     onUpcomingClick: (UpcomingItem) -> Unit = {},
     onOpenSection: (Section) -> Unit = {},
@@ -95,7 +75,7 @@ internal fun HomePhone(
     val rows = remember(homeData, lead, upcoming, live, menu) { homeRows(homeData, lead, upcoming, live, menu) }
     val upNext = queue.items
     val hero = upNext.firstOrNull()
-    val stack = upNext.drop(1)
+    val opens = HomeOpens(onContinueClick, onContinueDetails, onRecentClick, onDiscoverItemClick, onLiveClick, onUpcomingClick)
 
     val listState = rememberLazyListState()
     val spotlight = rememberSpotlightState(hero?.spotlight() ?: rows.firstOrNull()?.spotlights?.firstOrNull())
@@ -105,8 +85,8 @@ internal fun HomePhone(
         atTop = { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 },
         bottomRow = {
             when (val key = listState.bottomItemKey()) {
-                "hero" -> listOfNotNull(hero?.spotlight())
-                "upnext-strip" -> stack.map { it.spotlight() }
+                "hero" -> listOfNotNull(spotlight.subject)
+                "upnext-strip" -> upNext.map { it.spotlight() }
                 else -> rows.firstOrNull { it.key == key }?.spotlights.orEmpty()
             }
         },
@@ -134,28 +114,22 @@ internal fun HomePhone(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        // Turned sideways the page is twice as wide and half as tall: a 16:10 hero across
-        // the full width would be taller than the screen.
-        val heroHeight = minOf((maxWidth - gutter * 2) * (10f / 16f), maxHeight * 0.55f)
+        val heroHeight = phoneHeroHeight(maxHeight)
         LazyColumn(
             state = listState,
             modifier = Modifier.scrollsUnderTopChrome(listState).fillMaxSize(),
             contentPadding = PaddingValues(start = gutter, end = gutter, top = LocalTopChromeOverlap.current, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            if (hero != null) {
+            if (hero != null || rows.any { row -> row.spotlights.any { it.title != null } }) {
                 item(key = "hero") {
-                    PhoneHero(
-                        item = hero,
-                        actions = rememberUpNextActions(hero, api, queue.hide),
-                        height = heroHeight,
-                        onClick = { hero.source?.let(onContinueClick) },
-                        modifier = Modifier.showingBadge(spotlight, hero.spotlight()),
-                    )
+                    Box(Modifier.fillMaxWidth().height(heroHeight), contentAlignment = Alignment.BottomCenter) {
+                        homeHero(spotlight.subject, upNext, null, rows, opens)?.let { HomeBillboard(it, heroHeight, onFocused = {}) }
+                    }
                 }
             }
 
-            if (stack.isNotEmpty()) {
+            if (upNext.isNotEmpty()) {
                 item(key = "upnext-strip") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
@@ -170,14 +144,14 @@ internal fun HomePhone(
                             // Continue watching earns the loudest treatment after the hero, so
                             // these are backdrop cards rather than the compact list rows.
                             val stackState = rememberLazyListState()
-                            SpotlightOnRowScroll(spotlight, stackState) { stack.getOrNull(it)?.spotlight() }
+                            SpotlightOnRowScroll(spotlight, stackState) { upNext.getOrNull(it)?.spotlight() }
                             LazyRow(
                                 state = stackState,
                                 modifier = Modifier.bleedHorizontally(gutter).fillMaxWidth(),
                                 contentPadding = PaddingValues(horizontal = gutter),
                                 horizontalArrangement = Arrangement.spacedBy(UpNextCardGap),
                             ) {
-                                itemsIndexed(stack) { i, item ->
+                                itemsIndexed(upNext) { i, item ->
                                     WideCard(
                                         title = item.title,
                                         subtitle = item.subtitle,
@@ -207,68 +181,9 @@ internal fun HomePhone(
     }
 }
 
-@Composable
-private fun PhoneHero(item: UpNextItem, actions: List<CardAction>, height: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = KobappTheme.colors
-    val accent = colors.accentForMediaType(item.mediaType)
-    var showMenu by remember { mutableStateOf(false) }
-    val menuAnchor = remember { FocusRequester() }
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height)
-            .clip(KobappTheme.shapes.hero)
-            .border(1.dp, colors.lineSoft, KobappTheme.shapes.hero)
-            .focusRequester(menuAnchor)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .tvClickable(rememberTvFocusState(), if (actions.isNotEmpty()) { { showMenu = true } } else null, onClick),
-    ) {
-        CardMenu(actions, showMenu, menuAnchor, accent) { showMenu = false }
-        StripedArt(item.backdropUrl, accent, Modifier.fillMaxSize(), contentDescription = item.title)
-        if (continueStreams(item.mediaType, item.mediaId, item.inLibrary)) StreamBadge(Modifier.align(Alignment.TopEnd).padding(10.dp))
-        Box(
-            modifier = Modifier.fillMaxSize().background(
-                Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0f to Color.Transparent,
-                        0.30f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.70f),
-                    ),
-                ),
-            ),
-        )
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-        ) {
-            Text(
-                item.title,
-                color = Color.White,
-                style = KobappTheme.type.body.copy(fontWeight = FontWeight.SemiBold),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (!item.subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    item.subtitle,
-                    color = Color.White.copy(alpha = 0.78f),
-                    style = KobappTheme.type.caption,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (item.progress != null) {
-                Spacer(Modifier.height(10.dp))
-                ProgressLine(item.progress, accent)
-            }
-        }
-    }
-}
-
 private val PhoneBackdropFade = 240.dp
 private const val PhoneBackdropDimTop = 0.2f
 private const val PhoneBackdropDimScrolled = 0.5f
+
+/** About two fifths of the screen, and less when it is turned sideways. */
+internal fun phoneHeroHeight(screen: Dp): Dp = minOf((screen * 0.4f).coerceIn(220.dp, 320.dp), screen * 0.55f)

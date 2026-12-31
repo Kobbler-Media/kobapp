@@ -35,7 +35,7 @@ private const val TypingPauseMs = 300L
 
 /** Every filter with what it is set to, each opening its own dialog: one list to go up and down. */
 @Composable
-internal fun MoreFiltersDialog(fields: List<FilterField>, accent: Color, last: String?, onOpen: (FilterField) -> Unit, onDismiss: () -> Unit) =
+internal fun MoreFiltersDialog(fields: List<FilterField<*>>, accent: Color, last: String?, onOpen: (FilterField<*>) -> Unit, onDismiss: () -> Unit) =
     KobDialog("More filters", onDismiss, confirmButton = { DialogButton("Done", onDismiss, "filters.done") }) {
         ChoiceList {
             fields.forEach { field ->
@@ -54,7 +54,7 @@ internal fun MoreFiltersDialog(fields: List<FilterField>, accent: Color, last: S
 
 @Composable
 internal fun FilterFieldDialog(
-    field: FilterField,
+    field: FilterField<TitleFilter>,
     now: TitleFilter,
     browse: DiscoverListBrowse,
     api: KobblerApi,
@@ -75,7 +75,7 @@ private fun DialogButton(label: String, onClick: () -> Unit, key: String, enable
     }
 
 @Composable
-private fun PickDialog(field: FilterField.Pick, now: TitleFilter, accent: Color, onDismiss: () -> Unit, onPick: (TitleFilter) -> Unit) =
+internal fun <F> PickDialog(field: FilterField.Pick<F>, now: F, accent: Color, onDismiss: () -> Unit, onPick: (F) -> Unit) =
     KobDialog(field.title, onDismiss, confirmButton = { DialogButton("Cancel", onDismiss, "choice.cancel") }) {
         ChoiceList {
             field.choices.forEach { choice ->
@@ -155,7 +155,7 @@ private fun FindDialog(
 }
 
 @Composable
-private fun TypedDialog(field: FilterField.Typed, onDismiss: () -> Unit, onPick: (TitleFilter) -> Unit) {
+internal fun <F> TypedDialog(field: FilterField.Typed<F>, onDismiss: () -> Unit, onPick: (F) -> Unit) {
     var text by remember { mutableStateOf(field.text.orEmpty()) }
     val typed = remember(text, field) { field.with(text) }
     val save = { typed?.let(onPick) ?: Unit }

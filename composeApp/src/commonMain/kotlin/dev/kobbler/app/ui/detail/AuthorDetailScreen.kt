@@ -315,7 +315,6 @@ private fun SeriesBlock(
     Column(Modifier.focusKeyGroup(groupKey).fillMaxWidth().padding(bottom = 28.dp)) {
         SectionHeading(
             title = title,
-            accent = accent,
             seeAllLabel = seeAllLabel,
             onSeeAll = onSeeAll,
         )

@@ -35,10 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.TitleScores
 import dev.kobbler.app.platform.FormFactor
@@ -62,7 +60,6 @@ internal fun MovieDetailLayout(
     extras: (@Composable (gutter: Dp) -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
     heading: String? = null,
-    crumb: String = movieCrumb(movie),
     meta: @Composable () -> Unit = { MovieMeta(movie) },
     picture: (@Composable (Modifier) -> Unit)? = null,
 ) {
@@ -98,6 +95,10 @@ internal fun MovieDetailLayout(
                             meta()
                         }
                     }
+                    if (movie.synopsis != null) {
+                        Spacer(Modifier.height(14.dp))
+                        ExpandableText(movie.synopsis, collapsedMaxLines = 3)
+                    }
                     Spacer(Modifier.height(16.dp))
                     actions(false, Modifier)
                     if (picture != null) {
@@ -107,10 +108,6 @@ internal fun MovieDetailLayout(
                     if (aside != null) {
                         Spacer(Modifier.height(18.dp))
                         aside()
-                    }
-                    if (movie.synopsis != null) {
-                        Spacer(Modifier.height(18.dp))
-                        ExpandableText(movie.synopsis)
                     }
                     Spacer(Modifier.height(16.dp))
                     FactLines(movieFacts(movie, released = aside == null), formFactor)
@@ -195,7 +192,6 @@ internal fun MovieDetailLayout(
 
         TopBar(
             scroll = pageScroll,
-            crumb = crumb,
             formFactor = formFactor,
             gutter = gutter,
             accent = accent,
@@ -209,9 +205,6 @@ internal fun MovieDetailLayout(
 
 private val PictureMinWidth = 200.dp
 private val PictureMaxWidth = 380.dp
-
-private fun movieCrumb(movie: Movie): String =
-    listOfNotNull("Movies", movie.genres.firstOrNull(), movie.year.takeIf { it != 0 }?.toString()).joinToString(" · ")
 
 @Composable
 private fun Heading(text: String) {
@@ -232,18 +225,17 @@ internal fun MovieMeta(movie: Movie, scores: TitleScores? = null) {
     val facts = KobappTheme.colors.textHi.takeIf { movie.spotlight().hasBackdrop }
     DetailMeta(
         metaOffline(rememberOfflineItem(OfflineKind.Movie, movie.id)),
+        metaRating(movie.rating),
+        *scoreFacts(scores),
         metaText(movie.year.takeIf { it != 0 }?.toString(), facts),
         metaText(movie.duration, facts),
         metaText(movie.contentRating, facts),
-        metaRating(movie.rating),
-        *scoreFacts(scores, facts),
         metaText(movie.genres.take(3).joinToString(", ").ifEmpty { null }, facts),
     )
 }
 
 @Composable
 private fun TopBar(
-    crumb: String,
     scroll: ScrollState,
     formFactor: FormFactor,
     gutter: Dp,
@@ -268,14 +260,7 @@ private fun TopBar(
         }
 
         if (formFactor != FormFactor.Phone) {
-            Text(
-                crumb.uppercase(),
-                style = KobappTheme.type.bodySm.copy(letterSpacing = 0.12.em),
-                color = colors.textLo,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Spacer(Modifier.weight(1f))
             status()
         }
     }

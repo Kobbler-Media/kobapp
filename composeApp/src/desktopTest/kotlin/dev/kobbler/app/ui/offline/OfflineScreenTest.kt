@@ -34,6 +34,9 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** How far a title sits inside its poster. */
+private const val TitleInset = 9f
+
 @OptIn(ExperimentalTestApi::class)
 class OfflineScreenTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -90,7 +93,7 @@ class OfflineScreenTest {
             }
         }
         val heading = onNodeWithText("Offline", useUnmergedTree = true).getUnclippedBoundsInRoot().left
-        assertEquals(heading.value, onNodeWithText("Film", useUnmergedTree = true).getUnclippedBoundsInRoot().left.value, absoluteTolerance = 4f)
+        assertEquals(heading.value + TitleInset, onNodeWithText("Film", useUnmergedTree = true).getUnclippedBoundsInRoot().left.value, absoluteTolerance = 4f)
     }
 
     @Test

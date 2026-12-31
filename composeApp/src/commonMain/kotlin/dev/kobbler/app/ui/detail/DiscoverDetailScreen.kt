@@ -200,8 +200,7 @@ fun DiscoverDetailScreen(
                 formFactor = formFactor,
                 accent = accent,
                 onBack = onBack,
-                crumbRoot = "Discover",
-                actions = { anchor -> actions(false, anchor, null, null) },
+                actions = { anchor -> actions(formFactor != FormFactor.Phone, anchor, null, null) },
                 topBarStatus = { DiscoverStatus(currentDetail.libraryStatus) },
                 aside = { ReleaseAvailabilityStrip(currentDetail.availability(StreamingAvailability.Hidden), accent) },
             )

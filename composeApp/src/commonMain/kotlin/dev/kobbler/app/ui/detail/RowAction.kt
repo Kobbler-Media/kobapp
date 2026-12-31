@@ -19,6 +19,8 @@ internal class RowAction(
     val tint: Color? = null,
     val enabled: Boolean = true,
     val selected: Boolean = false,
+    /** What it is called where a phone stands it under its icon. */
+    val caption: String = label,
     val control: (@Composable (lead: Boolean) -> Unit)? = null,
     val menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 )
@@ -42,6 +44,7 @@ internal fun RowActionControl(action: RowAction, lead: Boolean, accent: Color, f
         LabelledAction(
             icon = action.icon,
             label = action.label,
+            caption = action.caption,
             onClick = action.onClick,
             accent = accent,
             modifier = focus,

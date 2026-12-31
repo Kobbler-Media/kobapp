@@ -114,10 +114,12 @@ internal fun HomeWide(
     val spotlight = rememberSpotlightState(
         (restoredHero ?: upNext.firstOrNull())?.spotlight() ?: rows.firstOrNull()?.spotlights?.firstOrNull(),
     )
+    val opens = HomeOpens(onContinueClick, onContinueDetails, onRecentClick, onDiscoverItemClick, onLiveClick, onUpcomingClick)
+    val hasHero = upNext.isNotEmpty() || rows.any { row -> row.spotlights.any { it.title != null } }
     val hasSpotlight by remember(spotlight) { derivedStateOf { spotlight.shown != null } }
     // By key: a row arriving above the focused one must not send the page after its neighbour.
     val focusedKey = remember { mutableStateOf<String?>(null) }
-    val firstRow = if (upNext.isNotEmpty()) 1 else 0
+    val firstRow = if (hasHero) 1 else 0
     val focusedRow = remember(rows, firstRow) {
         derivedStateOf {
             when (val key = focusedKey.value) {
@@ -132,7 +134,7 @@ internal fun HomeWide(
 
     val listState = rememberLazyListState()
 
-    val upNextRow = if (upNext.isNotEmpty()) 0 else -1
+    val upNextRow = if (hasHero) 0 else -1
     // Up Next is the row entry focus lands on, and the hero above it is the thing that
     // row is describing — hold the page at the top until focus moves past it.
     CenterFocusedPageRow(listState, focusedRow, topRow = upNextRow)
@@ -170,30 +172,27 @@ internal fun HomeWide(
                 // With a hero the bar floats over its backdrop; without one nothing would
                 // show through, so the page starts below it instead.
                 contentPadding = PaddingValues(
-                    top = if (topBar != null && upNext.isEmpty()) with(density) { topBarHeightPx.toDp() } else 0.dp,
+                    top = if (topBar != null && !hasHero) with(density) { topBarHeightPx.toDp() } else 0.dp,
                     bottom = 36.dp,
                 ),
             ) {
-                if (upNext.isNotEmpty()) {
+                if (hasHero) {
                     item(key = HeroKey) {
                         Column(Modifier.testTag(HomeHeroTag)) {
-                            val heroIndex = upNext.indexOfFirst { it.mediaId == heroId.value }.coerceAtLeast(0)
+                            val height = heroHeight(viewportPx, stripPx, firstRowPx, upNext.isNotEmpty(), density)
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(heroHeight(viewportPx, stripPx, firstRowPx, density))
+                                    .height(height)
                                     .padding(start = pageGutter(), end = pageGutter(), bottom = 12.dp),
                                 contentAlignment = Alignment.BottomStart,
                             ) {
-                                HomeBillboard(
-                                    item = upNext[heroIndex],
-                                    onPlay = { upNext[heroIndex].source?.let(onContinueClick) },
-                                    onDetails = { upNext[heroIndex].source?.let(onContinueDetails) },
-                                    // The page-top hold covers the billboard too: it describes Up Next.
-                                    onFocused = { focusedKey.value = HeroKey },
-                                )
+                                homeHero(spotlight.subject, upNext, heroId.value, rows, opens)?.let {
+                                    // The page-top hold covers the billboard too.
+                                    HomeBillboard(it, height, onFocused = { focusedKey.value = HeroKey })
+                                }
                             }
-                            Box(Modifier.onSizeChanged { stripPx = it.height }) {
+                            if (upNext.isNotEmpty()) Box(Modifier.onSizeChanged { stripPx = it.height }) {
                                 UpNextStrip(
                                     title = continueTitle(upNext),
                                     items = upNext,
@@ -231,7 +230,6 @@ internal fun HomeWide(
         }
 
         if (topBar != null) {
-            val hasHero = upNext.isNotEmpty()
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -253,10 +251,10 @@ internal fun HomeWide(
 // once Up Next and the first rail are on it, never less than the billboard needs and bounded
 // so the page never turns into a poster.
 internal val HeroMinHeight = 160.dp
-internal val HeroMaxHeight = 300.dp
+internal val HeroMaxHeight = 340.dp
 
-private fun heroHeight(viewportPx: Int, stripPx: Int, firstRowPx: Int, density: Density): Dp {
-    if (viewportPx == 0 || stripPx == 0) return HeroMaxHeight
+private fun heroHeight(viewportPx: Int, stripPx: Int, firstRowPx: Int, strip: Boolean, density: Density): Dp {
+    if (viewportPx == 0 || (strip && stripPx == 0)) return HeroMaxHeight
     val left = with(density) { (viewportPx - stripPx - firstRowPx).toDp() }
     return left.coerceIn(HeroMinHeight, HeroMaxHeight)
 }

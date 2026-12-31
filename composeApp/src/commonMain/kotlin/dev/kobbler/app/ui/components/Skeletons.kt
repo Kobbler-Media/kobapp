@@ -65,10 +65,7 @@ fun SkeletonLine(style: TextStyle, modifier: Modifier = Modifier) {
 @Composable
 fun PosterSkeleton(width: Dp = KobappTheme.dimens.posterWidth) {
     Column(Modifier.width(width)) {
-        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f), cornerRadius = 8.dp)
-        Spacer(Modifier.height(8.dp))
-        SkeletonLine(KobappTheme.type.bodySm, Modifier.fillMaxWidth(0.8f))
-        SkeletonLine(KobappTheme.type.caption, Modifier.fillMaxWidth(0.45f))
+        ShimmerBox(Modifier.fillMaxWidth().aspectRatio(2f / 3f), cornerRadius = 10.dp)
     }
 }
 

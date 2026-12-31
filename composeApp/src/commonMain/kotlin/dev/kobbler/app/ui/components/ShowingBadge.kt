@@ -25,7 +25,7 @@ private val BadgeInset = 6.dp
 
 /**
  * Touch has no focus ring to say which card the page's picture comes from, so that card
- * carries a small image mark in its top-left corner. [state] is null where focus or hover already
+ * carries a small image mark in its bottom-right corner. [state] is null where focus or hover already
  * says it, and then this adds nothing.
  *
  * Read at draw time through a derived state, so a change of picture redraws the two cards
@@ -43,8 +43,7 @@ fun Modifier.showingBadge(state: SpotlightState?, spot: Spotlight): Modifier {
             if (!showing) return@drawWithContent
             val size = BadgeSize.toPx()
             val inset = BadgeInset.toPx()
-            // Top-left: the top-right corner is where a card's library status sits.
-            val corner = Offset(inset, inset)
+            val corner = Offset(this.size.width - inset - size, this.size.height - inset - size)
             drawCircle(colors.bg.copy(alpha = 0.7f), radius = size * 0.75f, center = corner + Offset(size / 2, size / 2))
             translate(corner.x, corner.y) {
                 with(painter) { draw(Size(size, size), colorFilter = ColorFilter.tint(colors.textHi)) }

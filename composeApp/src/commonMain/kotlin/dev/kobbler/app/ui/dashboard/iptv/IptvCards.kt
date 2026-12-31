@@ -62,7 +62,7 @@ import dev.kobbler.kobfocus.focusKey
 @Immutable
 internal data class IptvMetrics(val cardWidth: Dp, val cardHeight: Dp, val artWidth: Dp, val tileWidth: Dp, val tileRows: Int, val laneHeight: Dp) {
     companion object {
-        val Tv = IptvMetrics(cardWidth = 196.dp, cardHeight = 124.dp, artWidth = 220.dp, tileWidth = 148.dp, tileRows = 2, laneHeight = 54.dp)
+        val Tv = IptvMetrics(cardWidth = 196.dp, cardHeight = 124.dp, artWidth = 220.dp, tileWidth = 148.dp, tileRows = 1, laneHeight = 54.dp)
         val Default = IptvMetrics(cardWidth = 252.dp, cardHeight = 164.dp, artWidth = 292.dp, tileWidth = 196.dp, tileRows = 3, laneHeight = 66.dp)
     }
 }

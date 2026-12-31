@@ -112,7 +112,8 @@ class CategoryPickFocusTest {
     }
 
     private fun pickingACategoryLeavesTheGridReachable(tab: Destination.Tab) = browse(tab) {
-        stepUntilFocused(Key.DirectionUp, "All library")
+        press(Key.DirectionUp)
+        stepUntilFocused(Key.DirectionLeft, "All")
         stepUntilFocused(Key.DirectionRight, "Categories")
         press(Key.Enter)
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Horror").fetchSemanticsNodes().isNotEmpty() }

@@ -1,5 +1,7 @@
 package dev.kobbler.app.ui.navigation
 
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.foundation.text.input.TextFieldState
 import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.ui.components.Lucide
@@ -511,7 +513,7 @@ private fun DrawerContent(
 // -- Mobile scaffold --
 
 @Composable
-private fun MobileScaffold(nav: NavigationState, navConfig: NavConfig, api: KobblerApi, formFactor: FormFactor, player: dev.kobbler.kobplayer.Player?, gps: GlobalPlayerState, serverUrl: String = "", onLogout: () -> Unit = {}) {
+internal fun MobileScaffold(nav: NavigationState, navConfig: NavConfig, api: KobblerApi, formFactor: FormFactor, player: dev.kobbler.kobplayer.Player?, gps: GlobalPlayerState, serverUrl: String = "", onLogout: () -> Unit = {}) {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val isTabScreen = nav.current is Destination.Tab
@@ -587,6 +589,8 @@ private enum class Zone { Sidebar, Content }
 
 private const val SIDEBAR_SEARCH_IDX = -1
 private const val SidebarNavDebounceMs = 300L
+
+private val RailPinnedFrom = 1100.dp
 
 @Composable
 internal fun DesktopScaffold(
@@ -778,7 +782,14 @@ internal fun DesktopScaffold(
         // the section selectors into tall thin columns. Translating keeps the layout
         // identical and pushes the right edge off-screen instead — the left of a row
         // (index, section title) is the part worth keeping visible.
-        val railWidth = if (tvMode) KobappTheme.dimens.sidebarTv else KobappTheme.dimens.sidebarCollapsed
+        var windowWidth by remember { mutableStateOf(0.dp) }
+        // As on the web: named where there is room, and back to icons beside a title's own page.
+        val railPinned = formFactor == FormFactor.Desktop && windowWidth >= RailPinnedFrom && !isDetailScreen
+        val railWidth = when {
+            tvMode -> KobappTheme.dimens.sidebarTv
+            railPinned -> KobappTheme.dimens.sidebarExpanded
+            else -> KobappTheme.dimens.sidebarCollapsed
+        }
         val railPx = with(androidx.compose.ui.platform.LocalDensity.current) { railWidth.roundToPx() }
         // Measured rather than re-animated, so the shift tracks KobSidebar's own
         // expand animation exactly instead of a second copy of it drifting.
@@ -786,7 +797,8 @@ internal fun DesktopScaffold(
         // of KobSidebar's width tween, and a composition-level read of it recomposed the
         // whole scaffold ~15 times per open.
         val sidebarPx = remember { mutableIntStateOf(railPx) }
-        Box(modifier = Modifier.fillMaxSize()) {
+        val windowDensity = androidx.compose.ui.platform.LocalDensity.current
+        Box(modifier = Modifier.fillMaxSize().onSizeChanged { windowWidth = with(windowDensity) { it.width.toDp() } }) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -798,7 +810,7 @@ internal fun DesktopScaffold(
                     .backInput(handleBack)
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        if (event.key == Key.Search) {
+                        if (event.key == Key.Search || (event.key == Key.K && (event.isCtrlPressed || event.isMetaPressed))) {
                             openSearch()
                             return@onPreviewKeyEvent true
                         }
@@ -888,7 +900,7 @@ internal fun DesktopScaffold(
                     KobSidebar(
                         items = sidebarItems,
                         active = selectedSection,
-                        expanded = zone == Zone.Sidebar,
+                        expanded = railPinned || zone == Zone.Sidebar,
                         tvMode = tvMode,
                         profile = sidebarProfile,
                         searchSelected = showSearch || (zone == Zone.Sidebar && sidebarIdx == SIDEBAR_SEARCH_IDX),

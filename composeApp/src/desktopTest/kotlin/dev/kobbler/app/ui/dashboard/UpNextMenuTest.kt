@@ -1,5 +1,11 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.input.key.Key
@@ -72,6 +78,13 @@ class UpNextMenuTest {
             }
         }
 
+    /** The strip's card, not the hero, which may show the same title. */
+    private fun DesktopComposeUiTest.phoneCard(title: String): SemanticsNodeInteraction {
+        val strip = onAllNodes(hasScrollToIndexAction() and hasAnyDescendant(hasText("MotoGP")) and !hasAnyDescendant(hasScrollToIndexAction())).onFirst()
+        strip.performScrollToNode(hasText(title))
+        return onAllNodesWithText(title).onLast()
+    }
+
     private fun DesktopComposeUiTest.pick(stub: StubServer, label: String, path: String) {
         onNodeWithText(label).performClick()
         waitUntil(timeoutMillis = UiTimeoutMs) { path in stub.requestBodies }
@@ -101,7 +114,7 @@ class UpNextMenuTest {
 
     @Test
     fun `a long press on a phone's Up Next card offers the same`() = home(FormFactor.Phone) { stub ->
-        onNodeWithText("A Show").performTouchInput { longClick() }
+        phoneCard("A Show").performTouchInput { longClick() }
         waitForIdle()
         pick(stub, "Mark watched", "/api/v1/admin/tv/episodes/e7/watch-state")
         val body = stub.requestBodies.getValue("/api/v1/admin/tv/episodes/e7/watch-state")
@@ -114,7 +127,7 @@ class UpNextMenuTest {
             Triple(FormFactor.Phone, "A Show", """"media_type":"episode","media_id":"e7""""),
             Triple(FormFactor.TV, "A Film", """"media_type":"movie","media_id":"m1""""),
         )) home(formFactor) { stub ->
-            val card = if (formFactor == FormFactor.Phone) onNodeWithText(title) else onNodeWithTag("$UpNextCardTag.0")
+            val card = if (formFactor == FormFactor.Phone) phoneCard(title) else onNodeWithTag("$UpNextCardTag.0")
             card.performTouchInput { longClick() }
             waitForIdle()
             pick(stub, "Not interested", UpNextDismissPath)
@@ -134,7 +147,7 @@ class UpNextMenuTest {
 
     @Test
     fun `a film has nothing earlier to mark`() = home(FormFactor.Phone) { stub ->
-        onNodeWithText("A Film").performTouchInput { longClick() }
+        phoneCard("A Film").performTouchInput { longClick() }
         waitForIdle()
         assertTrue(onAllNodesWithText("Mark earlier episodes watched").fetchSemanticsNodes().isEmpty())
         pick(stub, "Mark watched", "/api/v1/admin/movies/m1/watch-state")

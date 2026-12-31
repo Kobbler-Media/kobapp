@@ -46,6 +46,7 @@ data class Movie(
     val isDiscImage: Boolean = false,
     val wantStatus: String? = null,
     val isWatched: Boolean = false,
+    val sortNote: String? = null,
     val watchPositionSeconds: Int? = null,
     val inWatchlist: Boolean = false,
     val releaseDate: LocalDate? = null,
@@ -123,6 +124,9 @@ data class TvShow(
     val isSport: Boolean = false,
     /** On a Recently Added rail: the episode that put the show there has been watched; elsewhere: every library episode has. */
     val isWatched: Boolean = false,
+    /** Asked for, with nothing to play yet. */
+    val isAwaited: Boolean = false,
+    val sortNote: String? = null,
 ) {
     val regularSeasons: List<Season> get() = seasons.filterNot { it.isSpecials }
     val regularEpisodes: List<Episode> get() = regularSeasons.flatMap { it.episodes }
@@ -220,6 +224,7 @@ data class Book(
     val isInLibrary: Boolean = true,
     val wantStatus: String? = null,
     val seriesMemberships: List<BookSeriesEntry> = emptyList(),
+    val sortNote: String? = null,
 )
 
 @Immutable

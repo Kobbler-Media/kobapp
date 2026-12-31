@@ -21,6 +21,9 @@ data class KobappTextStyles(
     val label: TextStyle,
     val labelSm: TextStyle,
 ) {
+    /** What a card or a button's caption says in passing: [labelSm]'s size without its spacing. */
+    val small: TextStyle = labelSm.copy(fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
+
     fun inFaces(body: FontFamily, heading: FontFamily) = KobappTextStyles(
         hero = hero.copy(fontFamily = heading),
         display = display.copy(fontFamily = heading),

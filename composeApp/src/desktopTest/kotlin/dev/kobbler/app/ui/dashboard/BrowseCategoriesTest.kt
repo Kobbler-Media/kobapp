@@ -6,7 +6,6 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.performClick
@@ -95,34 +94,13 @@ class BrowseCategoriesTest {
     }
 
     @Test
-    fun `the category is a segment beside all library, and all library clears it`() {
+    fun `a scope keeps the category picked`() {
         for (tv in listOf(false, true)) browse(tv) {
             pickFamily()
+            onNodeWithText("In library").performClick()
+            waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Toybox").fetchSemanticsNodes().isNotEmpty() }
+            onAllNodesWithText("Gorefest").assertCountEquals(0)
             onAllNodesWithText("Categories").assertCountEquals(0)
-            onNodeWithText("All library").performClick()
-            waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Gorefest").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithText("Categories").assertExists()
-        }
-    }
-
-    @Test
-    fun `continuing replaces a picked category`() = browse(tv = true) {
-        pickFamily()
-        onNodeWithText("Continuing").performClick()
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Categories").fetchSemanticsNodes().isNotEmpty() }
-    }
-
-    @Test
-    fun `the title and the selector share a centre line`() {
-        for (tv in listOf(false, true)) for (phone in listOf(false, true)) browse(
-            tv,
-            formFactor = if (phone) FormFactor.Phone else FormFactor.Desktop,
-            width = if (phone) 412 else 1280,
-        ) {
-            val title = onNodeWithText(if (tv) "TV Shows" else "Movies").getBoundsInRoot()
-            val selector = onNodeWithText("Categories").getBoundsInRoot()
-            val drift = ((title.top + title.bottom) - (selector.top + selector.bottom)) / 2
-            assertTrue(drift.value in -2f..2f, "tv=$tv phone=$phone: selector sits ${drift} off the title's centre")
         }
     }
 

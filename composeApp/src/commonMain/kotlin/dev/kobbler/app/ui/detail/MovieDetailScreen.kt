@@ -193,6 +193,7 @@ private fun ActionRow(
             is MovieAction.SetWatched -> RowAction(
                 key = "watched",
                 label = if (action.watched) "Mark watched" else "Mark unwatched",
+                caption = if (action.watched) "Watched" else "Unwatched",
                 icon = if (action.watched) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
                 onClick = {
                     onWatchedChanged(action.watched)

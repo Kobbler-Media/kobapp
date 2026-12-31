@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.theme.LocalFormFactor
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -165,7 +166,7 @@ private fun ActionRow(
         }
     }
     if (replace != null) ReplaceFileDialogs(replace, accent)
-    DetailActionRow(actions = actions, accent = accent, wide = false, modifier = modifier)
+    DetailActionRow(actions = actions, accent = accent, wide = LocalFormFactor.current != FormFactor.Phone, modifier = modifier)
 }
 
 private val ReadableFormats = setOf("EPUB", "KEPUB", "MOBI", "AZW3", "FB2", "PDF")

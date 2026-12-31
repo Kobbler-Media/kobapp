@@ -41,7 +41,7 @@ data class LiveCard(
     val imageUrl: String?,
     val onNow: Boolean,
 ) {
-    internal fun spotlight() = Spotlight(backdropUrl = imageUrl, title = title)
+    internal fun spotlight() = Spotlight(backdropUrl = imageUrl, title = title, facts = facts)
 }
 
 private val RefreshEvery = 5.minutes

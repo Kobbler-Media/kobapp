@@ -36,7 +36,6 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -71,7 +70,6 @@ internal fun BookDetailLayout(
     modifier: Modifier = Modifier,
     onAuthorClick: (String) -> Unit = {},
     onSeriesClick: (String) -> Unit = {},
-    crumbRoot: String = "Library",
     topBarStatus: @Composable () -> Unit = {},
     aside: (@Composable () -> Unit)? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
@@ -144,7 +142,6 @@ internal fun BookDetailLayout(
             formFactor = formFactor,
             gutter = gutter,
             accent = accent,
-            crumbRoot = crumbRoot,
             status = topBarStatus,
             onBack = onBack,
         )
@@ -446,7 +443,6 @@ private fun TopBar(
     formFactor: FormFactor,
     gutter: Dp,
     accent: Color,
-    crumbRoot: String,
     status: @Composable () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -467,19 +463,7 @@ private fun TopBar(
         }
 
         if (formFactor != FormFactor.Phone) {
-            val crumb = buildString {
-                append("$crumbRoot · Books")
-                val series = collectSeries(book).firstOrNull()
-                if (series != null) append(" · ${series.second}")
-            }
-            Text(
-                crumb.uppercase(),
-                style = KobappTheme.type.bodySm.copy(letterSpacing = 0.12.em),
-                color = colors.textLo,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
+            Spacer(Modifier.weight(1f))
             status()
         }
     }

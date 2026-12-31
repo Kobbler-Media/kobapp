@@ -55,7 +55,6 @@ class FocusKeyRegistrationTest {
         val keys = keysAfterTabbing(1) {
             SectionHeading(
                 title = "Continue",
-                accent = Color.White,
                 modifier = Modifier,
                 seeAllLabel = "see all",
                 onSeeAll = {},

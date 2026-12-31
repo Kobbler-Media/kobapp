@@ -5,10 +5,7 @@ import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,7 +22,6 @@ import dev.kobbler.app.ui.player.StubServer
 import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 /** The hero runs under Home's top bar instead of starting below it, and the bar carries the fullscreen toggle. */
 @OptIn(ExperimentalTestApi::class)
@@ -40,10 +36,9 @@ class HomeTopBarTest {
     }
 
     @Test
-    fun `home page runs under the top bar only when it has a hero`() {
+    fun `home runs under the top bar, with something in Up Next or without`() {
         for (watchNext in listOf(3, 0)) {
             runUiTest(width = 1280, height = 900) {
-                val hasHero = watchNext > 0
                 StubServer(mapOf("/api/v1/admin/discover" to { _ -> discover(watchNext) })).use { stub ->
                     var toggled = 0
                     val api = KobblerApi(HttpClient(), stub.url, "token")
@@ -64,12 +59,9 @@ class HomeTopBarTest {
                             )
                         }
                     }
-                    waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(if (hasHero) "Queued 1" else "Recent 1").fetchSemanticsNodes().isNotEmpty() }
+                    waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(if (watchNext > 0) "Queued 1" else "Recent 1").fetchSemanticsNodes().isNotEmpty() }
 
-                    val bar = onNodeWithText("Search library & Discover").getUnclippedBoundsInRoot()
-                    val firstItem = if (hasHero) onNodeWithTag(HomeHeroTag).getUnclippedBoundsInRoot()
-                    else onAllNodes(hasScrollAction()).onFirst().onChildren().onFirst().getUnclippedBoundsInRoot()
-                    if (hasHero) assertEquals(0.dp, firstItem.top) else assertTrue(firstItem.top >= bar.bottom)
+                    assertEquals(0.dp, onNodeWithTag(HomeHeroTag).getUnclippedBoundsInRoot().top)
 
                     onNodeWithContentDescription("Fullscreen").performClick()
                     assertEquals(1, toggled)

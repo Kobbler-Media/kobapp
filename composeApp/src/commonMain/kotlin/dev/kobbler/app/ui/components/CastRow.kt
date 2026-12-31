@@ -70,7 +70,7 @@ fun CastRow(
             .focusProperties { onEnter = { runCatching { entry.requestFocus() } } }
             .focusGroup(),
     ) {
-        SectionHeading(title = "Cast", accent = null)
+        SectionHeading(title = "Cast")
         Spacer(Modifier.height(12.dp))
         val bleed = maxOf(gutter, rowEdgeBleed())
         FocusEdgeSlack {

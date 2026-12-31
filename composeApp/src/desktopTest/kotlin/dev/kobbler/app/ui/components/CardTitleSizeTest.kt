@@ -6,13 +6,13 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import kotlin.test.Test
-import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class CardTitleSizeTest {
 
     @Test
-    fun `continue cards title at the size of the poster rails beside them`() {
+    fun `continue cards title a step above the posters beside them`() {
         for (formFactor in listOf(FormFactor.Phone, FormFactor.Desktop, FormFactor.TV)) {
             runUiTest(width = 1200, height = 800) {
                 setContent {
@@ -23,8 +23,8 @@ class CardTitleSizeTest {
                         }
                     }
                 }
-                assertEquals(fontSize("Poster"), fontSize("Wide"), "title on $formFactor")
-                assertEquals(fontSize("Poster sub"), fontSize("Wide sub"), "subtitle on $formFactor")
+                assertTrue(fontSize("Wide").value - fontSize("Poster").value in 0f..3f, "title on $formFactor")
+                assertTrue(fontSize("Wide sub").value - fontSize("Poster sub").value in 0f..3f, "subtitle on $formFactor")
             }
         }
     }

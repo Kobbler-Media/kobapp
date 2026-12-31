@@ -75,7 +75,6 @@ private fun Long.withThousands(): String {
 fun BrowseGridHeading(title: String, count: String, accent: Color, modifier: Modifier = Modifier) {
     SectionHeading(
         title = title,
-        accent = accent,
         modifier = modifier.padding(top = KobappTheme.dimens.s2),
         trailing = {
             Text(count, color = KobappTheme.colors.textLo, style = KobappTheme.type.label, modifier = Modifier.padding(end = KobappTheme.dimens.s2))

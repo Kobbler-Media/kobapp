@@ -11,21 +11,14 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import dev.kobbler.app.theme.KobappColorsDefault
 import dev.kobbler.app.theme.KobappTheme
-
-private val DefaultMediaCarouselAccent: Color = KobappColorsDefault.textLo
 
 @Composable
 fun MediaCarousel(
     title: String,
-    accentColor: Color? = DefaultMediaCarouselAccent,
-    badge: String? = null,
     modifier: Modifier = Modifier,
     onSeeAll: (() -> Unit)? = null,
     // The page's own horizontal insets: the row bleeds through them to the screen edge, as
@@ -44,19 +37,8 @@ fun MediaCarousel(
     ) {
         SectionHeading(
             title = title,
-            accent = accentColor,
             seeAllLabel = if (onSeeAll != null) "see all →" else null,
             onSeeAll = onSeeAll,
-            trailing = if (badge != null) {
-                {
-                    Text(
-                        badge.uppercase(),
-                        color = accentColor ?: KobappTheme.colors.textLo,
-                        style = KobappTheme.type.label,
-                    )
-                    Spacer(Modifier.padding(end = spacing.s2))
-                }
-            } else null,
         )
         Spacer(Modifier.height(spacing.s2))
         LazyRow(

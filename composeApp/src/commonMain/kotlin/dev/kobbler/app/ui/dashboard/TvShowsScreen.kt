@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalDensity
@@ -50,14 +49,11 @@ fun TvShowsScreen(
     var nextCursor by remember { mutableStateOf<String?>(null) }
     var prevCursor by remember { mutableStateOf<String?>(null) }
     var isLoadingMore by remember { mutableStateOf(false) }
-    var filterIndex by rememberSaveable { mutableIntStateOf(0) }
-    var genre by rememberSaveable { mutableStateOf<String?>(null) }
-    var pickingCategory by remember { mutableStateOf(false) }
-    // Scope and category are one choice: Continuing and a category do not stack.
-    val browse: (Int, String?) -> Unit = { scope, picked ->
-        if (scope != filterIndex || picked != genre) {
-            filterIndex = scope
-            genre = picked
+    val kind = if (sportsOnly) LibraryKind.Sports else LibraryKind.Shows
+    var filter by rememberSaveable(stateSaver = LibraryFilterSaver) { mutableStateOf(LibraryFilter()) }
+    val narrow: (LibraryFilter) -> Unit = { picked ->
+        if (picked != filter) {
+            filter = picked
             shows.clear()
             nextCursor = null
             prevCursor = null
@@ -66,31 +62,18 @@ fun TvShowsScreen(
     var isReloading by remember { mutableStateOf(true) }
     // The list is a cursor window, so `shows.size` is the page, not the library. The
     // server only counts on the first page (tv.rs is_first_page), so hold on to it.
-    var totalCount by remember(filterIndex) { mutableStateOf<Long?>(null) }
+    var totalCount by remember(filter) { mutableStateOf<Long?>(null) }
     val colors = KobappTheme.colors
     val accentColor = if (sportsOnly) colors.accSports else colors.accTv
-    // Leagues carry a hardcoded "continuing" status (thesportsdb.rs), so the filter
-    // is meaningless for sports and the control is not offered there.
-    val continuingOnly = !sportsOnly && filterIndex == 1
-    val showStatus = if (continuingOnly) "continuing" else null
 
     suspend fun fetch(cursor: String? = null, direction: String? = null, around: String? = null, aroundBefore: Int? = null): PaginatedShows =
-        if (sportsOnly) {
-            api.getSportsList(cursor = cursor, direction = direction, around = around, aroundBefore = aroundBefore)
-        } else {
-            api.getShowsList(
-                cursor = cursor, direction = direction, around = around, aroundBefore = aroundBefore,
-                status = showStatus,
-                genre = genre,
-            )
-        }
+        api.getShowsList(kind, filter, cursor, direction, around, aroundBefore)
 
-    val cacheKey = if (sportsOnly) "sports" else browseCacheKey("tvshows", genre)
-    val (state, retry) = rememberCached(cacheKey, filterIndex) {
+    val (state, retry) = rememberCached(filter.cacheKey(if (sportsOnly) "sports" else "tvshows")) {
         isReloading = true
         try {
             val result = fetch()
-            val items = withContext(Dispatchers.Default) { api.showListToModels(result.items) }
+            val items = withContext(Dispatchers.Default) { api.showListToModels(result.items, filter.sort) }
             CachedPage(items, result.nextCursor, result.prevCursor, result.totalCount)
         } finally {
             isReloading = false
@@ -115,8 +98,8 @@ fun TvShowsScreen(
     // grid before they land means inserting a rail above it afterwards, which shunts the
     // whole page down under the viewer's focus. Wait for them to settle first.
     val watchNextType = if (sportsOnly) MediaType.SportsEvent else MediaType.TvShow
-    // A category, or Continuing, is a narrower question than the rails above the grid answer.
-    val narrowed = genre != null || continuingOnly
+    // A filter is a narrower question than the rails above the grid answer.
+    val narrowed = !filter.plain
     val watchNext = remember(homeState, narrowed, watchNextType) {
         if (narrowed) emptyList()
         else (homeState as? Async.Ready)?.value?.watchNext?.filter { it.mediaType == watchNextType } ?: emptyList()
@@ -138,15 +121,15 @@ fun TvShowsScreen(
     val railsSettled = homeState !is Async.Loading && dashState !is Async.Loading
 
     // Alphabet letters
-    var letters by remember(genre, showStatus) { mutableStateOf<List<String>>(emptyList()) }
-    LaunchedEffect(genre, showStatus) {
-        try { letters = if (sportsOnly) api.getSportsLetters() else api.getTvLetters(genre, showStatus) } catch (_: Exception) {}
+    var letters by remember(filter) { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(filter) {
+        if (filter.lettered) try { letters = api.getLetters(kind, filter) } catch (_: Exception) {}
     }
 
     // Entry focus goes to the first row that actually exists, in reading order. A new
-    // category re-arms it: the picker's dialog closes onto a selector that has just been
+    // filter re-arms it: its dialog closes onto a selector that has just been
     // replaced and a grid still loading, which leaves the D-pad focused on nothing.
-    var entryFocusPending by remember(filterIndex, genre) { mutableStateOf(true) }
+    var entryFocusPending by remember(filter) { mutableStateOf(true) }
     val continueIsEntry = watchNext.isNotEmpty()
     val recentIsEntry = !continueIsEntry && recentShows.isNotEmpty()
     val gridIsEntry = !continueIsEntry && !recentIsEntry && shows.isNotEmpty()
@@ -154,6 +137,7 @@ fun TvShowsScreen(
         continueIsEntry -> "watchnext.item.${watchNext.first().id}"
         recentIsEntry -> "recent.show.${recentShows.first().id}"
         gridIsEntry -> "grid.${shows.first().id}"
+        narrowed && !isReloading -> FilterEntryKey
         else -> null
     }
 
@@ -205,7 +189,7 @@ fun TvShowsScreen(
                 isLoadingMore = true
                 try {
                     val result = fetch(cursor = nextCursor)
-                    shows.addAll(api.showListToModels(result.items))
+                    shows.addAll(api.showListToModels(result.items, filter.sort))
                     nextCursor = result.nextCursor
                 } catch (_: Exception) {}
                 isLoadingMore = false
@@ -224,7 +208,7 @@ fun TvShowsScreen(
                 isLoadingMore = true
                 try {
                     val result = fetch(cursor = prevCursor, direction = "backward")
-                    val newItems = api.showListToModels(result.items)
+                    val newItems = api.showListToModels(result.items, filter.sort)
                     if (newItems.isNotEmpty()) {
                         shows.addAll(0, newItems)
                         prevCursor = result.prevCursor
@@ -247,7 +231,7 @@ fun TvShowsScreen(
         // under half the minimum target and cost 44dp of a 360dp screen.
         // The bar's slot is held before its letters arrive: the header ends at it, and
         // letters landing late slid the selector sideways.
-        val alphabetSlot = formFactor != FormFactor.Phone
+        val alphabetSlot = formFactor != FormFactor.Phone && filter.lettered
         val showAlphabet = alphabetSlot && letters.isNotEmpty()
         val railEnd = if (alphabetSlot) gutter + AlphabetBarWidth else gutter
         val density = LocalDensity.current
@@ -287,18 +271,7 @@ fun TvShowsScreen(
                             accent = accentColor,
                             compact = compact,
                             onSearch = onSearchClick,
-                            trailing = if (sportsOnly) null else {
-                                {
-                                    BrowseScopeFilter(
-                                        scopes = listOf(allLabel(compact), "Continuing"),
-                                        selectedScope = filterIndex,
-                                        category = genre,
-                                        accent = accentColor,
-                                        onScope = { browse(it, null) },
-                                        onCategories = { pickingCategory = true },
-                                    )
-                                }
-                            },
+                            secondaryRow = { LibraryFilterBar(kind, filter, api, accentColor, narrow) },
                         )
                         Spacer(Modifier.height(spacing.s4))
                     }
@@ -312,7 +285,6 @@ fun TvShowsScreen(
                             bleedEnd = railBleedEnd,
                             rowState = watchNextRow,
                             title = "Continue Watching",
-                            accentColor = accentColor,
                             modifier = Modifier.focusKeyGroup("watchnext"),
                         ) {
                             itemsIndexed(watchNext, key = { _, item -> item.id }) { idx, item ->
@@ -342,7 +314,6 @@ fun TvShowsScreen(
                             bleedEnd = railBleedEnd,
                             rowState = recentShowsRow,
                             title = "Recently Added",
-                            accentColor = accentColor,
                             modifier = Modifier.focusKeyGroup("recent"),
                         ) {
                             itemsIndexed(recentShows, key = { _, show -> show.id }) { idx, show ->
@@ -368,7 +339,7 @@ fun TvShowsScreen(
                 if (totalItems > 0) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "all-heading") {
                         BrowseGridHeading(
-                            title = genre ?: when { sportsOnly -> "All sports"; continuingOnly -> "Continuing"; else -> "All shows" },
+                            title = filter.heading(kind),
                             count = gridCount(totalCount, totalItems),
                             accent = accentColor,
                             modifier = Modifier.bleedHorizontally(start = 0.dp, end = railBleedEnd - railEnd),
@@ -381,15 +352,11 @@ fun TvShowsScreen(
                         EmptyState(
                             icon = Icons.Outlined.LiveTv,
                             title = when {
-                                continuingOnly -> "No continuing shows"
+                                narrowed -> "Nothing matches"
                                 sportsOnly -> "No leagues yet"
                                 else -> "No shows yet"
                             },
-                            subtitle = if (continuingOnly) {
-                                "Shows still airing new episodes will appear here."
-                            } else {
-                                "Titles appear here once they are in your library."
-                            },
+                            subtitle = if (narrowed) "Try another filter." else "Titles appear here once they are in your library.",
                         )
                     }
                 }
@@ -399,9 +366,10 @@ fun TvShowsScreen(
                     val lazyIndex = index + headerCount + 1
                     PosterCard(
                         title = show.title,
-                        subtitle = show.network,
+                        subtitle = show.sortNote ?: show.network,
                         imageUrl = show.posterUrl,
                         accentColor = accentColor,
+                        statusBadge = LibraryStatus.Wanted.takeIf { show.isAwaited },
                         offline = showAvailableOffline(show.id),
                         watched = show.isWatched,
                         onClick = { onShowClick(show) },
@@ -416,20 +384,6 @@ fun TvShowsScreen(
             }
             }
 
-            if (pickingCategory) {
-                BrowseCategoryPage(
-                    cacheKey = "show-genres",
-                    loadGenres = api::getShowGenres,
-                    selected = genre,
-                    accent = accentColor,
-                    onDismiss = { pickingCategory = false },
-                    onPick = { picked ->
-                        pickingCategory = false
-                        browse(0, picked)
-                    },
-                )
-            }
-
             if (showAlphabet) {
                 BrowseAlphabetBar(
                     letters = letters,
@@ -438,9 +392,9 @@ fun TvShowsScreen(
                     onLetterClick = { letter ->
                         scope.launch {
                             try {
-                                val firstByLetter = if (sportsOnly) api.getSportsFirstByLetter(letter) else api.getTvFirstByLetter(letter, genre, showStatus)
+                                val firstByLetter = api.getFirstByLetter(kind, filter, letter)
                                 val result = fetch(around = firstByLetter.id, aroundBefore = LetterJumpLead)
-                                val items = api.showListToModels(result.items)
+                                val items = api.showListToModels(result.items, filter.sort)
                                 shows.clear()
                                 shows.addAll(items)
                                 nextCursor = result.nextCursor
