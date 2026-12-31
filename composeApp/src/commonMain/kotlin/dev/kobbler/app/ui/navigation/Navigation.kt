@@ -5,13 +5,11 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.foundation.text.input.TextFieldState
 import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.ui.components.Lucide
-import dev.kobbler.app.ui.components.CardAction
 import dev.kobbler.app.offline.Offline
 import dev.kobbler.app.ui.components.ComicSkeleton
 import dev.kobbler.app.ui.components.ReaderSkeleton
 import dev.kobbler.app.ui.components.PlayerSkeleton
 import dev.kobbler.app.ui.components.ChannelSkeleton
-import dev.kobbler.app.ui.detail.tvshow.EpisodeDetailScreen
 import dev.kobbler.app.ui.detail.refreshesForProgress
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.detail.DetailSkeleton
@@ -89,6 +87,7 @@ import dev.kobbler.app.ui.detail.AuthorDetailScreen
 import dev.kobbler.app.ui.detail.BookDetailScreen
 import dev.kobbler.app.ui.detail.DiscoverDetailScreen
 import dev.kobbler.app.ui.detail.SeriesDetailScreen
+import dev.kobbler.app.ui.player.InlineEpisodePlayer
 import dev.kobbler.app.ui.player.InlineMoviePlayer
 import dev.kobbler.app.ui.player.InlineTvPlayer
 import dev.kobbler.app.ui.reader.ComicReader
@@ -1456,22 +1455,13 @@ private fun DetailContent(
                 onRefresh = retry,
             )
             AsyncContent(state, skeleton = { DetailSkeleton() }, onRetry = retry, onBack = { nav.goBack() }, modifier = modifier) { page ->
-                EpisodeDetailScreen(
+                InlineEpisodePlayer(
                     page = page,
                     api = api,
                     formFactor = formFactor,
+                    player = player,
+                    gps = gps,
                     onBack = { nav.goBack() },
-                    onPlay = {
-                        gps.beginPreparing(
-                            id = dest.episodeId,
-                            newTitle = page.show.title,
-                            newSubtitle = "S${page.season.number} E${page.episode.number} • ${page.episode.title}",
-                            newPosterUrl = page.show.posterUrl,
-                            newLogoUrl = page.show.logoUrl,
-                            stream = false,
-                        )
-                        nav.navigate(Destination.TvShowDetail(dest.episodeId, autoPlay = true, isEpisodeId = true))
-                    },
                     onOpenShow = { nav.navigate(Destination.TvShowDetail(dest.episodeId, isEpisodeId = true)) },
                     onOpenEpisode = { nav.replace(dest, Destination.EpisodeDetail(it)) },
                 )
@@ -1554,7 +1544,7 @@ private fun DetailContent(
             val refuseScope = rememberCoroutineScope()
             val refusals = remember(forYou) {
                 forYou?.let { entry ->
-                    forYouRefusals(entry, api, refuseScope).map { (label, refuse) -> CardAction(label, { refuse(); nav.goBack() }) }
+                    forYouRefusals(entry, api, refuseScope).map { it.copy(onClick = { it.onClick(); nav.goBack() }) }
                 }.orEmpty()
             }
             AsyncContent(state, skeleton = { DetailSkeleton() }, onRetry = retry, onBack = { nav.goBack() }, modifier = modifier) { detail ->

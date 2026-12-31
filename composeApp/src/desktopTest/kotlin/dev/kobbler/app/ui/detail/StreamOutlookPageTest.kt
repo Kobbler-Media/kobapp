@@ -11,8 +11,10 @@ import androidx.compose.ui.test.onNodeWithText
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.ui.detail.tvshow.SHOW_PATH
 import dev.kobbler.app.ui.detail.tvshow.detailPage
 import dev.kobbler.app.ui.detail.tvshow.focusedText
+import dev.kobbler.app.ui.detail.tvshow.showJson
 import dev.kobbler.app.ui.navigation.Destination
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -29,6 +31,14 @@ class StreamOutlookPageTest {
     private class Page(val name: String, val destination: Destination, val routes: Map<String, (HttpExchange) -> String>)
 
     private val pages = listOf(
+        Page(
+            "episode", Destination.EpisodeDetail("e1-3"),
+            mapOf(
+                SHOW_PATH to { _ -> showJson(inLibrary = { _, _ -> false }) },
+                "/api/v1/admin/tv/episodes/e1-3" to { _ -> """{"id":"e1-3","season_id":"season-1","episode_identifier":"3","episode_sort_order":3}""" },
+                "/api/v1/admin/tv/seasons/season-1" to { _ -> """{"id":"season-1","show_id":"show-1","season_identifier":"1","season_sort_order":1}""" },
+            ),
+        ),
         Page(
             "film", Destination.MovieDetail("m1"),
             mapOf("/api/v1/admin/movies/m1" to { _ -> """{"id":"m1","title":"Film","year":2020}""" }),

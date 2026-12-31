@@ -92,6 +92,17 @@ class EpisodeDetailTest {
     }
 
     @Test
+    fun `nobody looks for streams of an episode that has not aired`() = detailPage(
+        Destination.EpisodeDetail("e1-3"),
+        routes(showJson(inLibrary = { _, _ -> false }, airs = { _, _ -> "2999-01-01" })), canStream = true,
+    ) { stub ->
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Airs", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        waitForIdle()
+        Thread.sleep(300)
+        assertEquals(null, stub.requestBodies["/api/v1/admin/stream/search"])
+    }
+
+    @Test
     fun `holding an episode offers its page`() {
         val nav = NavigationState()
         showPage(routes = routes(), nav = nav, formFactor = FormFactor.Desktop) {

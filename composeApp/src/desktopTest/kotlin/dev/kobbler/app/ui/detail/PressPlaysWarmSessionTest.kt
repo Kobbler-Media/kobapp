@@ -8,6 +8,7 @@ import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.ContinueEpisode
 import dev.kobbler.app.data.Episode
+import dev.kobbler.app.data.EpisodePage
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.Season
@@ -16,6 +17,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.ui.player.FakePlayer
 import dev.kobbler.app.ui.player.GlobalPlayerState
+import dev.kobbler.app.ui.player.InlineEpisodePlayer
 import dev.kobbler.app.ui.player.InlineMoviePlayer
 import dev.kobbler.app.ui.player.InlineTvPlayer
 import dev.kobbler.app.ui.player.StubServer
@@ -33,7 +35,7 @@ private val resumable = Movie(
 private val resumableShow = TvShow(
     id = "show-1", title = "Show", year = 2020, posterUrl = "",
     seasons = listOf(
-        Season(number = 1, episodes = listOf(Episode(id = "ep-1", number = 1, title = "One", filePath = "/e1.mkv"))),
+        Season(number = 1, episodes = listOf(Episode(id = "ep-1", number = 1, title = "One", filePath = "/e1.mkv", runtimeMinutes = 50, watchProgress = 0.4f))),
     ),
     continueEpisode = ContinueEpisode(seasonIdx = 0, episodeIdx = 0, episodeId = "ep-1", positionSeconds = 1_200),
 )
@@ -59,6 +61,12 @@ class PressPlaysWarmSessionTest {
             InlineTvPlayer(
                 show = resumableShow, api = api, formFactor = FormFactor.TV,
                 player = FakePlayer().also { it.durationMs.value = 3_000_000 }, gps = gps, onBack = {},
+            )
+        },
+        Case("episode page", "ep-1") { api, gps ->
+            InlineEpisodePlayer(
+                page = EpisodePage(resumableShow, 0, 0), api = api, formFactor = FormFactor.TV,
+                player = FakePlayer().also { it.durationMs.value = 3_000_000 }, gps = gps, onBack = {}, onOpenShow = {}, onOpenEpisode = {},
             )
         },
     )

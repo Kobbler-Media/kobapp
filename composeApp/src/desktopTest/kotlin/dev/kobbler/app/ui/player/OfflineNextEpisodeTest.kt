@@ -4,13 +4,18 @@ import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.data.ContinueEpisode
 import dev.kobbler.app.data.Episode
+import dev.kobbler.app.data.EpisodePage
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.offline.OfflineHooks
 import dev.kobbler.app.platform.FormFactor
 import io.ktor.client.HttpClient
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -39,12 +44,11 @@ class OfflineNextEpisodeTest {
         continueEpisode = ContinueEpisode(seasonIdx = 0, episodeIdx = 0, episodeId = "ep-1"),
     )
 
-    private class OnlyEpisodeOneDownloaded : OfflineHooks {
-        override val isOffline = true
+    private class OnlyEpisodeOneDownloaded(override val isOffline: Boolean = true) : OfflineHooks {
         override fun cachedResponse(path: String): String? = null
         override suspend fun onResponse(path: String, body: String) {}
         override fun onNetworkFailure() {}
-        override fun queueWrite(owner: String, method: String, path: String, body: String) = !path.endsWith("/playback/sessions")
+        override fun queueWrite(owner: String, method: String, path: String, body: String) = isOffline && !path.endsWith("/playback/sessions")
         override fun onWrite(path: String, body: String) {}
         override fun pendingResumeSeconds(owner: String, watchStatePath: String): Int? = 0
         override fun pendingWriteBody(owner: String, path: String): String? = null
@@ -71,6 +75,31 @@ class OfflineNextEpisodeTest {
         waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId != "ep-1" || gps.loadingError != null }
         waitForIdle()
         check(gps)
+    }
+
+    @Test
+    fun `a saved copy of an episode the library does not hold plays from the device, whichever page it is pressed on`() {
+        val streamed = show.copy(seasons = listOf(Season(number = 1, episodes = listOf(Episode(id = "ep-1", number = 1, title = "One", filePath = null, watchProgress = 0.1f)))), continueEpisode = show.continueEpisode?.copy(positionSeconds = 600))
+        val pages = listOf<@Composable (KobblerApi, FakePlayer, GlobalPlayerState) -> Unit>(
+            { api, player, gps -> InlineTvPlayer(show = streamed, api = api, formFactor = FormFactor.Phone, player = player, gps = gps, onBack = {}) },
+            { api, player, gps ->
+                InlineEpisodePlayer(EpisodePage(streamed, 0, 0), api, FormFactor.Phone, player, gps, onBack = {}, onOpenShow = {}, onOpenEpisode = {})
+            },
+        )
+        for (page in pages) runUiTest {
+            val option = """{"options":[{"id":"o1","release_title":"Release","debrid_provider":"rd","debrid_provider_id":"rd1"}]}"""
+            StubServer(mapOf("/api/v1/admin/stream/search" to { option })).use { stub ->
+                val api = KobblerApi(HttpClient(), stub.url, "token", offline = OnlyEpisodeOneDownloaded(isOffline = false)).apply { canStream = true }
+                val gps = GlobalPlayerState()
+                setContent { page(api, FakePlayer().also { it.durationMs.value = 3_600_000 }, gps) }
+                waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Resume").fetchSemanticsNodes().isNotEmpty() }
+                mainClock.advanceTimeBy(1_000)
+                Thread.sleep(300)
+                onNodeWithText("Resume").performClick()
+                waitUntil(timeoutMillis = UiTimeoutMs) { gps.mediaId == "ep-1" || gps.loadingError != null || stub.requestBodies.containsKey("/api/v1/admin/stream/resolve") }
+                assertEquals("offline:ep-1", gps.sessionId)
+            }
+        }
     }
 
     @Test

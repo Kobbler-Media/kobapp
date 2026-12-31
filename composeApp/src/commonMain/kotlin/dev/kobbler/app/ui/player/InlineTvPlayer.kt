@@ -51,6 +51,44 @@ fun InlineTvPlayer(
     initialSeasonId: String? = null,
     onBack: () -> Unit,
     onEpisodeDetails: ((String) -> Unit)? = null,
+) = ShowPlayer(show, api, player, gps, autoPlay) { playback ->
+    TvShowDetailScreen(
+        show = playback.show,
+        formFactor = formFactor,
+        initialSeasonId = initialSeasonId,
+        onWatchedChanged = { id, watched -> gps.noteWatched(id, watched) },
+        onBack = onBack,
+        api = api,
+        onPlayEpisode = playback.play,
+        onEpisodeDetails = onEpisodeDetails,
+        keep = playback.keep,
+        outlook = playback.outlook,
+        onStreamEpisode = playback.stream,
+        onStreamEpisodePick = playback.pickStream?.let { pick ->
+            { sIdx, eIdx -> show.seasons.getOrNull(sIdx)?.episodes?.getOrNull(eIdx)?.id?.let { pick(it, true) } }
+        },
+    )
+}
+
+/** How a page under [ShowPlayer] plays the show's episodes. [show] carries what this device has watched since it was fetched. */
+internal class ShowPlayback(
+    val show: TvShow,
+    /** Of the episode the show continues from. */
+    val outlook: StreamOutlook,
+    val keep: KeepAction?,
+    val play: (seasonIdx: Int, episodeIdx: Int, fromStart: Boolean) -> Unit,
+    val stream: ((seasonIdx: Int, episodeIdx: Int) -> Unit)?,
+    val pickStream: ((episodeId: String, fresh: Boolean) -> Unit)?,
+)
+
+@Composable
+internal fun ShowPlayer(
+    show: TvShow,
+    api: KobblerApi,
+    player: Player?,
+    gps: GlobalPlayerState,
+    autoPlay: Boolean,
+    page: @Composable (ShowPlayback) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     // Cleared once the player has it: the player closes the session it plays on the way out.
@@ -254,7 +292,11 @@ fun InlineTvPlayer(
         onDispose { gps.onFinished = null }
     }
 
-    val streamed = show.continueEpisode?.episodeId?.takeIf { api.canStream && supportsVideoPlayback && findEpisode(show, it).second?.filePath == null }
+    val today = remember { localToday() }
+    val streamed = show.continueEpisode?.episodeId?.takeIf { id ->
+        val episode = findEpisode(show, id).second
+        api.canStream && supportsVideoPlayback && episode?.filePath == null && episode?.airDate?.let { it > today } != true
+    }
     var onDisk by remember(streamed) { mutableStateOf(false) }
     LaunchedEffect(streamed) {
         if (streamed == null || gps.mediaId == streamed) return@LaunchedEffect
@@ -264,7 +306,7 @@ fun InlineTvPlayer(
 
     WarmStream(
         gps, api,
-        target = show.instantTarget()?.takeIf { player != null && api.canStream && supportsVideoPlayback },
+        target = show.instantTarget()?.takeIf { player != null && streamed != null },
         startTime = show.continueEpisode?.positionSeconds,
     )
 
@@ -356,86 +398,79 @@ fun InlineTvPlayer(
         show.seasons.flatMap { it.episodes }.filter { it.filePath == null }.mapNotNull { it.id }.toSet()
     }
 
-    Box(Modifier.fillMaxSize()) {
-      Box {
-        TvShowDetailScreen(
-            show = show.withReportedProgress(gps.reportedPositions),
-            formFactor = formFactor,
-            initialSeasonId = initialSeasonId,
-            onWatchedChanged = { id, watched -> gps.noteWatched(id, watched) },
-            onBack = onBack,
-            api = api,
-            onPlayEpisode = { sIdx, eIdx, fromStart ->
-                if (player == null) return@TvShowDetailScreen
-                val episode = show.seasons.getOrNull(sIdx)?.episodes?.getOrNull(eIdx) ?: return@TvShowDetailScreen
-                val episodeId = episode.id ?: return@TvShowDetailScreen
-                val season = show.seasons[sIdx]
-                gps.startedOver = episodeId.takeIf { fromStart }
-                // Same as a movie: a session asked for an episode with no file only answers
-                // that there is none, and the player sat black and shell-less meanwhile.
-                if (episode.filePath == null && api.canStream && gps.mediaId != episodeId) {
-                    autoPlayDebridEpisode(sIdx, eIdx, fromStart)
-                    return@TvShowDetailScreen
-                }
+    val play: (Int, Int, Boolean) -> Unit = play@{ sIdx, eIdx, fromStart ->
+        if (player == null) return@play
+        val episode = show.seasons.getOrNull(sIdx)?.episodes?.getOrNull(eIdx) ?: return@play
+        val episodeId = episode.id ?: return@play
+        val season = show.seasons[sIdx]
+        gps.startedOver = episodeId.takeIf { fromStart }
+        // Same as a movie: a session asked for an episode with no file only answers
+        // that there is none, and the player sat black and shell-less meanwhile.
+        // One the page already holds is of a copy saved on this device.
+        val saved = warmSession != null && prefetchedEpisodeId == episodeId
+        if (episode.filePath == null && api.canStream && !saved && gps.mediaId != episodeId) {
+            autoPlayDebridEpisode(sIdx, eIdx, fromStart)
+            return@play
+        }
 
-                scope.launch {
-                    try {
-                        if (gps.mediaId == episodeId && !fromStart) {
-                            PlaybackTrace.begin("play episode $episodeId (prewarmed)")
-                            gps.playUnmuted(player)
-                            gps.isFullscreen = true
-                        } else {
-                            PlaybackTrace.begin("play episode $episodeId (cold)")
-                            gps.isFullscreen = true
-                            val warm = warmSession.takeIf { gps.mediaId == null && prefetchedEpisodeId == episodeId }
-                            val spent = listOfNotNull(gps.sessionId.takeIf { gps.mediaId != null }, warmSession?.sessionId)
-                            warmSession = null
+        scope.launch {
+            try {
+                if (gps.mediaId == episodeId && !fromStart) {
+                    PlaybackTrace.begin("play episode $episodeId (prewarmed)")
+                    gps.playUnmuted(player)
+                    gps.isFullscreen = true
+                } else {
+                    PlaybackTrace.begin("play episode $episodeId (cold)")
+                    gps.isFullscreen = true
+                    val warm = warmSession.takeIf { gps.mediaId == null && prefetchedEpisodeId == episodeId }
+                    val spent = listOfNotNull(gps.sessionId.takeIf { gps.mediaId != null }, warmSession?.sessionId)
+                    warmSession = null
 
-                            val start = startPlayback(
-                                api, "episode", episodeId, fromStart = fromStart,
-                                audioTitle = rememberedAudioTitle("episode", episodeId, show.id),
-                                warm = warm,
-                            )
-                            spent.filter { it != start?.session?.sessionId }.forEach { sid -> gps.teardownScope.launch { api.closeSession(sid) } }
-                            if (start != null) {
-                                gps.loadEpisode(
-                                    player = player, api = api, show = show,
-                                    episodeId = episodeId, season = season, episode = episode,
-                                    streamUrl = start.session.url, sessionId = start.session.sessionId,
-                                    seekToSec = start.seekToSec,
-                                    session = start.session,
-                                )
-                                gps.playUnmuted(player)
-                            } else if (api.canStream) {
-                                autoPlayDebridEpisode(sIdx, eIdx, fromStart)
-                            } else {
-                                throw IllegalStateException("No stream available for episode $episodeId (no local file, debrid disabled)")
-                            }
-                        }
-                    } catch (e: Exception) {
-                        gps.failWith(e, listOf(
-                            "Show: ${show.title}",
-                            "Episode: S${season.number}E${episode.number} ${episode.title}",
-                            "ID: $episodeId",
-                        ))
+                    val start = startPlayback(
+                        api, "episode", episodeId, fromStart = fromStart,
+                        audioTitle = rememberedAudioTitle("episode", episodeId, show.id),
+                        warm = warm,
+                    )
+                    spent.filter { it != start?.session?.sessionId }.forEach { sid -> gps.teardownScope.launch { api.closeSession(sid) } }
+                    if (start != null) {
+                        gps.loadEpisode(
+                            player = player, api = api, show = show,
+                            episodeId = episodeId, season = season, episode = episode,
+                            streamUrl = start.session.url, sessionId = start.session.sessionId,
+                            seekToSec = start.seekToSec,
+                            session = start.session,
+                        )
+                        gps.playUnmuted(player)
+                    } else if (api.canStream) {
+                        autoPlayDebridEpisode(sIdx, eIdx, fromStart)
+                    } else {
+                        throw IllegalStateException("No stream available for episode $episodeId (no local file, debrid disabled)")
                     }
                 }
-            },
-            onEpisodeDetails = onEpisodeDetails,
-            keep = rememberKeepAction(api, gps, "episode", streamedEpisodeIds),
-            outlook = when {
-                streamed == null || onDisk || gps.mediaId == streamed -> StreamOutlook.Ready
-                else -> finder.outlook(streamed) ?: StreamOutlook.Finding
-            },
-            onStreamEpisode = if (api.canStream && supportsVideoPlayback) { sIdx, eIdx ->
-                autoPlayDebridEpisode(sIdx, eIdx)
-            } else null,
-            onStreamEpisodePick = if (api.canStream && supportsVideoPlayback) { sIdx, eIdx ->
-                show.seasons.getOrNull(sIdx)?.episodes?.getOrNull(eIdx)?.id?.let { pickEpisodeStream(it, true) }
-            } else null,
-        )
-      }
+            } catch (e: Exception) {
+                gps.failWith(e, listOf(
+                    "Show: ${show.title}",
+                    "Episode: S${season.number}E${episode.number} ${episode.title}",
+                    "ID: $episodeId",
+                ))
+            }
+        }
+    }
 
+    Box(Modifier.fillMaxSize()) {
+        page(
+            ShowPlayback(
+                show = show.withReportedProgress(gps.reportedPositions),
+                outlook = when {
+                    streamed == null || onDisk || gps.mediaId == streamed -> StreamOutlook.Ready
+                    else -> finder.outlook(streamed) ?: StreamOutlook.Finding
+                },
+                keep = rememberKeepAction(api, gps, "episode", streamedEpisodeIds),
+                play = play,
+                stream = if (api.canStream && supportsVideoPlayback) { sIdx, eIdx -> autoPlayDebridEpisode(sIdx, eIdx) } else null,
+                pickStream = pickEpisodeStream.takeIf { api.canStream && supportsVideoPlayback },
+            ),
+        )
     }
 }
 

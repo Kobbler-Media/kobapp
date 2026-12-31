@@ -63,7 +63,10 @@ import dev.kobbler.app.ui.detail.metaText
 import dev.kobbler.app.ui.detail.rateAction
 import dev.kobbler.app.ui.detail.rememberMyRating
 import dev.kobbler.app.ui.detail.rememberToastState
+import dev.kobbler.app.ui.detail.streamsAction
+import dev.kobbler.app.ui.detail.waitingAction
 import dev.kobbler.app.ui.offline.isAvailableOffline
+import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.launch
 
@@ -79,6 +82,9 @@ fun EpisodeDetailScreen(
     onOpenShow: () -> Unit,
     onOpenEpisode: (String) -> Unit,
     modifier: Modifier = Modifier,
+    outlook: StreamOutlook = StreamOutlook.Ready,
+    onStreams: (() -> Unit)? = null,
+    onWatchedChanged: (Boolean) -> Unit = {},
 ) {
     val show = page.show
     val episode = page.episode
@@ -115,7 +121,7 @@ fun EpisodeDetailScreen(
                 metaRuntime(episode.duration, KobappTheme.colors.textHi),
             )
         },
-        actions = { wide, anchor -> EpisodeActions(page, api, accent, toast, wide, onPlay, onOpenShow, anchor) },
+        actions = { wide, anchor -> EpisodeActions(page, api, accent, toast, wide, outlook, onPlay, onStreams, onWatchedChanged, onOpenShow, anchor) },
         extras = if (previous == null && next == null) null else {
             { gutter ->
                 Row(Modifier.fillMaxWidth().padding(horizontal = gutter - NeighbourInset)) {
@@ -139,7 +145,10 @@ private fun EpisodeActions(
     accent: Color,
     toast: ToastState,
     wide: Boolean,
+    outlook: StreamOutlook,
     onPlay: () -> Unit,
+    onStreams: (() -> Unit)?,
+    onWatchedChanged: (Boolean) -> Unit,
     onOpenShow: () -> Unit,
     modifier: Modifier,
 ) {
@@ -154,13 +163,14 @@ private fun EpisodeActions(
     val streams = episode.filePath == null && !savedHere
     val airs = episode.airDate?.takeIf { streams && it > today }
     val playable = supportsVideoPlayback && (!streams || (api.canStream && airs == null))
+    val nothing = playable && streams && outlook == StreamOutlook.None
     // Marking it either way clears the saved position on the server.
     val progress = episode.watchProgress?.takeIf { it > 0f && it < 1f && watched == episode.isWatched }
 
     val actions = buildList {
         if (playable) {
             add(
-                RowAction(
+                waitingAction("play", outlook).takeIf { streams } ?: RowAction(
                     key = "play", label = playLabel(started = progress != null, streams), icon = playIcon(streams), onClick = onPlay,
                     progress = progress,
                     remaining = progress?.let { p -> episode.runtimeMinutes?.let { remainingLabel((it * 60 * (1 - p)).toInt()) } },
@@ -169,6 +179,7 @@ private fun EpisodeActions(
         } else if (airs != null) {
             add(RowAction("upcoming", upcomingLabel(airs, today), Icons.Outlined.Event, {}, enabled = false))
         }
+        if (onStreams != null && playable && !nothing) add(streamsAction(onStreams))
         if (api.canWant && episode.filePath == null) {
             add(
                 RowAction(
@@ -176,6 +187,7 @@ private fun EpisodeActions(
                     label = if (wanted) "Wanted" else "Want",
                     icon = if (wanted) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
                     tint = if (wanted) KobappTheme.colors.warn else null,
+                    prominent = nothing && !wanted,
                     onClick = {
                         val want = !wanted
                         wanted = want
@@ -192,7 +204,9 @@ private fun EpisodeActions(
                 onClick = {
                     val mark = !watched
                     watched = mark
-                    scope.launch { runCatching { api.setEpisodeWatched(id, mark) }.onFailure { watched = !mark } }
+                    scope.launch {
+                        runCatching { api.setEpisodeWatched(id, mark) }.onSuccess { onWatchedChanged(mark) }.onFailure { watched = !mark }
+                    }
                 },
             ),
         )

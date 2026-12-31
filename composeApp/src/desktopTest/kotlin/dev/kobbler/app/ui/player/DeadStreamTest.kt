@@ -6,12 +6,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.kobbler.app.data.ContinueEpisode
 import dev.kobbler.app.data.Episode
+import dev.kobbler.app.data.EpisodePage
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.Season
@@ -21,7 +24,9 @@ import dev.kobbler.app.runUiTest
 import io.ktor.client.HttpClient
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -34,7 +39,7 @@ private val movie = Movie(id = "m1", title = "Movie", year = 2020, posterUrl = "
 
 private val show = TvShow(
     id = "show-1", title = "Show", year = 2020, posterUrl = "",
-    seasons = listOf(Season(number = 1, episodes = listOf(Episode(id = "ep-1", number = 1, title = "One", filePath = null)))),
+    seasons = listOf(Season(number = 1, episodes = listOf(Episode(id = "ep-1", number = 1, title = "One", filePath = null, watchProgress = 0.1f)))),
     continueEpisode = ContinueEpisode(seasonIdx = 0, episodeIdx = 0, episodeId = "ep-1", positionSeconds = 600),
 )
 
@@ -49,7 +54,7 @@ private const val CACHING = """{"session_id":null,"status":"caching","debrid_pro
 class DeadStreamTest {
     private enum class Phase { Resolving, Caching, Buffering }
 
-    private class Title(val name: String, val link: String, val screen: @Composable (KobblerApi, GlobalPlayerState, FakePlayer, Boolean) -> Unit)
+    private class Title(val name: String, val link: String, val continues: List<Boolean> = listOf(false, true), val screen: @Composable (KobblerApi, GlobalPlayerState, FakePlayer, Boolean) -> Unit)
 
     private val titles = listOf(
         Title("film", "/movies/m1") { api, gps, player, autoPlay ->
@@ -58,16 +63,20 @@ class DeadStreamTest {
         Title("episode", "/tv/show-1") { api, gps, player, autoPlay ->
             InlineTvPlayer(show = show, api = api, formFactor = FormFactor.Phone, player = player, gps = gps, autoPlay = autoPlay, onBack = {})
         },
+        Title("episode page", "/tv/show-1", continues = listOf(false)) { api, gps, player, _ ->
+            InlineEpisodePlayer(page = EpisodePage(show, 0, 0), api = api, formFactor = FormFactor.Phone, player = player, gps = gps, onBack = {}, onOpenShow = {}, onOpenEpisode = {})
+        },
     )
 
-    private class Rig(val gps: GlobalPlayerState, val player: FakePlayer, val stub: StubServer, val dead: CountDownLatch)
+    private class Rig(val gps: GlobalPlayerState, val player: FakePlayer, val stub: StubServer, val dead: CountDownLatch, val searches: AtomicInteger)
 
-    private fun rig(title: Title, phase: Phase, autoPlay: Boolean, check: ComposeUiTest.(Rig) -> Unit) = runUiTest {
+    private fun rig(title: Title, phase: Phase, autoPlay: Boolean, press: ComposeUiTest.() -> Unit = { resume() }, check: ComposeUiTest.(Rig) -> Unit) = runUiTest {
         val dead = CountDownLatch(1)
+        val searches = AtomicInteger()
         StubServer(
             mapOf(
                 "/api/v1/admin/stream/local" to { option("deadhash") },
-                "/api/v1/admin/stream/search" to { """{"options":[${option("deadhash")},${option("goodhash")}],"errors":[]}""" },
+                "/api/v1/admin/stream/search" to { searches.incrementAndGet(); """{"options":[${option("deadhash")},${option("goodhash")}],"errors":[]}""" },
                 RESOLVE to {
                     if (phase == Phase.Resolving) dead.await(60, TimeUnit.SECONDS)
                     if (phase == Phase.Caching) CACHING else READY
@@ -89,7 +98,7 @@ class DeadStreamTest {
                 }
             }
             waitForIdle()
-            if (!autoPlay) resume()
+            if (!autoPlay) press()
             waitUntil(timeoutMillis = WAIT_MS) { stub.requestBodies.containsKey(RESOLVE) }
             when (phase) {
                 Phase.Resolving -> Unit
@@ -97,7 +106,7 @@ class DeadStreamTest {
                 Phase.Buffering -> waitUntil(timeoutMillis = WAIT_MS) { gps.mediaId != null && gps.isStarting }
             }
             try {
-                check(Rig(gps, player, stub, dead))
+                check(Rig(gps, player, stub, dead, searches))
             } finally {
                 dead.countDown()
             }
@@ -119,7 +128,7 @@ class DeadStreamTest {
     @Test
     fun `another stream can be chosen at every stage of a start, which ends that start`() {
         val wrong = mutableListOf<String>()
-        for (title in titles) for (phase in Phase.entries) for (autoPlay in listOf(false, true)) {
+        for (title in titles) for (phase in Phase.entries) for (autoPlay in title.continues) {
             val name = "${title.name}, $phase, ${if (autoPlay) "continued" else "pressed"}"
             runCatching {
                 rig(title, phase, autoPlay) { rig ->
@@ -139,8 +148,24 @@ class DeadStreamTest {
     }
 
     @Test
+    fun `Streams plays the one picked, from the search the page already made`() {
+        for (title in titles) {
+            val pick: ComposeUiTest.() -> Unit = {
+                waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithContentDescription("Streams").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithContentDescription("Streams").performClick()
+                waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithText("goodhash", substring = true).fetchSemanticsNodes().isNotEmpty() }
+                onAllNodesWithText("goodhash", substring = true).onFirst().performClick()
+            }
+            rig(title, Phase.Buffering, autoPlay = false, press = pick) { rig ->
+                assertTrue("goodhash" in rig.stub.requestBodies.getValue(RESOLVE), "${title.name}: played another")
+                assertEquals(1, rig.searches.get(), "${title.name}: searched again")
+            }
+        }
+    }
+
+    @Test
     fun `the caching screen stays up until the copy is ready or called off`() {
-        for (title in titles) for (autoPlay in listOf(false, true)) rig(title, Phase.Caching, autoPlay) { rig ->
+        for (title in titles) for (autoPlay in title.continues) rig(title, Phase.Caching, autoPlay) { rig ->
             waitForIdle()
             assertTrue(rig.gps.isPreparing && rig.gps.isFullscreen, "${title.name}: caching went out of sight")
         }
