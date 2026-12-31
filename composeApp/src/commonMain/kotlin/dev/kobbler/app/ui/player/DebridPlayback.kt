@@ -98,7 +98,7 @@ internal class DebridPlayback(
             resolved = 0
         }
         val result = walkStreamOptions(
-            candidates = if (pinned) listOfNotNull(from) else fallbackCandidates(searched(), from, skip = tried),
+            candidates = if (pinned) listOfNotNull(from) else fallbackCandidates(gps.attempts.alive(searched()), from, skip = tried),
             resolve = { resolving(it, resumeSec) },
             attempts = MAX_AUTO_FALLBACK + 1 - walked,
             resolves = MAX_WALK_RESOLVES - resolved,
@@ -118,7 +118,10 @@ internal class DebridPlayback(
                     gps.flashNote(SWITCHED_SOURCE_NOTE)
                 }
             }
-            is WalkResult.Caching -> onCaching(result)
+            is WalkResult.Caching -> {
+                gps.attempts.trying(result.option, picked = pinned)
+                onCaching(result)
+            }
             is WalkResult.Exhausted -> {
                 if (pinned) runCatching { searched() }.onFailure { if (it is CancellationException) throw it }
                 giveUp(result.lastError, lostMidway = switchingMidway)
@@ -126,14 +129,21 @@ internal class DebridPlayback(
         }
     }
 
-    private suspend fun resolving(option: StreamOption, resumeSec: Int): StreamResolveResult =
-        watchingPauses({ api.streamPause(option.debridProviderId) }, { gps.preparingNote = it }) { resolve(option, resumeSec) }
+    private suspend fun resolving(option: StreamOption, resumeSec: Int): StreamResolveResult {
+        gps.attempts.trying(option, picked = pinned)
+        return watchingPauses({ api.streamPause(option.debridProviderId) }, { gps.preparingNote = it }) { resolve(option, resumeSec) }
+    }
 
     private suspend fun searched(): List<StreamOption> =
         (found ?: search().also { found = it }).options
 
     private suspend fun startClaimed(resumeSec: Int): Boolean {
         val instant = claim?.also { claim = null }?.invoke() ?: return false
+        if (gps.attempts.isDead(instant.option)) {
+            api.deleteDebridSession(instant.session.sessionId)
+            return false
+        }
+        gps.attempts.trying(instant.option, picked = false)
         tried += instant.option.id
         walked++
         resolved++
@@ -145,7 +155,7 @@ internal class DebridPlayback(
     }
 
     private suspend fun startLocal(resumeSec: Int): Boolean {
-        val option = local?.also { local = null }?.invoke() ?: return false
+        val option = local?.also { local = null }?.invoke()?.takeUnless(gps.attempts::isDead) ?: return false
         val ready = try {
             resolving(option, resumeSec) as? StreamResolveResult.Ready
         } catch (e: CancellationException) {
@@ -167,6 +177,7 @@ internal class DebridPlayback(
     fun onPlaying(sessionId: String?) {
         if (sessionId == null || sessionId == playedSession || current == null) return
         playedSession = sessionId
+        gps.attempts.played()
         gps.teardownScope.launch { api.reportStreamOutcome(sessionId, ok = true) }
     }
 
@@ -320,6 +331,7 @@ internal class DebridPlayback(
         if (abandoned) return
         switchingMidway = false
         val left = options.filter { it.id !in tried }
+        val offerRest = { giveUp(cause, lostMidway) }
         gps.failWith(
             cause ?: IllegalStateException("No stream would play"),
             context + found?.errors.orEmpty() + "Tried ${tried.size} of ${options.size} stream options",
@@ -343,6 +355,7 @@ internal class DebridPlayback(
                                 retry?.cancel()
                                 gps.cancelPreparing()
                             },
+                            onChooseRelease = offerRest,
                         )
                     }
                     relaunch { start(option, resumeSec) }

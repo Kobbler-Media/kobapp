@@ -1,5 +1,7 @@
 package dev.kobbler.app.ui.detail.actions
 
+import dev.kobbler.app.ui.player.StreamOutlook
+import dev.kobbler.app.ui.player.waiting
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.offline.savableOffline
@@ -17,6 +19,8 @@ internal sealed interface ShowAction {
     }
     data class Resume(override val at: EpisodeRef, val positionSeconds: Int) : OnEpisode
     data class Stream(override val at: EpisodeRef, val positionSeconds: Int) : OnEpisode
+    data class Waiting(val outlook: StreamOutlook) : ShowAction
+    data object Streams : ShowAction
     data class Play(override val at: EpisodeRef) : OnEpisode
     data class Rewatch(override val at: EpisodeRef) : OnEpisode
     data class Upcoming(override val at: EpisodeRef, val airDate: LocalDate) : OnEpisode
@@ -26,7 +30,7 @@ internal sealed interface ShowAction {
     data object DownloadAll : ShowAction
     data object AutoDownload : ShowAction
     data object StartOver : ShowAction
-    data object WantShow : ShowAction
+    data class WantShow(val prominent: Boolean = false) : ShowAction
     data object Watchlist : ShowAction
     data object Keep : ShowAction
     data object Kids : ShowAction
@@ -45,6 +49,9 @@ internal data class ShowActionState(
     val canWant: Boolean = false,
     val downloads: ShowDownloads? = null,
     val canStream: Boolean = false,
+    val canPickStream: Boolean = false,
+    val streamsOnDevice: Boolean = false,
+    val outlook: StreamOutlook = StreamOutlook.Ready,
     val canKeep: Boolean = false,
     val canManageKids: Boolean = false,
 )
@@ -56,25 +63,30 @@ internal fun showActions(state: ShowActionState): List<ShowAction> = with(state)
     val resumeEpisode = show.continueEpisode?.let { show.episodeAt(EpisodeRef(it.seasonIdx, it.episodeIdx)) }
     val lead = if (canPlayVideo) lead(playable, unwatched) else null
     buildList {
-        lead?.let(::add)
-        if (lead is Resume || lead is Stream) {
-            show.nextAfter(lead.at, playable)?.let { add(NextEpisode(it)) }
-            if (lead is Resume || (lead is Stream && lead.positionSeconds > 0)) add(FromStart(lead.at))
-        }
+        val streams = lead is Stream && !streamsOnDevice
+        val waiting = streams && outlook.waiting
+        val nothing = waiting && outlook == StreamOutlook.None
+        val listed = connected && online
+        if (waiting) add(Waiting(outlook)) else lead?.let(::add)
+        if (streams && canPickStream && !nothing) add(Streams)
+        if (listed && canWant) add(WantShow(prominent = nothing))
+        if (listed) add(Watchlist)
         val wantable = resumeEpisode?.takeIf { connected && online && it.canBeWanted(canWant) && !it.isWantedNow(wanted) }
         val resumeAt = show.continueEpisode?.let { EpisodeRef(it.seasonIdx, it.episodeIdx) }
         if (wantable?.id != null && resumeAt != null) add(WantEpisode(resumeAt, wantable.id))
+        if (lead is Resume || lead is Stream) {
+            show.nextAfter(lead.at, playable)?.let { add(NextEpisode(it)) }
+            if (lead is Resume || (lead is Stream && lead.positionSeconds > 0 && !nothing)) add(FromStart(lead.at))
+        }
         val savable = show.seasons.any { s -> s.episodes.any { it.savableOffline(canStream) } }
         if (downloads != null && online && canPlayVideo && savable) {
             if (!downloads.allHeld || !downloads.following) add(DownloadAll)
             add(AutoDownload)
         }
-        if (!connected || !online) return@buildList
+        if (!listed) return@buildList
         val position = resumeEpisode?.let { if (it.id in watched) 0 else show.continueEpisode.positionSeconds } ?: 0
         val history = position > 0 || show.seasons.any { s -> s.episodes.any { it.id != null && it.isWatchedNow(watched) } }
         if (history && lead !is Rewatch) add(StartOver)
-        if (canWant) add(WantShow)
-        add(Watchlist)
         if (canKeep) add(Keep)
         if (canManageKids) add(Kids)
     }

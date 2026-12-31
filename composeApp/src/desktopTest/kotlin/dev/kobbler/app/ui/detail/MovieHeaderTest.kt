@@ -55,14 +55,14 @@ class MovieHeaderTest {
     fun `wide header reads the same`() = movie(FormFactor.Desktop, 1280, 900) { headerReads() }
 
     @Test
-    fun `on a phone, what does not fit beside Resume is in More`() = movie(FormFactor.Phone, 412, 900) {
+    fun `on a phone, what does not fit beside Resume is in More`() = movie(FormFactor.Phone, 280, 900) {
         onNodeWithContentDescription("More").assertExists()
-        assertOfferedOnce("From start", "Mark watched", "Add to watchlist")
+        assertOfferedOnce("From start", "Mark watched", "Watchlist")
     }
 
     @Test
     fun `beside a poster, the row keeps the watched toggle and More has the rest`() = movie(FormFactor.Desktop, 1280, 900) {
         onNodeWithContentDescription("Mark watched").assertExists()
-        assertOfferedOnce("Add to watchlist", "Rate")
+        assertOfferedOnce("Watchlist", "Rate")
     }
 }

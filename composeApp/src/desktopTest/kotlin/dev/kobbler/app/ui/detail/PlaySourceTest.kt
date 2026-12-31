@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class PlaySourceTest {
 
-    private val labels = listOf("Play", "Resume", "Stream", "Resume stream", "Watch again", "Stream again")
+    private val labels = listOf("Play", "Resume", "Stream", "Watch again", "Stream again")
 
     private fun DesktopComposeUiTest.offered() = labels.filter { onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
 
@@ -40,7 +40,7 @@ class PlaySourceTest {
             film.copy(filePath = "/f.mkv", watchPositionSeconds = 1_200) to "Resume",
             film.copy(filePath = "/f.mkv", isWatched = true) to "Watch again",
             film to "Stream",
-            film.copy(watchPositionSeconds = 1_200) to "Resume stream",
+            film.copy(watchPositionSeconds = 1_200) to "Resume",
             film.copy(isWatched = true) to "Stream again",
         )) runUiTest(width = 1280, height = 900) {
             setContent {
@@ -92,7 +92,7 @@ class PlaySourceTest {
             show(here) to "Play",
             show(here, position = 600) to "Resume",
             show(away) to "Stream",
-            show(away, position = 600) to "Resume stream",
+            show(away, position = 600) to "Resume",
         )) showPage(page) {
             assertEquals(listOf(expected), offered())
             val marks = onAllNodesWithContentDescription("Streams from the internet", useUnmergedTree = true).fetchSemanticsNodes().size

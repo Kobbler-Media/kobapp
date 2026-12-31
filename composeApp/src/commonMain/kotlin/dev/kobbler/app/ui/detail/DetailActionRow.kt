@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.focusKeyGroup
 
-private val UnderLeadCell = 76.dp
+private val UnderLeadCell = 64.dp
 private const val UnderLeadMax = 5
 
 /** On an upright phone the lead has the page's width, and the rest stand under it as captioned icons. */

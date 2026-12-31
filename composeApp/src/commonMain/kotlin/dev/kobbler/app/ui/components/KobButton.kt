@@ -42,6 +42,9 @@ private fun kobButtonTextStyle(size: KobButtonSize): TextStyle = when (size) {
     KobButtonSize.Icon -> KobappTheme.type.bodySm
 }
 
+/** One instance: a new one is never equal to the last, so it lays the button out again mid-press, which can cancel the press. */
+private val CentredContent = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+
 @Composable
 fun KobButton(
     onClick: () -> Unit,
@@ -93,7 +96,7 @@ fun KobButton(
         horizontalArrangement = if (size == KobButtonSize.Icon) {
             Arrangement.Center
         } else {
-            Arrangement.spacedBy(8.dp)
+            CentredContent
         },
         modifier = modifier
             .onFocusChanged { hasFocus = it.isFocused }

@@ -42,7 +42,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -108,6 +108,7 @@ fun LazyListScope.episodeList(
     onDownload: ((Episode) -> Unit)? = null,
     toast: ToastState? = null,
     onEpisodeDetails: ((String) -> Unit)? = null,
+    onWantUnlisted: ((Episode) -> Unit)? = null,
 ) {
     if (season == null) return
     // Above the first row is the tab strip, and a geometric search up out of the list
@@ -163,7 +164,7 @@ fun LazyListScope.episodeList(
                     runCatching { api.setEpisodeWanted(ep.id, want, toast) }
                         .onFailure { wantOverrides[ep.id] = !want }
                 }
-            } else null,
+            } else onWantUnlisted?.let { want -> { _ -> want(ep) } },
             onToggleWatched = if (api != null && ep.id != null) {
                 { newState ->
                     // Optimistic: the row is the only feedback a tap gets, and the
@@ -284,7 +285,7 @@ private fun EpisodeRow(
 
         if (onStreamPick != null) {
             IconBtn(
-                icon = Icons.Outlined.Tune,
+                icon = Icons.AutoMirrored.Outlined.PlaylistPlay,
                 description = "Stream options",
                 focusKey = "streamopts",
                 tint = colors.textLo,
@@ -307,12 +308,13 @@ private fun EpisodeRow(
     val streams = canStream && !canPlayLocal && !airsSoon && !savedHere
     val synopsis = episode.synopsis?.takeIf { !airsSoon }
     val today = remember { localToday() }
-    val airLabel = episode.airDate?.let { airDateLabel(it, today) }
+    val line = listOfNotNull(
+        "E${episode.number}",
+        episode.airDate?.let { airDateLabel(it, today) },
+        episode.duration?.takeIf { !airsSoon },
+    ).joinToString(" · ")
 
-    // A phone cannot afford the number column, a 150dp still, a duration and two icons
-    // beside the text: the fixed widths came to more than the row had, and the weighted
-    // title column measured to nothing. Number and duration join up under the title, and
-    // the synopsis drops to its own full-width line.
+    // A phone has no room for the synopsis beside the still: it drops to its own line.
     if (compact) {
         // Touch, not a D-pad: the icons are hit directly, so the tile stays one
         // clickable surface and the synopsis under it stays part of that surface.
@@ -334,11 +336,7 @@ private fun EpisodeRow(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        buildString {
-                            append("E${episode.number.pad2()}")
-                            if (airLabel != null) append(" · $airLabel")
-                            if (episode.duration != null && !airsSoon) append(" · ${episode.duration}")
-                        },
+                        line,
                         style = KobappTheme.type.bodySm,
                         color = if (isCurrent) accent else colors.textXlo,
                     )
@@ -353,7 +351,7 @@ private fun EpisodeRow(
                         synopsis,
                         style = KobappTheme.type.caption,
                         color = colors.textLo,
-                        maxLines = 3,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
@@ -377,13 +375,6 @@ private fun EpisodeRow(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             CardMenu(menuActions, showMenu, menuAnchor, accent, note = copy) { showMenu = false }
-            Text(
-                episode.number.pad2(),
-                style = KobappTheme.type.bodySm,
-                color = if (isCurrent) accent else colors.textXlo,
-                modifier = Modifier.width(36.dp),
-            )
-
             EpisodeThumbnail(episode = episode, accent = accent, artTone = artTone, watched = watched, airsSoon = airsSoon, offline = savedHere, streams = streams)
 
             Column(modifier = Modifier.weight(1f)) {
@@ -394,8 +385,10 @@ private fun EpisodeRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Spacer(Modifier.height(2.dp))
+                Text(line, style = KobappTheme.type.bodySm, color = if (isCurrent) accent else colors.textLo)
                 if (synopsis != null) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         synopsis,
                         style = KobappTheme.type.caption,
@@ -403,18 +396,6 @@ private fun EpisodeRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                }
-            }
-
-            val duration = episode.duration?.takeIf { !airsSoon }
-            if (airLabel != null || duration != null) {
-                Column(horizontalAlignment = Alignment.End) {
-                    if (airLabel != null) {
-                        Text(airLabel, style = KobappTheme.type.bodySm, color = colors.textLo)
-                    }
-                    if (duration != null) {
-                        Text(duration, style = KobappTheme.type.bodySm, color = colors.textXlo)
-                    }
                 }
             }
         }
@@ -482,5 +463,3 @@ internal fun EpisodeThumbnail(
         if (watched && !airsSoon) WatchedMark(Modifier.align(Alignment.TopEnd).padding(4.dp))
     }
 }
-
-private fun Int.pad2(): String = if (this < 10) "0$this" else this.toString()

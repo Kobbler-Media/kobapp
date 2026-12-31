@@ -94,6 +94,7 @@ internal fun ShowDetailLayout(
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val gutter = gutterFor(formFactor)
+    val sectionGap = detailSectionGap(formFactor)
     val listState = rememberLazyListState()
     val pageScroll = listState.asPageScroll()
     val pageTopHold = rememberPageTopHold(pageScroll)
@@ -139,18 +140,18 @@ internal fun ShowDetailLayout(
                     val facts = showFacts(show)
                     if (facts.isNotEmpty()) {
                         item(key = FactsKey, contentType = FactsKey) {
-                            Column(Modifier.padding(top = 22.dp)) { FactLines(facts, formFactor) }
+                            Column(Modifier.padding(top = sectionGap)) { FactLines(facts, formFactor) }
                         }
                     }
                     if (show.cast.isNotEmpty()) {
                         item(key = CastKey, contentType = CastKey) {
-                            CastRow(show.cast, Modifier.padding(top = if (stacked) 26.dp else 36.dp), gutter)
+                            CastRow(show.cast, Modifier.padding(top = sectionGap), gutter)
                         }
                     }
                 }
                 if (api != null && online.rows.isNotEmpty()) {
                     item(key = RailsKey, contentType = RailsKey) {
-                        ExtraRails(online, api, gutter, Modifier.bleedHorizontally(gutter).padding(top = if (stacked) 26.dp else 36.dp))
+                        ExtraRails(online, api, gutter, Modifier.bleedHorizontally(gutter).padding(top = sectionGap))
                     }
                 }
             }
@@ -221,7 +222,7 @@ private fun WideHead(body: ShowBody, formFactor: FormFactor, actionsAnchor: Modi
 
     val hero = show.spotlight().hasBackdrop
     Column(Modifier.fillMaxWidth()) {
-        if (hero && formFactor != FormFactor.Phone) Spacer(Modifier.height(heroTop(formFactor)))
+        if (hero) Spacer(Modifier.height(heroTop(formFactor)))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(36.dp),
@@ -248,11 +249,11 @@ private fun WideHead(body: ShowBody, formFactor: FormFactor, actionsAnchor: Modi
         // actions the episode rows kept their narrow measure all the way down the page,
         // clipping every synopsis against a screen of empty gutter.
         if (body.tab != null) {
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(detailSectionGap(formFactor)))
             PageTabs(body.tab, body.onTab, formFactor, remember { FocusRequester() })
         }
         if (show.seasons.isNotEmpty() && body.tab != ShowTab.Overview) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(if (body.tab == null) detailSectionGap(formFactor) else DetailTitleGap))
             SeasonTabs(
                 show.seasons, body.selectedSeasonIdx, body.accent, formFactor, body.onSeasonSelected,
                 entryFocus = seasonFocus.tabs,
@@ -269,7 +270,7 @@ private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
     val show = body.show
     val hero = show.spotlight().hasBackdrop
     Column(Modifier.fillMaxWidth()) {
-        if (hero) Spacer(Modifier.height(heroTop(FormFactor.Phone)))
+        if (hero) Spacer(Modifier.height(heroTop(FormFactor.Phone, stacked = true)))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
             if (!hero) DetailPoster(show.posterUrl, body.accent, Modifier.width(120.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -285,11 +286,11 @@ private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
         Spacer(Modifier.height(16.dp))
         body.actions(false, actionsAnchor, null)
         if (body.tab != null) {
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(detailSectionGap(FormFactor.Phone)))
             PageTabs(body.tab, body.onTab, FormFactor.Phone, remember { FocusRequester() })
         }
         if (show.seasons.isNotEmpty() && body.tab != ShowTab.Overview) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (body.tab == null) detailSectionGap(FormFactor.Phone) else DetailTitleGap))
             SeasonTabs(
                 show.seasons, body.selectedSeasonIdx, body.accent, FormFactor.Phone, body.onSeasonSelected,
                 menu = body.seasonMenu(null),
@@ -303,12 +304,12 @@ private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
 private fun MetaRow(show: TvShow, episodeTotal: Int, scores: TitleScores?) {
     val facts = KobappTheme.colors.textHi.takeIf { show.spotlight().hasBackdrop }
     DetailMeta(
-        metaShowOffline(show),
-        metaRating(show.rating),
-        *scoreFacts(scores),
+        metaBadge(metaShowOffline(show)),
+        *scoreFacts(show.rating, scores),
         metaText(show.year.takeIf { it != 0 }?.toString(), facts),
+        metaCertificate(show.contentRating, facts),
+        metaRuntime(show.episodeLength, facts),
         metaText(show.network, facts),
-        metaText(show.contentRating, facts),
         metaText(show.genres.take(3).joinToString(", ").ifEmpty { null }, facts),
         metaText(show.seasons.size.takeIf { it > 0 }?.let { n -> "$n season${if (n != 1) "s" else ""} · $episodeTotal ep" }, facts),
         metaText(show.nextAiring?.let { "Next: $it" }, facts),

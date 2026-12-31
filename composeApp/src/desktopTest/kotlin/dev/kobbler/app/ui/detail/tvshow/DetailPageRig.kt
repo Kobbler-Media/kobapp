@@ -85,11 +85,12 @@ internal fun showPage(
     formFactor: FormFactor = FormFactor.TV,
     canWant: Boolean = true,
     canDelete: Boolean = true,
+    width: Int = 960,
     test: DesktopComposeUiTest.(StubServer) -> Unit,
 ) = detailPage(
     Destination.TvShowDetail("show-1"),
     mapOf<String, (HttpExchange) -> String>(SHOW_PATH to { _ -> json }) + routes,
-    canStream, gps, androidFocus, nav, formFactor, canWant = canWant, canDelete = canDelete, test = test,
+    canStream, gps, androidFocus, nav, formFactor, canWant = canWant, canDelete = canDelete, width = width, test = test,
 )
 
 /** A detail page driven by a remote, through the real scaffold: it is what maps the D-pad to focus moves. */

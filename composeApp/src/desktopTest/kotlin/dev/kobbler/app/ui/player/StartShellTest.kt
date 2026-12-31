@@ -198,6 +198,12 @@ class StartShellTest {
 
     @Test
     fun `resuming a library file raises no stream shell while it resolves`() = shell(continuingLocal()) {
+        // Its name only stands in once the logo has failed to load, which happens off the test's clock.
+        repeat(200) {
+            if (onAllNodes(underTitle("Arrival")).fetchSemanticsNodes().isNotEmpty()) return@repeat
+            Thread.sleep(20)
+            mainClock.advanceTimeByFrame()
+        }
         onNode(underTitle("Arrival")).assertExists()
         onNodeWithText("Searching…").assertDoesNotExist()
         onNodeWithText("Cancel").assertDoesNotExist()
@@ -309,7 +315,7 @@ class StartShellTest {
             onNodeWithTag(TITLE_BRANDING_TAG).assertExists()
             onNodeWithText("Queued on Real-Debrid — it hasn't started downloading yet").assertIsDisplayed()
             onNodeWithText("Cancel").assertIsDisplayed()
-            onNodeWithText("Choose another release").performClick()
+            onNodeWithText("Choose another stream").performClick()
             assertTrue(chose, "the release picker was not offered")
         }
     }
@@ -319,7 +325,7 @@ class StartShellTest {
         val state = finding().apply { beginCachingPreparation("Slow Horses", onCancel = {}) }
         shell(state) {
             onNodeWithText("Cancel").assertIsDisplayed()
-            onNodeWithText("Choose another release").assertDoesNotExist()
+            onNodeWithText("Choose another stream").assertDoesNotExist()
         }
     }
 }

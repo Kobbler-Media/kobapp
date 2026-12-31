@@ -22,13 +22,14 @@ import dev.kobbler.app.data.StreamTarget
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.ui.detail.MovieDetailScreen
-import dev.kobbler.app.ui.detail.streamingAvailability
 import dev.kobbler.app.ui.navigation.Destination
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.playsDiscMenus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
 
@@ -72,9 +73,11 @@ fun InlineMoviePlayer(
         prewarmGeneration++
     }
 
-    var streamResult by remember { mutableStateOf<StreamSearchResult?>(null) }
+    val finder = remember(movie.id) { StreamFinder<String>(scope) { api.streamSearch(movieId = it) } }
     var onDisk by remember { mutableStateOf<StreamOption?>(null) }
-    var streamLoading by remember { mutableStateOf(false) }
+    var looking by remember(movie.id) {
+        mutableStateOf(movie.filePath == null && api.canStream && supportsVideoPlayback && gps.mediaId != movie.id)
+    }
     var cachingProviderId by remember { mutableStateOf<String?>(null) }
     var cachingTorrentId by remember { mutableStateOf<String?>(null) }
     var cachingOption by remember { mutableStateOf<StreamOption?>(null) }
@@ -130,35 +133,27 @@ fun InlineMoviePlayer(
                     }
                 } else if (api.canStream) {
                     debridFallback = true
-                    streamLoading = true
-                    runCatching { streamResult = api.streamSearch(movieId = movie.id) }
-                    streamLoading = false
+                    finder.find(movie.id).await()
                 }
             } catch (_: Exception) {
                 if (api.canStream) {
                     debridFallback = true
-                    streamLoading = true
-                    runCatching { streamResult = api.streamSearch(movieId = movie.id) }
-                    streamLoading = false
+                    finder.find(movie.id).await()
                 }
             }
         } else if (movie.filePath == null && api.canStream && supportsVideoPlayback && gps.mediaId != movie.id) {
-            streamLoading = true
-            onDisk = api.localStreamOption("movie", movie.id)
-            if (onDisk == null) runCatching { streamResult = api.streamSearch(movieId = movie.id) }
-            streamLoading = false
+            onDisk = api.localStreamOption("movie", movie.id)?.takeUnless(gps.attempts::isDead)
+            if (onDisk == null) finder.find(movie.id).await()
         }
       } finally {
+          looking = false
           // Nothing to hand the shell: take it back down rather than leave a spinner. One with a
           // cancel of its own was raised by a press, which is still opening what it asked for.
-          if (gps.mediaId == null && gps.onPreparingCancel == null && streamResult?.options.isNullOrEmpty() && onDisk == null) gps.cancelPreparing()
+          if (gps.mediaId == null && (gps.onPreparingCancel == null || autoPlayPending) && finder.result(movie.id)?.options.isNullOrEmpty() && onDisk == null) gps.cancelPreparing()
       }
     }
 
-    suspend fun movieStreams(): StreamSearchResult = streamResult
-        ?: runCatching { api.streamSearch(movieId = movie.id) }
-            .getOrElse { StreamSearchResult(emptyList(), listOf("Search failed")) }
-            .also { streamResult = it }
+    suspend fun movieStreams(): StreamSearchResult = finder.find(movie.id).await()
 
     val cancelCaching: () -> Unit = {
         cachingProviderId = null
@@ -181,10 +176,7 @@ fun InlineMoviePlayer(
         gps.beginCachingPreparation(
             title = movie.title,
             onCancel = cancelCaching,
-            onChooseRelease = {
-                cancelCaching()
-                pickMovieStream()
-            },
+            onChooseRelease = { pickMovieStream() },
         )
     }
     pickMovieStream = {
@@ -213,12 +205,17 @@ fun InlineMoviePlayer(
     // The intent is acted on once per screen; the waiting happens inside the effect.
     LaunchedEffect(movie.id) {
         if (!autoPlay || !supportsVideoPlayback) return@LaunchedEffect
+        val start = currentCoroutineContext().job
+        if (movie.filePath == null && api.canStream) gps.takeOverShell({ pickMovieStream() }) {
+            autoPlayPending = false
+            start.cancel()
+        }
         val awaited = snapshotFlow { builtPlayer }.filterNotNull().first()
         val alreadyLoaded = snapshotFlow {
             val debrid = debridFallback || (movie.filePath == null && api.canStream)
             when {
                 gps.mediaId == movie.id && gps.discStart == null -> true
-                debrid && (onDisk != null || streamResult?.options?.isNotEmpty() == true) -> false
+                debrid && (onDisk != null || finder.result(movie.id)?.options?.isNotEmpty() == true) -> false
                 else -> null
             }
         }.filterNotNull().first()
@@ -295,6 +292,7 @@ fun InlineMoviePlayer(
                     resolving?.cancel()
                     gps.cancelPreparing()
                 },
+                onChooseRelease = { pickMovieStream() },
             )
             resolving = scope.launch {
                 tryPlayWithFallback(
@@ -304,7 +302,7 @@ fun InlineMoviePlayer(
                     onCaching = startCaching,
                     claim = { gps.instant.claim(api, StreamTarget.movie(movie.id)) },
                 )
-                if (gps.mediaId == null && gps.loadingError == null) gps.cancelPreparing()
+                gps.lowerIdleShell()
             }
         }
     }
@@ -371,11 +369,10 @@ fun InlineMoviePlayer(
                 }
             },
             keep = rememberKeepAction(api, gps, "movie", if (movie.filePath == null) setOf(movie.id) else emptySet()),
-            streaming = streamingAvailability(
-                canStream = isDebrid && supportsVideoPlayback,
-                searching = streamLoading,
-                found = streamResult?.options?.map { it.isInstant } ?: onDisk?.let { listOf(true) },
-            ),
+            outlook = when {
+                !isDebrid || onDisk != null -> StreamOutlook.Ready
+                else -> finder.outlook(movie.id) ?: if (looking) StreamOutlook.Finding else StreamOutlook.Ready
+            },
             onStream = if (isDebrid && supportsVideoPlayback) autoPlayDebrid else null,
             onStreamPick = if (isDebrid && supportsVideoPlayback) {
                 { pickMovieStream() }

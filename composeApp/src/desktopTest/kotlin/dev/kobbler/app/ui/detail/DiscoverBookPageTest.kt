@@ -47,7 +47,7 @@ class DiscoverBookPageTest {
         assertEquals(0, onAllNodesWithText("Details").fetchSemanticsNodes().size, "$label shows a Details panel")
 
     @Test
-    fun `on a TV and a desktop window it is the library book page, with the release strip under Want`() =
+    fun `on a TV and a desktop window it is the library book page`() =
         listOf(FormFactor.TV, FormFactor.Desktop).forEach { formFactor ->
             discoverBook(formFactor, height = if (formFactor == FormFactor.TV) 540 else 900) {
                 noDetailsPanel("$formFactor")
@@ -56,7 +56,6 @@ class DiscoverBookPageTest {
                 val topBarStatus = onAllNodesWithText("Not in library", ignoreCase = true).fetchSemanticsNodes()
                     .any { it.boundsInRoot.bottom < bounds("The Left Hand of Darkness").top.value }
                 assertTrue(topBarStatus, "$formFactor has no Not in library status above the title")
-                assertTrue(bounds("RELEASE AVAILABILITY").top > bounds("Want", substring = false).bottom, "$formFactor strip beside Want")
                 if (formFactor == FormFactor.TV) assertTrue(bounds(synopsis).width > 500.dp, "synopsis squeezed to ${bounds(synopsis).width}")
             }
         }
@@ -67,9 +66,7 @@ class DiscoverBookPageTest {
         val page = bounds(synopsis)
         assertEquals(((page.left + page.right) / 2).value, ((title.left + title.right) / 2).value, 2f, "title not centred over the page: $title")
         val want = bounds("Want", substring = false)
-        val strip = bounds("RELEASE AVAILABILITY")
-        assertTrue(strip.top > want.bottom, "strip $strip above Want $want")
-        assertTrue(bounds(synopsis).top > strip.bottom, "synopsis above the strip")
+        assertTrue(bounds(synopsis).top > want.bottom, "synopsis above Want")
     }
 
     private val libraryBook = Book(

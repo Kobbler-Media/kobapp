@@ -33,6 +33,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -62,11 +64,7 @@ fun InlineTvPlayer(
         prefetchedEpisodeId = null
     }
 
-    var streamResult by remember { mutableStateOf<StreamSearchResult?>(null) }
-    // Which episode streamResult was searched for. Without it a second episode reused
-    // the first one's sources: the old guard compared streamingEpisodeId, which the
-    // caller had already set to the episode it was about to search for.
-    var streamSearchedEpisodeId by remember { mutableStateOf<String?>(null) }
+    val finder = remember(show.id) { StreamFinder<String>(scope) { api.streamSearch(episodeId = it) } }
     var cachingProviderId by remember { mutableStateOf<String?>(null) }
     var cachingTorrentId by remember { mutableStateOf<String?>(null) }
     var cachingOption by remember { mutableStateOf<StreamOption?>(null) }
@@ -89,20 +87,11 @@ fun InlineTvPlayer(
         gps.isPreparing = false
         gps.isFullscreen = false
     }
-    suspend fun episodeStreams(episodeId: String): StreamSearchResult {
-        streamResult?.takeIf { streamSearchedEpisodeId == episodeId }?.let { return it }
-        val found = runCatching { api.streamSearch(episodeId = episodeId) }
-            .getOrElse { StreamSearchResult(emptyList(), listOf("Search failed")) }
-        streamResult = found
-        streamSearchedEpisodeId = episodeId
-        return found
-    }
+    suspend fun episodeStreams(episodeId: String): StreamSearchResult = finder.find(episodeId).await()
 
     lateinit var pickEpisodeStream: (episodeId: String, fresh: Boolean) -> Unit
     val chooseRelease: () -> Unit = {
-        val episodeId = streamingEpisodeId
-        cancelCaching()
-        if (episodeId != null) pickEpisodeStream(episodeId, false)
+        streamingEpisodeId?.let { pickEpisodeStream(it, false) }
     }
     val startCaching: (DebridPlayback, WalkResult.Caching) -> Unit = { walk, c ->
         cachingProviderId = c.providerId
@@ -120,10 +109,7 @@ fun InlineTvPlayer(
                 scope,
                 player,
                 PickedRelease(episodeId, show.title, "S${season.number} E${episode.number} • ${episode.title}", show.posterUrl),
-                search = {
-                    if (fresh) streamSearchedEpisodeId = null
-                    episodeStreams(episodeId)
-                },
+                search = { finder.find(episodeId, again = fresh).await() },
                 play = { option ->
                     streamFromStart = false
                     streamingEpisodeId = episodeId
@@ -164,7 +150,11 @@ fun InlineTvPlayer(
             }
 
         if (autoPlay) PlaybackTrace.begin("play episode $episodeId (autoplay)")
-        if (autoPlay && api.canStream && findEpisode(show, episodeId).second?.filePath == null) gps.markStreamStart()
+        if (autoPlay && api.canStream && findEpisode(show, episodeId).second?.filePath == null) {
+            val start = currentCoroutineContext().job
+            gps.markStreamStart()
+            gps.takeOverShell({ pickEpisodeStream(episodeId, false) }) { start.cancel() }
+        }
         try {
             val start = startPlayback(api, "episode", episodeId, cachedSec, audioTitle = rememberedAudioTitle("episode", episodeId, show.id))
             val session = start?.session
@@ -205,13 +195,13 @@ fun InlineTvPlayer(
         } catch (_: Exception) {
         } finally {
             // Nothing to hand the shell: take it back down rather than leave a spinner.
-            if (gps.mediaId == null) gps.cancelPreparing()
+            gps.lowerIdleShell()
         }
     }
 
     // A stop clears the switch, and the next play from this screen has to put it back.
     LaunchedEffect(show.id, gps.mediaId) {
-        gps.onSwitchStream = { gps.mediaId?.let { pickEpisodeStream(it, false) } }
+        gps.onSwitchStream = gps.mediaId?.let { playing -> { pickEpisodeStream(playing, false) } }
     }
 
     DisposableEffect(show.id) {
@@ -262,6 +252,14 @@ fun InlineTvPlayer(
             },
         )
         onDispose { gps.onFinished = null }
+    }
+
+    val streamed = show.continueEpisode?.episodeId?.takeIf { api.canStream && supportsVideoPlayback && findEpisode(show, it).second?.filePath == null }
+    var onDisk by remember(streamed) { mutableStateOf(false) }
+    LaunchedEffect(streamed) {
+        if (streamed == null || gps.mediaId == streamed) return@LaunchedEffect
+        onDisk = api.localStreamOption("episode", streamed)?.takeUnless(gps.attempts::isDead) != null
+        if (!onDisk) finder.find(streamed)
     }
 
     WarmStream(
@@ -339,6 +337,7 @@ fun InlineTvPlayer(
                 search?.cancel()
                 gps.cancelPreparing()
             },
+            onChooseRelease = { pickEpisodeStream(episodeId, false) },
         )
         search = scope.launch {
             tryPlayTvWithFallback(
@@ -349,7 +348,7 @@ fun InlineTvPlayer(
                 onCaching = startCaching,
                 claim = { gps.instant.claim(api, StreamTarget.episode(episodeId)) },
             )
-            if (gps.mediaId == null && gps.loadingError == null) gps.cancelPreparing()
+            gps.lowerIdleShell()
         }
     }
 
@@ -424,6 +423,10 @@ fun InlineTvPlayer(
             },
             onEpisodeDetails = onEpisodeDetails,
             keep = rememberKeepAction(api, gps, "episode", streamedEpisodeIds),
+            outlook = when {
+                streamed == null || onDisk || gps.mediaId == streamed -> StreamOutlook.Ready
+                else -> finder.outlook(streamed) ?: StreamOutlook.Finding
+            },
             onStreamEpisode = if (api.canStream && supportsVideoPlayback) { sIdx, eIdx ->
                 autoPlayDebridEpisode(sIdx, eIdx)
             } else null,

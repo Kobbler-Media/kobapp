@@ -7,7 +7,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.sun.net.httpserver.HttpExchange
@@ -102,7 +101,7 @@ class PlayFromStartTest {
     fun movieFromStartIgnoresTheSavedPosition() = runUiTest {
         movieRig(nearEnd, """{"watched":false,"position_seconds":5900}""") { rig ->
             onNodeWithText("Resume").assertExists()
-            onNodeWithContentDescription("From start").performClick()
+            performAction("From start")
             awaitLoaded(rig.gps, "m1")
             assertEquals(0L, rig.gps.pendingSeekMs ?: 0L)
             assertEquals(null, rig.stub.lastSessionStart(), "the session was rebased to the old position")
@@ -144,7 +143,7 @@ class PlayFromStartTest {
     @Test
     fun debridMovieFromStartIgnoresTheSavedPosition() = runUiTest {
         streamRig(nearEnd, """{"watched":false,"position_seconds":5900}""") { gps, _, stub ->
-            onNodeWithContentDescription("From start").performClick()
+            performAction("From start")
             awaitLoaded(gps, "m1")
             assertEquals(0L, gps.pendingSeekMs ?: 0L)
             val resolve = stub.requestBodies.getValue("/api/v1/admin/stream/resolve")
@@ -215,7 +214,7 @@ class PlayFromStartTest {
     @Test
     fun episodeFromStartIgnoresTheSavedPosition() = runUiTest {
         showRig(showNearEnd, """{"watched":false,"position_seconds":2500}""") { rig ->
-            onNodeWithContentDescription("From start").performClick()
+            performAction("From start")
             awaitLoaded(rig.gps, "ep-1")
             assertEquals(0L, rig.gps.pendingSeekMs ?: 0L)
             assertEquals(null, rig.stub.lastSessionStart())

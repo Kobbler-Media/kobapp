@@ -1,5 +1,13 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.BiasAlignment
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,9 +74,9 @@ internal fun PlayerNote(state: GlobalPlayerState, modifier: Modifier = Modifier)
 
 /** The whole player while a stream is still being found and nothing has been loaded. */
 @Composable
-internal fun PendingStart(state: GlobalPlayerState, accent: Color) {
+internal fun PendingStart(state: GlobalPlayerState, accent: Color, onChooseStream: () -> Unit) {
     Box(Modifier.fillMaxSize().background(KobappTheme.colors.bg)) {
-        PreparingShell(state, accent, inert = false, onCancel = { state.onPreparingCancel?.invoke() ?: state.cancelPreparing() })
+        PreparingShell(state, accent, inert = false, onCancel = { state.onPreparingCancel?.invoke() ?: state.cancelPreparing() }, onChooseStream = onChooseStream)
     }
 }
 
@@ -78,6 +86,7 @@ internal fun PreparingShell(
     accent: Color,
     inert: Boolean,
     onCancel: () -> Unit,
+    onChooseStream: () -> Unit,
 ) {
     val colors = KobappTheme.colors
     val dimens = KobappTheme.dimens
@@ -115,18 +124,43 @@ internal fun PreparingShell(
                     style = KobButtonStyle.Ghost,
                     modifier = Modifier.focusKey("cancel"),
                 )
-                val choose = state.onChooseRelease
-                if (progress != null && choose != null) {
+                if (progress != null && state.canChooseStream) {
                     KobButton(
-                        text = "Choose another release",
-                        onClick = choose,
+                        text = CHOOSE_STREAM,
+                        onClick = onChooseStream,
                         style = KobButtonStyle.Ghost,
                         modifier = Modifier.focusKey("chooseRelease"),
                     )
                 }
             }
         }
+        if (rememberStreamChoice(state.cachingProgress == null && state.canChooseStream)) ChooseStreamButton(onChooseStream)
     }
+}
+
+internal const val CHOOSE_STREAM = "Choose another stream"
+private const val CHOOSE_STREAM_AFTER_MS = 600L
+
+/** True once a start has gone on long enough that the button would not just flash by. */
+@Composable
+internal fun rememberStreamChoice(waiting: Boolean): Boolean {
+    var due by remember(waiting) { mutableStateOf(false) }
+    LaunchedEffect(waiting) {
+        if (!waiting) return@LaunchedEffect
+        delay(CHOOSE_STREAM_AFTER_MS)
+        due = true
+    }
+    return waiting && due
+}
+
+@Composable
+internal fun BoxScope.ChooseStreamButton(onClick: () -> Unit) {
+    KobButton(
+        text = CHOOSE_STREAM,
+        onClick = onClick,
+        style = KobButtonStyle.Ghost,
+        modifier = Modifier.align(BiasAlignment(0f, 0.6f)).focusKey("chooseStream", preferredEntry = true),
+    )
 }
 
 @Composable

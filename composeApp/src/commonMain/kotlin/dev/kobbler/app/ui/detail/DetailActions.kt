@@ -1,5 +1,11 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.selected
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.clickable
 import dev.kobbler.app.ui.components.rememberTvFocusState
@@ -71,52 +77,55 @@ internal fun PrimaryAction(
     detail: String? = null,
     progress: Float? = null,
     remaining: String? = null,
+    /** The same size with progress or without: the time left then stands under the label. */
     reserveProgress: Boolean = false,
     progressModifier: Modifier = Modifier,
 ) {
     val colors = KobappTheme.colors
-    val fg = colors.bg
+    val fg = if (enabled) colors.bg else colors.textMd
+    // Off, it is quiet rather than disabled: a remote still has to be able to stand on it.
     KobButton(
-        onClick = onClick,
-        style = KobButtonStyle.Accent,
+        onClick = { if (enabled) onClick() },
+        style = if (enabled) KobButtonStyle.Accent else KobButtonStyle.Default,
         accent = colors.action,
-        enabled = enabled,
         cornerRadiusDp = PillRadius,
-        modifier = modifier,
+        modifier = if (enabled) modifier else modifier.semantics { disabled() },
     ) {
         Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
         val hasProgress = progress != null || remaining != null
-        Box(contentAlignment = Alignment.CenterStart) {
+        Box(if (reserveProgress) Modifier.fillMaxWidth() else Modifier, contentAlignment = Alignment.CenterStart) {
             // Reserved, an invisible two-line copy sizes the button so Play matches Resume
             // while its single line sits centred instead of riding above an empty one.
             if (reserveProgress && !hasProgress) {
-                ActionLines(label, detail, 0f, " ", fg, Modifier.alpha(0f).clearAndSetSemantics { })
+                ActionLines(label, detail, 0f, " ", true, fg, Modifier.alpha(0f).clearAndSetSemantics { })
             }
-            ActionLines(label, detail, progress, remaining, fg, progressModifier = progressModifier)
+            ActionLines(label, detail, progress, remaining, reserveProgress, fg, progressModifier = progressModifier)
         }
     }
 }
 
-// Two short lines rather than one long one: the pill stays narrow enough to share a phone's
-// row with the other actions and still say how much is left.
 @Composable
 private fun ActionLines(
     label: String,
     detail: String?,
     progress: Float?,
     remaining: String?,
+    remainingBelow: Boolean,
     fg: Color,
     modifier: Modifier = Modifier,
     progressModifier: Modifier = Modifier,
 ) {
     Column(modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, style = KobappTheme.type.body.copy(fontWeight = FontWeight.SemiBold), color = fg, maxLines = 1)
-            if (detail != null) {
-                Text(detail, style = KobappTheme.type.body, color = fg.copy(alpha = 0.72f), maxLines = 1)
+            val style = KobappTheme.type.body.copy(fontWeight = FontWeight.Bold)
+            Text(label, style = style, color = fg, maxLines = 1)
+            if (detail != null) Text(detail, style = style, color = fg, maxLines = 1)
+            if (remaining != null && !remainingBelow) {
+                Text("·", style = style, color = fg, modifier = Modifier.clearAndSetSemantics { })
+                Text(remaining, style = style, color = fg, maxLines = 1)
             }
         }
-        if (progress != null || remaining != null) {
+        if (progress != null || (remaining != null && remainingBelow)) {
             Row(
                 progressModifier,
                 verticalAlignment = Alignment.CenterVertically,
@@ -134,7 +143,7 @@ private fun ActionLines(
                         Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(fg))
                     }
                 }
-                if (remaining != null) {
+                if (remaining != null && remainingBelow) {
                     Text(remaining, style = KobappTheme.type.caption, color = fg.copy(alpha = 0.72f), maxLines = 1)
                 }
             }
@@ -152,21 +161,31 @@ internal fun LabelledAction(
     tint: Color = KobappTheme.colors.textHi,
     enabled: Boolean = true,
     caption: String = label,
+    selected: Boolean = false,
+    prominent: Boolean = false,
 ) {
     if (LocalActionsUnderLead.current) {
-        CaptionedAction(icon, label, caption, onClick, modifier, tint, enabled)
+        CaptionedAction(icon, label, caption, onClick, modifier.semantics { this.selected = selected }, tint, enabled, prominent)
         return
     }
+    val colors = KobappTheme.colors
     KobButton(
         onClick = onClick,
-        accent = accent,
+        style = if (prominent) KobButtonStyle.Accent else KobButtonStyle.Default,
+        accent = if (prominent) colors.action else accent,
         enabled = enabled,
         cornerRadiusDp = PillRadius,
-        modifier = modifier.semantics { contentDescription = label },
+        modifier = modifier.semantics { contentDescription = label; this.selected = selected },
     ) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, null, tint = if (prominent) colors.bg else tint, modifier = Modifier.size(20.dp))
         // The button carries the name; read twice, it would also count twice for anything matching by text.
-        Text(label, style = KobappTheme.type.body, color = KobappTheme.colors.textHi, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+        Text(
+            label,
+            style = if (prominent) KobappTheme.type.body.copy(fontWeight = FontWeight.Bold) else KobappTheme.type.body,
+            color = if (prominent) colors.bg else colors.textHi,
+            maxLines = 1,
+            modifier = Modifier.clearAndSetSemantics { },
+        )
     }
 }
 
@@ -174,7 +193,9 @@ internal fun LabelledAction(
 internal val LocalActionsUnderLead = compositionLocalOf { false }
 
 @Composable
-private fun CaptionedAction(icon: ImageVector, label: String, caption: String, onClick: () -> Unit, modifier: Modifier, tint: Color, enabled: Boolean) {
+private fun CaptionedAction(
+    icon: ImageVector, label: String, caption: String, onClick: () -> Unit, modifier: Modifier, tint: Color, enabled: Boolean, prominent: Boolean,
+) {
     val colors = KobappTheme.colors
     val focus = rememberTvFocusState()
     Column(
@@ -189,11 +210,28 @@ private fun CaptionedAction(icon: ImageVector, label: String, caption: String, o
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Icon(icon, null, tint = if (enabled) tint else colors.textXlo, modifier = Modifier.size(22.dp))
+        Box(
+            // Drawn behind the icon without taking room, so its caption stays in line with the others.
+            Modifier.drawBehind {
+                if (!prominent) return@drawBehind
+                val pill = Size(52.dp.toPx(), 32.dp.toPx())
+                drawRoundRect(
+                    colors.action,
+                    topLeft = Offset((size.width - pill.width) / 2, (size.height - pill.height) / 2),
+                    size = pill,
+                    cornerRadius = CornerRadius(pill.height / 2),
+                )
+            },
+        ) {
+            Icon(
+                icon, null, modifier = Modifier.size(22.dp),
+                tint = if (prominent) colors.bg else if (enabled) tint else colors.textXlo,
+            )
+        }
         Text(
             caption,
             style = KobappTheme.type.small.copy(fontWeight = FontWeight.SemiBold),
-            color = colors.textMd,
+            color = if (prominent) colors.textHi else colors.textMd,
             textAlign = TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,

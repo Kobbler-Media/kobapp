@@ -40,7 +40,7 @@ class EpisodeRowPhoneTest {
         }
         waitForIdle()
         check(
-            onNodeWithText(synopsis ?: "E01", useUnmergedTree = true).getUnclippedBoundsInRoot(),
+            onNodeWithText(synopsis ?: "E1", useUnmergedTree = true).getUnclippedBoundsInRoot(),
             onNodeWithContentDescription(if (synopsis == null) "Mark watched" else "Want episode", useUnmergedTree = true).getUnclippedBoundsInRoot(),
             onNodeWithText("Pilot", useUnmergedTree = true).getUnclippedBoundsInRoot(),
         )

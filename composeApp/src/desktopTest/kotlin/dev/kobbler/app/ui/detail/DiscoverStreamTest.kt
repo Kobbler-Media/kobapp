@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.ui.test.onNodeWithContentDescription
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.foundation.layout.Box
@@ -158,9 +159,12 @@ class DiscoverStreamTest {
     fun `an episode still plays when the page turns into its library page under it`() = runUiTest {
         val entries = listOf<ComposeUiTest.() -> Unit>(
             { onNodeWithText("The Mayor").performClick() },
-            { onNodeWithText("Stream").performClick() },
             {
-                onAllNodesWithContentDescription("Stream options").onFirst().performClick()
+                waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Stream").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithText("Stream").performClick()
+            },
+            {
+                onNodeWithContentDescription("Streams").performClick()
                 waitUntil(timeoutMillis = UiTimeoutMs) {
                     onAllNodesWithText("Mayor.of.Kingstown.S01.1080p.WEB.h264-GRP").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -209,6 +213,7 @@ class DiscoverStreamTest {
             assertEquals(97951, search["tmdb_id"]?.jsonPrimitive?.int)
             assertEquals("tt4489382", search["imdb_id"]?.jsonPrimitive?.content)
 
+            waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Stream").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("Stream").performClick()
             waitUntil(timeoutMillis = UiTimeoutMs) { page.viewed.isNotEmpty() }
             onAllNodesWithText("Stream options").assertCountEquals(0)
@@ -220,7 +225,7 @@ class DiscoverStreamTest {
     fun `back from the option list returns to the page, not past it`() = runUiTest {
         StubServer(routes).use { stub ->
             val page = showPage(stub, movie)
-            onAllNodesWithContentDescription("Stream options").onFirst().performClick()
+            onNodeWithContentDescription("Streams").performClick()
             waitForIdle()
             onNodeWithText("Stream options").assertIsDisplayed()
 

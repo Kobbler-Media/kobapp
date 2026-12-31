@@ -232,7 +232,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
     private var streamStart by mutableStateOf(false)
 
     val isStreamStart: Boolean get() = isDebrid || streamStart
-    var onSwitchStream: (() -> Unit)? = null
+    var onSwitchStream by mutableStateOf<(() -> Unit)?>(null)
     var streamPicker by mutableStateOf<StreamPicker?>(null)
 
     // Cast — when non-null, PersistentVideoSurface renders CastMiniController
@@ -311,6 +311,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
 
     // Cancels whatever raised the preparing overlay, whichever phase it is in.
     var onPreparingCancel: (() -> Unit)? = null
+
+    internal val attempts = StreamAttempts()
 
     // Non-null when session creation or stream load failed. Rendered as an
     // error panel over the player so the user can screenshot it and report.
@@ -551,6 +553,8 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         preparingFor = null
         isPreparing = false
         preparingNote = null
+        onPreparingCancel = null
+        onChooseRelease = null
         recoveryNotice = false
         mediaType = type
         if (id != mediaId) subtitleDelayMs = 0
@@ -739,6 +743,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         // the viewer went to.
         abandonStart()
         debridPlayback?.abandon()
+        attempts.leave()
         playOnOpen = false
         player.stop()
         player.setMuted(false)
@@ -969,6 +974,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         newBackdropUrl: String? = null,
         newLogoUrl: String? = null,
         onCancel: (() -> Unit)? = null,
+        onChooseRelease: (() -> Unit)? = null,
         stream: Boolean = true,
     ) {
         viewerPause.settle()
@@ -976,6 +982,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
             if (stream) markStreamStart()
             return
         }
+        this.onChooseRelease = onChooseRelease
         streamStart = stream
         preparingFor = id
         title = newTitle
@@ -1014,6 +1021,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         logoUrl = null
         preparingNote = null
         onPreparingCancel = null
+        onChooseRelease = null
     }
 
     fun beginCachingPreparation(title: String, onCancel: () -> Unit, onChooseRelease: (() -> Unit)? = null) {

@@ -71,7 +71,7 @@ internal fun BookDetailLayout(
     onAuthorClick: (String) -> Unit = {},
     onSeriesClick: (String) -> Unit = {},
     topBarStatus: @Composable () -> Unit = {},
-    aside: (@Composable () -> Unit)? = null,
+    release: String? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val gutter = gutterFor(formFactor)
@@ -95,7 +95,7 @@ internal fun BookDetailLayout(
                     accent = accent,
                     gutter = gutter,
                     actions = { actions(Modifier) },
-                    aside = aside,
+                    release = release,
                     onAuthorClick = onAuthorClick,
                     onSeriesClick = onSeriesClick,
                 )
@@ -111,7 +111,7 @@ internal fun BookDetailLayout(
                         accent = accent,
                         formFactor = formFactor,
                         actions = { actions(pageTopHold.anchor) },
-                        aside = aside,
+                        release = release,
                         modifier = Modifier.width(if (formFactor == FormFactor.Desktop) 320.dp else 220.dp),
                     )
                     MiddleColumn(
@@ -156,7 +156,7 @@ private fun PhoneBookLayout(
     accent: Color,
     gutter: Dp,
     actions: @Composable () -> Unit,
-    aside: (@Composable () -> Unit)?,
+    release: String?,
     onAuthorClick: (String) -> Unit,
     onSeriesClick: (String) -> Unit,
 ) {
@@ -178,9 +178,9 @@ private fun PhoneBookLayout(
         }
         Spacer(Modifier.height(18.dp))
         actions()
-        if (aside != null) {
+        if (release != null) {
             Spacer(Modifier.height(18.dp))
-            aside()
+            ReleaseLine(release)
         }
         if (!book.description.isNullOrBlank()) {
             Spacer(Modifier.height(20.dp))
@@ -199,13 +199,13 @@ private fun LeftColumn(
     accent: Color,
     formFactor: FormFactor,
     actions: @Composable () -> Unit,
-    aside: (@Composable () -> Unit)?,
+    release: String?,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
         BookPoster(book.coverUrl, accent, posterWidth = if (formFactor == FormFactor.Desktop) 320.dp else 220.dp)
         actions()
-        aside?.invoke()
+        if (release != null) ReleaseLine(release)
         if (book.formats.isNotEmpty() || book.hasAudiobook) {
             FormatChips(book, accent = accent, centered = false)
         }

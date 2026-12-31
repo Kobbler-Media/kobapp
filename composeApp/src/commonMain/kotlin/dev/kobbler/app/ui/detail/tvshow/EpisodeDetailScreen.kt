@@ -57,7 +57,8 @@ import dev.kobbler.app.ui.detail.RowAction
 import dev.kobbler.app.ui.detail.ToastOverlay
 import dev.kobbler.app.ui.detail.ToastState
 import dev.kobbler.app.ui.detail.episodeTag
-import dev.kobbler.app.ui.detail.metaRating
+import dev.kobbler.app.ui.detail.metaRuntime
+import dev.kobbler.app.ui.detail.scoreFacts
 import dev.kobbler.app.ui.detail.metaText
 import dev.kobbler.app.ui.detail.rateAction
 import dev.kobbler.app.ui.detail.rememberMyRating
@@ -109,9 +110,9 @@ fun EpisodeDetailScreen(
         heading = "${episodeTag(page.season.number, episode.number)} · ${episode.title}",
         meta = {
             DetailMeta(
+                *scoreFacts(page.rating),
                 metaText(episode.airDate?.let { airDateLabel(it, today) }, KobappTheme.colors.textHi),
-                metaText(episode.duration, KobappTheme.colors.textHi),
-                metaRating(page.rating),
+                metaRuntime(episode.duration, KobappTheme.colors.textHi),
             )
         },
         actions = { wide, anchor -> EpisodeActions(page, api, accent, toast, wide, onPlay, onOpenShow, anchor) },

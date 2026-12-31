@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import dev.kobbler.app.data.localToday
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -20,7 +21,6 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.CardAction
 import dev.kobbler.app.ui.player.GlobalPlayerState
 import dev.kobbler.app.ui.player.WarmStream
-import dev.kobbler.app.ui.player.isInstant
 import dev.kobbler.app.ui.player.rememberedAudioTitle
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobplayer.Player
@@ -165,9 +165,10 @@ fun DiscoverDetailScreen(
                 online = online,
                 onWantSeason = onWantSeason.takeIf { api.canWant },
                 actions = { wide, anchor, exitDown, target ->
+                    LaunchedEffect(target) { if (canStreamMedia && target != null) streams.prefetch(target) }
                     WarmStream(gps, api, target?.takeIf { canStreamMedia && player != null }?.let { StreamTarget.discover(currentDetail, it, currentDetail.rememberedAudioTitle(it)) })
                     val stream = target?.takeIf { canStreamMedia }?.let {
-                        DiscoverStreamAction("Stream", episodeTag(it.season, it.episode), { streams.play(it) }, { streams.pick(it) })
+                        DiscoverStreamAction(episodeTag(it.season, it.episode), streams.outlook(it), { streams.play(it) }, { streams.pick(it) })
                     }
                     actions(wide, anchor, exitDown, stream)
                 },
@@ -179,20 +180,13 @@ fun DiscoverDetailScreen(
                 accent = accent,
                 onBack = onBack,
                 actions = { wide, anchor ->
-                    val stream = if (canStreamMedia) DiscoverStreamAction("Stream", null, { streams.play(null) }, { streams.pick(null) }) else null
+                    val stream = if (canStreamMedia) DiscoverStreamAction(null, streams.outlook(null), { streams.play(null) }, { streams.pick(null) }) else null
                     actions(wide, anchor, null, stream)
                 },
                 topBarStatus = { DiscoverStatus(currentDetail.libraryStatus) },
                 meta = { MovieMeta(currentDetail.asMovie(), online.scores) },
                 extras = { gutter -> ExtraRails(online, api, gutter) },
-                aside = {
-                    val streaming = streamingAvailability(
-                        canStream = canStreamMedia,
-                        searching = streams.loading,
-                        found = streams.result?.options?.map { it.isInstant },
-                    )
-                    ReleaseAvailabilityStrip(currentDetail.availability(streaming), accent)
-                },
+                release = releaseLine(currentDetail.releaseDates, currentDetail.releaseDate, localToday()),
                 modifier = Modifier.focusInert(streams.showOptions),
             )
             else -> BookDetailLayout(
@@ -202,7 +196,7 @@ fun DiscoverDetailScreen(
                 onBack = onBack,
                 actions = { anchor -> actions(formFactor != FormFactor.Phone, anchor, null, null) },
                 topBarStatus = { DiscoverStatus(currentDetail.libraryStatus) },
-                aside = { ReleaseAvailabilityStrip(currentDetail.availability(StreamingAvailability.Hidden), accent) },
+                release = currentDetail.releaseDate?.takeIf { it > localToday() }?.let { releaseLine(null, it, localToday()) },
             )
         }
 
@@ -223,7 +217,7 @@ fun DiscoverDetailScreen(
             StreamOptionsOverlay(
                 options = streams.result?.options ?: emptyList(),
                 errors = streams.result?.errors ?: emptyList(),
-                loading = streams.loading,
+                loading = streams.result == null,
                 onSelect = streams::playPicked,
                 onDismiss = { streams.showOptions = false },
                 playing = null,

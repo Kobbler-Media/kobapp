@@ -30,8 +30,9 @@ private const val HeroDimTop = 0.08f
 internal fun heroTextWidth(formFactor: FormFactor): Dp = if (formFactor == FormFactor.TV) 520.dp else 640.dp
 
 /** The clear stretch of picture above the title. */
-internal fun heroTop(formFactor: FormFactor): Dp = when (formFactor) {
-    FormFactor.Phone -> 180.dp
+internal fun heroTop(formFactor: FormFactor, stacked: Boolean = false): Dp = when (formFactor) {
+    // Too wide to stack, it only has to clear the back button floating over the corner.
+    FormFactor.Phone -> if (stacked) 180.dp else 48.dp
     FormFactor.Desktop -> 140.dp
     FormFactor.TV -> 0.dp
 }

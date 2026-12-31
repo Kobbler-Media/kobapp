@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.material.icons.outlined.Add
 import dev.kobbler.app.ui.components.focusDecorated
 import dev.kobbler.app.ui.components.ConfirmKeyHold
 import dev.kobbler.app.ui.components.HeldConfirmSwallower
@@ -12,8 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAdd
-import androidx.compose.material.icons.automirrored.outlined.PlaylistAddCheck
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -198,10 +197,8 @@ internal fun watchlistAction(
     toggle: suspend (Boolean) -> Unit,
 ) = RowAction(
     key = "watchlist",
-    // NOT the eye: `Visibility` is the watched toggle, and one glyph meaning two things is
-    // worse than a duller one.
-    icon = if (inList) Icons.AutoMirrored.Outlined.PlaylistAddCheck else Icons.AutoMirrored.Outlined.PlaylistAdd,
-    label = if (inList) "Remove from watchlist" else "Add to watchlist",
+    icon = if (inList) Icons.Outlined.Check else Icons.Outlined.Add,
+    label = "Watchlist",
     selected = inList,
     onClick = {
         val next = !inList

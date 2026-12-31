@@ -28,8 +28,8 @@ class ShowFocusReturnTest {
         "/api/v1/admin/tv/episodes/bulk" to { _ -> """{"episodes_affected":1}""" },
     )
 
-    private fun streamablePage(json: String = streamable, test: DesktopComposeUiTest.() -> Unit) =
-        showPage(json = json, routes = routes, canStream = true) { test() }
+    private fun streamablePage(json: String = streamable, width: Int = 960, test: DesktopComposeUiTest.() -> Unit) =
+        showPage(json = json, routes = routes, canStream = true, width = width) { test() }
 
     private fun DesktopComposeUiTest.toFirstEpisode(action: String) {
         press(Key.DirectionDown)
@@ -67,23 +67,19 @@ class ShowFocusReturnTest {
 
     @Test
     fun `wanting the next episode from the action row moves focus to the next action`() =
-        streamablePage(showJson(inLibrary = { s, _ -> s < 3 }, position = 0)) {
-        rightUntil("Want")
+        streamablePage(showJson(inLibrary = { s, _ -> s < 3 }, position = 0), width = 1700) {
+        rightUntil("Want S03")
         press(Key.Enter)
         assertFocusSettlesOn("More")
     }
 
     @Test
-    fun `cancelling the want dialog returns to the menu that opened it`() = streamablePage {
-        rightUntil("More")
-        press(Key.Enter)
-        awaitText("Want")
-        moveUntil(Key.DirectionDown, { it == "Want" })
-        assertEquals("Want", focusedText())
+    fun `cancelling the want dialog returns to the button that opened it`() = streamablePage(width = 1700) {
+        rightUntil("Want")
         press(Key.Enter)
         awaitText("Want this show")
         press(Key.Back)
-        assertFocusSettlesOn("More")
+        assertFocusSettlesOn("Want")
     }
 
     @Test
