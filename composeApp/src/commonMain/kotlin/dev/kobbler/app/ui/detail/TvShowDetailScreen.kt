@@ -110,7 +110,19 @@ fun TvShowDetailScreen(
         online = online,
         mine = rating,
         watched = shown.regularEpisodes.let { all -> all.isNotEmpty() && all.all { it.isWatchedNow(watchedOverrides) } },
-        manage = if (want == null || !rememberOnline()) null else ({ ShowManage(shown, want, wantOverrides, kids) }),
+        manage = if (want == null || !rememberOnline()) null else ({
+            val wanted = shown.seasons.flatMap { it.episodes }.filter { it.filePath == null && it.isWantedNow(wantOverrides) }
+            ShowManage(
+                title = shown.title,
+                mode = want.mode,
+                missing = shown.regularEpisodes.count { it.filePath == null },
+                wanted = wanted.size,
+                onPickMode = { want.picking = true },
+                onWantMissing = want::wantMissing,
+                onUnwantAll = { want.unwant(wanted.mapNotNull { it.id }, wantOverrides) },
+                kids = kids,
+            )
+        }),
         actions = { wide, anchor, exitDown ->
             ShowActions(
                 show = shown,

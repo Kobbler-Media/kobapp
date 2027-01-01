@@ -29,6 +29,7 @@ internal fun DiscoverActions(
     modifier: Modifier = Modifier,
     exitDown: FocusRequester? = null,
     refusals: List<CardAction> = emptyList(),
+    library: DiscoverLibrary? = null,
     trailer: Trailer? = null,
 ) {
     val colors = KobappTheme.colors
@@ -45,6 +46,14 @@ internal fun DiscoverActions(
             val label = if (listLoading) "Adding…" else "Watchlist"
             add(RowAction("watchlist", label, Lucide.Plus, onAddToList, enabled = !listLoading && !wantLoading))
         }
+        if (library != null && detail.mediaType == "movie") {
+            if (library.canSave) add(RowAction("download", "Download", Lucide.HardDriveDownload, library::saveMovie))
+            add(RowAction("watched", "Mark as watched", Lucide.Eye, library::markWatched))
+        }
+        if (library != null && detail.mediaType == "tv" && library.canSave) {
+            add(RowAction("downloadShow", "Save all episodes offline", Lucide.HardDriveDownload, library::saveAll, caption = "Save all"))
+            add(RowAction("autoDownload", "Save new episodes offline", Lucide.ArrowDownToLine, library::saveNew, caption = "Save new"))
+        }
         refusals.forEachIndexed { i, (label, refuse, icon) ->
             add(RowAction("refuse.$i", label, icon, refuse))
         }
@@ -52,5 +61,5 @@ internal fun DiscoverActions(
             add(RowAction("want", "Wanted", Lucide.BookmarkFilled, {}, tint = colors.warn))
         }
     }
-    DetailActionRow(actions.withTrailer(trailer, toast = null).inTitleRow(wide, hasFile = false), accent, wide, modifier, exitDown)
+    DetailActionRow((actions.withTrailer(trailer, toast = null) + listOfNotNull(library?.rating?.let(::rateAction))).inTitleRow(wide, hasFile = false), accent, wide, modifier, exitDown)
 }

@@ -132,7 +132,7 @@ class DiscoverStreamTest {
         StubServer(routes).use { stub ->
             val page = showPage(stub, show)
             expandFirstSeason()
-            onNodeWithText("The Mayor").performClick()
+            onNodeWithContentDescription("Play episode 1").performClick()
             waitUntil(timeoutMillis = UiTimeoutMs) { page.viewed.isNotEmpty() }
 
             onAllNodesWithText(ChooseStreamLabel).assertCountEquals(0)
@@ -156,7 +156,7 @@ class DiscoverStreamTest {
     @Test
     fun `an episode still plays when the page turns into its library page under it`() = runUiTest {
         val entries = listOf<ComposeUiTest.() -> Unit>(
-            { onNodeWithText("The Mayor").performClick() },
+            { onNodeWithContentDescription("Play episode 1").performClick() },
             { awaitLead("Stream").performClick() },
             {
                 waitUntil(timeoutMillis = UiTimeoutMs) { rowHas(ChooseStreamLabel) }
@@ -258,7 +258,7 @@ class DiscoverStreamTest {
         StubServer(failing, mapOf("/api/v1/admin/stream/resolve" to 502)).use { stub ->
             val page = showPage(stub, show)
             expandFirstSeason()
-            onNodeWithText("The Mayor").performClick()
+            onNodeWithContentDescription("Play episode 1").performClick()
             waitUntil(timeoutMillis = UiTimeoutMs) { page.gps.failureHelp != null }
 
             val help = page.gps.failureHelp!!

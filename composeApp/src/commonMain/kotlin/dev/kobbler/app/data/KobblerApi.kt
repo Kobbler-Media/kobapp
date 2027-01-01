@@ -2376,6 +2376,9 @@ private fun RecentItem.toRecentlyAddedItem(base: String): RecentlyAddedItem = Re
 internal fun ttsErrorMessage(statusCode: Int, reason: String, body: String): String =
     parseServerError(body).message ?: "HTTP $statusCode $reason"
 
+/** The server asks the provider for every season named before it answers. */
+private const val ADD_TITLE_TIMEOUT_MS = 60_000L
+
 class KobblerApi(
     internal val httpClient: HttpClient,
     val apiUrl: String,
@@ -4656,6 +4659,17 @@ class KobblerApi(
         return resp.mediaId
     }
 
+    /** Gives a show or movie a place in the library, wanting nothing. Safe to repeat. [seasons] have their episodes once it answers. */
+    suspend fun addDiscoverTitle(detail: DiscoverDetail, seasons: List<Int> = emptyList()): AddedTitle {
+        val body = discoverSpec(detail) {
+            put("media_type", detail.mediaType)
+            if (seasons.isNotEmpty()) putJsonArray("seasons") { seasons.forEach { add(JsonPrimitive(it)) } }
+        }
+        val added = decode<AddedTitle>(post("/api/v1/admin/discover/add", body.toString(), timeoutMs = ADD_TITLE_TIMEOUT_MS))
+        if (detail.mediaType == "tv") invalidateTvShows() else invalidateMovies()
+        return added
+    }
+
     private fun discoverShowSpec(detail: DiscoverDetail, season: Int, extra: JsonObjectBuilder.() -> Unit = {}) =
         discoverSpec(detail) {
             put("season_number", season)
@@ -4679,6 +4693,7 @@ class KobblerApi(
                 putJsonArray("genres") { detail.genres.forEach { add(JsonPrimitive(it)) } }
             }
             detail.rating?.let { put("rating", it.toDouble()) }
+            detail.ratingCount?.let { put("rating_count", it) }
             detail.runtime?.let { put("runtime", it) }
             detail.network?.let { put("network", it) }
         }

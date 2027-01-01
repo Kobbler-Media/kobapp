@@ -25,13 +25,8 @@ internal fun WantShowDialog(
     accent: Color,
     onDismiss: () -> Unit,
     onPickMode: (String) -> Unit,
-    /**
-     * One pass over what has already aired, following nothing. Null where there is
-     * nothing to be missing from: a show that is not in the library yet has no episodes
-     * for this to act on — creating it only enqueues the fetch that discovers them — and
-     * a one-shot want is the one intent nothing persists to re-try when they arrive.
-     */
-    onWantMissingOnce: (() -> Unit)?,
+    /** One pass over what has already aired, following nothing. */
+    onWantMissingOnce: () -> Unit,
 ) {
     val colors = KobappTheme.colors
     KobDialog(
@@ -53,17 +48,15 @@ internal fun WantShowDialog(
                     onClick = { onPickMode(mode) },
                 )
             }
-            if (onWantMissingOnce != null) {
-                HorizontalDivider(color = colors.lineSoft, modifier = Modifier.padding(vertical = 6.dp))
-                ChoiceRow(
-                    label = "Just the missing ones, once",
-                    detail = "Ask for what is missing now without changing what this show wants",
-                    selected = false,
-                    accent = accent,
-                    focusKeyName = "wantmode.once",
-                    onClick = onWantMissingOnce,
-                )
-            }
+            HorizontalDivider(color = colors.lineSoft, modifier = Modifier.padding(vertical = 6.dp))
+            ChoiceRow(
+                label = "Just the missing ones, once",
+                detail = "Ask for what is missing now without changing what this show wants",
+                selected = false,
+                accent = accent,
+                focusKeyName = "wantmode.once",
+                onClick = onWantMissingOnce,
+            )
             if (currentMode != "none") {
                 ChoiceRow(
                     label = "Stop wanting",

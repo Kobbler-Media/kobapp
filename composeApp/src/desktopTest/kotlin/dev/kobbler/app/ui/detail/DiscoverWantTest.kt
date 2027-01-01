@@ -9,9 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -113,22 +111,6 @@ class DiscoverWantTest {
                 stub.requestBodies["/api/v1/admin/tv/shows/show-9/auto-want"],
                 "the show's want was not set",
             )
-        }
-    }
-
-    /**
-     * The one intent nothing can carry across the wait: the show's episodes do not exist
-     * when it is added — creation only enqueues the fetch that finds them — and a
-     * one-shot want is not recorded anywhere to be re-tried when they arrive. A mode is,
-     * so those are the only answers offered here.
-     */
-    @Test
-    fun `a show that is not here yet is not offered a one-shot want`() = runUiTest {
-        StubServer(routes).use { stub ->
-            openWantPicker(stub)
-
-            onNodeWithText("All episodes").assertIsDisplayed()
-            onAllNodesWithText("Just the missing ones, once").assertCountEquals(0)
         }
     }
 }

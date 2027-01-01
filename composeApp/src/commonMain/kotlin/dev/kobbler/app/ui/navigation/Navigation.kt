@@ -1591,6 +1591,7 @@ private fun DetailContent(
                     onViewInLibrary = { mediaType, libraryId ->
                         libraryDestination(mediaType, libraryId)?.let { nav.replace(dest, it) }
                     },
+                    onViewSeason = { showId, seasonId -> nav.replace(dest, Destination.TvShowDetail(showId, seasonId = seasonId)) },
                 )
             }
         }

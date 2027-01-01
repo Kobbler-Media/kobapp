@@ -30,11 +30,10 @@ internal const val MaxStars = 5
 /** The viewer's own stars. Held outside the row's overflow menu, whose content goes when it closes. */
 @Stable
 internal class MyRatingState(
-    private val api: KobblerApi,
-    private val kind: RatedKind,
-    private val id: String,
-    private val toast: ToastState,
     private val scope: CoroutineScope,
+    private val saved: suspend () -> Int?,
+    /** False when it did not save, which the viewer has then been told. */
+    private val save: suspend (Int?) -> Boolean,
 ) {
     var stars by mutableStateOf<Int?>(null)
         private set
@@ -42,14 +41,8 @@ internal class MyRatingState(
     private var touched = false
 
     suspend fun load() {
-        val saved = try {
-            api.getMyRating(kind, id)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
-        if (!touched) stars = saved
+        val found = saved()
+        if (!touched) stars = found
     }
 
     fun rate(next: Int?) {
@@ -58,24 +51,39 @@ internal class MyRatingState(
         val previous = stars
         touched = true
         stars = next
-        scope.launch {
-            try {
-                api.setMyRating(kind, id, next)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                stars = previous
-                toast.show("Couldn't save your rating")
-            }
-        }
+        scope.launch { if (!save(next)) stars = previous }
     }
 }
+
+internal fun libraryRating(api: KobblerApi, kind: RatedKind, id: String, toast: ToastState, scope: CoroutineScope) = MyRatingState(
+    scope = scope,
+    saved = {
+        try {
+            api.getMyRating(kind, id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    },
+    save = { stars ->
+        try {
+            api.setMyRating(kind, id, stars)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            toast.show("Couldn't save your rating")
+            false
+        }
+    },
+)
 
 @Composable
 internal fun rememberMyRating(kind: RatedKind, id: String?, api: KobblerApi?, toast: ToastState): MyRatingState? {
     val scope = rememberCoroutineScope()
     if (api == null || id == null || !rememberOnline()) return null
-    val state = remember(api, kind, id) { MyRatingState(api, kind, id, toast, scope) }
+    val state = remember(api, kind, id) { libraryRating(api, kind, id, toast, scope) }
     LaunchedEffect(state) { state.load() }
     return state
 }
