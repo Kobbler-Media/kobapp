@@ -44,6 +44,7 @@ import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.FadeInImage
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobBackHeader
+import dev.kobbler.app.ui.components.KobButtonSize
 import dev.kobbler.app.ui.components.ListSkeleton
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.SegmentedFilter
@@ -165,6 +166,7 @@ fun WatchHistoryScreen(
                             selected.clear()
                             if (!allChosen) selected.addAll(entries.map { it.key() })
                         },
+                        size = KobButtonSize.Small,
                         modifier = Modifier.focusKey("select-all"),
                     )
                     if (chosen.isNotEmpty()) {
@@ -176,11 +178,13 @@ fun WatchHistoryScreen(
                                     else -> "Hide from recommendations"
                                 },
                             onClick = { act { api.setWatchHistoryExcluded(chosen, excluded = !unhide) } },
+                            size = KobButtonSize.Small,
                             modifier = Modifier.focusKey("hide"),
                         )
                         KobButton(
                             text = if (phone) "Remove" else "Remove from history",
                             onClick = { confirmRemove = true },
+                            size = KobButtonSize.Small,
                             modifier = Modifier.focusKey("remove"),
                         )
                     }

@@ -42,7 +42,7 @@ fun KobChip(
         KobChipStyle.Default -> colors.elev2
         KobChipStyle.AccentTint -> lerp(colors.elev1, acc, 0.14f)
         KobChipStyle.Ghost -> Color.Transparent
-        KobChipStyle.Filter -> colors.elev1
+        KobChipStyle.Filter -> colors.elev2
         KobChipStyle.FilterChosen -> colors.textHi
     }
     val filter = style == KobChipStyle.Filter || style == KobChipStyle.FilterChosen

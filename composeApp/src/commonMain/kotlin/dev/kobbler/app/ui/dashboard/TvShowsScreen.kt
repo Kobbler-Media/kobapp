@@ -240,7 +240,7 @@ fun TvShowsScreen(
         }
 
         Box(Modifier.fillMaxSize()) {
-            BrowseBackdrop(spotlight, accentColor, gridState, touch) { key ->
+            BrowseBackdrop(spotlight, gridState, touch) { key ->
                 when (key) {
                     "watch-next" -> watchNext.map { it.spotlight() }
                     "recent" -> recentShows.map { it.spotlight() }
@@ -266,7 +266,7 @@ fun TvShowsScreen(
                     // stopped short of the rails' edge, and on a phone wrapped under the title.
                     Column(Modifier.bleedHorizontally(start = 0.dp, end = railBleedEnd - railEnd)) {
                         BrowseHeader(
-                            title = if (sportsOnly) "Sports" else "TV Shows",
+                            title = if (sportsOnly) "Sports" else "TV shows",
                             accent = accentColor,
                             compact = compact,
                             onSearch = onSearchClick,
@@ -283,7 +283,7 @@ fun TvShowsScreen(
                             bleedStart = gutter,
                             bleedEnd = railBleedEnd,
                             rowState = watchNextRow,
-                            title = "Continue Watching",
+                            title = "Continue watching",
                             modifier = Modifier.focusKeyGroup("watchnext"),
                         ) {
                             itemsIndexed(watchNext, key = { _, item -> item.id }) { idx, item ->
@@ -312,7 +312,7 @@ fun TvShowsScreen(
                             bleedStart = gutter,
                             bleedEnd = railBleedEnd,
                             rowState = recentShowsRow,
-                            title = "Recently Added",
+                            title = "Recently added",
                             modifier = Modifier.focusKeyGroup("recent"),
                         ) {
                             itemsIndexed(recentShows, key = { _, show -> show.id }) { idx, show ->

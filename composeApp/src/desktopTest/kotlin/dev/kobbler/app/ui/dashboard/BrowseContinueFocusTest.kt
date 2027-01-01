@@ -150,9 +150,9 @@ class BrowseContinueFocusTest {
     fun `rails are not padded apart`() = browse(FormFactor.TV, 960, 540) {
         waitUntil(timeoutMillis = UiTimeoutMs) { focusedBounds() != null }
         val card = onAllNodes(hasText("Watching 1")).fetchSemanticsNodes().first().boundsInRoot
-        val heading = onAllNodes(hasText("Recently Added")).fetchSemanticsNodes().first().boundsInRoot
+        val heading = onAllNodes(hasText("Recently added")).fetchSemanticsNodes().first().boundsInRoot
         val gap = with(density) { (heading.top - card.bottom).toDp() }
-        assertTrue(gap <= 32.dp, "Recently Added starts $gap below the Continue Watching cards")
+        assertTrue(gap <= 32.dp, "Recently added starts $gap below the Continue watching cards")
     }
 
     private fun DesktopComposeUiTest.focusedBounds(): DpRect? =

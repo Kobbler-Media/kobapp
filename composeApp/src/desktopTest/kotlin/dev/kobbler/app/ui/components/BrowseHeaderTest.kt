@@ -95,7 +95,7 @@ class BrowseHeaderTest {
         val alone = measure { onHeight -> Tabs(onHeight) }
         val inHeader = measure { onHeight ->
             BrowseHeader(
-                title = "TV Shows",
+                title = "TV shows",
                 accent = KobappTheme.colors.accHome,
                 countLine = "50 in library",
                 compact = true,

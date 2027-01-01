@@ -65,7 +65,7 @@ class SearchSourceErrorsTest {
             awaitText("TV search is switched off")
             awaitText("Search isn't responding. Try again in a moment.")
             assertTrue(shows("Discover · Movies"))
-            assertTrue(shows("Discover · TV Shows"))
+            assertTrue(shows("Discover · TV shows"))
             assertTrue(!shows("No results"), "failures were passed off as an empty search")
         }
     }
@@ -74,7 +74,7 @@ class SearchSourceErrorsTest {
     fun `a server out of reach is not blamed on the providers`() = runUiTest(width = 1280, height = 900) {
         val dead = StubServer(emptyMap()).use { it.url }
         showSearch(dead)
-        awaitText("Discover · TV Shows")
+        awaitText("Discover · TV shows")
         waitForIdle()
         assertEquals(3, onAllNodesWithText("Couldn't reach the server.", useUnmergedTree = true).fetchSemanticsNodes().size)
         assertTrue(!shows("No results"))

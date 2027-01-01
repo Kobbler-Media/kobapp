@@ -214,6 +214,8 @@ fun SegmentedFilter(
                     style = KobappTheme.type.caption.copy(
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     ),
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }

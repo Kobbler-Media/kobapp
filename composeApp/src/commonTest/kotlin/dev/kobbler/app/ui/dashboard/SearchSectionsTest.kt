@@ -142,7 +142,7 @@ class SearchSectionsTest {
         assertEquals(
             listOf(
                 SearchJump("Movies", top, "lib.movie.m2"),
-                SearchJump("TV Shows", top + 2, "lib.tv_show.s2"),
+                SearchJump("TV shows", top + 2, "lib.tv_show.s2"),
                 SearchJump("Discover · Movies", top + 2 + 7, "disc.tmdb.mv2"),
             ),
             collapsed,

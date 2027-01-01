@@ -394,8 +394,7 @@ private fun RuleEditor(
                         val on = index in draft.weekdays
                         KobChip(
                             text = label,
-                            style = if (on) KobChipStyle.AccentTint else KobChipStyle.Default,
-                            accent = accent,
+                            style = if (on) KobChipStyle.FilterChosen else KobChipStyle.Filter,
                             onClick = {
                                 onChange(draft.copy(weekdays = if (on) draft.weekdays - index else draft.weekdays + index))
                             },
@@ -537,8 +536,7 @@ private fun CheckRow(
 private fun ChoiceChip(key: String, label: String, active: Boolean, accent: Color, onClick: () -> Unit) {
     KobChip(
         text = label,
-        style = if (active) KobChipStyle.AccentTint else KobChipStyle.Default,
-        accent = accent,
+        style = if (active) KobChipStyle.FilterChosen else KobChipStyle.Filter,
         onClick = onClick,
         modifier = Modifier.focusKey(key),
     )

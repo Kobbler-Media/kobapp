@@ -132,7 +132,7 @@ class MenuScreenTest {
 
     @Test
     fun `a row is dragged by its handle`() = menu(FormFactor.Desktop) { auth ->
-        val step = row("TV Shows").fetchSemanticsNode().positionInRoot.y - row("Movies").fetchSemanticsNode().positionInRoot.y
+        val step = row("TV shows").fetchSemanticsNode().positionInRoot.y - row("Movies").fetchSemanticsNode().positionInRoot.y
         row("Books").performMouseInput {
             moveTo(Offset(28f, height / 2f))
             press()

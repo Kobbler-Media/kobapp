@@ -14,12 +14,12 @@ import androidx.test.uiautomator.Until
 private const val SETTLE_MS = 1_200L
 private const val SWIPE_STEPS = 12
 private const val CLOSE_MINI_PLAYER = "Close"
-private const val RECENTLY_ADDED = "Recently Added"
+private const val RECENTLY_ADDED = "Recently added to your library"
 private const val MORE_TAB = "More"
 private const val LIBRARY_TAB = "Library"
-private val SCROLLED_SECTIONS = setOf("Movies", "TV Shows", "Audiobooks", "Calendar")
+private val SCROLLED_SECTIONS = setOf("Movies", "TV shows", "Audiobooks", "Calendar")
 private val SECTIONS = mapOf(
-    LIBRARY_TAB to listOf("Movies", "TV Shows", "Audiobooks", "Live TV", "IPTV", "Books"),
+    LIBRARY_TAB to listOf("Movies", "TV shows", "Audiobooks", "Live TV", "IPTV", "Books"),
     MORE_TAB to listOf("Calendar", "Downloads", "Activity"),
 )
 

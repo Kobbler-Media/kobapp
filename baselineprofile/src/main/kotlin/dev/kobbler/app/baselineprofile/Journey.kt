@@ -27,7 +27,7 @@ private const val MAX_SIDEBAR_ROWS = 14
 private const val RAIL_RETURN_MS = 100L
 
 internal const val HOME_TAB = "Home"
-private const val TV_SHOWS_TAB = "TV Shows"
+private const val TV_SHOWS_TAB = "TV shows"
 private const val ADD_PROFILE = "Add profile"
 private const val PIN_PROMPT = "Enter your PIN"
 // Detail-only: the grid and carousels never render an overflow affordance. Phone and TV

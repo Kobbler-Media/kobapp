@@ -67,7 +67,7 @@ internal fun GuideChips(
     ) {
         if (onJump != null) {
             items(jumps, key = { "jump.${it.first}" }) { (label, at) -> Chip("jump.$label", label, false, accent) { onJump(at) } }
-            item(key = "time") { GuideTimeChip(accent, onPickTime) }
+            item(key = "time") { GuideTimeButton(onPickTime) }
             item(key = "rule.time") { ChipRule() }
         }
         item(key = "genre.all") { Chip("genre.all", "Everything", model.genre == null, accent) { model.genre = null } }

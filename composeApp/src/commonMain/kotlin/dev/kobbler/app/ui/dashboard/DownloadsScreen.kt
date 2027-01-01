@@ -1,6 +1,8 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.background
+import dev.kobbler.app.ui.components.KobButton
+import dev.kobbler.app.ui.components.KobButtonSize
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
@@ -41,7 +43,6 @@ import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.ConfirmDialog
-import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.IconBtn
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -216,11 +217,12 @@ internal fun DownloadsScreen(
                                 onSelected = { filterIdx = it },
                             )
                             if (api.canDelete && rows.any { it.status in FinishedStatuses }) {
-                                KobChip(
+                                KobButton(
                                     "Clear finished",
-                                    modifier = Modifier.align(Alignment.CenterVertically),
-                                    leading = { Icon(Lucide.Trash2, null, modifier = Modifier.size(16.dp)) },
                                     onClick = { confirmClear = true },
+                                    modifier = Modifier.align(Alignment.CenterVertically),
+                                    size = KobButtonSize.Small,
+                                    icon = Lucide.Trash2,
                                 )
                             }
                         }
@@ -370,7 +372,9 @@ private fun DownloadBody(
                     progress = { item.progress },
                     modifier = Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)),
                     color = accent,
-                    trackColor = colors.elev2,
+                    trackColor = colors.elev3,
+                    gapSize = 0.dp,
+                    drawStopIndicator = {},
                 )
             }
         }

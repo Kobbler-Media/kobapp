@@ -207,7 +207,7 @@ private fun libraryOrder(type: String): Int = when (type) {
 }
 
 private fun discoverTitle(mediaType: String): String = when (mediaType) {
-    "movie" -> "Discover · Movies"; "tv" -> "Discover · TV Shows"
+    "movie" -> "Discover · Movies"; "tv" -> "Discover · TV shows"
     "book" -> "Discover · Books"; else -> "Discover · $mediaType"
 }
 
