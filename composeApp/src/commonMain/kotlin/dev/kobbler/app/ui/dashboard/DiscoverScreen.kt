@@ -100,6 +100,7 @@ fun DiscoverScreen(
         found?.let { discoverRows(it, tiles) }.orEmpty()
     }
 
+    val adding = rememberHomeRowAdding(api)
     val first = rows.firstNotNullOfOrNull { it.spotlights.firstOrNull() }
     val spotlight = rememberSpotlightState(first)
     LaunchedEffect(first) { spotlight.goHome() }
@@ -118,7 +119,7 @@ fun DiscoverScreen(
     )
 
     Box(modifier.fillMaxSize()) {
-        BrowseBackdrop(spotlight, accent, browse.list, touch = phone) { key -> rows.firstOrNull { it.key == key }?.spotlights.orEmpty() }
+        BrowseBackdrop(spotlight, browse.list, touch = phone) { key -> rows.firstOrNull { it.key == key }?.spotlights.orEmpty() }
         FocusEdgeSlack {
             LazyColumn(
                 state = browse.list,
@@ -135,17 +136,13 @@ fun DiscoverScreen(
                     Box(
                         Modifier
                             .padding(horizontal = if (phone) 0.dp else gutter)
-                            .padding(bottom = if (phone) 0.dp else dimens.s3)
+                            .padding(bottom = if (phone) dimens.s2 else dimens.s3)
                             .onFocusChanged { if (it.hasFocus) focusedKey.value = null },
                     ) {
-                        BrowseHeader(
-                            title = filter.list.title,
-                            accent = accent,
-                            compact = phone,
-                            onSearch = onSearchClick,
-                            trailing = kindFilter(browse, menu),
-                            secondaryRow = { DiscoverListFilters(browse, api, accent, onAddToHome = null) },
-                        )
+                        val toolbar = @Composable { TitleToolbar(browse, api, menu) }
+                        // The top bar has search and the sidebar says which page this is.
+                        if (formFactor == FormFactor.Desktop) toolbar()
+                        else BrowseHeader(title = filter.list.title, accent = accent, compact = phone, onSearch = onSearchClick, secondaryRow = toolbar)
                     }
                 }
                 when {
@@ -153,7 +150,7 @@ fun DiscoverScreen(
                         item(key = row.key) {
                             Box(Modifier.alpha(if (state is Async.Loading) 0.5f else 1f)) {
                                 if (phone) {
-                                    HomePhoneRow(row, api, spotlight, {}, {}, onItemClick, {}, {}, {}, onOpenList)
+                                    HomePhoneRow(row, api, spotlight, {}, {}, onItemClick, {}, {}, {}, onOpenList, adding)
                                 } else {
                                     HomeWideRow(
                                         row = row,
@@ -167,6 +164,7 @@ fun DiscoverScreen(
                                         onUpcomingClick = {},
                                         onOpenSection = {},
                                         onSeeAll = onOpenList,
+                                        adding = adding,
                                     )
                                 }
                             }

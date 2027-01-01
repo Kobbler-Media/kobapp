@@ -13,15 +13,12 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
-import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.KobblerApi
@@ -107,7 +104,7 @@ class SearchScopeChipTest {
                     scopeOption(SearchScope.Books).performClick()
                     waitForIdle()
                     scopeChip().assertTextEquals(SearchScope.Books.label)
-                    assertTrue(onAllNodes(hasAnyAncestor(isPopup())).fetchSemanticsNodes().isEmpty(), "the menu stayed open")
+                    assertTrue(onAllNodes(inMenu).fetchSemanticsNodes().isEmpty(), "the menu stayed open")
                 }
             }
         }
@@ -153,7 +150,7 @@ class SearchScopeChipTest {
                         scopeChip().assertIsFocused()
                         scopeChip().performClick()
                         waitUntil("the menu takes focus", timeoutMillis = UiTimeoutMs) {
-                            onAllNodes(hasAnyAncestor(isPopup()) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+                            onAllNodes(inMenu and isFocused()).fetchSemanticsNodes().isNotEmpty()
                         }
                         scopeOption(SearchScope.Tv).performClick()
                         waitForIdle()

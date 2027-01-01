@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import dev.kobbler.app.ui.components.SheetWindow
 
 // Under this a picture across the sheet leaves no room for what can be done with the show.
 private val ShortWindow = 480.dp
@@ -29,7 +30,7 @@ internal fun ShowSheet(
     actions: (@Composable () -> Unit)?,
     more: @Composable ColumnScope.() -> Unit = {},
     about: @Composable ColumnScope.() -> Unit,
-) = GuideWindow(onDismiss) { height ->
+) = SheetWindow(onDismiss) { height ->
     if (height >= ShortWindow) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             if (art != null) AsyncImage(art, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9))

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -17,11 +18,11 @@ internal fun DesktopComposeUiTest.scopeChip(): SemanticsNodeInteraction = onNode
 
 @OptIn(ExperimentalTestApi::class)
 internal fun DesktopComposeUiTest.scopeOption(scope: SearchScope): SemanticsNodeInteraction =
-    onNode(hasText(scope.label) and hasAnyAncestor(isPopup()))
+    onNode(hasText(scope.label) and inMenu)
 
 @OptIn(ExperimentalTestApi::class)
 internal fun DesktopComposeUiTest.scopeOptions(): List<String> =
-    onAllNodes(hasAnyAncestor(isPopup()) and hasClickAction()).fetchSemanticsNodes()
+    onAllNodes(inMenu and hasClickAction()).fetchSemanticsNodes()
         .mapNotNull { node -> node.config.getOrNull(SemanticsProperties.Text)?.joinToString("") }
 
 @OptIn(ExperimentalTestApi::class)
@@ -31,3 +32,6 @@ internal fun DesktopComposeUiTest.pickScope(scope: SearchScope) {
     scopeOption(scope).performClick()
     waitForIdle()
 }
+
+/** A popup beside the chip, or a TV's modal. */
+internal val inMenu = hasAnyAncestor(isPopup()) or hasAnyAncestor(isDialog())

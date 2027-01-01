@@ -7,17 +7,20 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
@@ -74,6 +77,10 @@ class DiscoverScreenTest {
                 else -> rows("Popular Movies", "Trending TV", "Upcoming")
             }
         },
+        "/api/v1/admin/discover/rows" to { ex ->
+            if (ex.requestMethod == "PUT") asked += "PUT " + ex.requestURI
+            """{"rows":[]}"""
+        },
         "/api/v1/admin/discover/popular" to { ex -> ex.note(); """{"items":[${title("Listed")}],"next_cursor":null}""" },
         "/api/v1/admin/search" to { ex -> ex.note(); """{"top_hits":[{"type":"movie","id":"m1","title":"Horrible Film"}],"remaining":[]}""" },
         "/api/v1/admin/search/suggestions" to { _ -> """{"suggestions":[]}""" },
@@ -89,20 +96,29 @@ class DiscoverScreenTest {
 
     private fun DesktopComposeUiTest.pick(chip: String, choice: String) {
         onAllNodesWithText(chip).onFirst().performClick()
-        val option = hasText(choice) and hasAnyAncestor(isDialog())
-        waitUntil("$choice in the dialog", UiTimeoutMs) { onAllNodes(option).fetchSemanticsNodes().isNotEmpty() }
+        val option = hasText(choice) and (hasAnyAncestor(isDialog()) or hasAnyAncestor(isPopup()))
+        waitUntil("$choice is offered", UiTimeoutMs) { onAllNodes(option).fetchSemanticsNodes().isNotEmpty() }
         onNode(option).performClick()
         waitForIdle()
     }
 
-    private fun app(formFactor: FormFactor, start: Destination = Destination.Tab.Discover, test: DesktopComposeUiTest.(NavigationState) -> Unit) =
+    private fun DesktopComposeUiTest.narrow(formFactor: FormFactor, chip: String, choice: String) {
+        if (formFactor != FormFactor.Phone) return pick(chip, choice)
+        onNodeWithText("Filters", substring = true).performClick()
+        await("Show titles")
+        onNode(hasText(choice) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
+        onNodeWithText("Show titles").performClick()
+        waitForIdle()
+    }
+
+    private fun app(formFactor: FormFactor, start: Destination = Destination.Tab.Discover, isAdmin: Boolean = false, test: DesktopComposeUiTest.(NavigationState) -> Unit) =
         runUiTest(width = if (formFactor == FormFactor.Phone) 420 else 1280, height = 1000) {
             DataCache.clear()
             asked.clear()
             failing = false
             StubServer(routes).use { stub ->
                 val nav = NavigationState().apply { navigate(start) }
-                val api = KobblerApi(HttpClient(), stub.url, "token")
+                val api = KobblerApi(HttpClient(), stub.url, "token", isAdmin = isAdmin)
                 setContent {
                     val auth = AuthState(rememberCoroutineScope(), formFactor)
                     CompositionLocalProvider(LocalAuthState provides auth, LocalFocusScopeStore provides FocusScopeStore()) {
@@ -135,14 +151,14 @@ class DiscoverScreenTest {
     fun `filters narrow every row and stay while a list is open`() {
         for (formFactor in FormFactor.entries) app(formFactor) { nav ->
             await("Popular Movies")
-            pick("Genre", "Horror")
+            narrow(formFactor, "All genres", "Horror")
             waitUntil("only what matches, without tiles", UiTimeoutMs) { !shown("Trending TV") && !shown("Genres") && shown("Popular Movies") }
             onNodeWithText("See all").performClick()
             await("Listed")
             runOnIdle { nav.goBack() }
             await("Popular Movies")
             assertTrue(!shown("Trending TV"))
-            pick("Any score", "8+")
+            narrow(formFactor, "Any score", "Rated 8+")
             await("Nothing matches")
         }
     }
@@ -151,7 +167,7 @@ class DiscoverScreenTest {
     fun `films or shows alone keep the genres, which then open lists of that kind`() {
         for (formFactor in FormFactor.entries) app(formFactor) { nav ->
             await("Genres")
-            onNodeWithText("TV shows").performClick()
+            onNode(hasText("TV shows") and hasAnySibling(hasText("All"))).performClick()
             awaitAsked("rows of shows") { "/discover/browse?" in it && "type=tv" in it }
             await("Popular Movies")
             onNodeWithText("Comedy").performClick()
@@ -159,6 +175,23 @@ class DiscoverScreenTest {
             await("Comedy shows")
             assertTrue(!shown("Popular"))
             runOnIdle { nav.goBack() }
+        }
+    }
+
+    @Test
+    fun `an admin puts a row on Home from the page itself`() {
+        for (formFactor in FormFactor.entries) app(formFactor, isAdmin = true) { _ ->
+            await("Popular Movies")
+            onAllNodesWithText("Add to Home").onFirst().performClick()
+            await("Save")
+            onNode(hasSetTextAction() and hasText("Popular Movies")).assertExists()
+            onNodeWithText("Save").performClick()
+            awaitAsked("the row") { it.startsWith("PUT") }
+            await("On Home")
+        }
+        app(FormFactor.Desktop) { _ ->
+            await("Popular Movies")
+            assertTrue(!shown("Add to Home"))
         }
     }
 
