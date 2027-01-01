@@ -17,8 +17,6 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,7 +31,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -51,6 +49,7 @@ import androidx.compose.ui.zIndex
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.IconBtn
+import dev.kobbler.app.ui.components.KobSwitch
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.tvAutoGlow
@@ -127,8 +126,7 @@ internal fun ArrangeRows(
         Modifier
             .fillMaxWidth()
             .focusKeyGroup("menu")
-            .clip(RoundedCornerShape(12.dp))
-            .background(colors.elev1)
+            .background(colors.elev1, RoundedCornerShape(12.dp))
             .border(1.dp, colors.lineSoft, RoundedCornerShape(12.dp))
             .padding(6.dp),
     ) {
@@ -145,8 +143,7 @@ internal fun ArrangeRows(
                         .onSizeChanged { rowPx = it.height }
                         .zIndex(if (dragged == id) 1f else 0f)
                         .graphicsLayer { translationY = if (dragged == id) dragOffset else 0f }
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (held == id || dragged == id) colors.elev3 else colors.elev1),
+                        .background(if (held == id || dragged == id) colors.elev3 else Color.Transparent, RoundedCornerShape(8.dp)),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
@@ -220,17 +217,7 @@ internal fun ArrangeRows(
                             .clickable { onShow(id, row.hidden) }
                             .padding(horizontal = 12.dp, vertical = 4.dp),
                     ) {
-                        Switch(
-                            checked = !row.hidden,
-                            onCheckedChange = null,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = colors.accSet,
-                                checkedThumbColor = colors.bg,
-                                uncheckedTrackColor = colors.elev3,
-                                uncheckedThumbColor = colors.textMd,
-                                uncheckedBorderColor = colors.line,
-                            ),
-                        )
+                        KobSwitch(checked = !row.hidden)
                     }
                 }
             }

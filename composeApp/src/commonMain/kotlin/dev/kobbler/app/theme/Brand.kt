@@ -12,10 +12,11 @@ import dev.kobbler.app.resources.inter_650
 import dev.kobbler.app.resources.inter_bold
 import dev.kobbler.app.resources.inter_regular
 import dev.kobbler.app.resources.inter_semibold
+import dev.kobbler.app.resources.inter_tight_650
 import dev.kobbler.app.resources.inter_tight_bold
 import org.jetbrains.compose.resources.Font
 
-/** What the web sets its buttons in. */
+/** What the web sets its buttons and headings in. */
 internal val ButtonWeight = FontWeight(650)
 
 /** The faces of kobbler's web page. The files hold Latin, Greek and Cyrillic; anything else falls back to the system's. */
@@ -28,7 +29,7 @@ internal fun KobappTextStyles.inBrandFaces(): KobappTextStyles {
         Font(Res.font.inter_650, ButtonWeight),
         Font(Res.font.inter_bold, FontWeight.Bold),
     )
-    val heading = FontFamily(Font(Res.font.inter_tight_bold, FontWeight.Bold))
+    val heading = FontFamily(Font(Res.font.inter_tight_650, ButtonWeight), Font(Res.font.inter_tight_bold, FontWeight.Bold))
     return remember(this, body, heading) { inFaces(body, heading) }
 }
 

@@ -111,6 +111,9 @@ class DiscoverListTest {
         }
     }
 
+    /** The switch, not the sidebar. */
+    private val shows = hasText("TV shows") and hasAnySibling(hasText("All"))
+
     private fun DesktopComposeUiTest.shown(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     private fun DesktopComposeUiTest.await(text: String) = waitUntil(text, UiTimeoutMs) { shown(text) }
 
@@ -169,15 +172,15 @@ class DiscoverListTest {
         class Case(val seeAll: String, val list: String, val query: Map<String, String>, val chips: List<String>, val without: List<String> = emptyList())
         for (case in listOf(
             Case("""{"list":"popular","params":{"type":"tv"}}""", "popular", mapOf("type" to "tv", "sort" to "popular"), listOf("Popular", "Most popular")),
-            Case("""{"list":"popular","params":{"service":"8"}}""", "popular", mapOf("sort" to "popular", "service" to "8"), listOf("Popular", "Netflix")),
-            Case("""{"list":"popular","params":{"keywords":"10051"}}""", "popular", mapOf("sort" to "popular", "keywords" to "10051"), listOf("Popular", "heist")),
+            Case("""{"list":"popular","params":{"service":"8"}}""", "popular", mapOf("sort" to "popular", "service" to "8"), listOf("Popular", "More filters (1)")),
+            Case("""{"list":"popular","params":{"keywords":"10051"}}""", "popular", mapOf("sort" to "popular", "keywords" to "10051"), listOf("Popular", "More filters (1)")),
             Case("""{"list":"trending","params":{"type":"movie"}}""", "trending", mapOf("type" to "movie"), listOf("Trending", "This week"), without = listOf("Most popular")),
         )) {
             home = home(row("A row", case.seeAll, title(2, "Trendy")))
             app(FormFactor.Desktop) { nav ->
                 await("See all")
                 onNodeWithText("See all").performClick()
-                waitUntil(case.seeAll, UiTimeoutMs) { nav.current == Destination.DiscoverList && shown("Fresh 1") && shown("Genre") }
+                waitUntil(case.seeAll, UiTimeoutMs) { nav.current == Destination.DiscoverList && shown("Fresh 1") && shown("All genres") }
                 assertEquals(case.list to case.query, lists.last() to asked.last { "cursor" !in it })
                 for (chip in case.chips) assertTrue(shown(chip), "${case.seeAll}: $chip")
                 for (chip in case.without) assertTrue(!shown(chip), "${case.seeAll}: $chip")
@@ -191,7 +194,7 @@ class DiscoverListTest {
         await("Fresh 1")
         assertEquals(mapOf("sort" to "newest", "days" to "55000", "min_votes" to "10"), asked.first())
 
-        for ((chip, choice) in listOf("Genre" to "Horror", "Any score" to "7+", "All time" to "Past year", "Newest" to "Highest rated")) {
+        for ((chip, choice) in listOf("All genres" to "Horror", "Any score" to "Rated 7+", "All time" to "Past year", "Newest" to "Highest rated")) {
             await(chip)
             onNodeWithText(chip).performClick()
             await(choice)
@@ -208,29 +211,57 @@ class DiscoverListTest {
         assertTrue(!shown("Fresh 1"))
     }
 
+    private fun DesktopComposeUiTest.openSheet(formFactor: FormFactor) {
+        onNodeWithText(if (formFactor == FormFactor.Phone) "Filters" else "More filters").performClick()
+        await("Show titles")
+    }
+
     @Test
-    fun `the rest of the filters are behind one, and stand with the others once they narrow`() {
+    fun `the rest of the filters are in a sheet, whose button counts those that narrow`() {
         for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
             nav.openDiscoverList(TitleFilter())
             await("Fresh 1")
-            fun choose(field: String, vararg choices: String) {
-                onNodeWithText(field).performScrollTo().performClick()
-                for (choice in choices) {
-                    await(choice)
-                    onNodeWithText(choice).performClick()
-                    waitForIdle()
-                }
-            }
-            onNodeWithText("More filters").run { if (formFactor == FormFactor.Phone) performScrollTo() else this }.performClick()
-            await("Streaming on")
-            choose("Streaming on", "Netflix", "Disney Plus", "Done")
-            choose("Age rating", "R")
-            choose("Titles you have", "Shown")
-            onNodeWithText("Done").performClick()
+            openSheet(formFactor)
+            for (heading in listOf("Released", "Ratings", "Where it is from", "About", "Details")) assertTrue(shown(heading), "$formFactor: $heading")
+            for (choice in listOf("Netflix", "Disney Plus", "R", "Show them")) onNodeWithText(choice).performScrollTo().performClick()
             waitUntil("$formFactor: the filters are asked for", UiTimeoutMs) {
                 asked.last().let { it["service"] == "8%2C337" && it["certificate"] == "R" && it["owned"] == "show" }
             }
-            for (chip in listOf("Netflix, Disney Plus", "R", "Shown")) assertTrue(shown(chip), "$formFactor: $chip")
+            onNodeWithText("Show titles").performClick()
+            await(if (formFactor == FormFactor.Phone) "Filters (3)" else "More filters (3)")
+            onNodeWithText(if (formFactor == FormFactor.Phone) "Filters (3)" else "More filters (3)").performClick()
+            await("Clear")
+            onNodeWithText("Clear").performClick()
+            waitUntil("$formFactor: nothing narrows it", UiTimeoutMs) { "service" !in asked.last() && "owned" !in asked.last() }
+        }
+    }
+
+    @Test
+    fun `clearing the rest leaves what the toolbar has set`() = app(FormFactor.Desktop) { nav ->
+        nav.openDiscoverList(TitleFilter(genre = "Horror", services = listOf(8)))
+        await("Scary")
+        openMore(1)
+        onNodeWithText("Clear").performClick()
+        waitUntil("only the genre narrows it", UiTimeoutMs) { asked.last().let { "service" !in it && it["genre"] == "Horror" } }
+    }
+
+    private fun DesktopComposeUiTest.openMore(count: Int) {
+        onNodeWithText("More filters ($count)").performClick()
+        await("Clear")
+    }
+
+    @Test
+    fun `the ends of a range are typed side by side`() = app(FormFactor.Phone, width = 412) { nav ->
+        nav.openDiscoverList(TitleFilter())
+        await("Fresh 1")
+        openSheet(FormFactor.Phone)
+        val from = onNode(hasSetTextAction() and hasText("1990", substring = true)).performScrollTo()
+        val until = onNode(hasSetTextAction() and hasText("1999", substring = true))
+        assertEquals(from.getUnclippedBoundsInRoot().top, until.getUnclippedBoundsInRoot().top)
+        from.performTextInput("1980")
+        waitUntil("the eighties on are asked for", UiTimeoutMs) {
+            settle()
+            asked.last()["from"] == "1980-01-01"
         }
     }
 
@@ -238,27 +269,30 @@ class DiscoverListTest {
     fun `a subject is found by typing it`() = app(FormFactor.Desktop) { nav ->
         nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
-        onNodeWithText("More filters").performClick()
-        await("About")
-        onNodeWithText("About").performClick()
-        await("Heist, time travel…")
-        onNode(hasSetTextAction()).performTextInput("hei")
+        openSheet(FormFactor.Desktop)
+        onNode(hasSetTextAction() and hasText("Heist, time travel…")).performScrollTo().performTextInput("hei")
+        settle()
         await("heist")
         onNodeWithText("heist").performClick()
         waitUntil("heists are asked for", UiTimeoutMs) { asked.last()["keywords"] == "10051" }
     }
 
     @Test
-    fun `an admin keeps a narrowed list as a row on Home`() = app(FormFactor.Desktop) { nav ->
-        nav.openDiscoverList(TitleFilter(genre = "Horror"))
-        await("Add to Home")
-        onNodeWithText("Add to Home").performClick()
-        await("Save")
-        onNodeWithText("Save").performClick()
-        waitUntil("the row is saved", UiTimeoutMs) { "Horror" in kept }
-        val rows = Json.parseToJsonElement(kept).jsonArray
-        assertEquals(3, rows.size)
-        assertEquals("New releases Horror", rows.first().jsonObject.getValue("title").jsonPrimitive.content)
+    fun `an admin keeps a narrowed list as a row on Home`() {
+        val before = kept
+        for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
+            kept = before
+            nav.openDiscoverList(TitleFilter(genre = "Horror"))
+            await("Add to Home")
+            onNodeWithText("Add to Home").performClick()
+            await("Save")
+            onNodeWithText("Save").performClick()
+            waitUntil("the row is saved", UiTimeoutMs) { "Horror" in kept }
+            val rows = Json.parseToJsonElement(kept).jsonArray
+            assertEquals(3, rows.size)
+            assertEquals("New releases Horror", rows.first().jsonObject.getValue("title").jsonPrimitive.content)
+            await("On Home")
+        }
     }
 
     @Test
@@ -285,34 +319,32 @@ class DiscoverListTest {
     }
 
     @Test
-    fun `a phone keeps its filters on one line that scrolls`() = app(FormFactor.Phone, width = 412) { nav ->
-        nav.openDiscoverList(TitleFilter())
-        await("Fresh 1")
-        val tops = listOf("Genre", "All time", "Any score", "Newest", "More filters").map { onNodeWithText(it).getUnclippedBoundsInRoot().top }
-        assertEquals(1, tops.toSet().size, "the filters start at $tops")
-        onNodeWithText("Newest").performScrollTo().assertIsDisplayed().performClick()
-        await("Highest rated")
+    fun `a page short of room has one button for every filter`() {
+        for ((formFactor, width) in listOf(FormFactor.Phone to 412, FormFactor.Desktop to 700)) app(formFactor, width) { nav ->
+            nav.openDiscoverList(TitleFilter())
+            await("Fresh 1")
+            assertTrue(!shown("All genres") && !shown("Newest"), "$formFactor")
+            val kinds = onNode(shows).getUnclippedBoundsInRoot()
+            val filters = onNodeWithText("Filters").getUnclippedBoundsInRoot()
+            assertTrue(filters.top < kinds.bottom && kinds.top < filters.bottom, "$formFactor: not on one line")
+            onNodeWithText("Filters").performClick()
+            await("Filter and sort")
+            for (title in listOf("Genre", "Sort by")) onNodeWithText(title).assertIsDisplayed()
+            onNodeWithText("Highest rated").performScrollTo().performClick()
+            waitUntil("the best first", UiTimeoutMs) { asked.last()["sort"] == "rating" }
+        }
     }
 
     @Test
-    fun `a phone's filters and their options take a fingertip`() = app(FormFactor.Phone, width = 412) { nav ->
+    fun `a phone's options take a fingertip`() = app(FormFactor.Phone, width = 412) { nav ->
         nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
-        val chip = onNodeWithText("Any score")
+        openSheet(FormFactor.Phone)
+        val chip = onNodeWithText("Rated 7+").performScrollTo()
         val drawn = chip.getUnclippedBoundsInRoot()
         val slack = (48.dp - (drawn.bottom - drawn.top)) / 2 - 1.dp
-        for (off in listOf(-slack, drawn.bottom - drawn.top + slack)) {
-            chip.performTouchInput { click(Offset(centerX, off.toPx())) }
-            await("7+")
-            val option = onNodeWithText("7+").getUnclippedBoundsInRoot()
-            assertTrue(option.bottom - option.top >= 48.dp, "an option is ${option.bottom - option.top} high")
-            onNodeWithText("7+").performTouchInput { click(Offset(right - 2f, bottom - 2f)) }
-            waitUntil("7+ is asked for", UiTimeoutMs) { asked.last()["min_score"] == "7" }
-            onNodeWithText("7+").performClick()
-            await("Any score")
-            onNodeWithText("Any score").performClick()
-            waitUntil("any score is asked for", UiTimeoutMs) { "min_score" !in asked.last() }
-        }
+        chip.performTouchInput { click(Offset(centerX, -slack.toPx())) }
+        waitUntil("7 is asked for", UiTimeoutMs) { asked.last()["min_score"] == "7" }
     }
 
     @Test
@@ -320,7 +352,7 @@ class DiscoverListTest {
         for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
             nav.openDiscoverList(TitleFilter())
             await("Fresh 1")
-            val filters = onNodeWithText("Genre").getUnclippedBoundsInRoot().bottom
+            val filters = onNode(shows).getUnclippedBoundsInRoot().bottom
             val posters = onNode(hasScrollToIndexAction() and hasAnyDescendant(hasText("Fresh ", substring = true))).getUnclippedBoundsInRoot().top
             assertTrue(posters - filters >= 8.dp, "$formFactor: ${posters - filters} between them")
         }
@@ -340,7 +372,7 @@ class DiscoverListTest {
         nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         awaitBackdrop(1)
-        onNodeWithText("Genre").performClick()
+        onNodeWithText("All genres").performClick()
         await("Horror")
         onNodeWithText("Horror").performClick()
         await("Scary")

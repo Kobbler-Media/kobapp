@@ -53,8 +53,8 @@ class HomeTopBarTest {
                                 onContinueClick = {},
                                 onRecentClick = {},
                                 onDiscoverItemClick = {},
-                                topBar = { transparent ->
-                                    KobTopBar(transparent = transparent, onToggleFullscreen = { toggled++ })
+                                topBar = {
+                                    KobTopBar(onToggleFullscreen = { toggled++ })
                                 },
                             )
                         }
@@ -78,11 +78,11 @@ class HomeTopBarTest {
                 val api = KobblerApi(HttpClient(), stub.url, "token")
                 setContent {
                     KobappTheme(formFactor = FormFactor.Desktop) {
-                        HomeScreen(api = api, formFactor = FormFactor.Desktop, topBar = { KobTopBar(transparent = it) })
+                        HomeScreen(api = api, formFactor = FormFactor.Desktop, topBar = { KobTopBar() })
                     }
                 }
                 waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Retry", ignoreCase = true).fetchSemanticsNodes().isNotEmpty() }
-                onNodeWithText("Search library & Discover").assertIsDisplayed()
+                onNodeWithText("Search kobbler").assertIsDisplayed()
             }
         }
     }

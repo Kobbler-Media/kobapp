@@ -47,10 +47,10 @@ class SidebarLookTest {
             val icon = onNodeWithContentDescription("Live TV").getUnclippedBoundsInRoot()
             val y = ((icon.top + icon.bottom) / 2).value.toInt()
             val gold = (0 until pixels.width).filter { pixels[it, y] == KobappColorsDefault.action }
-            val block = if (expanded) 10..228 else 10..53
+            val block = if (expanded) 8..222 else 8..47
             assertEquals(block.first, gold.first(), "expanded=$expanded")
             assertTrue(gold.last() in block.last - 1..block.last + 1, "expanded=$expanded: ends at ${gold.last()}")
-            val other = onNodeWithContentDescription("TV Shows").getUnclippedBoundsInRoot()
+            val other = onNodeWithContentDescription("TV shows").getUnclippedBoundsInRoot()
             assertNotEquals(KobappColorsDefault.action, pixels[12, ((other.top + other.bottom) / 2).value.toInt()])
         }
     }

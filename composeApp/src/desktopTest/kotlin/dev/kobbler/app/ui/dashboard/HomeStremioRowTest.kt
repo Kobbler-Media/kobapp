@@ -46,9 +46,9 @@ class HomeStremioRowTest {
                         onAllNodesWithText("Resumed Show").fetchSemanticsNodes().isNotEmpty()
                     }
                     onNodeWithText("S1 E3 · Ep Three").assertExists()
-                    val recentTop = onNodeWithText("Recently Added").getUnclippedBoundsInRoot().top
-                    val stremioTop = onNodeWithText("Continue Watching from Stremio").getUnclippedBoundsInRoot().top
-                    assertTrue(stremioTop > recentTop, "$formFactor: Stremio row at $stremioTop, Recently Added at $recentTop")
+                    val recentTop = onNodeWithText("Recently added to your library").getUnclippedBoundsInRoot().top
+                    val stremioTop = onNodeWithText("Continue watching from Stremio").getUnclippedBoundsInRoot().top
+                    assertTrue(stremioTop > recentTop, "$formFactor: Stremio row at $stremioTop, Recently added at $recentTop")
 
                     onNodeWithText("Resumed Show").performClick()
                     waitForIdle()

@@ -1,10 +1,7 @@
 package dev.kobbler.app.ui.dashboard.calendar
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -33,6 +30,8 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.ui.components.KobButton
+import dev.kobbler.app.ui.components.KobButtonSize
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -146,23 +145,7 @@ private fun MonthNavBar(
         Spacer(Modifier.width(8.dp))
         NavIconButton(Lucide.ChevronRight, onClick = onNext, label = "Next month", key = "next")
         Spacer(Modifier.weight(1f))
-        Box(
-            Modifier
-                .focusKey("today")
-                .tvAutoGlow(cornerRadiusDp = 8f, scale = 1.03f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(colors.elev1)
-                .border(1.dp, colors.lineSoft, RoundedCornerShape(8.dp))
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(onClick = onToday)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        ) {
-            Text(
-                "Today",
-                style = KobappTheme.type.caption.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.accCal,
-            )
-        }
+        KobButton("Today", onToday, Modifier.focusKey("today"), size = KobButtonSize.Small)
     }
 }
 
@@ -172,22 +155,8 @@ private fun NavIconButton(
     onClick: () -> Unit,
     label: String,
     key: String,
-) {
-    val colors = KobappTheme.colors
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .focusKey(key)
-            .tvAutoGlow(cornerRadiusDp = 8f, scale = 1.08f)
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.elev1)
-            .border(1.dp, colors.lineSoft, RoundedCornerShape(8.dp))
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, contentDescription = label, tint = colors.textMd, modifier = Modifier.size(18.dp))
-    }
+) = KobButton(onClick, Modifier.focusKey(key), size = KobButtonSize.Round) {
+    Icon(icon, contentDescription = label, modifier = Modifier.size(20.dp))
 }
 
 @Composable

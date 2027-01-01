@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.platform.LocalFocusManager
@@ -53,7 +54,7 @@ class PageBottomRoomTest {
         Case("tv", "Show 1") { api -> TvShowsScreen(api = api, formFactor = tv, onShowClick = {}) },
         Case("books", "Book 1") { api -> BooksScreen(api = api, audiobooksOnly = false, formFactor = tv, onBookClick = {}, onAuthorClick = {}, onSeriesClick = {}) },
         Case("watchlist", "Listed 1") { api -> WatchlistScreen(api = api, formFactor = tv) },
-        Case("wanted", "Want 1") { api -> WantedScreen(api = api, formFactor = tv, initialTab = WantedTab.Wanted) },
+        Case("wanted", "Want 1") { api -> WantedScreen(api = api, formFactor = tv, tab = mutableStateOf(WantedTab.Wanted)) },
         Case("downloads", "Download 1") { api -> WantedScreen(api = api, formFactor = tv) },
         Case("activity", "Watched 1") { api -> ActivityPage(api = api, formFactor = tv) },
         Case("notifications", "Note 1") { api -> NotificationsScreen(api = api, formFactor = tv) },

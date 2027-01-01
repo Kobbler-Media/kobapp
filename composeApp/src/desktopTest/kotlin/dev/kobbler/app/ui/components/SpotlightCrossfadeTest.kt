@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.components
 
+import androidx.compose.runtime.Composable
 import dev.kobbler.app.runUiTest
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
@@ -21,14 +22,19 @@ class SpotlightCrossfadeTest {
     private val b = Spotlight(backdropUrl = "http://kobbler.test/b.jpg", title = "B")
     private val poster = Spotlight(posterUrl = "http://kobbler.test/p.jpg", title = "P")
 
-    private fun backdrop(test: DesktopComposeUiTest.(spot: MutableState<Spotlight?>) -> Unit) =
+    private val backdrops = listOf<@Composable (() -> Spotlight?) -> Unit>(
+        { SpotlightBackdrop(spotlight = it, accent = Color.Red, dim = { 0f }) },
+        { SpotlightLayer(spotlight = it, dim = { 0f }) },
+    )
+
+    private fun backdrop(test: DesktopComposeUiTest.(spot: MutableState<Spotlight?>) -> Unit) = backdrops.forEach { drawn ->
         runUiTest(width = 800, height = 450) {
             SingletonImageLoader.setUnsafe(cachedArtLoader())
             try {
                 val spot = mutableStateOf<Spotlight?>(a)
                 setContent {
                     KobappTheme(formFactor = FormFactor.Desktop) {
-                        SpotlightBackdrop(spotlight = { spot.value }, accent = Color.Red, dim = { 0f })
+                        drawn { spot.value }
                     }
                 }
                 waitForIdle()
@@ -38,6 +44,7 @@ class SpotlightCrossfadeTest {
                 SingletonImageLoader.reset()
             }
         }
+    }
 
     private fun DesktopComposeUiTest.layers() = onAllNodesWithTag(BackdropArtTag).fetchSemanticsNodes().size
 

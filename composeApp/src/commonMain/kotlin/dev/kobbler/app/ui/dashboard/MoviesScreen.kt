@@ -219,7 +219,7 @@ fun MoviesScreen(
         }
 
         Box(Modifier.fillMaxSize()) {
-            BrowseBackdrop(spotlight, accent, gridState, touch) { key ->
+            BrowseBackdrop(spotlight, gridState, touch) { key ->
                 when (key) {
                     "watch-next" -> watchNext.map { it.spotlight() }
                     "recent" -> recentMovies.map { it.spotlight() }
@@ -263,7 +263,7 @@ fun MoviesScreen(
                             bleedStart = gutter,
                             bleedEnd = railBleedEnd,
                             rowState = watchNextRow,
-                            title = "Continue Watching",
+                            title = "Continue watching",
                             modifier = Modifier.focusKeyGroup("watchnext"),
                         ) {
                             itemsIndexed(watchNext, key = { _, item -> item.id }) { idx, item ->
@@ -293,7 +293,7 @@ fun MoviesScreen(
                             bleedStart = gutter,
                             bleedEnd = railBleedEnd,
                             rowState = recentMoviesRow,
-                            title = "Recently Added",
+                            title = "Recently added",
                             modifier = Modifier.focusKeyGroup("recent"),
                         ) {
                             itemsIndexed(recentMovies, key = { _, movie -> movie.id }) { idx, movie ->

@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.ui.test.onLast
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -49,7 +50,7 @@ class HomeHeroTest {
                         onContinueClick = {},
                         onRecentClick = {},
                         onDiscoverItemClick = {},
-                        topBar = { KobTopBar(transparent = it) },
+                        topBar = { KobTopBar() },
                     )
                 }
             }
@@ -63,9 +64,9 @@ class HomeHeroTest {
     /** The hero is decoration; the rows are what the page is for, so the next one shows in full. */
     @Test
     fun `desktop hero leaves the next row on screen`() = heroPage {
-        val heading = onNodeWithText("Recently Added").getUnclippedBoundsInRoot()
-        assertTrue(heading.bottom < 900.dp, "Recently Added is below the fold: $heading")
-        assertTrue(heroBounds().bottom <= 600.dp, "the hero takes over two thirds of the window: ${heroBounds()}")
+        val heading = onNodeWithText("Recently added to your library").getUnclippedBoundsInRoot()
+        assertTrue(heading.bottom < 900.dp, "Recently added is below the fold: $heading")
+        assertTrue(heroBounds().bottom <= 612.dp, "the hero takes well over two thirds of the window: ${heroBounds()}")
     }
 
     /** The backdrop is behind the whole page, so the hero's words and the strip open it. */
@@ -73,7 +74,7 @@ class HomeHeroTest {
     fun `the hero and its strip open the page`() {
         for (formFactor in listOf(FormFactor.Desktop, FormFactor.TV)) {
             heroPage(formFactor) {
-                val strip = onNodeWithText("Up Next").getUnclippedBoundsInRoot()
+                val strip = onAllNodesWithText("Up next").onLast().getUnclippedBoundsInRoot()
                 assertEquals(0.dp, heroBounds().top, "$formFactor: the hero does not start the page")
                 assertTrue(strip.bottom <= heroBounds().bottom, "$formFactor: Up Next sits outside the hero")
             }

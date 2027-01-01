@@ -29,7 +29,7 @@ class SectionSearchTest {
 
     private val cases = listOf(
         Triple(Destination.Tab.Movies, "Movies", SearchScope.Movies),
-        Triple(Destination.Tab.TvShows, "TV Shows", SearchScope.Tv),
+        Triple(Destination.Tab.TvShows, "TV shows", SearchScope.Tv),
         Triple(Destination.Tab.Books, "Books", SearchScope.Books),
         Triple(Destination.Tab.Audiobooks, "Audiobooks", SearchScope.Books),
         Triple(Destination.Tab.LiveTv, "Live TV", SearchScope.LiveTv),

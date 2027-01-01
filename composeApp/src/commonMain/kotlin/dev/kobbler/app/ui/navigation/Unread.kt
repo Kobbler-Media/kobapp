@@ -24,7 +24,7 @@ import kotlinx.coroutines.CancellationException
 @Composable
 internal fun FollowUnread(nav: NavigationState, api: KobblerApi) {
     var arrivals by remember { mutableIntStateOf(0) }
-    LaunchedEffect(api, nav.currentTab, arrivals) {
+    LaunchedEffect(api, nav.currentTab, nav.unreadCounts, arrivals) {
         try {
             nav.unread = api.getUnreadNotificationCount()
         } catch (e: CancellationException) {

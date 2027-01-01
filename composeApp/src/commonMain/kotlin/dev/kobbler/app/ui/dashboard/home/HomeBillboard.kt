@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.dashboard.home
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.Dp
@@ -70,15 +71,15 @@ internal fun HomeBillboard(hero: HomeHero, height: Dp, onFocused: () -> Unit, mo
         if (!phone && height >= EyebrowFrom) {
             Line(about.eyebrow.orEmpty(), KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), colors.action)
         }
-        HeroTitle(about, phone, logoHeight = (height * 0.32f).coerceIn(44.dp, 96.dp))
+        HeroTitle(about, phone, logoHeight = (height * 0.32f).coerceIn(44.dp, if (LocalFormFactor.current == FormFactor.TV) 72.dp else 96.dp))
         // Laid out even when empty, so stepping between items never shifts the block.
         Line(about.facts.orEmpty(), if (phone) KobappTheme.type.bodySm else KobappTheme.type.body, colors.textHi)
-        if (!phone && height >= OverviewFrom) {
+        // The block stands on its buttons, so a title without one moves only what is above.
+        if (!phone && height >= OverviewFrom && !about.overview.isNullOrBlank()) {
             Text(
-                about.overview.orEmpty(),
+                about.overview,
                 color = colors.textMd,
                 style = KobappTheme.type.body.copy(shadow = Legible),
-                minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 640.dp),
@@ -94,7 +95,7 @@ private fun HeroActions(hero: HomeHero, phone: Boolean, onFocused: () -> Unit) {
     Column(
         Modifier.padding(top = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         // Coming up from Up Next the nearest button is often Details; the row is always
         // entered on Play.
@@ -148,7 +149,7 @@ private fun HeroTitle(about: Spotlight, phone: Boolean, logoHeight: Dp) {
         contentScale = ContentScale.Fit,
         alignment = if (phone) Alignment.BottomCenter else Alignment.BottomStart,
         onError = { failed = true },
-        modifier = Modifier.fillMaxWidth(if (phone) 0.72f else 1f).widthIn(max = 440.dp).height(logoHeight),
+        modifier = Modifier.widthIn(max = if (LocalFormFactor.current == FormFactor.TV) 300.dp else 440.dp).fillMaxWidth(if (phone) 0.72f else 1f).heightIn(max = logoHeight),
     )
 }
 

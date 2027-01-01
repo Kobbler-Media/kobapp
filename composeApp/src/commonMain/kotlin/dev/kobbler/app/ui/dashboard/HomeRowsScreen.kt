@@ -79,7 +79,7 @@ fun HomeRowsScreen(api: KobblerApi, onBack: () -> Unit, modifier: Modifier = Mod
             AsyncContent(rows, skeleton = {}, onRetry = { attempt++ }) { shown ->
                 Column(Modifier.padding(horizontal = gutter)) {
                     Text(
-                        "The rows of films and shows on Home that aren't from your library, for everyone. To add one, open Popular, Trending or New releases, filter it and choose Add to Home.",
+                        "The rows of films and shows on Home that aren't from your library, for everyone. To add one, choose Add to Home beside any list in Discover, filtered if you like.",
                         color = colors.textMd,
                         style = KobappTheme.type.bodySm,
                         modifier = Modifier.padding(vertical = dimens.s4),

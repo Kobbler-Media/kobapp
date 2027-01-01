@@ -1,22 +1,21 @@
 package dev.kobbler.app.ui.dashboard.home
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.items
+import androidx.compose.ui.unit.DpSize
 import dev.kobbler.app.data.TitleFilter
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.State
@@ -29,12 +28,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverItem
@@ -47,26 +44,19 @@ import dev.kobbler.app.data.UpNextItem
 import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.platform.FormFactor
-import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.Section
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.CenterFocusedItem
 import dev.kobbler.app.ui.components.FocusEdgeSlack
 import dev.kobbler.app.ui.components.HoldPageTop
-import dev.kobbler.app.ui.components.SpotlightBackdrop
+import dev.kobbler.app.ui.components.SpotlightLayer
 import dev.kobbler.app.ui.components.SpotlightState
 import dev.kobbler.app.ui.components.pageGutter
 import dev.kobbler.app.ui.components.rememberSpotlightState
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.spotlightOn
+import dev.kobbler.app.ui.dashboard.scrolledDim
 import dev.kobbler.kobfocus.focusKey
-import dev.kobbler.kobfocus.focusKeyGroup
-
-private val HeroBarFade = 200.dp
-
-// Once the hero's words have scrolled off, rows sit straight on the picture; this much dim
-// keeps their headings legible while the picture still follows focus.
-private const val ScrolledBackdropDim = 0.6f
 
 const val HomeHeroTag = "home-hero"
 
@@ -90,9 +80,8 @@ internal fun HomeWide(
     onSeeAll: (TitleFilter) -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
     live: List<HomeRow.Live> = emptyList(),
-    topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
+    topBar: (@Composable () -> Unit)? = null,
 ) {
-    val colors = KobappTheme.colors
     val tv = LocalFormFactor.current == FormFactor.TV
     val lead = rememberHomeLead(homeData, menu)
     val queue = lead.lead
@@ -138,28 +127,11 @@ internal fun HomeWide(
 
     val density = LocalDensity.current
     var topBarHeightPx by remember { mutableIntStateOf(0) }
-    var viewportPx by remember { mutableIntStateOf(0) }
-    var stripPx by remember { mutableIntStateOf(0) }
-    var firstRowPx by remember { mutableIntStateOf(0) }
-    val barFadePx = with(density) { HeroBarFade.toPx() }
-    val scrolledFraction = {
-        if (listState.firstVisibleItemIndex > 0) 1f
-        else (listState.firstVisibleItemScrollOffset / barFadePx).coerceIn(0f, 1f)
-    }
+    val dim = scrolledDim(remember(listState) { { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset } })
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .onSizeChanged { viewportPx = it.height },
-    ) {
-        if (hasSpotlight) {
-            SpotlightBackdrop(
-                spotlight = { spotlight.shown },
-                accent = upNext.firstOrNull()?.let { colors.accentForMediaType(it.mediaType) } ?: colors.accMovies,
-                dim = { scrolledFraction() * ScrolledBackdropDim },
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val heroHeight = wideHeroHeight(DpSize(maxWidth, maxHeight), tv)
+        if (hasSpotlight) SpotlightLayer({ spotlight.shown }, dim, Modifier.fillMaxSize())
 
         // TV only: on a pointer platform the hold would fight the wheel.
         HoldPageTop(hold = { tv && focusedKey.value == HeroKey }) {
@@ -176,26 +148,27 @@ internal fun HomeWide(
                 if (hasHero) {
                     item(key = HeroKey) {
                         Column(Modifier.testTag(HomeHeroTag)) {
-                            val height = heroHeight(viewportPx, stripPx, firstRowPx, upNext.isNotEmpty(), density)
                             Box(
                                 Modifier
                                     .fillMaxWidth()
-                                    .height(height)
-                                    .padding(start = pageGutter(), end = pageGutter(), bottom = 12.dp),
+                                    .height(heroHeight)
+                                    .padding(start = pageGutter(), end = pageGutter(), bottom = 8.dp),
                                 contentAlignment = Alignment.BottomStart,
                             ) {
                                 homeHero(spotlight.subject, upNext, heroId.value, rows, opens)?.let {
                                     // The page-top hold covers the billboard too.
-                                    HomeBillboard(it, height, onFocused = { focusedKey.value = HeroKey })
+                                    HomeBillboard(it, heroHeight, onFocused = { focusedKey.value = HeroKey })
                                 }
                             }
-                            if (upNext.isNotEmpty()) Box(Modifier.onSizeChanged { stripPx = it.height }) {
+                            if (upNext.isNotEmpty()) {
                                 UpNextStrip(
                                     title = continueTitle(upNext),
                                     items = upNext,
                                     api = api,
                                     onHide = queue.hide,
                                     onClick = { idx -> upNext[idx].source?.let(onContinueClick) },
+                                    watching = lead.watching,
+                                    onOpenSection = onOpenSection,
                                     spotlight = spotlight,
                                     onFocused = { i -> heroId.value = upNext[i].mediaId; focusedKey.value = HeroKey },
                                 )
@@ -204,57 +177,33 @@ internal fun HomeWide(
                     }
                 }
 
-                rows.forEachIndexed { i, row ->
-                    item(key = row.key) {
-                        Box(if (i == 0) Modifier.onSizeChanged { firstRowPx = it.height } else Modifier) {
-                            HomeWideRow(
-                                row = row,
-                                api = api,
-                                spotlight = spotlight,
-                                onFocused = { focusedKey.value = row.key },
-                                onContinueClick = onContinueClick,
-                                onRecentClick = onRecentClick,
-                                onDiscoverItemClick = onDiscoverItemClick,
-                                onLiveClick = onLiveClick,
-                                onUpcomingClick = onUpcomingClick,
-                                onOpenSection = onOpenSection,
-                                onSeeAll = onSeeAll,
-                            )
-                        }
-                    }
+                items(rows, key = { it.key }) { row ->
+                    HomeWideRow(
+                        row = row,
+                        api = api,
+                        spotlight = spotlight,
+                        onFocused = { focusedKey.value = row.key },
+                        onContinueClick = onContinueClick,
+                        onRecentClick = onRecentClick,
+                        onDiscoverItemClick = onDiscoverItemClick,
+                        onLiveClick = onLiveClick,
+                        onUpcomingClick = onUpcomingClick,
+                        onOpenSection = onOpenSection,
+                        onSeeAll = onSeeAll,
+                    )
                 }
             }
         }
 
         if (topBar != null) {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .onSizeChanged { topBarHeightPx = it.height }
-                    // Fills in as the hero scrolls away, so rows never pass under a see-through
-                    // bar. Read at draw time so scrolling repaints the bar without recomposing the page.
-                    .drawBehind {
-                        if (!hasHero) return@drawBehind
-                        drawRect(colors.bg, alpha = scrolledFraction() * 0.92f)
-                    },
-            ) {
-                topBar(hasHero)
-            }
+            Box(Modifier.fillMaxWidth().onSizeChanged { topBarHeightPx = it.height }) { topBar() }
         }
     }
 }
 
-// The stretch of backdrop above Up Next that holds the billboard: what the screen has left
-// once Up Next and the first rail are on it, never less than the billboard needs and bounded
-// so the page never turns into a poster.
-internal val HeroMinHeight = 160.dp
-internal val HeroMaxHeight = 340.dp
-
-private fun heroHeight(viewportPx: Int, stripPx: Int, firstRowPx: Int, strip: Boolean, density: Density): Dp {
-    if (viewportPx == 0 || (strip && stripPx == 0)) return HeroMaxHeight
-    val left = with(density) { (viewportPx - stripPx - firstRowPx).toDp() }
-    return left.coerceIn(HeroMinHeight, HeroMaxHeight)
-}
+/** The stretch of picture above Up next, with the floating bar over its top on a desktop. */
+internal fun wideHeroHeight(page: DpSize, tv: Boolean): Dp =
+    if (tv) page.height * 0.56f else minOf(64.dp + (page.width * 0.08f + 180.dp).coerceIn(300.dp, 360.dp), page.height * 0.55f)
 
 @Composable
 internal fun CenterFocusedPageRow(state: LazyListState, row: State<Int>, topRow: Int) {
@@ -267,47 +216,35 @@ private fun UpNextStrip(
     items: List<UpNextItem>,
     api: KobblerApi,
     onHide: (String) -> Unit,
+    watching: Boolean,
+    onOpenSection: (Section) -> Unit,
     spotlight: SpotlightState,
     onClick: (Int) -> Unit,
     onFocused: (Int) -> Unit,
 ) {
-    val colors = KobappTheme.colors
-    val gutter = pageGutter()
     val rail = rememberRailFocus()
-    // The hero's own bottom padding already separates it; a full gap on top of that read as
-    // a hole between the title and the strip.
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 16.dp).focusKeyGroup("upnext")) {
-        Text(
-            title,
-            color = colors.textHi,
-            style = KobappTheme.type.h3,
-            modifier = Modifier.padding(start = gutter),
-        )
-        Spacer(Modifier.height(10.dp))
-        // Re-provides a spec of its own so the page-top hold, which is in force exactly
-        // while this row has focus, does not also freeze its horizontal scrolling.
-        FocusEdgeSlack {
-            RailPager(rail.state, gutter, enabled = LocalFormFactor.current != FormFactor.TV) {
-                LazyRow(
-                    state = rail.state,
-                    modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(horizontal = gutter),
-                    horizontalArrangement = Arrangement.spacedBy(KobappTheme.dimens.railGap),
-                ) {
-                    itemsIndexed(items) { i, item ->
-                        UpNextCard(
-                            item, api, onHide,
-                            onClick = { onClick(i) },
-                            modifier = Modifier
-                                .testTag("$UpNextCardTag.$i")
-                                .focusKey("item.$i", preferredEntry = i == 0)
-                                .spotlightOn(spotlight) { item.spotlight() }
-                                .onFocusChanged {
-                                    if (it.isFocused) { rail.focused = i; onFocused(i) }
-                                },
-                        )
-                    }
-                }
+    // Re-provides a spec of its own so the page-top hold, which is in force exactly
+    // while this row has focus, does not also freeze its horizontal scrolling.
+    FocusEdgeSlack {
+        HomeRail(title, rail.state, "upnext") {
+            itemsIndexed(items) { i, item ->
+                UpNextCard(
+                    item, api, onHide,
+                    onClick = { onClick(i) },
+                    modifier = Modifier
+                        .testTag("$UpNextCardTag.$i")
+                        .focusKey("item.$i", preferredEntry = i == 0)
+                        .spotlightOn(spotlight) { item.spotlight() }
+                        .onFocusChanged {
+                            if (it.isFocused) { rail.focused = i; onFocused(i) }
+                        },
+                )
+            }
+            if (watching) item {
+                SectionCard(
+                    Section.Watchlist, onOpenSection,
+                    Modifier.focusKey("item.${items.size}").onFocusChanged { if (it.isFocused) { rail.focused = items.size; onFocused(items.lastIndex) } },
+                )
             }
         }
     }

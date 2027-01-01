@@ -1,6 +1,8 @@
 package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.text.style.TextAlign
+import dev.kobbler.app.ui.components.KobSwitch
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.OptionItem
 import dev.kobbler.app.ui.components.OptionsMenu
@@ -28,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -257,7 +258,7 @@ fun SettingsScreen(
                         icon = Lucide.History,
                         title = "Watch history",
                         key = "history",
-                        value = "What For You learns from",
+                        value = "What For you learns from",
                         onClick = onOpenWatchHistory,
                     )
                 }
@@ -744,20 +745,19 @@ internal fun SettingsRow(
             title,
             color = titleColor,
             style = KobappTheme.type.body,
-            modifier = Modifier.weight(1f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (value != null) {
-            Spacer(Modifier.width(12.dp))
-            Text(
-                value,
-                color = colors.textLo,
-                style = KobappTheme.type.bodySm,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
+        // The name comes first: what it is set to is what gives way.
+        Text(
+            value.orEmpty(),
+            color = colors.textLo,
+            style = KobappTheme.type.bodySm,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+        )
         if (opens) {
             Spacer(Modifier.width(8.dp))
             Icon(Lucide.ChevronRight, null, tint = colors.textLo, modifier = Modifier.size(18.dp))
@@ -793,19 +793,7 @@ internal fun SettingsToggleRow(
             style = KobappTheme.type.body,
             modifier = Modifier.weight(1f),
         )
-        Switch(
-            checked = checked,
-            // Null keeps the switch out of the focus order: the row is the target and
-            // the row's click is what toggles it.
-            onCheckedChange = null,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = colors.accSet,
-                checkedThumbColor = colors.bg,
-                uncheckedTrackColor = colors.elev3,
-                uncheckedThumbColor = colors.textMd,
-                uncheckedBorderColor = colors.line,
-            ),
-        )
+        KobSwitch(checked)
     }
 }
 

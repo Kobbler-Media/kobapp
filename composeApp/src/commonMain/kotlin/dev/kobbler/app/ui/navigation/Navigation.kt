@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.navigation
 
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.foundation.text.input.TextFieldState
@@ -10,6 +11,7 @@ import dev.kobbler.app.ui.components.ComicSkeleton
 import dev.kobbler.app.ui.components.ReaderSkeleton
 import dev.kobbler.app.ui.components.PlayerSkeleton
 import dev.kobbler.app.ui.components.ChannelSkeleton
+import dev.kobbler.app.ui.dashboard.WantedTab
 import dev.kobbler.app.ui.detail.refreshesForProgress
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.detail.DetailSkeleton
@@ -106,7 +108,7 @@ sealed interface Destination {
         data object Home : Tab("Home", Lucide.House, KobappColorsDefault.accHome)
         data object Discover : Tab("Discover", Lucide.Compass, KobappColorsDefault.accHome)
         data object Movies : Tab("Movies", Lucide.Clapperboard, KobappColorsDefault.accMovies)
-        data object TvShows : Tab("TV Shows", Lucide.Tv, KobappColorsDefault.accTv)
+        data object TvShows : Tab("TV shows", Lucide.Tv, KobappColorsDefault.accTv)
         data object Sports : Tab("Sports", Lucide.Trophy, KobappColorsDefault.accSports)
         data object Books : Tab("Books", Lucide.BookOpen, KobappColorsDefault.accBooks)
         data object Audiobooks : Tab("Audiobooks", Lucide.Headphones, KobappColorsDefault.accAudio)
@@ -173,6 +175,14 @@ class NavigationState {
     private var searchResultDepth = -1
     var unread by mutableIntStateOf(0)
     internal val activityTab = mutableStateOf(ActivityTab.History)
+    internal val wantedTab = mutableStateOf(WantedTab.Downloads)
+    internal var unreadCounts by mutableIntStateOf(0)
+        private set
+
+    /** The inbox was read somewhere other than its own page, which a change of tab would follow. */
+    internal fun recountUnread() {
+        unreadCounts++
+    }
 
     fun openSearch(from: Destination.Tab = currentTab) {
         searchScope = SearchScope.forTab(from)
@@ -517,6 +527,8 @@ internal fun railSelection(
     currentTab.section
 }
 
+private val AccountTabs = setOf(Destination.Tab.Downloads, Destination.Tab.Activity)
+
 internal fun sidebarItemsFor(tabs: List<Destination.Tab>, unread: Int = 0): List<SidebarItem> = tabs.map { tab ->
     SidebarItem(section = tab.section, label = tab.title, icon = tab.icon, badgeCount = if (tab == Destination.Tab.Activity) unread else 0)
 }
@@ -575,7 +587,6 @@ internal fun MobileScaffold(nav: NavigationState, navConfig: NavConfig, api: Kob
                 KobPhoneBottomBar(
                     tabs = navConfig.bottomBarTabs,
                     active = navConfig.barTabFor(nav.currentTab),
-                    profile = LocalAuthState.current.currentProfile,
                     unread = nav.unread,
                     onSearch = { nav.openSearch() },
                     onSelect = nav::navigate,
@@ -610,10 +621,16 @@ internal fun DesktopScaffold(
     FollowUnread(nav, api)
     var zone by remember { mutableStateOf(Zone.Content) }
     val backInterceptors = LocalBackInterceptors.current
-    val allSidebarTabs = remember(navConfig) { navConfig.menuTabs + Destination.Tab.Settings }
+    // As on the web, a desktop keeps what the account menu holds out of the sidebar. A remote has
+    // no corner to reach for, so a TV lists it all and has the account at the foot.
+    val allSidebarTabs = remember(navConfig, formFactor) {
+        if (formFactor == FormFactor.TV) navConfig.menuTabs + Destination.Tab.Settings else navConfig.menuTabs - AccountTabs
+    }
+    // Elsewhere than on a TV a tab may stand in the account menu instead, where nothing of the rail is it.
+    val railIdxOf = { tab: Destination -> allSidebarTabs.indexOf(tab).coerceAtLeast(if (formFactor == FormFactor.TV) 0 else -1) }
     var sidebarIdx by remember(allSidebarTabs) {
         val onSearch = formFactor == FormFactor.TV && nav.searchOpen
-        mutableStateOf(if (onSearch) SIDEBAR_SEARCH_IDX else allSidebarTabs.indexOf(nav.currentTab).coerceAtLeast(0))
+        mutableStateOf(if (onSearch) SIDEBAR_SEARCH_IDX else railIdxOf(nav.currentTab))
     }
     // Walking up the rail to Search previews every tab on the way, and a pause on one
     // commits it; search is scoped to the page the viewer actually left.
@@ -641,6 +658,8 @@ internal fun DesktopScaffold(
     // it sits at index -1 rather than in allSidebarTabs — every sidebarIdx → tab lookup
     // below stays a plain index into that list.
     val minSidebarIdx = if (tvMode) SIDEBAR_SEARCH_IDX else 0
+    val accountIdx = if (tvMode) allSidebarTabs.size else Int.MAX_VALUE
+    var accountOpen by remember { mutableStateOf(false) }
 
     // On TV search is a page in the content pane rather than a modal over the whole app:
     // the rail stays visible, so what its Search row says is selected and what is on
@@ -648,7 +667,7 @@ internal fun DesktopScaffold(
     val searchInline = tvMode
     val closeSearch = {
         showSearch = false
-        sidebarIdx = allSidebarTabs.indexOf(nav.currentTab).coerceAtLeast(0)
+        sidebarIdx = railIdxOf(nav.currentTab)
     }
     val showSearchPage = {
         showSearch = true
@@ -709,7 +728,7 @@ internal fun DesktopScaffold(
             }
             zone == Zone.Sidebar -> {
                 if (nav.backFromRail()) {
-                    sidebarIdx = allSidebarTabs.indexOf(Destination.Tab.Home).coerceAtLeast(0)
+                    sidebarIdx = railIdxOf(Destination.Tab.Home)
                     zone = Zone.Content
                     true
                 } else {
@@ -722,7 +741,7 @@ internal fun DesktopScaffold(
                 true
             }
             else -> {
-                sidebarIdx = allSidebarTabs.indexOf(nav.currentTab).coerceAtLeast(0)
+                sidebarIdx = railIdxOf(nav.currentTab)
                 zone = Zone.Sidebar
                 true
             }
@@ -759,31 +778,33 @@ internal fun DesktopScaffold(
         commitSidebarIdx()
     }
 
-    val tabTopBar: (@Composable (Boolean) -> Unit)? = if (tvMode) null else { transparent ->
-        KobTopBar(
-            dense = true,
-            showCast = true,
-            transparent = transparent,
-            isFullscreen = isFullscreen,
-            modifier = Modifier.onFocusChanged { barFocused = it.hasFocus },
-            onSearchClick = openSearch,
-            onToggleFullscreen = onToggleFullscreen?.let { toggle ->
-                {
-                    toggle()
-                    keyScope.launch { pageFocus.returnFocus() }
-                }
-            },
-        )
-    }
-
-    val sidebarItems = remember(navConfig, nav.unread) { sidebarItemsFor(allSidebarTabs, nav.unread) }
-    var accountOpen by remember { mutableStateOf(false) }
     val openFromAccount = { dest: Destination ->
         showSearch = false
-        allSidebarTabs.indexOf(dest).takeIf { it >= 0 }?.let { sidebarIdx = it }
+        sidebarIdx = railIdxOf(dest)
         nav.navigate(dest)
         zone = Zone.Content
     }
+    val accountOpens = AccountOpens(
+        tab = openFromAccount,
+        notifications = { openFromAccount(Destination.Tab.Activity); nav.activityTab.value = ActivityTab.Notifications },
+        activity = { openFromAccount(Destination.Tab.Activity); nav.activityTab.value = ActivityTab.History },
+        wanted = { tab -> nav.wantedTab.value = tab; openFromAccount(Destination.Tab.Downloads) },
+        profile = { openFromAccount(Destination.Profile) },
+        signOut = onLogout,
+    )
+    val account: @Composable () -> Unit = { AccountButton(nav, api, navConfig.menuTabs, accountOpens) }
+    val toggleFullscreen: (() -> Unit)? = onToggleFullscreen?.let { toggle ->
+        {
+            toggle()
+            keyScope.launch { pageFocus.returnFocus() }
+        }
+    }
+    val barFocus = Modifier.onFocusChanged { barFocused = it.hasFocus }
+    val tabTopBar: (@Composable () -> Unit)? = if (tvMode) null else {
+        { KobTopBar(barFocus, isFullscreen, openSearch, toggleFullscreen, account) }
+    }
+
+    val sidebarItems = remember(allSidebarTabs, nav.unread) { sidebarItemsFor(allSidebarTabs, nav.unread) }
     val sidebarProfile = LocalAuthState.current.currentProfile
     val currentSection = nav.currentTab.section
     val selectedSection = railSelection(zone == Zone.Sidebar, sidebarIdx, allSidebarTabs, nav.currentTab)
@@ -838,7 +859,7 @@ internal fun DesktopScaffold(
                                     true
                                 }
                                 Key.DirectionDown -> {
-                                    if (sidebarIdx < allSidebarTabs.size - 1) {
+                                    if (sidebarIdx < allSidebarTabs.lastIndex || sidebarIdx + 1 == accountIdx) {
                                         sidebarIdx++
                                         showSearch = false
                                     }
@@ -852,6 +873,10 @@ internal fun DesktopScaffold(
                                 // Right steps back into whatever page is open; selecting a row
                                 // goes to that tab's root, even the tab the page was opened from.
                                 Key.Enter, Key.DirectionCenter -> {
+                                    if (sidebarIdx == accountIdx) {
+                                        accountOpen = true
+                                        return@onPreviewKeyEvent true
+                                    }
                                     allSidebarTabs.getOrNull(sidebarIdx)?.let { if (it != nav.current) nav.navigate(it) }
                                     zone = Zone.Content
                                     true
@@ -879,7 +904,7 @@ internal fun DesktopScaffold(
                                         when {
                                             moved -> true
                                             event.key == Key.DirectionLeft -> {
-                                                sidebarIdx = allSidebarTabs.indexOf(nav.currentTab).coerceAtLeast(0)
+                                                sidebarIdx = railIdxOf(nav.currentTab)
                                                 zone = Zone.Sidebar
                                                 rootFocus.requestFocus()
                                                 true
@@ -915,24 +940,18 @@ internal fun DesktopScaffold(
                         expanded = railPinned || zone == Zone.Sidebar,
                         tvMode = tvMode,
                         profile = sidebarProfile,
-                        searchSelected = showSearch || (zone == Zone.Sidebar && sidebarIdx == SIDEBAR_SEARCH_IDX),
+                        searchSelected = showSearch || (tvMode && zone == Zone.Sidebar && sidebarIdx == SIDEBAR_SEARCH_IDX),
                         onSelect = { section ->
                             val tab = tabForSection(section)
                             showSearch = false
-                            sidebarIdx = allSidebarTabs.indexOf(tab).coerceAtLeast(0)
+                            sidebarIdx = railIdxOf(tab)
                             nav.navigate(tab)
                             zone = Zone.Content
                         },
                         onSearchClick = if (tvMode) openSearch else null,
                         unread = nav.unread,
-                        onProfileClick = { accountOpen = true },
-                        profileMenu = {
-                            AccountMenu(accountOpen, nav.unread, onDismiss = { accountOpen = false }) { dest ->
-                                accountOpen = false
-                                openFromAccount(dest)
-                                if (dest == Destination.Tab.Activity) nav.activityTab.value = ActivityTab.Notifications
-                            }
-                        },
+                        accountSelected = zone == Zone.Sidebar && sidebarIdx == accountIdx,
+                        onAccountClick = { accountOpen = true },
                     )
                 }
 
@@ -955,12 +974,13 @@ internal fun DesktopScaffold(
                     ) {
                         // Home draws the bar itself, over its hero.
                         val pageBar = tabTopBar?.takeIf { !isDetailScreen && current != Destination.Tab.Home }
+                        val corner = if (isDetailScreen && !tvMode) topBarControlsWidth(onToggleFullscreen != null) else 0.dp
                         Box(Modifier.fillMaxSize().weight(1f)) {
-                            UnderTopBar(bar = pageBar?.let { { it(true) } }, scrolledFill = 0.92f) {
+                            UnderTopBar(bar = pageBar) {
                                 // Content keeps its focus while the rail is open — screens
                                 // claim entry focus whenever their data lands — but it must
                                 // not advertise it behind a menu the viewer is still in.
-                                CompositionLocalProvider(LocalTvFocusDecor provides (zone == Zone.Content)) {
+                                CompositionLocalProvider(LocalTvFocusDecor provides (zone == Zone.Content), LocalPageCorner provides corner) {
                                     if (showSearch) {
                                         searchUi()
                                     } else {
@@ -976,12 +996,19 @@ internal fun DesktopScaffold(
                                     }
                                 }
                             }
+                            if (isDetailScreen && !tvMode) {
+                                TopBarControls(
+                                    isFullscreen, toggleFullscreen, account,
+                                    barFocus.align(Alignment.TopEnd).padding(end = KobappTheme.dimens.pageGutter).height(TopBarHeight),
+                                )
+                            }
                         }
                     }
                 }
             }
 
         }
+        if (tvMode) AccountMenu(accountOpen, remember { FocusRequester() }, nav.unread, navConfig.menuTabs, accountOpens) { accountOpen = false }
     }
 
     // Root only takes focus for the sidebar, which the Zone machine drives directly.
@@ -1085,7 +1112,7 @@ private fun ScreenContent(
     navConfig: NavConfig = defaultNavConfig,
     serverUrl: String = "",
     onLogout: () -> Unit = {},
-    homeTopBar: (@Composable (transparent: Boolean) -> Unit)? = null,
+    homeTopBar: (@Composable () -> Unit)? = null,
     pageFocus: PageFocusReturn? = null,
 ) {
     val isOnDetail = nav.current !is Destination.Tab
@@ -1146,7 +1173,7 @@ private fun SingleTabContent(
     onSearchClick: (() -> Unit)?,
     serverUrl: String,
     onLogout: () -> Unit,
-    homeTopBar: (@Composable (transparent: Boolean) -> Unit)?,
+    homeTopBar: (@Composable () -> Unit)?,
     isActive: Boolean = true,
 ) {
     val playerScope = rememberCoroutineScope()
@@ -1287,6 +1314,7 @@ private fun SingleTabContent(
                     api = api,
                     modifier = modifier,
                     formFactor = formFactor,
+                    tab = nav.wantedTab,
                     onItemClick = { item ->
                         when (item.kind) {
                             WantedKind.Movie -> nav.navigate(Destination.MovieDetail(item.id))
@@ -1345,6 +1373,7 @@ private fun SingleTabContent(
                     modifier = modifier,
                     formFactor = formFactor,
                     tab = nav.activityTab,
+                    onOpenLink = { link -> linkDestination(link)?.let(nav::navigate) },
                 )
             }
         }

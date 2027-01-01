@@ -12,6 +12,7 @@ import dev.kobbler.app.data.LibraryFilter
 import dev.kobbler.app.data.LibraryKind
 import dev.kobbler.app.data.LibraryScope
 import dev.kobbler.app.data.LibrarySort
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.SegmentedFilter
 
 internal val LibraryFilterSaver = listSaver<LibraryFilter, String?>(
@@ -24,7 +25,7 @@ internal val LibraryFilterSaver = listSaver<LibraryFilter, String?>(
 /** Where a remote's focus goes when a filter leaves nothing to show. */
 internal const val FilterEntryKey = "filter.Sort"
 
-private enum class Opened { Categories, Sort, Name }
+private enum class Opened { Categories, Name }
 
 /** What a library page can be narrowed to and ordered by, on one line. */
 @Composable
@@ -40,9 +41,14 @@ internal fun LibraryFilterBar(kind: LibraryKind, filter: LibraryFilter, api: Kob
                 onSelected = { onFilter(filter.copy(scope = kind.scopes[it])) },
             )
         }
-        if (kind.hasGenres) FilterChip("Categories", filter.genre ?: "Categories", filter.genre != null) { opened = Opened.Categories }
-        FilterChip("Sort", kind.label(filter.sort), filter.sort != LibrarySort.Title) { opened = Opened.Sort }
-        FilterChip("Name", filter.name.ifEmpty { "Find by name" }, filter.name.isNotEmpty()) { opened = Opened.Name }
+        if (kind.hasGenres) {
+            ToolbarButton("Categories", filter.genre ?: "Categories", filter.genre != null, { opened = Opened.Categories }, end = Lucide.ChevronDown)
+        }
+        ChoiceButton(
+            FilterField.Pick("Sort", kind.label(filter.sort), filter.sort != LibrarySort.Title, sorts.map { Choice(kind.label(it), filter.copy(sort = it)) }),
+            filter, onFilter,
+        )
+        ToolbarButton("Name", filter.name.ifEmpty { "Find by name" }, filter.name.isNotEmpty(), { opened = Opened.Name }, start = Lucide.Search)
     }
     val pick = { picked: LibraryFilter ->
         close()
@@ -62,10 +68,6 @@ internal fun LibraryFilterBar(kind: LibraryKind, filter: LibraryFilter, api: Kob
             accent = accent,
             onDismiss = close,
             onPick = { pick(filter.copy(genre = it)) },
-        )
-        Opened.Sort -> PickDialog(
-            FilterField.Pick("Sort", kind.label(filter.sort), false, sorts.map { Choice(kind.label(it), filter.copy(sort = it)) }),
-            filter, accent, close, pick,
         )
         Opened.Name -> TypedDialog(
             FilterField.Typed("Find by name", filter.name.ifEmpty { null }, "Part of a title") { filter.copy(name = it.trim()) },

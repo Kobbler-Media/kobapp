@@ -310,7 +310,7 @@ private fun AllBooksGrid(
         }
 
         Box(Modifier.fillMaxSize()) {
-            BrowseBackdrop(spotlight, accentColor, gridState, touch) { key ->
+            BrowseBackdrop(spotlight, gridState, touch) { key ->
                 when (key) {
                     "read-next" -> readNext.map { it.spotlight() }
                     "recent" -> recentBooks.map { it.spotlight() }
@@ -355,7 +355,7 @@ private fun AllBooksGrid(
                             bleedStart = gutter,
                             bleedEnd = railBleedEnd,
                             rowState = recentBooksRow,
-                            title = "Recently Added",
+                            title = "Recently added",
                             modifier = Modifier.focusKeyGroup("recent"),
                         ) {
                             itemsIndexed(recentBooks, key = { _, b -> b.id }) { idx, b ->

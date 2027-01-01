@@ -1,0 +1,59 @@
+package dev.kobbler.app.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.input.then
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.dialogKeys
+import dev.kobbler.kobfocus.FocusScope
+import dev.kobbler.kobfocus.LocalFocusScope
+
+/**
+ * A window over the page: a sheet from the bottom on a phone, a card elsewhere.
+ */
+@Composable
+internal fun SheetWindow(onDismiss: () -> Unit, maxWidth: Dp = 520.dp, maxHeight: Dp = 640.dp, content: @Composable (height: Dp) -> Unit) {
+    val phone = LocalFormFactor.current == FormFactor.Phone
+    // Its own memory: the page's must still name the control this was opened from.
+    val focusScope = remember { FocusScope() }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalFocusScope provides focusScope) {
+            BoxWithConstraints(
+                contentAlignment = if (phone) Alignment.BottomCenter else Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(onDismiss) { detectTapGestures { onDismiss() } }
+                    .dialogKeys(onDismiss),
+            ) {
+                Box(
+                    Modifier
+                        .then(if (phone) Modifier.fillMaxWidth() else Modifier.padding(24.dp).widthIn(max = maxWidth).fillMaxWidth())
+                        .heightIn(max = maxHeight)
+                        .clip(if (phone) KobappTheme.shapes.sheet else KobappTheme.shapes.modal)
+                        .background(KobappTheme.colors.elev1)
+                        .pointerInput(Unit) { detectTapGestures { } },
+                ) { content(this@BoxWithConstraints.maxHeight) }
+            }
+        }
+    }
+}

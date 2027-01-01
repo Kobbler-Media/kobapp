@@ -173,7 +173,7 @@ private fun Thumb(imageUrl: String?, type: String, accent: Color) {
 }
 
 internal fun sectionTitle(type: String): String = when (type) {
-    "movie" -> "Movies"; "tv_show" -> "TV Shows"; "sport" -> "Sports"; "tv_season" -> "Seasons"; "tv_episode" -> "Episodes"
+    "movie" -> "Movies"; "tv_show" -> "TV shows"; "sport" -> "Sports"; "tv_season" -> "Seasons"; "tv_episode" -> "Episodes"
     "book" -> "Books"; "author" -> "Authors"; "series" -> "Series"; "person" -> "People"
     else -> type.replaceFirstChar { it.uppercase() }
 }

@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +41,6 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -62,12 +60,13 @@ import dev.kobbler.app.ui.PinnedHeader
 import dev.kobbler.app.ui.components.AsyncContent
 import dev.kobbler.app.ui.components.BrowseHeader
 import dev.kobbler.app.ui.components.FocusEdgeSlack
-import dev.kobbler.app.ui.components.KobChip
+import dev.kobbler.app.ui.components.KobButton
+import dev.kobbler.app.ui.components.KobButtonSize
 import dev.kobbler.app.ui.components.ListSkeleton
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.listTopFocusRoom
 import dev.kobbler.app.ui.components.pageGutter
-import dev.kobbler.app.ui.dashboard.home.RailPager
+import dev.kobbler.app.ui.dashboard.home.RailArrows
 import dev.kobbler.app.ui.dashboard.home.shiftWheelScrolls
 import dev.kobbler.app.ui.dashboard.iptv.ArtCard
 import dev.kobbler.app.ui.dashboard.iptv.EventCard
@@ -181,7 +180,7 @@ fun IptvScreen(
                                 accent = KobappTheme.colors.accIptv,
                                 compact = dense,
                                 onSearch = onSearchClick,
-                                trailing = { KobChip("Following", onClick = { managingFollows = true }, modifier = Modifier.focusKey("following", entryEligible = false)) },
+                                trailing = { KobButton("Following", { managingFollows = true }, Modifier.focusKey("following", entryEligible = false), size = KobButtonSize.Small, icon = Lucide.Star) },
                             )
                         } else {
                             IptvSearchField(data.query, { data.query = it }, Modifier.weight(1f))
@@ -256,23 +255,25 @@ private fun IptvList(
             section("follow", null) {
                 Box(Modifier.padding(horizontal = gutter, vertical = 6.dp)) {
                     val followed = follows.isFollowed(ProgrammeTitle(query))
-                    KobChip(
+                    KobButton(
                         if (followed) "Following “$query”" else "Follow “$query”",
-                        leading = { Icon(if (followed) Lucide.StarFilled else Lucide.Star, null, tint = KobappTheme.colors.action, modifier = Modifier.size(15.dp)) },
                         onClick = { follows.toggle(query, LiveFollow.Contains) },
                         modifier = Modifier.focusKey("query"),
+                        size = KobButtonSize.Small,
+                        icon = if (followed) Lucide.StarFilled else Lucide.Star,
+                        iconTint = KobappTheme.colors.action,
                     )
                 }
             }
         }
         if (!searching && !following.isEmpty) {
-            section("following", "Following", "Your teams and shows, wherever they turn up.") {
+            section("following", null) {
                 FollowingRail(following, clock, metrics, follows, actions, gutter)
             }
         }
         if (shownEvents.isNotEmpty()) {
-            section("events", "Live events", "One card per match, however many streams carry it.") {
-                Rail(gutter) {
+            section("events", null) {
+                Rail("Live events", "One card per match, however many streams carry it.", gutter) {
                     itemsIndexed(shownEvents, key = { _, event -> event.key }) { index, event ->
                         EventCard(event, clock, metrics, follows, "event.${event.key}", preferredEntry = index == 0 && leads == "events", onPick = { actions.play(event, clock.now) }, onMore = { actions.onMore(IptvPick.Event(event)) })
                     }
@@ -280,8 +281,8 @@ private fun IptvList(
             }
         }
         if (data.matches.isNotEmpty()) {
-            section("matches", "On the guide") {
-                Rail(gutter) {
+            section("matches", null) {
+                Rail("On the guide", null, gutter) {
                     items(data.matches, key = { (source, cell) -> "${source.id}.${cell.id}" }) { (source, cell) ->
                         val channel = remember(source) { source.toChannel() }
                         ArtCard(
@@ -356,32 +357,38 @@ private fun IptvList(
 }
 
 @Composable
-private fun IptvHeading(title: String, detail: String?, gutter: Dp) {
+private fun IptvHeading(title: String, detail: String?, gutter: Dp, trailing: @Composable () -> Unit = {}) {
     val tv = LocalFormFactor.current == FormFactor.TV
-    Column(Modifier.padding(horizontal = gutter).padding(top = if (tv) 14.dp else 22.dp, bottom = if (tv) 8.dp else 12.dp)) {
-        Text(title, style = KobappTheme.type.h2.copy(fontWeight = FontWeight.Bold), color = KobappTheme.colors.textHi)
-        if (detail != null && !tv) Text(detail, style = KobappTheme.type.bodySm, color = KobappTheme.colors.textLo)
+    Row(
+        Modifier.padding(horizontal = gutter).padding(top = if (tv) 14.dp else 22.dp, bottom = if (tv) 8.dp else 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = KobappTheme.rowTitle, color = KobappTheme.colors.textHi)
+            if (detail != null && !tv) Text(detail, style = KobappTheme.type.bodySm, color = KobappTheme.colors.textLo)
+        }
+        trailing()
     }
 }
 
 @Composable
-private fun Rail(gutter: Dp, content: LazyListScope.() -> Unit) {
+private fun Rail(title: String, detail: String?, gutter: Dp, content: LazyListScope.() -> Unit) {
     val state = rememberLazyListState()
+    IptvHeading(title, detail, gutter) { if (LocalFormFactor.current == FormFactor.Desktop) RailArrows(state) }
     FocusEdgeSlack {
-        RailPager(state, gutter, enabled = LocalFormFactor.current == FormFactor.Desktop) {
-            LazyRow(
-                state = state,
-                contentPadding = PaddingValues(horizontal = gutter, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                content = content,
-            )
-        }
+        LazyRow(
+            state = state,
+            modifier = Modifier.shiftWheelScrolls(state),
+            contentPadding = PaddingValues(horizontal = gutter, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
     }
 }
 
 @Composable
 private fun FollowingRail(following: IptvFollowing, clock: GuideClock, metrics: IptvMetrics, follows: Follows, actions: IptvActions, gutter: Dp) {
-    Rail(gutter) {
+    Rail("Following", "Your teams and shows, wherever they turn up.", gutter) {
         itemsIndexed(following.events, key = { _, event -> "event.${event.key}" }) { index, event ->
             EventCard(event, clock, metrics, follows, "event.${event.key}", preferredEntry = index == 0, onPick = { actions.play(event, clock.now) }, onMore = { actions.onMore(IptvPick.Event(event)) })
         }

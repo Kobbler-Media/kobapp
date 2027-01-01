@@ -13,14 +13,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 
 @Stable
 class PageBackdrop {
     internal var spotlight by mutableStateOf<SpotlightState?>(null)
-    internal var accent by mutableStateOf(Color.Unspecified)
     internal var dim by mutableStateOf<() -> Float>({ 0f })
+    internal var quiet by mutableStateOf(false)
 }
 
 val LocalPageBackdrop = staticCompositionLocalOf<PageBackdrop?> { null }
@@ -37,11 +36,11 @@ fun PageBackdropHost(modifier: Modifier = Modifier, content: @Composable () -> U
     val host = remember { PageBackdrop() }
     Box(modifier.fillMaxSize()) {
         host.spotlight?.let { state ->
-            SpotlightBackdrop(
+            SpotlightLayer(
                 spotlight = { state.shown },
-                accent = host.accent,
                 dim = { host.dim() },
                 modifier = Modifier.fillMaxSize().testTag(PageBackdropTag),
+                quiet = host.quiet,
             )
         }
         CompositionLocalProvider(LocalPageBackdrop provides host) { content() }
@@ -53,15 +52,15 @@ fun PageBackdropHost(modifier: Modifier = Modifier, content: @Composable () -> U
  * then draws no backdrop of its own.
  */
 @Composable
-fun hostedBackdrop(state: SpotlightState, accent: Color, dim: () -> Float): Boolean {
+fun hostedBackdrop(state: SpotlightState, dim: () -> Float, quiet: Boolean = false): Boolean {
     val host = LocalPageBackdrop.current ?: return false
     DisposableEffect(host, state) {
         host.spotlight = state
         onDispose { if (host.spotlight === state) host.spotlight = null }
     }
     SideEffect {
-        host.accent = accent
         host.dim = dim
+        host.quiet = quiet
     }
     return true
 }

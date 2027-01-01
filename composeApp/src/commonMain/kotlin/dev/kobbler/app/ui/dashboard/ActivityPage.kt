@@ -28,6 +28,7 @@ internal fun ActivityPage(
     modifier: Modifier = Modifier,
     formFactor: FormFactor = FormFactor.Desktop,
     tab: MutableState<ActivityTab> = remember { mutableStateOf(ActivityTab.History) },
+    onOpenLink: (String) -> Unit = {},
 ) {
     val kids = LocalAuthState.current.isKids
     var chosen by tab
@@ -44,6 +45,6 @@ internal fun ActivityPage(
     }
     when (shown) {
         ActivityTab.History -> ActivityScreen(api, modifier, formFactor, tabSwitch)
-        ActivityTab.Notifications -> NotificationsScreen(api, modifier, formFactor, tabSwitch)
+        ActivityTab.Notifications -> NotificationsScreen(api, modifier, formFactor, tabSwitch, onOpenLink)
     }
 }

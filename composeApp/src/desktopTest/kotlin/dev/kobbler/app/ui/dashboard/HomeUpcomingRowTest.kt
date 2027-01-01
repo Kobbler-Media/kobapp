@@ -99,8 +99,8 @@ class HomeUpcomingRowTest {
             onNodeWithText("Tomorrow").assertExists()
             onNodeWithText("S2 E1 · Return").assertExists()
             val strip = onNodeWithText("Coming up").getUnclippedBoundsInRoot().top
-            val recent = onNodeWithText("Recently Added").getUnclippedBoundsInRoot().top
-            assertTrue(strip > recent, "$formFactor: Coming up at $strip, Recently Added at $recent")
+            val recent = onNodeWithText("Recently added to your library").getUnclippedBoundsInRoot().top
+            assertTrue(strip > recent, "$formFactor: Coming up at $strip, Recently added at $recent")
 
             onNodeWithText("Next Show").performClick()
             onNodeWithText("Calendar").performClick()

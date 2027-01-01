@@ -36,7 +36,7 @@ fun SectionHeading(
         Text(
             title,
             color = colors.textHi,
-            style = KobappTheme.type.h3,
+            style = KobappTheme.rowTitle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),

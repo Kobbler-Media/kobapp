@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,6 +19,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.KobButton
+import dev.kobbler.app.ui.components.KobButtonSize
+import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
 import dev.kobbler.app.ui.components.Lucide
@@ -63,15 +65,14 @@ internal fun guideTimeLabel(at: Instant?): String = when {
 }
 
 @Composable
-internal fun GuideTimeChip(accent: Color, onClick: () -> Unit) {
-    KobChip(
-        text = "Another time",
-        accent = accent,
-        leading = { Icon(Lucide.Calendar, contentDescription = null, modifier = Modifier.size(15.dp)) },
-        onClick = onClick,
-        modifier = Modifier.focusKey("guidetime", entryEligible = false).semantics { contentDescription = "Pick a time" },
-    )
-}
+internal fun GuideTimeButton(onClick: () -> Unit) = KobButton(
+    "Another time",
+    onClick,
+    Modifier.focusKey("guidetime", entryEligible = false).semantics { contentDescription = "Pick a time" },
+    style = KobButtonStyle.Bare,
+    size = KobButtonSize.Small,
+    icon = Lucide.Calendar,
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -87,8 +88,7 @@ internal fun GuideTimePicker(at: Instant?, accent: Color, onPick: (Instant?) -> 
             Text("What's on at…", style = KobappTheme.type.h3, color = colors.textHi)
             KobChip(
                 text = "Now",
-                style = if (at == null) KobChipStyle.AccentTint else KobChipStyle.Default,
-                accent = accent,
+                style = if (at == null) KobChipStyle.FilterChosen else KobChipStyle.Filter,
                 onClick = { onPick(null) },
                 modifier = Modifier.focusKey("time.now").focusRequester(entry),
             )
@@ -96,8 +96,7 @@ internal fun GuideTimePicker(at: Instant?, accent: Color, onPick: (Instant?) -> 
                 days.forEach { d ->
                     KobChip(
                         text = d.label,
-                        style = if (d == day) KobChipStyle.AccentTint else KobChipStyle.Default,
-                        accent = accent,
+                        style = if (d == day) KobChipStyle.FilterChosen else KobChipStyle.Filter,
                         onClick = { day = d },
                         modifier = Modifier.focusKey("day.${d.date}"),
                     )
@@ -107,8 +106,7 @@ internal fun GuideTimePicker(at: Instant?, accent: Color, onPick: (Instant?) -> 
                 day?.hours?.forEach { hour ->
                     KobChip(
                         text = hour.localHhMm(),
-                        style = if (hour == at) KobChipStyle.AccentTint else KobChipStyle.Default,
-                        accent = accent,
+                        style = if (hour == at) KobChipStyle.FilterChosen else KobChipStyle.Filter,
                         onClick = { onPick(hour) },
                         modifier = Modifier.focusKey("hour.${hour.toEpochMilliseconds()}"),
                     )

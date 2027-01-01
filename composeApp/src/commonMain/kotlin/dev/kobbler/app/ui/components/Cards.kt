@@ -1,5 +1,7 @@
 package dev.kobbler.app.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import dev.kobbler.app.ui.offline.OfflineBadge
 
 import coil3.compose.AsyncImage
@@ -46,6 +48,9 @@ private val TagBacking = Color(0xB80C0A08)
 private val BottomScrim = Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))
 private val CoverShape = RoundedCornerShape(4.dp)
 
+/** Posters under this keep their art clean until pointed at. */
+val LocalQuietPosters = staticCompositionLocalOf { false }
+
 @Composable
 fun PosterCard(
     title: String,
@@ -72,6 +77,9 @@ fun PosterCard(
     var showMenu by remember { mutableStateOf(false) }
     val menuAnchor = remember { FocusRequester() }
     val focus = rememberTvFocusState()
+    val quiet = LocalQuietPosters.current && imageUrl.isNotBlank()
+    var hovered by remember { mutableStateOf(false) }
+    val caption by animateFloatAsState(if (!quiet || hovered || focus.isFocused) 1f else 0f, tween(180))
     val placeholder = remember(colors.elev2, acc) {
         Brush.linearGradient(listOf(lerp(colors.elev2, acc, 0.30f), colors.elev2))
     }
@@ -84,6 +92,7 @@ fun PosterCard(
             .width(width ?: dimens.posterWidth)
             .focusRequester(menuAnchor)
             .pointerHoverIcon(PointerIcon.Hand)
+            .then(if (quiet) Modifier.onHover { hovered = it } else Modifier)
             .tvClickable(focus, onLongClick ?: if (contextMenuItems.isNotEmpty()) { { showMenu = true } } else null, onClick)
             .tvFocusGlow(focus, 8.dp.value, TvFocusScale.Standard, acc),
     ) {
@@ -107,6 +116,7 @@ fun PosterCard(
                 Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
+                    .then(if (quiet) Modifier.graphicsLayer { alpha = caption } else Modifier)
                     .background(TitleScrim)
                     .padding(start = 9.dp, end = 9.dp, top = 28.dp, bottom = 9.dp),
             ) {

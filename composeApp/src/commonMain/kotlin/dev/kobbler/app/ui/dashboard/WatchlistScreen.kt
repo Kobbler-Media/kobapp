@@ -170,7 +170,7 @@ private fun WatchlistGrid(
         browseGridSlackPx(phone, gridWidthPx, gutter.roundToPx(), gutter.roundToPx(), dimens.posterWidth.roundToPx(), dimens.s3.roundToPx()).toDp()
     }
 
-    BrowseBackdrop(spotlight, accent, gridState, phone) { key ->
+    BrowseBackdrop(spotlight, gridState, phone) { key ->
         when (key) {
             "ready" -> ready.items.map { it.spotlight() }
             "coming" -> coming.items.map { it.spotlight() }

@@ -15,6 +15,8 @@ data class ColorPalette(
     val muted: Color = Color.Unspecified,
     val darkMuted: Color = Color.Unspecified,
     val lightMuted: Color = Color.Unspecified,
+    /** The whole picture mixed into one colour. */
+    val average: Color = Color.Unspecified,
 ) {
     /** Best accent color: vibrant > darkVibrant > muted > dominant */
     val accent: Color get() = listOf(vibrant, darkVibrant, muted, dominant).firstOrNull { it != Color.Unspecified } ?: Color.Unspecified
@@ -31,6 +33,7 @@ data class ColorPalette(
 fun extractPalette(pixels: IntArray, maxColors: Int = 16): ColorPalette {
     if (pixels.isEmpty()) return ColorPalette()
 
+    val average = ColorBox(pixels.asList()).average().color
     val filtered = pixels.filter { pixel ->
         val a = (pixel shr 24) and 0xFF
         val r = (pixel shr 16) and 0xFF
@@ -38,10 +41,10 @@ fun extractPalette(pixels: IntArray, maxColors: Int = 16): ColorPalette {
         val b = pixel and 0xFF
         a > 200 && !(r > 240 && g > 240 && b > 240) && !(r < 15 && g < 15 && b < 15)
     }
-    if (filtered.isEmpty()) return ColorPalette()
+    if (filtered.isEmpty()) return ColorPalette(average = average)
 
     val swatches = medianCut(filtered, maxColors)
-    if (swatches.isEmpty()) return ColorPalette()
+    if (swatches.isEmpty()) return ColorPalette(average = average)
 
     val sorted = swatches.sortedByDescending { it.population }
     val dominant = sorted.first().color
@@ -76,6 +79,7 @@ fun extractPalette(pixels: IntArray, maxColors: Int = 16): ColorPalette {
         muted = muted?.color ?: Color.Unspecified,
         darkMuted = darkMuted?.color ?: Color.Unspecified,
         lightMuted = lightMuted?.color ?: Color.Unspecified,
+        average = average,
     )
 }
 

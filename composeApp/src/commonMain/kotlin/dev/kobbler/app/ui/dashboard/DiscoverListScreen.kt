@@ -14,7 +14,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -65,7 +64,7 @@ internal fun DiscoverListScreen(
     }
     val wantScope = rememberCoroutineScope()
     var attempt by remember { mutableIntStateOf(0) }
-    var addingRow by remember { mutableStateOf(false) }
+    val adding = rememberHomeRowAdding(api)
     LaunchedEffect(browse) { browse.loadChoices(api) }
     LaunchedEffect(browse, browse.filter) { browse.loadNames(api) }
     LaunchedEffect(browse, browse.filter, attempt) { browse.load(api) }
@@ -85,7 +84,7 @@ internal fun DiscoverListScreen(
 
     val page: @Composable (Modifier) -> Unit = { pageModifier ->
         if (lit) {
-            BrowseBackdrop(spotlight, accent, browse.grid, touch = phone) { key ->
+            BrowseBackdrop(spotlight, browse.grid, touch = phone) { key ->
                 browse.items.filter { it.listKey == key }.map { it.spotlight() }
             }
         }
@@ -93,8 +92,8 @@ internal fun DiscoverListScreen(
             KobBackHeader(
                 browse.heading(), accent, onBack, formFactor, gutter,
                 Modifier.padding(bottom = if (phone) dimens.s1 else dimens.s3),
-                trailing = kindFilter(browse, menu),
-                secondaryRow = { DiscoverListFilters(browse, api, accent, onAddToHome = { addingRow = true }.takeIf { api.isAdmin }) },
+                trailing = adding?.let { { AddToHomeButton(it, browse.filter, browse.filter.rowName) } },
+                secondaryRow = { TitleToolbar(browse, api, menu) },
             )
             val state = when {
                 browse.items.isNotEmpty() -> Async.Ready(Unit)
@@ -137,6 +136,5 @@ internal fun DiscoverListScreen(
             }
         }
     }
-    if (addingRow) AddHomeRowDialog(browse.filter, api) { addingRow = false }
     if (LocalPageBackdrop.current == null) PageBackdropHost(modifier) { page(Modifier) } else page(modifier)
 }

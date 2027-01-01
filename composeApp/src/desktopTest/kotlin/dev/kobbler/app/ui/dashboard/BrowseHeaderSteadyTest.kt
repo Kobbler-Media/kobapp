@@ -39,7 +39,7 @@ class BrowseHeaderSteadyTest {
     }
 
     private fun headerEdges(tv: Boolean): Pair<Edges, Edges> {
-        val title = if (tv) "TV Shows" else "Movies"
+        val title = if (tv) "TV shows" else "Movies"
         val lettersGate = CountDownLatch(1)
         lateinit var result: Pair<Edges, Edges>
         runUiTest(width = 1280, height = 900) {

@@ -22,13 +22,14 @@ import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RatedKind
 import dev.kobbler.app.data.TitleFilter
+import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.auth.HouseholdProfilesDialog
 import dev.kobbler.app.ui.auth.signedIn
 import dev.kobbler.app.ui.dashboard.DiscoverListBrowse
-import dev.kobbler.app.ui.dashboard.DiscoverListFilters
+import dev.kobbler.app.ui.dashboard.TitleToolbar
 import dev.kobbler.app.ui.dashboard.ProfilePinDialog
 import dev.kobbler.app.ui.dashboard.ProfilePinMode
 import dev.kobbler.app.ui.detail.KidsAccessDialog
@@ -107,7 +108,7 @@ class DialogFocusTest {
                 }
             }
         }
-        DiscoverListFilters(browse, KobblerApi(HttpClient(), "http://127.0.0.1:1", "t"), Color.Red, onAddToHome = null)
+        TitleToolbar(browse, KobblerApi(HttpClient(), "http://127.0.0.1:1", "t"), defaultMenu(isKids = false))
     }
 
     @Composable
@@ -141,13 +142,12 @@ class DialogFocusTest {
     fun `the ring around the first and last choice is drawn whole`() {
         for (formFactor in steered) runUiTest(width = 960, height = 720) {
             setContent {
-                KobappTheme(formFactor = formFactor) { Filters(TitleFilter()) }
+                KobappTheme(formFactor = formFactor) { cases.first { it.name == "cast to" }.content() }
             }
-            onNodeWithText("All time").performClick()
             waitForIdle()
-            val list = onNode(hasScrollAction() and hasAnyDescendant(hasText("Past year"))).getUnclippedBoundsInRoot()
-            val first = onNode(hasText("All time") and hasAnyAncestor(hasScrollAction())).getUnclippedBoundsInRoot()
-            val last = onNodeWithText("Past year").getUnclippedBoundsInRoot()
+            val list = onNode(hasScrollAction() and hasAnyDescendant(hasText("TV two"))).getUnclippedBoundsInRoot()
+            val first = onNode(hasText("TV one") and hasAnyAncestor(hasScrollAction())).getUnclippedBoundsInRoot()
+            val last = onNodeWithText("TV two").getUnclippedBoundsInRoot()
             assertTrue(first.top - list.top >= FocusRingRoom && list.bottom - last.bottom >= FocusRingRoom, "$formFactor: the list cuts it off")
         }
     }

@@ -34,8 +34,8 @@ data class KobappDimens(
     val rowHeightCompact: Dp = 44.dp,
 
     val sidebarCollapsed: Dp = 72.dp,
-    val sidebarTv: Dp = 64.dp,
-    val sidebarExpanded: Dp = 240.dp,
+    val sidebarTv: Dp = 56.dp,
+    val sidebarExpanded: Dp = 232.dp,
 
     // The one portrait card width and the one landscape card width. Every poster
     // (grid cell, carousel tile) is posterWidth; every 16:9 card is wideCardWidth.
@@ -48,11 +48,11 @@ data class KobappDimens(
     // a scrolling row clips exactly at its edge, so it has to reserve this much.
     val focusBleed: Dp = 8.dp,
 
-    val railGap: Dp = 14.dp,
+    val railGap: Dp = 16.dp,
     val sectionGap: Dp = 28.dp,
-    val pageGutter: Dp = 28.dp,
+    val pageGutter: Dp = 32.dp,
     val pageGutterTv: Dp = 40.dp,
-    val pageGutterPhone: Dp = 18.dp,
+    val pageGutterPhone: Dp = 16.dp,
 )
 
 @Immutable

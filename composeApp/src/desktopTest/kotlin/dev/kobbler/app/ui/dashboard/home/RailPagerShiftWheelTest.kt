@@ -34,10 +34,8 @@ class RailPagerShiftWheelTest {
         setContent {
             state = rememberLazyListState()
             Box(Modifier.size(400.dp, 200.dp)) {
-                RailPager(state, gutter = 24.dp, enabled = true) {
-                    LazyRow(Modifier.testTag("rail"), state = state) {
-                        items(40) { Text("card $it", Modifier.width(120.dp)) }
-                    }
+                LazyRow(Modifier.testTag("rail").shiftWheelScrolls(state), state = state) {
+                    items(40) { Text("card $it", Modifier.width(120.dp)) }
                 }
             }
         }

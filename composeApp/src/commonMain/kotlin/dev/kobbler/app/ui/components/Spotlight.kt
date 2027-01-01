@@ -101,10 +101,15 @@ fun rememberSpotlightState(initial: Spotlight?): SpotlightState {
     return state
 }
 
-fun Modifier.onHoverEnter(action: () -> Unit): Modifier = pointerInput(action) {
+fun Modifier.onHoverEnter(action: () -> Unit): Modifier = onHover { if (it) action() }
+
+internal fun Modifier.onHover(action: (inside: Boolean) -> Unit): Modifier = pointerInput(action) {
     awaitPointerEventScope {
         while (true) {
-            if (awaitPointerEvent().type == PointerEventType.Enter) action()
+            when (awaitPointerEvent().type) {
+                PointerEventType.Enter -> action(true)
+                PointerEventType.Exit -> action(false)
+            }
         }
     }
 }
