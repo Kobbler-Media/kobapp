@@ -1,14 +1,13 @@
 package dev.kobbler.app.ui.player
 
 import androidx.compose.foundation.background
-import dev.kobbler.app.ui.components.LabelledIconButton
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,30 +43,32 @@ import dev.kobbler.app.data.Book
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.PlaybackLifecycle
+import dev.kobbler.app.platform.castManager
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.theme.Section
+import dev.kobbler.app.ui.components.LabelledIconButton
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.StripedBackdrop
+import dev.kobbler.app.ui.components.pageGutter
 import dev.kobbler.app.ui.components.tvAutoGlow
+import dev.kobbler.app.ui.detail.ToastOverlay
+import dev.kobbler.app.ui.player.audiobook.AudiobookAutoSave
+import dev.kobbler.app.ui.player.audiobook.AudiobookCastHandoff
 import dev.kobbler.app.ui.player.audiobook.AudiobookPlayerState
 import dev.kobbler.app.ui.player.audiobook.ChapterListPanel
 import dev.kobbler.app.ui.player.audiobook.SleepMode
-import dev.kobbler.app.platform.castManager
-import dev.kobbler.app.ui.player.audiobook.AudiobookAutoSave
-import dev.kobbler.app.ui.player.audiobook.AudiobookCastHandoff
-import dev.kobbler.app.ui.detail.ToastOverlay
 import dev.kobbler.app.ui.player.audiobook.SleepTimerMenu
 import dev.kobbler.app.ui.player.audiobook.TransportRow
 import dev.kobbler.app.ui.player.audiobook.rememberAudiobookState
+import dev.kobbler.app.ui.safeTopPadding
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.kobplayer.ui.MediaSeekBar
+import dev.kobbler.kobplayer.ui.formatTime
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import dev.kobbler.app.ui.safeTopPadding
-import dev.kobbler.kobplayer.ui.formatTime
 
 @Composable
 fun AudiobookPlayerScreen(
@@ -182,7 +183,7 @@ internal fun AudiobookPlayerContent(
             state.errorMessage?.let { msg ->
                 PlaybackErrorPanel(
                     title = "Couldn't play this",
-                    eyebrow = book.title,
+                    name = book.title,
                     reason = if (state.dataLoaded) "This part of the book wouldn't play." else "The audiobook couldn't be loaded.",
                     details = msg,
                     onBack = onBack,

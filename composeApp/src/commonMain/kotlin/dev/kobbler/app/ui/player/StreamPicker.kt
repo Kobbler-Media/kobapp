@@ -61,18 +61,21 @@ fun StreamPickerHost(gps: GlobalPlayerState, api: KobblerApi) {
         api.libraryEvents().collect { frame -> picker.result = applyWarmReady(picker.result, frame) }
     }
     val dismiss = { gps.streamPicker = null }
+    val options = picker.result?.options.orEmpty()
+    val playing = gps.debridPlayback?.playing?.takeIf { gps.isDebrid }
     val backs = remember { BackInterceptors() }
     // Drawn outside the scaffold, whose key handler is what carries a remote's Back to
     // InterceptBack, so the press is carried from here.
     CompositionLocalProvider(LocalBackInterceptors provides backs) { FocusScopeHost(id = "stream-picker") {
         Box(Modifier.backInput { backs.consume() }) {
             StreamOptionsOverlay(
-                options = picker.result?.options.orEmpty(),
+                options = options,
                 errors = picker.result?.errors.orEmpty(),
                 loading = picker.result == null,
                 onSelect = picker.onSelect,
                 onDismiss = dismiss,
-                playing = gps.debridPlayback?.playing?.takeIf { gps.isDebrid },
+                playing = playing,
+                another = playing != null || options.any(gps.attempts::isDead),
                 title = gps.title.takeIf { gps.isFullscreen && it.isNotBlank() },
                 subtitle = gps.subtitle,
                 onReports = { marks -> gps.teardownScope.launch { gps.sendReports(api, null, marks) } },

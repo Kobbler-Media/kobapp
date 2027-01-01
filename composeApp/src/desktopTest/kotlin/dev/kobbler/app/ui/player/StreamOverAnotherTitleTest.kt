@@ -5,8 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.performClick
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.DiscoverDetail
@@ -21,6 +20,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.detail.DiscoverDetailScreen
+import dev.kobbler.app.ui.detail.awaitLead
 import io.ktor.client.HttpClient
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -94,8 +94,7 @@ class StreamOverAnotherTitleTest {
                     gps.isMiniPlayer = true
                     player.isPlaying.value = true
                 }
-                waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Stream").fetchSemanticsNodes().isNotEmpty() }
-                onNodeWithText("Stream").performClick()
+                awaitLead("Stream").performClick()
                 waitUntil(timeoutMillis = UiTimeoutMs) {
                     when (phase) {
                         Phase.Resolving -> resolves.get() == 1
@@ -126,7 +125,7 @@ class StreamOverAnotherTitleTest {
                 setContent { KobappTheme(formFactor = FormFactor.Phone) { pages.getValue(name)(api, gps, player) } }
                 waitForIdle()
                 runOnIdle { gps.stop(player, api, gps.teardownScope) }
-                waitUntil("$name: Stream comes back", 10_000) { onAllNodesWithText("Stream").fetchSemanticsNodes().isNotEmpty() }
+                awaitLead("Stream").assertIsEnabled()
             }
         }
     }

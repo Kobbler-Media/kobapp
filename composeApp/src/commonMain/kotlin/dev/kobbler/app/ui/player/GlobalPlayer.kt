@@ -233,6 +233,10 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
 
     val isStreamStart: Boolean get() = isDebrid || streamStart
     var onSwitchStream by mutableStateOf<(() -> Unit)?>(null)
+
+    /** Opens the list of streams in place of one that failed. */
+    internal var chooseInstead by mutableStateOf<(() -> Unit)?>(null)
+        private set
     var streamPicker by mutableStateOf<StreamPicker?>(null)
 
     // Cast — when non-null, PersistentVideoSurface renders CastMiniController
@@ -513,11 +517,13 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         seekToSec: Int = 0,
         session: dev.kobbler.app.data.KobblerApi.StreamSession? = null,
         discStart: DiscStart? = null,
+        newBackdropUrl: String? = null,
     ) {
         if (discStart == DiscStart.Menus && session?.discPlaylist != null) {
             return load(
                 player, api, type, id, streamUrl, newSessionId, newTitle, newSubtitle, newPosterUrl, newLogoUrl,
                 destination, seekToSec = 0, session = session.asWholeDisc(), discStart = discStart,
+                newBackdropUrl = newBackdropUrl,
             )
         }
         val sameTitle = id == mediaId && discStart == this.discStart
@@ -562,6 +568,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
         title = newTitle
         subtitle = newSubtitle
         posterUrl = newPosterUrl
+        newBackdropUrl?.let { backdropUrl = it }
         logoUrl = newLogoUrl
         detailDestination = destination
         sessionId = newSessionId
@@ -928,6 +935,7 @@ class GlobalPlayerState internal constructor(internal val saves: PendingSaves = 
             return
         }
         reportStatus = ReportStatus.Idle
+        chooseInstead = onChooseRelease ?: onSwitchStream.takeIf { isStreamStart }
         isStarting = false
         recoveryNotice = false
         loadingError = buildString {

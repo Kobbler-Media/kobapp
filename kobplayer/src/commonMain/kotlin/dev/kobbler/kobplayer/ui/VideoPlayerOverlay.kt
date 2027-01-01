@@ -67,6 +67,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
@@ -78,7 +79,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
@@ -180,9 +180,6 @@ fun VideoPlayerOverlay(
      * surface; a player that only says it is playing may be seconds from its first frame.
      */
     pictureShown: Boolean,
-    startStatus: StartStatus? = null,
-    /** Drawn behind the logo while a start is long enough to look at. */
-    startBackdrop: (@Composable () -> Unit)? = null,
     thumbnailPreview: (@Composable (seekFraction: Float) -> Unit)? = null,
     chapterThumbnail: (@Composable (startMs: Long) -> Unit)? = null,
     sideGestures: SideGestureConfig? = null,
@@ -709,7 +706,7 @@ fun VideoPlayerOverlay(
             }
         }
 
-        BrandingOverlay(visible = !pictureShown, logoUrl = logoUrl, title = title, status = startStatus, colors = colors, backdrop = startBackdrop)
+        BrandingOverlay(visible = !pictureShown, logoUrl = logoUrl, title = title, colors = colors)
 
         if (touch && discHolds && remoteShown) DiscRemote(disc, colors, remoteOffset, onHide = { remoteShown = false })
 

@@ -24,7 +24,6 @@ import dev.kobbler.kobplayer.ui.PlayerControlsState
 import dev.kobbler.kobplayer.ui.PlayerHeading
 import dev.kobbler.kobplayer.ui.SeekBarRegion
 import dev.kobbler.kobplayer.ui.SideGestureConfig
-import dev.kobbler.kobplayer.ui.StartStatus
 import dev.kobbler.kobplayer.ui.SubtitleTiming
 import dev.kobbler.kobplayer.ui.VideoPlayerOverlay
 import dev.kobbler.kobplayer.ui.VolumeControl
@@ -105,8 +104,6 @@ fun PlayerOverlay(
     modifier: Modifier = Modifier,
     loading: Boolean = false,
     pictureShown: Boolean,
-    startStatus: StartStatus? = null,
-    startBackdrop: (@Composable () -> Unit)? = null,
     thumbnailPreview: (@Composable (seekFraction: Float) -> Unit)? = null,
     chapterThumbnail: (@Composable (startMs: Long) -> Unit)? = null,
     sideGestures: SideGestureConfig? = null,
@@ -134,7 +131,7 @@ fun PlayerOverlay(
         chapterMarkers = chapterMarkers, regions = regions, chapters = chapters,
         actions = actions, more = more, playingLine = playingLine, onStepChannel = onStepChannel,
         colors = colors, controls = controls, modifier = modifier,
-        loading = loading, pictureShown = pictureShown, startStatus = startStatus, startBackdrop = startBackdrop,
+        loading = loading, pictureShown = pictureShown,
         thumbnailPreview = thumbnailPreview, chapterThumbnail = chapterThumbnail,
         sideGestures = sideGestures, chrome = chrome,
         overlaid = overlaid, veiled = veiled,
