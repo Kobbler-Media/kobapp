@@ -28,6 +28,7 @@ import dev.kobbler.app.data.*
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.*
+import dev.kobbler.app.ui.components.addUnseen
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +80,7 @@ fun MoviesScreen(
     LaunchedEffect(state) {
         val page = (state as? Async.Ready)?.value ?: return@LaunchedEffect
         movies.clear()
-        movies.addAll(page.items)
+        movies.addUnseen(page.items) { it.id }
         nextCursor = page.next
         prevCursor = page.prev
         totalCount = page.total
@@ -169,7 +170,7 @@ fun MoviesScreen(
                 isLoadingMore = true
                 try {
                     val result = fetch(cursor = nextCursor)
-                    movies.addAll(api.movieListToModels(result.items, filter.sort))
+                    movies.addUnseen(api.movieListToModels(result.items, filter.sort)) { it.id }
                     nextCursor = result.nextCursor
                 } catch (_: Exception) {}
                 isLoadingMore = false
@@ -189,7 +190,7 @@ fun MoviesScreen(
                     val result = fetch(cursor = prevCursor, direction = "backward")
                     val newItems = api.movieListToModels(result.items, filter.sort)
                     if (newItems.isNotEmpty()) {
-                        movies.addAll(0, newItems)
+                        movies.addUnseen(newItems, at = 0) { it.id }
                         prevCursor = result.prevCursor
                     } else {
                         prevCursor = null

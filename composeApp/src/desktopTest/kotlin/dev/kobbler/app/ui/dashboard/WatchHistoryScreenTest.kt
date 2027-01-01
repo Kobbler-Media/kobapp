@@ -56,6 +56,17 @@ class WatchHistoryScreenTest {
     }
 
     @Test
+    fun `two titles of one name that have no number are both listed`() = runUiTest(width = 1280, height = 800) {
+        val rows = listOf("a", "b").joinToString(",") { """{"media_type":"movie","movie_id":"$it","title":"Untitled"}""" }
+        StubServer(mapOf("/api/v1/admin/watch-history" to { _ -> """{"items":[$rows],"total":2}""" })).use { stub ->
+            setContent {
+                KobappTheme(formFactor = FormFactor.Desktop) { WatchHistoryScreen(api = KobblerApi(HttpClient(), stub.url, "token"), onBack = {}) }
+            }
+            waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Untitled", substring = true).fetchSemanticsNodes().size == 2 }
+        }
+    }
+
+    @Test
     fun `removing asks first`() = screen { stub ->
         onNodeWithText("Remove from history").performClick()
         waitForIdle()

@@ -27,6 +27,7 @@ import dev.kobbler.app.data.*
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.*
+import dev.kobbler.app.ui.components.addUnseen
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +85,7 @@ fun TvShowsScreen(
     LaunchedEffect(state) {
         val page = (state as? Async.Ready)?.value ?: return@LaunchedEffect
         shows.clear()
-        shows.addAll(page.items)
+        shows.addUnseen(page.items) { it.id }
         nextCursor = page.next
         prevCursor = page.prev
         totalCount = page.total
@@ -188,7 +189,7 @@ fun TvShowsScreen(
                 isLoadingMore = true
                 try {
                     val result = fetch(cursor = nextCursor)
-                    shows.addAll(api.showListToModels(result.items, filter.sort))
+                    shows.addUnseen(api.showListToModels(result.items, filter.sort)) { it.id }
                     nextCursor = result.nextCursor
                 } catch (_: Exception) {}
                 isLoadingMore = false
@@ -209,7 +210,7 @@ fun TvShowsScreen(
                     val result = fetch(cursor = prevCursor, direction = "backward")
                     val newItems = api.showListToModels(result.items, filter.sort)
                     if (newItems.isNotEmpty()) {
-                        shows.addAll(0, newItems)
+                        shows.addUnseen(newItems, at = 0) { it.id }
                         prevCursor = result.prevCursor
                     } else {
                         prevCursor = null

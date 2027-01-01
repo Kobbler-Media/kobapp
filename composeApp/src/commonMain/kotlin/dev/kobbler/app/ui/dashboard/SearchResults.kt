@@ -93,8 +93,8 @@ private fun LazyGridScope.sectionRows(
         }
         is SearchSection.Discover -> {
             val accent = sectionAccent(section, colors)
-            items(section.items, key = { "disc-${it.provider}-${it.providerId}" }) { item ->
-                DiscoverOverlayCard(item = item, accent = accent, key = "disc.${item.provider}.${item.providerId}", onClick = { onDiscoverClick(item) })
+            items(section.items, key = { "disc-${it.listKey}" }) { item ->
+                DiscoverOverlayCard(item = item, accent = accent, key = "disc.${item.listKey}", onClick = { onDiscoverClick(item) })
             }
         }
         is SearchSection.LiveChannels -> liveChannelRows(section.channels, onLiveClick)

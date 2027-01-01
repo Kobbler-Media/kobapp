@@ -115,6 +115,20 @@ class SearchResultsLayoutTest {
     }
 
     @Test
+    fun `a film and a show with the same number are both listed`() = eachFormFactor { ff ->
+        runUiTest(width = 1280, height = 900) {
+            val sameNumber = routes(longLibrary) + mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
+                "/api/v1/admin/video-metadata/search/movies" to { _ -> """{"results":[{"external_id":"550","title":"Numbered Film"}]}""" },
+                "/api/v1/admin/video-metadata/search/tv" to { _ -> """{"results":[{"external_id":"550","title":"Numbered Show"}]}""" },
+            )
+            StubServer(sameNumber).use { stub ->
+                showSearch(stub, ff)
+                waitUntil(timeoutMillis = UiTimeoutMs) { has("Numbered Film") && has("Numbered Show") }
+            }
+        }
+    }
+
+    @Test
     fun `tv reads results two to a row, everything else one`() = eachFormFactor { ff ->
         runUiTest(width = 1280, height = 900) {
             StubServer(routes(libraryHits("movie" to "Blockbuster", each = 4))).use { stub ->

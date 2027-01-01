@@ -52,6 +52,7 @@ import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.components.FocusEdgeSlack
+import dev.kobbler.app.ui.components.addUnseen
 import dev.kobbler.app.ui.safeBottomPadding
 import dev.kobbler.app.ui.safeTopPadding
 import dev.kobbler.kobfocus.focusKey
@@ -61,7 +62,7 @@ import kotlinx.coroutines.launch
 private val Sources = listOf("All" to null, "Library" to "local", "Stremio" to "stremio")
 private const val PageSize = 100
 
-private fun WatchHistoryEntry.key() = "$mediaType.${tmdbId ?: title}"
+private fun WatchHistoryEntry.key() = "$mediaType.${tmdbId ?: libraryId ?: title}"
 
 /**
  * Everything recommendations learn from, for clearing out what was never this viewer's:
@@ -88,6 +89,8 @@ fun WatchHistoryScreen(
     var sourceIdx by remember { mutableIntStateOf(0) }
     val entries = remember { mutableStateListOf<WatchHistoryEntry>() }
     var total by remember { mutableIntStateOf(0) }
+    // Counts the rows the server sent, repeats too: counting the ones held would never reach the total.
+    var nextOffset by remember { mutableIntStateOf(0) }
     var loading by remember { mutableStateOf(true) }
     var failed by remember { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
@@ -102,8 +105,9 @@ fun WatchHistoryScreen(
         try {
             val page = api.getWatchHistory(source = Sources[sourceIdx].second, limit = PageSize)
             entries.clear()
-            entries.addAll(page.items)
+            entries.addUnseen(page.items) { it.key() }
             total = page.total
+            nextOffset = page.items.size
         } catch (_: Exception) {
             failed = true
         }
@@ -114,14 +118,16 @@ fun WatchHistoryScreen(
     val nearEnd by remember {
         derivedStateOf {
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= entries.size - 10 && entries.size < total && !loading
+            nextOffset.takeIf { it < total && last >= entries.size - 10 }
         }
     }
     LaunchedEffect(nearEnd) {
-        if (!nearEnd) return@LaunchedEffect
+        val offset = nearEnd ?: return@LaunchedEffect
         loading = true
         try {
-            entries.addAll(api.getWatchHistory(source = Sources[sourceIdx].second, limit = PageSize, offset = entries.size).items)
+            val page = api.getWatchHistory(source = Sources[sourceIdx].second, limit = PageSize, offset = offset)
+            entries.addUnseen(page.items) { it.key() }
+            nextOffset = if (page.items.isEmpty()) total else offset + page.items.size
         } catch (_: Exception) {}
         loading = false
     }

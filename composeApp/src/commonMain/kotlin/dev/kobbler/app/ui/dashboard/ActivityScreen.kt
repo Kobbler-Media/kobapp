@@ -54,6 +54,7 @@ import dev.kobbler.app.ui.components.ErrorScreen
 import dev.kobbler.app.ui.components.LoadingScreen
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.FocusEdgeSlack
+import dev.kobbler.app.ui.components.addUnseen
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -89,7 +90,7 @@ fun ActivityScreen(
         events.clear()
         try {
             val page = api.getActivity(limit = 50)
-            events.addAll(page.items)
+            events.addUnseen(page.items) { it.id }
             nextCursor = page.nextCursor
             totalCount = page.totalCount
         } catch (e: Exception) {
@@ -105,7 +106,7 @@ fun ActivityScreen(
         loadingMore = true
         try {
             val page = api.getActivity(cursor = cursor, limit = 50)
-            events.addAll(page.items)
+            events.addUnseen(page.items) { it.id }
             nextCursor = page.nextCursor
         } catch (_: Exception) {
         } finally {

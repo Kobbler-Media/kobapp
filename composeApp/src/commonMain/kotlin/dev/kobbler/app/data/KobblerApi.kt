@@ -1943,6 +1943,8 @@ data class ForYouExtrasDto(
 data class WatchHistoryItemDto(
     @SerialName("media_type") val mediaType: String,
     @SerialName("tmdb_id") val tmdbId: Long? = null,
+    @SerialName("movie_id") val movieId: String? = null,
+    @SerialName("show_id") val showId: String? = null,
     val title: String = "",
     val year: Int? = null,
     @SerialName("poster_url") val posterUrl: String? = null,
@@ -5386,6 +5388,7 @@ class KobblerApi(
                     WatchHistoryEntry(
                         mediaType = it.mediaType,
                         tmdbId = it.tmdbId,
+                        libraryId = it.movieId ?: it.showId,
                         title = it.title,
                         year = it.year,
                         posterUrl = resolveUrlOrNull(apiUrl, it.posterUrl),

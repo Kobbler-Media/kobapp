@@ -143,7 +143,7 @@ class SearchSectionsTest {
             listOf(
                 SearchJump("Movies", top, "lib.movie.m2"),
                 SearchJump("TV shows", top + 2, "lib.tv_show.s2"),
-                SearchJump("Discover · Movies", top + 2 + 7, "disc.tmdb.mv2"),
+                SearchJump("Discover · Movies", top + 2 + 7, "disc.tv.tmdb.mv2"),
             ),
             collapsed,
         )
@@ -162,7 +162,7 @@ class SearchSectionsTest {
 
         assertEquals(emptyList(), layout.top)
         assertEquals(emptyList(), searchJumps(layout, expanded = emptyMap()))
-        assertEquals("disc.tmdb.mv", layout.firstRowKey)
+        assertEquals("disc.tv.tmdb.mv", layout.firstRowKey)
     }
 
     @Test

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.TitleFilter
+import dev.kobbler.app.ui.components.addUnseen
 
 internal val DiscoverItem.listKey: String get() = "$mediaType.$provider.$providerId"
 
@@ -38,7 +39,7 @@ class DiscoverListBrowse(start: TitleFilter = TitleFilter()) : TitleBrowse(start
         failed = !attempt {
             val page = api.getDiscoverList(wanted)
             items.clear()
-            items.addAll(page.items)
+            items.addUnseen(page.items) { it.listKey }
             next = page.next
             loaded = wanted
         }
@@ -51,8 +52,7 @@ class DiscoverListBrowse(start: TitleFilter = TitleFilter()) : TitleBrowse(start
         // Stops here for now if it fails; scrolling away and back asks again.
         attempt {
             val page = api.getDiscoverList(filter, cursor)
-            val held = items.mapTo(mutableSetOf()) { it.listKey }
-            items.addAll(page.items.filter { held.add(it.listKey) })
+            items.addUnseen(page.items) { it.listKey }
             next = page.next
         }
         loading = false
