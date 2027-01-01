@@ -117,7 +117,7 @@ class PlaybackErrorPanelTest {
                 }
             }
             waitForIdle()
-            button(if (retry) "Try again" else "Back").assertIsFocused()
+            if (retry) button("Try again").assertIsFocused() else onNodeWithContentDescription("Back").assertIsFocused()
         }
     }
 
@@ -150,8 +150,9 @@ class PlaybackErrorPanelTest {
             performAction("Details")
 
             val visible = onNodeWithTag("screen").fetchSemanticsNode().boundsInRoot
-            val shown = (listOf("Try another stream", "Choose another stream", "Back", "Want", "Hide details", "More")).filter { onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() }
-            assertTrue("Back" in shown, "${screen.name}: no way back in sight, only $shown")
+            val back = onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
+            assertTrue(back.left < visible.width / 8 && back.top < visible.height / 8, "${screen.name}: Back is at $back, not in the top corner")
+            val shown = (listOf("Try another stream", "Choose another stream", "Want", "Hide details", "More")).filter { onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() }
             val bounds = shown.associateWith { onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot } +
                 ("Try again" to button("Try again").fetchSemanticsNode().boundsInRoot)
             for ((label, b) in bounds) {
