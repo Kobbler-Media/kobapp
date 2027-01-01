@@ -7,81 +7,142 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.Art
 import dev.kobbler.app.ui.components.ArtCrossfade
-import dev.kobbler.app.ui.components.rememberPageTint
+import dev.kobbler.app.ui.components.HeroTint
+import dev.kobbler.app.ui.components.fade
+import dev.kobbler.app.ui.components.rememberHeroTint
 
-private val ArtMinWidth = 900.dp
-private const val ArtShare = 0.72f
-private val ArtMaxHeight = 620.dp
+/** Where a page's opening words lie, its buttons included: the picture ends with them, as on the web. */
+@Stable
+internal class HeroWords(val top: Dp) {
+    var height by mutableStateOf(0.dp)
+}
+
+@Composable
+internal fun Modifier.heroWords(words: HeroWords): Modifier {
+    val density = LocalDensity.current
+    return onSizeChanged { words.height = with(density) { it.height.toDp() } }
+}
+
+// Every number below is `DetailHero.svelte`'s.
 private val RunOff = 360.dp
-
-/** The dark the words bring with them: the art can be anything, and its tint light. */
-private val WordShade = Color(0xFF0C0A08).copy(alpha = 0.62f)
-private val WordShadeWidth = 1040.dp
+private val WordsFoot = 28.dp
+private val PhoneWordsFoot = 20.dp
+private val WordShade = Color(0xFF0C0A08)
+private const val WordShadeAlpha = 0.62f
+/** Solid to just short of the words' right edge, and gone by this many times their reach. */
+private const val WordShadeReach = 1.44f
+private val PhoneTopShade = WordShade.copy(alpha = 0.45f)
+private val Focal = BiasAlignment(0f, -0.5f)
 
 /**
- * A wide page's picture, as the web draws it: its own shape at the right, melting into the title's
- * colour on the left and below, and gone up with the page once it scrolls.
+ * A title page's picture and the colour it runs out into, drawn as the web draws them and gone up with
+ * the page once it scrolls. [clearTop] is false where the words start at the top of the picture.
  */
 @Composable
-internal fun HeroBackdrop(url: String, scroll: PageScroll) {
+internal fun HeroBackdrop(art: Art?, scroll: PageScroll, words: HeroWords, stacked: Boolean, clearTop: Boolean = true) {
     val bg = KobappTheme.colors.bg
-    val tint = rememberPageTint(url)
+    val tint = rememberHeroTint(art?.url)
+    // A television's page is two thirds of the desktop's, at twice the density.
+    val formFactor = LocalFormFactor.current
+    val scale = if (formFactor == FormFactor.TV) 2f / 3f else 1f
+    val shadeWidth = (gutterFor(formFactor) + heroTextWidth(formFactor)) * WordShadeReach
     BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-        val width = maxWidth.coerceAtMost(maxOf(maxWidth * ArtShare, ArtMinWidth))
-        val height = (width * 9f / 16f).coerceAtMost(ArtMaxHeight).coerceAtMost(maxHeight)
-        val leftFade = remember { Brush.horizontalGradient(0f to Color.Transparent, 0.35f to Color.Black) }
-        val downFade = remember { Brush.verticalGradient(0.65f to Color.Black, 1f to Color.Transparent) }
+        val artHeight: Dp
+        val artWidth: Dp
+        val foot: Dp
+        if (stacked) {
+            artWidth = maxWidth
+            artHeight = (maxWidth * 0.64f).coerceAtMost(420.dp)
+            foot = maxOf(artHeight, words.top + words.height + PhoneWordsFoot)
+        } else {
+            artWidth = maxWidth.coerceAtMost(maxOf(maxWidth * 0.72f, 900.dp * scale))
+            foot = maxOf((maxWidth * 0.34f).coerceIn(420.dp * scale, 600.dp * scale), words.top + words.height + WordsFoot)
+            artHeight = foot
+        }
         Box(
             Modifier
                 .fillMaxWidth()
-                .runsOffAt(height + RunOff)
+                .runsOffAt(foot + RunOff)
                 .graphicsLayer { translationY = -scroll.offset.toFloat().coerceAtMost(size.height) }
                 .drawBehind {
-                    val end = height.toPx()
-                    drawRect(tint, size = Size(size.width, end))
-                    drawRect(Brush.verticalGradient(listOf(tint, bg), startY = end, endY = size.height), topLeft = Offset(0f, end), size = Size(size.width, size.height - end))
+                    val end = foot.toPx()
+                    drawRect(if (stacked) tint.foot else tint.tint, size = Size(size.width, end))
+                    fade(Brush.verticalGradient(listOf(tint.foot, bg), startY = end, endY = size.height), Rect(0f, end, size.width, size.height))
                 },
         ) {
-            ArtCrossfade(
-                Art(url, softened = false),
+            if (art != null) ArtCrossfade(
+                art,
                 Modifier
                     .align(Alignment.TopEnd)
-                    .size(width, height)
+                    .size(artWidth, artHeight)
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
-                        drawRect(leftFade, blendMode = BlendMode.DstIn)
-                        drawRect(downFade, blendMode = BlendMode.DstIn)
+                        if (!stacked) drawRect(Brush.horizontalGradient(0f to Color.Transparent, 0.35f to Color.Black), blendMode = BlendMode.DstIn)
+                        drawRect(Brush.verticalGradient((if (stacked) 0.58f else 0.65f) to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
                     },
+                alignment = Focal,
             )
             Box(
-                Modifier.fillMaxWidth().height(height).drawBehind {
-                    drawRect(Brush.horizontalGradient(0f to tint.copy(alpha = 0.92f), 0.65f to tint.copy(alpha = 0f)))
-                    drawRect(Brush.horizontalGradient(0f to WordShade, 0.62f to WordShade, 1f to Color.Transparent, endX = minOf(size.width, WordShadeWidth.toPx())))
-                    drawRect(Brush.verticalGradient(0.6f to tint.copy(alpha = 0f), 0.86f to tint.copy(alpha = 0.7f), 1f to tint))
+                Modifier.fillMaxWidth().height(foot).drawBehind {
+                    if (stacked) phoneScrim(tint, clearTop) else wideScrim(tint, words, shadeWidth)
                 },
             )
         }
     }
+}
+
+private fun DrawScope.phoneScrim(tint: HeroTint, clearTop: Boolean) {
+    val clear = tint.foot.copy(alpha = 0f)
+    fade(Brush.verticalGradient(listOf(PhoneTopShade, PhoneTopShade.copy(alpha = 0f)), endY = 80.dp.toPx()))
+    val from = if (clearTop) minOf(size.width * 0.30f, 200.dp.toPx()) else 0f
+    val half = if (clearTop) minOf(size.width * 0.52f, 340.dp.toPx()) else 1f
+    val end = minOf(size.width * 0.64f, 420.dp.toPx())
+    fade(Brush.verticalGradient(from / end to clear, half / end to tint.foot.copy(alpha = if (clearTop) 0.55f else 0.72f), 1f to tint.foot, endY = end))
+}
+
+private fun DrawScope.wideScrim(tint: HeroTint, words: HeroWords, shadeWidth: Dp) {
+    fade(Brush.horizontalGradient(0f to tint.tint.copy(alpha = 0.92f), 0.65f to tint.tint.copy(alpha = 0f)))
+    fade(Brush.verticalGradient(0.6f to tint.foot.copy(alpha = 0f), 0.86f to tint.foot.copy(alpha = 0.7f), 1f to tint.foot))
+    // The tint can be light and the art anything, so the words bring their own dark.
+    val top = (words.top - 150.dp).toPx()
+    val tall = size.height - top
+    val reach = Brush.horizontalGradient(0.62f to WordShade.copy(alpha = WordShadeAlpha), 1f to WordShade.copy(alpha = 0f), endX = minOf(size.width, shadeWidth.toPx()))
+    fade(
+        Brush.composite(
+            dstBrush = reach,
+            srcBrush = Brush.verticalGradient(0f to Color.Transparent, minOf(190.dp.toPx() / tall, 0.5f) to Color.Black, 0.62f to Color.Black, 1f to Color.Transparent, startY = top, endY = size.height),
+            blendMode = BlendMode.DstIn,
+        ),
+    )
 }
 
 /** As tall as asked even where the page is shorter, so the run-off is cut and not squeezed. */

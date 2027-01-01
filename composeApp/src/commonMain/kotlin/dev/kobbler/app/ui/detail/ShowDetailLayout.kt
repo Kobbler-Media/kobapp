@@ -111,7 +111,14 @@ internal fun ShowDetailLayout(
     var headPlaced by remember { mutableStateOf(false) }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val stacked = detailStacked(formFactor, maxWidth)
-        DetailBackdrop(show.spotlight(), accent, pageScroll, hero = show.spotlight().hasBackdrop, stacked = stacked)
+        val hero = show.spotlight().hasBackdrop
+        val top = when {
+            !stacked -> kobTopInset + (if (formFactor == FormFactor.TV) 56.dp else detailWideTop(formFactor)) + if (hero) heroTop(formFactor) else 0.dp
+            hero -> maxOf(stackedHeroTop(maxWidth), detailStackedTop)
+            else -> detailStackedTop
+        }
+        val words = remember(top) { HeroWords(top) }
+        DetailBackdrop(show.spotlight(), pageScroll, words, stacked)
 
         CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec, LocalTitleLinks provides leavingLinks) {
             LazyColumn(
@@ -123,13 +130,13 @@ internal fun ShowDetailLayout(
                 contentPadding = PaddingValues(
                     start = gutter,
                     end = gutter,
-                    top = if (stacked) detailStackedTop else kobTopInset + if (formFactor == FormFactor.TV) 56.dp else detailWideTop(formFactor),
+                    top = top,
                     bottom = 64.dp,
                 ),
             ) {
                 item(key = HeadKey, contentType = HeadKey) {
                     Box(Modifier.onPlaced { headPlaced = true }) {
-                        if (stacked) PhoneHead(body, pageTopHold.anchor) else WideHead(body, formFactor, pageTopHold.anchor, seasonFocus)
+                        if (stacked) PhoneHead(body, Modifier.heroWords(words), pageTopHold.anchor) else WideHead(body, formFactor, Modifier.heroWords(words), pageTopHold.anchor, seasonFocus)
                     }
                 }
                 when (tab) {
@@ -178,6 +185,9 @@ internal fun ShowDetailLayout(
     }
 }
 
+private val SeasonsAbove = 26.dp
+/** The first episode's own inset comes on top. */
+private val SeasonsBelow = 14.dp
 private const val HeadKey = "head"
 private const val CastKey = "cast"
 private const val FactsKey = "facts"
@@ -215,13 +225,12 @@ private class ShowBody(
 }
 
 @Composable
-private fun WideHead(body: ShowBody, formFactor: FormFactor, actionsAnchor: Modifier, seasonFocus: SeasonFocus) {
+private fun WideHead(body: ShowBody, formFactor: FormFactor, words: Modifier, actionsAnchor: Modifier, seasonFocus: SeasonFocus) {
     val show = body.show
     val hero = show.spotlight().hasBackdrop
     Column(Modifier.fillMaxWidth()) {
-        if (hero) Spacer(Modifier.height(heroTop(formFactor)))
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = words.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(36.dp),
             verticalAlignment = Alignment.Top,
         ) {
@@ -251,24 +260,23 @@ private fun WideHead(body: ShowBody, formFactor: FormFactor, actionsAnchor: Modi
             PageTabs(body.tabs, body.tab, body.onTab)
         }
         if (body.seasonsShown) {
-            Spacer(Modifier.height(if (!tabbed) detailSectionGap(formFactor) else DetailTitleGap))
+            Spacer(Modifier.height(SeasonsAbove))
             SeasonTabs(
                 show.seasons, body.selectedSeasonIdx, formFactor, body.onSeasonSelected,
                 entryFocus = seasonFocus.tabs,
                 exitDown = seasonFocus.episodes,
                 menu = body.seasonMenu(seasonFocus.tabs),
             )
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(SeasonsBelow))
         }
     }
 }
 
 @Composable
-private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
+private fun PhoneHead(body: ShowBody, words: Modifier, actionsAnchor: Modifier) = Column(Modifier.fillMaxWidth()) {
     val show = body.show
     val hero = show.spotlight().hasBackdrop
-    Column(Modifier.fillMaxWidth()) {
-        if (hero) Spacer(Modifier.height(heroTop(FormFactor.Phone, stacked = true)))
+    Column(words) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
             if (!hero) DetailPoster(show.posterUrl, body.accent, Modifier.width(120.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -279,23 +287,22 @@ private fun PhoneHead(body: ShowBody, actionsAnchor: Modifier) {
         }
         if (show.synopsis != null) {
             Spacer(Modifier.height(14.dp))
-            ExpandableText(show.synopsis, collapsedMaxLines = 3)
+            ExpandableText(show.synopsis)
         }
         Spacer(Modifier.height(16.dp))
         body.actions(false, actionsAnchor, null)
-        val tabbed = body.tab != null && body.tabs.size > 1
-        if (body.tab != null && tabbed) {
-            Spacer(Modifier.height(detailSectionGap(FormFactor.Phone)))
-            PageTabs(body.tabs, body.tab, body.onTab)
-        }
-        if (body.seasonsShown) {
-            Spacer(Modifier.height(if (!tabbed) detailSectionGap(FormFactor.Phone) else DetailTitleGap))
-            SeasonTabs(
-                show.seasons, body.selectedSeasonIdx, FormFactor.Phone, body.onSeasonSelected,
-                menu = body.seasonMenu(null),
-            )
-            Spacer(Modifier.height(6.dp))
-        }
+    }
+    if (body.tab != null && body.tabs.size > 1) {
+        Spacer(Modifier.height(detailSectionGap(FormFactor.Phone)))
+        PageTabs(body.tabs, body.tab, body.onTab)
+    }
+    if (body.seasonsShown) {
+        Spacer(Modifier.height(SeasonsAbove))
+        SeasonTabs(
+            show.seasons, body.selectedSeasonIdx, FormFactor.Phone, body.onSeasonSelected,
+            menu = body.seasonMenu(null),
+        )
+        Spacer(Modifier.height(SeasonsBelow))
     }
 }
 

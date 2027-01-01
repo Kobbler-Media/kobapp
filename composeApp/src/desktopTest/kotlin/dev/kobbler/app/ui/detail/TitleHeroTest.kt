@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
@@ -83,15 +84,25 @@ class TitleHeroTest {
         }
 
     @Test
-    fun `an upright phone shows the whole picture across its top, and wider ones draw it in its own shape at the right`() =
+    fun `the picture is as wide and as tall as the web draws it, flush with the top right corner`() =
         pages("/art/logo.png", backdrop = true) { page ->
             waitUntil("$page: the picture shows", UiTimeoutMs) { onAllNodesWithTag(BackdropArtTag).fetchSemanticsNodes().isNotEmpty() }
             val art = onAllNodesWithTag(BackdropArtTag).onFirst().getUnclippedBoundsInRoot()
             val screen = onRoot().getUnclippedBoundsInRoot()
             assertEquals(screen.right, art.right, page)
-            val width = if ("Phone" in page) screen.width else screen.width.coerceAtMost(maxOf(screen.width * 0.72f, 900.dp))
+            val width = if ("Phone" in page) screen.width else screen.width.coerceAtMost(maxOf(screen.width * 0.72f, if ("TV" in page) 600.dp else 900.dp))
             assertEquals(width.value, art.width.value, 1f, page)
-            assertEquals(16f / 9f, art.width / art.height, 0.02f, page)
+            assertEquals(0f, art.top.value, 1f, page)
+            if ("Phone" in page) assertEquals(screen.width.value * 0.64f, art.height.value, 1f, page)
+        }
+
+    @Test
+    fun `on a phone the logo starts where the web has it, at its own height`() =
+        pages("/art/logo.png", backdrop = true) { page ->
+            if ("Phone" !in page) return@pages
+            waitUntil("$page: the logo shows", UiTimeoutMs) { onAllNodesWithContentDescription("Raw").fetchSemanticsNodes().isNotEmpty() }
+            waitUntil("$page: 4 to 1", UiTimeoutMs) { onNodeWithContentDescription("Raw").getUnclippedBoundsInRoot().let { kotlin.math.abs(it.width / it.height - 4f) < 0.1f } }
+            assertEquals(412 * 0.46f, onNodeWithContentDescription("Raw").getUnclippedBoundsInRoot().top.value, 1f, page)
         }
 
     @Test

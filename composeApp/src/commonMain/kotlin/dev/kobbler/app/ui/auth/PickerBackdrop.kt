@@ -85,11 +85,7 @@ internal fun PickerBackdrop(auth: AuthState, accent: Color, content: @Composable
             SpotlightBackdrop(
                 spotlight = { current.spotlight() },
                 accent = accent,
-                dim = { 0f },
                 modifier = Modifier.fillMaxSize(),
-                // Nothing sits over the picture but the profile strip and the caption, and
-                // each carries its own backing; the page scrims would only shade the art.
-                scrims = false,
             )
         }
         content()

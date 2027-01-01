@@ -68,13 +68,19 @@ internal fun MovieDetailLayout(
         val links = LocalTitleLinks.current
         var tab by remember(movie.id) { mutableStateOf(links?.returnTab(movie.id) ?: PageTab.Overview) }
         val leavingLinks = remember(links, movie.id, tab) { links?.leaving(movie.id, tab) }
-        DetailBackdrop(movie.spotlight(), accent, pageScroll.asPageScroll(), hero = hero, stacked = stacked)
+        val top = when {
+            !stacked -> kobTopInset + detailWideTop(formFactor) + if (hero) heroTop(formFactor) else 0.dp
+            hero -> maxOf(stackedHeroTop(maxWidth), detailStackedTop)
+            else -> detailStackedTop
+        }
+        val words = remember(top) { HeroWords(top) }
+        DetailBackdrop(movie.spotlight(), pageScroll.asPageScroll(), words, stacked)
         val pageTopHold = rememberPageTopHold(pageScroll.asPageScroll())
         CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec, LocalTitleLinks provides leavingLinks) {
             Column(Modifier.fillMaxSize().scrollWhenFocusIsStuck(pageScroll.asPageScroll()).verticalScroll(pageScroll)) {
+                Spacer(Modifier.height(top))
                 if (stacked) {
-                    Spacer(Modifier.height(detailStackedTop + if (hero) heroTop(FormFactor.Phone, stacked = true) else 0.dp))
-                    Column(Modifier.fillMaxWidth().padding(horizontal = gutter)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = gutter).heroWords(words)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
                             if (!hero) DetailPoster(movie.posterUrl, accent, Modifier.width(120.dp))
                             Column(Modifier.weight(1f)) {
@@ -89,7 +95,7 @@ internal fun MovieDetailLayout(
                         }
                         if (movie.synopsis != null) {
                             Spacer(Modifier.height(14.dp))
-                            ExpandableText(movie.synopsis, collapsedMaxLines = 3)
+                            ExpandableText(movie.synopsis)
                         }
                         Spacer(Modifier.height(16.dp))
                         actions(false, Modifier)
@@ -99,8 +105,7 @@ internal fun MovieDetailLayout(
                         }
                     }
                 } else {
-                    Spacer(Modifier.height(kobTopInset + detailWideTop(formFactor) + if (hero) heroTop(formFactor) else 0.dp))
-                    WideHead(movie, formFactor, accent, heading, facts, picture, this@BoxWithConstraints.maxWidth, gutter) { actions(true, pageTopHold.anchor) }
+                    WideHead(movie, formFactor, accent, heading, facts, picture, this@BoxWithConstraints.maxWidth, gutter, Modifier.heroWords(words)) { actions(true, pageTopHold.anchor) }
                 }
 
                 val section = Modifier.fillMaxWidth().padding(horizontal = gutter)
@@ -153,6 +158,7 @@ private fun WideHead(
     picture: (@Composable (Modifier) -> Unit)?,
     pageWidth: Dp,
     gutter: Dp,
+    modifier: Modifier,
     actions: @Composable () -> Unit,
 ) {
     val hero = movie.spotlight().hasBackdrop
@@ -161,7 +167,7 @@ private fun WideHead(
     val pictureWidth = (pageWidth - gutter * 2 - textWidth - 24.dp).coerceAtMost(PictureMaxWidth)
     val pictured = picture != null && hero && pictureWidth >= PictureMinWidth
     val headSize = if (pictured) Modifier.widthIn(max = textWidth).heightIn(min = pictureWidth * 9f / 16f) else Modifier
-    Box {
+    Box(modifier) {
         if (pictured) picture(Modifier.align(Alignment.TopEnd).padding(end = gutter).width(pictureWidth))
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),

@@ -23,7 +23,7 @@ class SpotlightCrossfadeTest {
     private val poster = Spotlight(posterUrl = "http://kobbler.test/p.jpg", title = "P")
 
     private val backdrops = listOf<@Composable (() -> Spotlight?) -> Unit>(
-        { SpotlightBackdrop(spotlight = it, accent = Color.Red, dim = { 0f }) },
+        { SpotlightBackdrop(spotlight = it, accent = Color.Red) },
         { SpotlightLayer(spotlight = it, dim = { 0f }) },
     )
 
