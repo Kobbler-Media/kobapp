@@ -17,6 +17,7 @@ class LanguageFilterTest {
     fun itOpensOnTheServersLanguageAndOnlyAsksForAnother() {
         for (list in TitleList.entries) for ((usual, said) in listOf("en" to "English", "ja" to "Japanese", "any" to "Any language")) {
             val opened = field(usual, TitleFilter(list))
+            assertEquals(said, listOf(opened).said(emptyMap()), "on its heading")
             assertEquals(said to false, opened.value to opened.narrowed, "$list in $usual")
             assertEquals(said, opened.choices.first().label)
             assertEquals(setOf("English", "Japanese", "Any language"), opened.choices.map { it.label }.toSet())

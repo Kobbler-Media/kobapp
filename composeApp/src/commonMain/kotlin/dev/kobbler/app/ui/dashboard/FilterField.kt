@@ -62,13 +62,14 @@ private const val Details = "Details"
 
 private const val SortBy = "Sort by"
 private const val TrendingOver = "Trending"
+private const val Language = "Language"
 private const val Owned = "Titles you have"
 
 /** The sheet's headings from the top; one that isn't here comes last. */
-internal val FilterSections = listOf("Genre", SortBy, TrendingOver, Released, Ratings, Origin, About, Details)
+internal val FilterSections = listOf("Genre", SortBy, TrendingOver, Released, Ratings, Origin, About, Details, Language)
 
 /** Where one choice always holds, so nothing picked is not the same as any. */
-private val AlwaysOneOf = setOf(SortBy, TrendingOver, Owned)
+private val AlwaysOneOf = setOf(SortBy, TrendingOver, Language, Owned)
 
 private fun <T, F> picks(title: String, now: T, plain: T, options: List<T>, label: (T) -> String, section: String = title, with: (T) -> F) =
     FilterField.Pick(title, label(now), now != plain, options.map { Choice(label(it), with(it)) }, section)
@@ -136,10 +137,10 @@ internal fun moreFields(now: TitleFilter, offered: TitleChoices): List<FilterFie
         FilterField.Find("Not about", "Anything to leave out", Lookup.Keywords, now.withoutKeywords, About, leavesOut = true) { now.copy(withoutKeywords = it) }.takeIf { narrows },
         orAny("Age rating", "Any rating", now.certificate, offered.certificates, Details, { it }) { now.copy(certificate = it) }.takeIf { narrows && films },
         orAny("Status", "Any status", now.status, ShowStatus.entries, Details, { it.label }) { now.copy(status = it) }.takeIf { narrows && shows },
-        picks("Language", now.language ?: usualLanguage, usualLanguage, languages, offered::languageLabel, Details) { now.copy(language = it.takeIf { it != usualLanguage }) }
-            .takeIf { offered.languages.isNotEmpty() },
         runtime("Runs at least", now.runtimeMin) { now.copy(runtimeMin = it) }.takeIf { narrows },
         runtime("Runs at most", now.runtimeMax) { now.copy(runtimeMax = it) }.takeIf { narrows },
+        picks(Language, now.language ?: usualLanguage, usualLanguage, languages, offered::languageLabel) { now.copy(language = it.takeIf { it != usualLanguage }) }
+            .takeIf { offered.languages.isNotEmpty() },
         FilterField.Pick(
             Owned, ownedLabel(hidesOwned), hidesOwned != offered.hidesOwned,
             listOf(true, false).map { hide -> Choice(ownedLabel(hide), now.copy(owned = if (hide == offered.hidesOwned) null else !hide)) },
