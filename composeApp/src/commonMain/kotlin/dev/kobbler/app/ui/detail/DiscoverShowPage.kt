@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -100,7 +101,7 @@ internal fun DiscoverShowPage(
         }
     }
     val target = detail.streamTarget(episodes)
-    var selectedSeasonIdx by remember(detail.providerId) {
+    var selectedSeasonIdx by rememberSaveable(detail.providerId) {
         mutableStateOf(show.seasons.indexOfFirst { it.number == target?.season }.coerceAtLeast(0))
     }
     val selectedNumber = show.seasons.getOrNull(selectedSeasonIdx)?.number

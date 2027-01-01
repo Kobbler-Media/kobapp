@@ -166,6 +166,10 @@ class NavigationState {
     private val _stack = mutableStateListOf<Destination>(Destination.Tab.Home)
     val current: Destination get() = _stack.last()
     val depth: Int get() = _stack.size
+    internal val openPages: List<String> get() = _stack.mapIndexed(::pageKey)
+    internal val currentPage: String get() = openPages.last()
+
+    private fun pageKey(at: Int, page: Destination) = "${at + 1}.$page"
     val currentTab: Destination.Tab get() = _stack.filterIsInstance<Destination.Tab>().lastOrNull() ?: Destination.Tab.Home
 
     // Search is a page but not a Destination, so the stack alone would land BACK from a
@@ -1158,17 +1162,32 @@ private fun ScreenContent(
             // Per stack entry: a page pushed over one for the same title, as the TV launcher's
             // Watch Next row does, would otherwise inherit its state and never act on its own
             // autoplay intent.
-            key(nav.depth, nav.current) {
-                Box(Modifier.fillMaxSize()) {
-                    FocusScopeHost(id = nav.current, restoreEnabled = contentActive && !covered) {
-                        pageFocus?.Track()
-                        CompositionLocalProvider(LocalTitleLinks provides titleLinks) {
-                            DetailContent(nav, api, formFactor, player, gps, modifier)
+            key(nav.currentPage) {
+                stateHolder.SaveableStateProvider(nav.currentPage) {
+                    Box(Modifier.fillMaxSize()) {
+                        FocusScopeHost(id = nav.current, restoreEnabled = contentActive && !covered) {
+                            pageFocus?.Track()
+                            CompositionLocalProvider(LocalTitleLinks provides titleLinks) {
+                                DetailContent(nav, api, formFactor, player, gps, modifier)
+                            }
                         }
                     }
                 }
             }
         }
+        ForgetClosedPages(nav, stateHolder)
+    }
+}
+
+/** A page keeps its place for as long as Back can return to it. */
+@Composable
+private fun ForgetClosedPages(nav: NavigationState, stateHolder: SaveableStateHolder) {
+    val open = nav.openPages
+    val kept = remember { mutableSetOf<String>() }
+    LaunchedEffect(open) {
+        (kept - open.toSet()).forEach(stateHolder::removeState)
+        kept.clear()
+        kept += open
     }
 }
 

@@ -154,7 +154,8 @@ class PageTopHold internal constructor(
 
     internal var anchorNode: PageTopAnchorNode? = null
 
-    private var wheeledAtStep: Int? = null
+    // A page that comes up under a mouse or a finger counts as wheeled: it opens where it was left.
+    private var wheeledAtStep: Int? = focusVisibility.steps.takeUnless { focusVisibility.visible }
 
     /** [strayPx] is what nothing under the pointer scrolled by: over the rail and the pinned bar, all of it. */
     internal fun onWheel(strayPx: Float) {

@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -67,7 +68,7 @@ fun TvShowDetailScreen(
                 .takeIf { it >= 0 }
             ?: 0
     }
-    var selectedSeasonIdx by remember { mutableStateOf(initialSeasonIdx) }
+    var selectedSeasonIdx by rememberSaveable { mutableStateOf(initialSeasonIdx) }
     // `show` is a fetched snapshot, so marking an episode watched changes nothing it
     // reports — the action that did it stayed on screen offering itself again. One
     // override map per screen keeps the rows, the season action and the header count

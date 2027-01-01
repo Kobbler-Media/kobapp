@@ -80,6 +80,35 @@ class EpisodeDetailTest {
     }
 
     @Test
+    fun `back from an episode is the show as it was left, and a show opened anew starts afresh`() {
+        val nav = NavigationState()
+        val page = Destination.TvShowDetail("show-1")
+        showPage(nav = nav, formFactor = FormFactor.Phone, width = 400) {
+            fun top(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.top
+            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("Season 1"))
+            onNodeWithText("Season 1").performClick()
+            waitForIdle()
+            onAllNodes(hasScrollToNodeAction()).onFirst().performScrollToNode(hasText("S1E3 title"))
+            waitForIdle()
+            val left = top("S1E3 title")
+            assertTrue(left != null)
+
+            onNodeWithText("S1E3 title").performClick()
+            waitUntil(timeoutMillis = UiTimeoutMs) { nav.current == Destination.EpisodeDetail("e1-3") }
+            waitForIdle()
+            runOnIdle { nav.goBack() }
+            waitForIdle()
+            assertEquals(left, top("S1E3 title"))
+
+            runOnIdle { nav.goBack() }
+            waitForIdle()
+            runOnIdle { nav.navigate(page) }
+            waitFor("Remote Show")
+            assertEquals(null, top("S1E3 title"))
+        }
+    }
+
+    @Test
     fun `an episode that is not held can be wanted and streamed from its page`() = detailPage(
         Destination.EpisodeDetail("e1-3"),
         routes(showJson(inLibrary = { _, _ -> false })) + ("$EPISODE/want" to { _ -> "{}" }),
