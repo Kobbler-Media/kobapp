@@ -28,7 +28,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,6 +72,7 @@ internal fun BookDetailLayout(
     onAuthorClick: (String) -> Unit = {},
     onSeriesClick: (String) -> Unit = {},
     release: String? = null,
+    manage: (@Composable () -> Unit)? = null,
     extras: @Composable (gutter: Dp) -> Unit = {},
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -81,6 +85,7 @@ internal fun BookDetailLayout(
             formFactor == FormFactor.TV -> 56.dp
             else -> kobTopInset + detailWideTop(formFactor)
         }
+        var tab by remember(book.id) { mutableStateOf(PageTab.Overview) }
         val words = remember(top) { HeroWords(top) }
         DetailBackdrop(book.spotlight(), pageScroll.asPageScroll(), words, stacked)
         val pageTopHold = rememberPageTopHold(pageScroll.asPageScroll())
@@ -113,13 +118,22 @@ internal fun BookDetailLayout(
                         onAuthorClick = onAuthorClick,
                         onSeriesClick = onSeriesClick,
                     )
-                    val facts = bookFacts(book)
+                }
+                if (manage != null) {
+                    Spacer(Modifier.height(detailSectionGap(formFactor)))
+                    PageTabs(listOf(PageTab.Overview, PageTab.Manage), tab, { tab = it }, Modifier.fillMaxWidth().padding(horizontal = gutter))
+                }
+                if (manage != null && tab == PageTab.Manage) {
+                    Spacer(Modifier.height(DetailTitleGap * 2))
+                    Box(Modifier.fillMaxWidth().padding(horizontal = gutter)) { manage() }
+                } else {
+                    val facts = if (stacked) emptyList() else bookFacts(book)
                     if (facts.isNotEmpty()) {
-                        Spacer(Modifier.height(detailSectionGap(formFactor) + DetailTitleGap))
+                        Spacer(Modifier.height(if (manage != null) DetailTitleGap * 2 else detailSectionGap(formFactor) + DetailTitleGap))
                         Box(Modifier.padding(horizontal = gutter)) { FactLines(facts, formFactor) }
                     }
+                    extras(gutter)
                 }
-                extras(gutter)
                 Spacer(Modifier.height(64.dp))
             }
         }

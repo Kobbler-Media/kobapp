@@ -50,12 +50,16 @@ internal class DiscoverLibrary(
         scope = scope,
         saved = { null },
         save = { stars ->
-            val kind = if (detail().mediaType == "tv") RatedKind.Show else RatedKind.Movie
+            val kind = when (detail().mediaType) {
+                "tv" -> RatedKind.Show
+                "book" -> RatedKind.Book
+                else -> RatedKind.Movie
+            }
             act("Couldn't save your rating") { api.setMyRating(kind, it.mediaId, stars) }
         },
     )
 
-    val kids: KidsAccessState? = if (!api.canManageKids) null else KidsAccessState(
+    val kids: KidsAccessState? = if (!api.canManageKids || detail().mediaType == "book") null else KidsAccessState(
         override = null,
         allowed = false,
         rating = detail().contentRating,
@@ -67,6 +71,12 @@ internal class DiscoverLibrary(
         },
         resolvedAllowed = { false },
     )
+
+    val shelf = ShelfPicker(api, toast) { name, shelfId ->
+        start("Could not add it to $name") { api.addToShelf(shelfId(), it.mediaId) }
+    }
+
+    fun markFinished() = start("Could not mark it as finished") { api.setBookFinished(it.mediaId, true) }
 
     fun markWatched() = start("Could not mark it as watched") { api.setMovieWatched(it.mediaId, true) }
 
@@ -140,7 +150,7 @@ internal class DiscoverLibrary(
     }
 }
 
-/** Null for whoever may not add to the library, for a book, and while offline. */
+/** Null for whoever may not add to the library, and while offline. */
 @Composable
 internal fun rememberDiscoverLibrary(
     detail: DiscoverDetail,
@@ -155,5 +165,5 @@ internal fun rememberDiscoverLibrary(
     val library = remember(api, engine, detail.provider, detail.providerId) {
         DiscoverLibrary(api, engine, toast, scope, { currentDetail }, { id, season -> currentOnDone(id, season) })
     }
-    return library.takeIf { api.canWant && detail.mediaType in listOf("movie", "tv") && rememberOnline() }
+    return library.takeIf { api.canWant && detail.mediaType in listOf("movie", "tv", "book") && rememberOnline() }
 }

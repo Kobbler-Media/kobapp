@@ -27,8 +27,13 @@ class BookShelfTest {
     private val shelves = "/api/v1/library/shelves"
     private val reading = "/api/v1/admin/books/b1/reading"
 
+    private val fileless = book.copy(formats = emptyList(), isInLibrary = false, wantStatus = "none")
+    private val want = "/api/v1/library/books/b1/want"
+    private val skip = "/api/v1/library/books/b1/skip"
+
     private fun page(
         status: String = "null",
+        shown: Book = book,
         codeFor: (String, String) -> Int? = { _, _ -> null },
         test: DesktopComposeUiTest.(StubServer) -> Unit,
     ) = StubServer(
@@ -37,6 +42,8 @@ class BookShelfTest {
             "$shelves/s1/items" to { "{}" },
             "$shelves/new/items" to { "{}" },
             reading to { """{"status":$status}""" },
+            want to { "{}" },
+            skip to { "{}" },
         ),
         codeFor = codeFor,
     ).use { stub ->
@@ -44,7 +51,7 @@ class BookShelfTest {
         runUiTest(width = 1280, height = 900) {
             setContent {
                 KobappTheme(formFactor = FormFactor.Desktop) {
-                    BookDetailScreen(book, KobblerApi(HttpClient(), stub.url, "token"), FormFactor.Desktop, onBack = {}, onRead = {}, onListen = {})
+                    BookDetailScreen(shown, KobblerApi(HttpClient(), stub.url, "token"), FormFactor.Desktop, onBack = {}, onRead = {}, onListen = {})
                 }
             }
             test(stub)
@@ -72,6 +79,24 @@ class BookShelfTest {
         says("Added to Discworld")
         assertEquals("""{"name":"Discworld"}""", stub.requestBodies[shelves])
         assertEquals("""{"book_ids":["b1"]}""", stub.requestBodies["$shelves/new/items"])
+    }
+
+    @Test
+    fun `a book without a file leads with Want and has the rest beside it`() = page(shown = fileless) { stub ->
+        waitUntil("the saved status", UiTimeoutMs) { rowHas("Mark as finished") }
+        assertOfferedOnce("Add to shelf", "Mark as finished", "Rate")
+        for (label in listOf("Read", "Listen")) assertEquals(false, rowHas(label), label)
+    }
+
+    @Test
+    fun `a book without a file is wanted and no longer wanted from Manage`() {
+        for ((status, press, asked) in listOf(Triple("none", "Add to Wanted", want), Triple("wanted", "Remove from Wanted", skip))) {
+            page(shown = fileless.copy(wantStatus = status)) { stub ->
+                openManage()
+                onNodeWithText(press).performClick()
+                waitUntil(press, UiTimeoutMs) { asked in stub.requestBodies }
+            }
+        }
     }
 
     @Test

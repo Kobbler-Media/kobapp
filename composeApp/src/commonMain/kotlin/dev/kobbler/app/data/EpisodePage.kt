@@ -4,7 +4,7 @@ import androidx.compose.runtime.Immutable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-enum class RatedKind { Movie, Show, Episode }
+enum class RatedKind { Movie, Show, Episode, Book }
 
 @Serializable
 internal data class MyRatingDto(val rating: Double? = null)

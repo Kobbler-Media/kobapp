@@ -2,6 +2,9 @@ package dev.kobbler.app.ui.detail
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -20,12 +23,17 @@ import kotlin.test.assertFalse
 @OptIn(ExperimentalTestApi::class)
 class MyRatingTest {
 
-    private class Case(val page: Destination, val ratingPath: String, val routes: Map<String, (HttpExchange) -> String>)
+    private class Case(val page: Destination, val ratingPath: String, val routes: Map<String, (HttpExchange) -> String>, val inMore: Boolean = false)
 
     private val cases = listOf(
         Case(
             Destination.MovieDetail("m1"), "/api/v1/admin/movies/m1/watch-state",
             mapOf("/api/v1/admin/movies/m1" to { _ -> """{"id":"m1","title":"Raw","is_in_library":true}""" }),
+        ),
+        Case(
+            Destination.BookDetail("b1"), "/api/v1/admin/books/b1/reading",
+            mapOf("/api/v1/library/books/b1" to { _ -> """{"id":"b1","title":"Thud!","authors":[],"formats":["epub"],"is_in_library":true}""" }),
+            inMore = true,
         ),
         Case(Destination.TvShowDetail("show-1"), "$SHOW_PATH/rating", mapOf(SHOW_PATH to { _ -> showJson() })),
         Case(
@@ -38,9 +46,17 @@ class MyRatingTest {
         ),
     )
 
-    private fun ComposeUiTest.openRating(stars: String) {
-        waitUntil(timeoutMillis = UiTimeoutMs) { rowHas(stars) }
-        onNodeWithContentDescription(stars).performClick()
+    private fun ComposeUiTest.awaitStars(case: Case, stars: String) {
+        if (case.inMore) {
+            waitUntil("${case.page}: More", UiTimeoutMs) { rowHas("More") }
+            openOverflowIfAny()
+        }
+        waitUntil("${case.page}: $stars", UiTimeoutMs) { rowHas(stars) }
+    }
+
+    private fun ComposeUiTest.openRating(case: Case, stars: String) {
+        awaitStars(case, stars)
+        onAllNodes(hasContentDescription(stars) or hasText(stars)).onFirst().performClick()
         waitForIdle()
     }
 
@@ -50,10 +66,10 @@ class MyRatingTest {
             case.page, case.routes + (case.ratingPath to { _ -> """{"rating":3}""" }),
             formFactor = FormFactor.Desktop, width = 1700, height = 1000,
         ) { stub ->
-            openRating("You gave it 3 of 5")
+            openRating(case, "You gave it 3 of 5")
             onNodeWithContentDescription("5 stars").performClick()
             waitUntil("${case.page}: saved", UiTimeoutMs) { stub.requestBodies[case.ratingPath] == """{"rating":5}""" }
-            waitUntil("${case.page}: shown", UiTimeoutMs) { rowHas("You gave it 5 of 5") }
+            awaitStars(case, "You gave it 5 of 5")
         }
     }
 
@@ -65,7 +81,7 @@ class MyRatingTest {
                 case.page, case.routes + (case.ratingPath to { ex -> methods += ex.requestMethod; """{"rating":3}""" }),
                 formFactor = FormFactor.Desktop, width = 1700, height = 1000,
             ) {
-                openRating("You gave it 3 of 5")
+                openRating(case, "You gave it 3 of 5")
                 onNodeWithText("Clear rating").performClick()
                 waitUntil(timeoutMillis = UiTimeoutMs) { methods.any { it != "GET" } }
                 assertEquals(if (case.page is Destination.TvShowDetail) "DELETE" else "PUT", methods.last { it != "GET" })

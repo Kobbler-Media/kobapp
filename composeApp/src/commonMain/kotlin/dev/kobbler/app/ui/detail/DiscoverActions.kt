@@ -54,6 +54,10 @@ internal fun DiscoverActions(
             add(RowAction("downloadShow", "Save all episodes offline", Lucide.HardDriveDownload, library::saveAll, caption = "Save all"))
             add(RowAction("autoDownload", "Save new episodes offline", Lucide.ArrowDownToLine, library::saveNew, caption = "Save new"))
         }
+        if (library != null && detail.mediaType == "book") {
+            add(shelfAction(library.shelf))
+            add(finishedAction(finish = true, library::markFinished))
+        }
         refusals.forEachIndexed { i, (label, refuse, icon) ->
             add(RowAction("refuse.$i", label, icon, refuse))
         }

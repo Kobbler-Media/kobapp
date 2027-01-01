@@ -2,11 +2,19 @@ package dev.kobbler.app.ui.detail
 
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
@@ -64,6 +72,35 @@ class DiscoverBookPageTest {
         val want = bounds("Want", substring = false)
         assertTrue(bounds(synopsis).top > want.bottom, "synopsis above Want")
     }
+
+    @Test
+    fun `what can be done with it is on one line, by name`() {
+        for ((formFactor, width) in listOf(FormFactor.TV to 960, FormFactor.Desktop to 1280)) discoverBook(formFactor, width = width) {
+            val row = listOf(
+                onNodeWithText("Want"), onNodeWithContentDescription("Add to shelf"), onNodeWithContentDescription("Mark as finished"), onNodeWithContentDescription("More"),
+            ).map { it.getUnclippedBoundsInRoot() }
+            row.forEach { assertEquals(row.first().middle, it.middle, 2f, "$formFactor: $row") }
+            assertEquals(row.sortedBy { it.left }, row, "$formFactor: out of order")
+        }
+        discoverBook(FormFactor.Phone, width = 412, height = 900) {
+            val under = listOf("Add to shelf", "Mark as finished", "More").map { onNodeWithContentDescription(it).getUnclippedBoundsInRoot() }
+            under.forEach { assertEquals(under.first().middle, it.middle, 2f, "$under") }
+            assertTrue(under.first().top > bounds("Want", substring = false).bottom)
+        }
+    }
+
+    @Test
+    fun `a remote starts on Want and reaches the rest`() = discoverBook(FormFactor.TV) {
+        val focused = { onAllNodes(isFocused()).fetchSemanticsNodes().last().let { it.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString() ?: it.config.getOrNull(SemanticsProperties.Text)?.joinToString() } }
+        val walked = List(4) { i ->
+            if (i > 0) onAllNodes(isRoot()).onLast().performKeyInput { pressKey(Key.DirectionRight) }
+            waitForIdle()
+            focused()
+        }
+        assertEquals(listOf<String?>("Want", "Add to shelf", "Mark as finished", "More"), walked)
+    }
+
+    private val DpRect.middle get() = (top + bottom).value / 2
 
     private val libraryBook = Book(
         id = "b1", title = "The Dispossessed", author = "Ursula K. Le Guin", coverUrl = "",

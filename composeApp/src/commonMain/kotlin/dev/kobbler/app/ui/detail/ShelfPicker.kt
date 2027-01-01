@@ -24,11 +24,14 @@ import dev.kobbler.app.ui.dashboard.FilterText
 import dev.kobbler.kobfocus.LocalFocusScope
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Stable
-internal class ShelfPicker(private val book: Book, private val api: KobblerApi, private val toast: ToastState, private val scope: CoroutineScope) {
+internal class ShelfPicker(
+    private val api: KobblerApi,
+    private val toast: ToastState,
+    private val put: (name: String, shelfId: suspend () -> String) -> Unit,
+) {
     var open by mutableStateOf(false)
     var shelves by mutableStateOf<List<BookShelf>?>(null)
         private set
@@ -45,30 +48,44 @@ internal class ShelfPicker(private val book: Book, private val api: KobblerApi, 
         }
     }
 
-    fun add(shelf: BookShelf) = put(shelf.name) { shelf.id }
+    fun add(shelf: BookShelf) = pick(shelf.name) { shelf.id }
 
-    fun addToNew(name: String) = put(name) { api.createShelf(name) }
+    fun addToNew(name: String) = pick(name) { api.createShelf(name) }
 
-    private fun put(name: String, shelfId: suspend () -> String) {
+    private fun pick(name: String, shelfId: suspend () -> String) {
         open = false
-        scope.launch {
-            try {
-                api.addToShelf(shelfId(), book.id)
-                toast.show("Added to $name")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                toast.show("Could not add it to $name")
-            }
-        }
+        put(name, shelfId)
     }
 }
 
 @Composable
 internal fun rememberShelfPicker(book: Book, api: KobblerApi, toast: ToastState): ShelfPicker {
     val scope = rememberCoroutineScope()
-    return remember(book.id, api) { ShelfPicker(book, api, toast, scope) }
+    return remember(book.id, api) {
+        ShelfPicker(api, toast) { name, shelfId ->
+            scope.launch {
+                try {
+                    api.addToShelf(shelfId(), book.id)
+                    toast.show("Added to $name")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    toast.show("Could not add it to $name")
+                }
+            }
+        }
+    }
 }
+
+internal fun shelfAction(picker: ShelfPicker) = RowAction("shelf", "Add to shelf", Lucide.ListPlus, { picker.open = true }, caption = "Shelf")
+
+internal fun finishedAction(finish: Boolean, onClick: () -> Unit) = RowAction(
+    key = "finished",
+    label = if (finish) "Mark as finished" else "Mark as not read",
+    icon = if (finish) Lucide.Check else Lucide.RotateCcw,
+    onClick = onClick,
+    caption = if (finish) "Finished" else "Not read",
+)
 
 @Composable
 internal fun ShelfDialog(picker: ShelfPicker, accent: Color) {

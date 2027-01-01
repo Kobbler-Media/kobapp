@@ -36,7 +36,7 @@ import dev.kobbler.app.ui.detail.actions.MovieAction
 import dev.kobbler.app.ui.detail.actions.MovieActionState
 import dev.kobbler.app.ui.detail.actions.movieActions
 import dev.kobbler.app.ui.detail.actions.offersStreams
-import dev.kobbler.app.ui.detail.manage.MovieManage
+import dev.kobbler.app.ui.detail.manage.TitleManage
 import dev.kobbler.app.ui.offline.LocalOfflineEngine
 import dev.kobbler.app.ui.offline.offlineRowAction
 import dev.kobbler.app.ui.offline.rememberOfflineItem
@@ -83,7 +83,7 @@ fun MovieDetailScreen(
         }
     }
     val manage: (@Composable () -> Unit)? = if (!api.canWant || !rememberOnline()) null else {
-        { MovieManage(movie, wanted, onWant, kids, replace, files) }
+        { TitleManage(movie.filePath != null, wanted, onWant, kids, replace, files) }
     }
     val release = if (movie.filePath == null) releaseLine(movie.releaseDates, movie.releaseDate, localToday()) else null
     MovieDetailLayout(

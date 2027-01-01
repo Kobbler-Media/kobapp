@@ -54,6 +54,10 @@ class DiscoverLibraryTest {
 
     private val show = title("tv", listOf(DiscoverSeason(1, null, 2, null), DiscoverSeason(2, null, 2, null), DiscoverSeason(0, null, 1, null)))
     private val movie = title("movie", emptyList())
+    private val book = title("book", emptyList()).copy(authors = listOf("Carl Hiaasen"))
+    private val reading = "/api/v1/admin/books/lib-1/reading"
+    private val shelves = "/api/v1/library/shelves"
+    private val wantBook = "/api/v1/library/books/lib-1/want"
 
     private fun episodes(season: Int, idKey: String, numberKey: String, more: String = "") =
         (1..2).joinToString(",") { """{"$idKey":"e$season-$it","$numberKey":$it$more}""" }
@@ -71,6 +75,7 @@ class DiscoverLibraryTest {
             """{"id":"lib-1","title":"Stick","year":2025,"seasons":[$seasons]}"""
         },
         "/api/v1/admin/movies/lib-1" to { _ -> """{"id":"lib-1","title":"Stick","year":2025}""" },
+        shelves to { _ -> """{"items":[{"id":"s1","name":"Holiday","book_count":1}]}""" },
         "/api/v1/admin/tv/episodes/bulk" to { _ -> """{"updated":2}""" },
         "/api/v1/admin/stream/search" to { _ -> """{"options":[]}""" },
         "/api/v1/library/stats" to { _ -> """{"kobload_configured":true}""" },
@@ -81,7 +86,7 @@ class DiscoverLibraryTest {
     } + listOf(
         "/api/v1/admin/tv/shows/lib-1/rating", "/api/v1/admin/tv/shows/lib-1/want-all-missing",
         "/api/v1/admin/tv/episodes/e1-2/watch-state", "/api/v1/admin/tv/episodes/e1-2/watch-state/earlier",
-        "/api/v1/admin/movies/lib-1/watch-state",
+        "/api/v1/admin/movies/lib-1/watch-state", reading, wantBook, "$shelves/s1/items",
     ).associateWith { { _: HttpExchange -> "{}" } }
 
     private class Act(
@@ -101,6 +106,12 @@ class DiscoverLibraryTest {
     private val acts = listOf(
         Act("rate a show", show, "$getShow/rating", """"rating":4""") { rate() },
         Act("rate a film", movie, "/api/v1/admin/movies/lib-1/watch-state", """"rating":4""") { rate() },
+        Act("rate a book", book, reading, """"rating":4""") { rate() },
+        Act("finished book", book, reading, """"status":"finished"""") { performAction("Mark as finished") },
+        Act("book on a shelf", book, "$shelves/s1/items", "lib-1") {
+            performAction("Add to shelf")
+            choose("Holiday")
+        },
         Act("watched film", movie, "/api/v1/admin/movies/lib-1/watch-state", """"watched":true""") { performAction("Mark as watched") },
         Act("save a film", movie, "/api/v1/admin/movies/lib-1", saved = { "lib-1" in it.ids() }) { performAction("Download") },
         Act("save every episode", show, getShow, seasons = listOf(1, 2, 0), saved = { it.ids() == setOf("e1-1", "e1-2", "e2-1", "e2-2") && "lib-1" in it.subscriptions }) {
@@ -212,6 +223,19 @@ class DiscoverLibraryTest {
     }
 
     @Test
+    fun `a book is wanted from its button and from Manage, once it is added`() {
+        for (press in listOf<DesktopComposeUiTest.() -> Unit>({ performAction("Want") }, { openManage(); choose("Add to Wanted") })) page(book) { stub, _, opened ->
+            press()
+            waitUntil("the library page opens", UiTimeoutMs) { opened.isNotEmpty() }
+            assertEquals<List<Any>>(listOf(Triple("book", "lib-1", null)), opened)
+            val sent = Json.parseToJsonElement(stub.requestBodies.getValue(add)).jsonObject
+            assertEquals("book", sent["media_type"]?.jsonPrimitive?.content)
+            assertEquals(listOf("Carl Hiaasen"), sent["authors"]?.jsonArray?.map { it.jsonPrimitive.content })
+            assertTrue(wantBook in stub.requestBodies)
+        }
+    }
+
+    @Test
     fun `a title that cannot be added says so, and nothing else is asked`() {
         for (act in acts) page(act.title, fails = { it == add }) { stub, store, opened ->
             act.press(this)
@@ -241,9 +265,9 @@ class DiscoverLibraryTest {
 
     @Test
     fun `whoever may not add to the library is offered none of it`() {
-        for (title in listOf(show, movie)) page(title, canWant = false) { _, _, _ ->
+        for (title in listOf(show, movie, book)) page(title, canWant = false) { _, _, _ ->
             openOverflowIfAny()
-            for (label in listOf("Rate", "Mark as watched", "Download", "Save all episodes offline", "Save new episodes offline", "Manage", "Want", "Watchlist", "Season 1 options")) {
+            for (label in listOf("Rate", "Mark as watched", "Add to shelf", "Mark as finished", "Download", "Save all episodes offline", "Save new episodes offline", "Manage", "Want", "Watchlist", "Season 1 options")) {
                 assertEquals(false, rowHas(label), "${title.mediaType}: $label")
             }
         }

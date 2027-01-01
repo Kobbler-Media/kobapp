@@ -52,7 +52,7 @@ internal fun List<RowAction>.leadThen(wide: Boolean, vararg first: String): List
 /** The choice every title's row makes: asking for a title that is not here comes before its trailer. */
 internal fun List<RowAction>.inTitleRow(wide: Boolean, hasFile: Boolean): List<RowAction> {
     val first = if (hasFile) listOf("trailer", "watchlist") else listOf("want", "watchlist", "trailer")
-    return leadThen(wide, *(first + "watched").toTypedArray())
+    return leadThen(wide, *(first + listOf("watched", "shelf", "finished")).toTypedArray())
 }
 
 /** What stands in for Stream until there is one to play. */
