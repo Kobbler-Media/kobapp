@@ -210,7 +210,7 @@ private fun SeasonChip(
                 Modifier
                     .width(42.dp)
                     .fillMaxHeight()
-                    .then(if (menuOpen) Modifier.background(ink.copy(alpha = 0.26f)) else Modifier)
+                    .background(if (menuOpen) ink.copy(alpha = 0.26f) else Color.Transparent)
                     .focusKey("season.more", entryEligible = false)
                     .focusRequester(menuAnchor)
                     .pointerHoverIcon(PointerIcon.Hand)

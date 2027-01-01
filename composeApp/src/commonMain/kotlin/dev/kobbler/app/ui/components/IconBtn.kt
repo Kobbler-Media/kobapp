@@ -35,7 +35,7 @@ internal fun IconBtn(
             .focusKey(focusKey, preferredEntry = preferredEntry)
             .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f)
             .clip(CircleShape)
-            .then(if (menuOpen) Modifier.background(MenuOpenShade) else Modifier)
+            .background(if (menuOpen) MenuOpenShade else Color.Transparent)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,

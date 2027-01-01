@@ -105,7 +105,7 @@ private fun CaptionedAction(
             .fillMaxWidth()
             .tvFocusGlow(focus, cornerRadiusDp = 10f, scale = TvFocusScale.Subtle)
             .clip(KobappTheme.shapes.card)
-            .then(if (menuOpen) Modifier.background(MenuOpenShade) else Modifier)
+            .background(if (menuOpen) MenuOpenShade else Color.Transparent)
             .onFocusChanged { focus.isFocused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label }
