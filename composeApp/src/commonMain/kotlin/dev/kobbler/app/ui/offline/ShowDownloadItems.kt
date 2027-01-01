@@ -52,13 +52,3 @@ internal fun SeasonDownloadItems(show: TvShow, season: Season, canStream: Boolea
 @Composable
 fun seasonHasDownloadActions(season: Season, canStream: Boolean): Boolean =
     LocalOfflineEngine.current != null && season.episodes.any { it.id != null && it.savableOffline(canStream) }
-
-/** "3 episodes offline" for a show's meta line. */
-@Composable
-fun metaShowOffline(show: TvShow): (@Composable () -> Unit)? {
-    val engine = LocalOfflineEngine.current ?: return null
-    val complete by engine.completeKeys.collectAsState()
-    val count = show.seasons.sumOf { s -> s.episodes.count { it.id != null && OfflineItem.keyOf(OfflineKind.Episode, it.id) in complete } }
-    if (count == 0) return null
-    return { OfflineBadge(label = if (count == 1) "1 episode offline" else "$count episodes offline") }
-}

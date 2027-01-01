@@ -102,13 +102,6 @@ fun OfflineBadge(modifier: Modifier = Modifier, label: String? = "Offline") {
     }
 }
 
-/** A detail page's meta-line entry for a download, or null when there is none. */
-fun metaOffline(item: OfflineItem?): (@Composable () -> Unit)? = when (item?.state) {
-    null -> null
-    OfflineState.Complete -> { { OfflineBadge(label = "Available offline") } }
-    else -> { { Text(stateLabel(item), style = KobappTheme.type.bodySm, color = KobappTheme.colors.textMd) } }
-}
-
 fun stateLabel(item: OfflineItem): String = when (item.state) {
     OfflineState.Queued -> "Queued"
     OfflineState.Downloading -> item.serverProgress?.let { "Preparing on server ${(it * 100).toInt()}%" }
@@ -116,6 +109,14 @@ fun stateLabel(item: OfflineItem): String = when (item.state) {
     OfflineState.Waiting -> "Waiting for network"
     OfflineState.Complete -> "Saved offline"
     OfflineState.Failed -> "Couldn't save"
+}
+
+/** What fits under an icon. */
+private fun shortStateLabel(item: OfflineItem): String = when (item.state) {
+    OfflineState.Downloading -> "${((item.serverProgress ?: item.progress) * 100).toInt()}%"
+    OfflineState.Waiting -> "Waiting"
+    OfflineState.Complete -> "Saved"
+    else -> stateLabel(item)
 }
 
 private fun iconFor(item: OfflineItem?): ImageVector = when (item?.state) {
@@ -136,6 +137,7 @@ fun OfflineAction(
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
     label: String = "Save offline",
+    caption: String = label,
     focusKeyName: String = "download",
     preferredEntry: Boolean = false,
 ) {
@@ -147,12 +149,12 @@ fun OfflineAction(
         LabelledAction(
             icon = iconFor(item),
             label = item?.let(::stateLabel)?.takeIf { item.state != OfflineState.Complete } ?: if (item != null) "Saved offline" else label,
+            caption = item?.let(::shortStateLabel) ?: caption,
             tint = when (item?.state) {
                 OfflineState.Complete -> colors.ok
                 OfflineState.Failed -> colors.warn
                 else -> colors.textHi
             },
-            accent = accent,
             onClick = { if (item == null) onDownload() else open = true },
             modifier = Modifier.focusKey(focusKeyName, preferredEntry = preferredEntry).focusRequester(anchor),
         )
@@ -186,12 +188,13 @@ private fun ColumnScope.OfflineItemEntries(item: OfflineItem, accent: Color, clo
 }
 
 /** [OfflineAction] as one of a detail row's actions; folded into the row's overflow, its own menu's entries come along. */
-internal fun offlineRowAction(item: OfflineItem?, accent: Color, onDownload: () -> Unit, label: String, key: String) = RowAction(
+internal fun offlineRowAction(item: OfflineItem?, accent: Color, onDownload: () -> Unit, label: String, key: String, caption: String = label) = RowAction(
     key = key,
     label = label,
+    caption = caption,
     icon = iconFor(item),
     onClick = onDownload,
-    control = { lead -> OfflineAction(item, accent, onDownload, label = label, focusKeyName = key, preferredEntry = lead) },
+    control = { lead -> OfflineAction(item, accent, onDownload, label = label, caption = caption, focusKeyName = key, preferredEntry = lead) },
     menu = { close ->
         if (item == null) {
             OptionItem(key, iconFor(null), label, accent, onClick = { close(); onDownload() })
