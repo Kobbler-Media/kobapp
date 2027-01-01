@@ -24,8 +24,9 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.DpSize
 import coil3.compose.AsyncImage
@@ -73,7 +74,9 @@ fun SpotlightLayer(spotlight: () -> Spotlight?, dim: () -> Float, modifier: Modi
             alpha = 1f - dim()
         },
     ) {
-        val page = DpSize(maxWidth, maxHeight)
+        // The web measures its picture against the whole window, which the menu takes a part of.
+        val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+        val page = DpSize(maxOf(maxWidth, window), maxHeight)
         layers.forEach { layer ->
             key(layer.key) {
                 val frame = remember(formFactor, page, layer) { spotlightFrame(formFactor, page, layer.filled) }
@@ -115,7 +118,7 @@ private fun LayerArt(art: Art, frame: SpotlightFrame, quiet: Boolean, alone: Boo
                     val fades = frame.fades(this, page.value)
                     onDrawWithContent {
                         drawContent()
-                        fades.forEach { drawRect(it) }
+                        fades.forEach { fade(it) }
                     }
                 }
                 .testTag(BackdropArtTag),
@@ -127,7 +130,7 @@ private fun LayerArt(art: Art, frame: SpotlightFrame, quiet: Boolean, alone: Boo
 private fun rememberSpotlightTint(url: String, strength: Float): State<Color> {
     val average = rememberPalette(url).average
     val bg = KobappTheme.colors.bg
-    return animateColorAsState(if (average == Color.Unspecified) bg else lerp(bg, average, strength), tween(FadeMs))
+    return animateColorAsState(if (average == Color.Unspecified) bg else mixRgb(bg, average, strength), tween(FadeMs))
 }
 
 private fun Spotlight.art(): Art? =
