@@ -5,6 +5,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -48,7 +51,9 @@ class TvAccountMenuTest {
             press(Key.Escape)
             repeat(defaultNavConfig.menuTabs.size + 2) { press(Key.DirectionDown) }
             press(Key.Enter)
-            waitUntil(timeoutMillis = UiTimeoutMs) { modals() == 1 }
+            waitUntil(timeoutMillis = UiTimeoutMs) {
+                onAllNodes(isFocused() and hasAnyAncestor(hasTestTag(OptionsModalTag))).fetchSemanticsNodes().size == 1
+            }
             test(nav)
         }
     }
