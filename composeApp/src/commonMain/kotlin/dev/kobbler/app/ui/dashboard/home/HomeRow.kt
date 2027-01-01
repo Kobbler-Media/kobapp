@@ -70,7 +70,7 @@ internal const val RecentRowKey = "recent"
 internal fun continueTitle(items: List<UpNextItem>): String {
     val kinds = items.mapTo(mutableSetOf()) { it.mediaType }
     return when {
-        kinds.isEmpty() || (kinds - ReadingKinds).isNotEmpty() -> "Up Next"
+        kinds.isEmpty() || (kinds - ReadingKinds).isNotEmpty() -> "Up next"
         kinds == ReadingKinds -> "Keep reading and listening"
         MediaType.Audiobook in kinds -> "Keep listening"
         else -> "Keep reading"
@@ -80,14 +80,14 @@ internal fun continueTitle(items: List<UpNextItem>): String {
 private val ReadingKinds = setOf(MediaType.Book, MediaType.Audiobook)
 
 /** What the hero is about, [lead], and what else is half finished. */
-internal class HomeLead(val lead: UpNextQueue, val other: UpNextQueue, private val reading: Boolean) {
-    val otherBlock get() = if (reading) HomeBlock.Watching else HomeBlock.Reading
+internal class HomeLead(val lead: UpNextQueue, val other: UpNextQueue, val watching: Boolean) {
+    val otherBlock get() = if (watching) HomeBlock.Reading else HomeBlock.Watching
 }
 
 internal fun homeLead(watching: UpNextQueue, reading: UpNextQueue, menu: List<MenuEntry>): HomeLead {
     val readingFirst = reading.items.isNotEmpty() &&
         (watching.items.isEmpty() || HomeBlock.Reading.placeIn(menu) < HomeBlock.Watching.placeIn(menu))
-    return if (readingFirst) HomeLead(reading, watching, true) else HomeLead(watching, reading, false)
+    return if (readingFirst) HomeLead(reading, watching, false) else HomeLead(watching, reading, true)
 }
 
 /** Every row under the hero, each block of them where the person's menu puts it. */
@@ -105,7 +105,7 @@ internal fun homeRows(
         data.shelves.filter { it.block == block }.forEach { add(HomeRow.Posters(it.key, it.title, it.items)) }
         when (block) {
             HomeBlock.Watching -> {
-                if (data.recentlyAdded.isNotEmpty()) add(HomeRow.Posters(RecentRowKey, "Recently Added", data.recentlyAdded, recentEnds(data.recentlyAdded, menu)))
+                if (data.recentlyAdded.isNotEmpty()) add(HomeRow.Posters(RecentRowKey, "Recently added to your library", data.recentlyAdded, recentEnds(data.recentlyAdded, menu)))
                 if (upcoming.items.isNotEmpty()) add(HomeRow.Upcoming(upcoming, calendar = menu.shows("calendar")))
                 if (data.stremioContinue.isNotEmpty()) add(HomeRow.Stremio(data.stremioContinue))
                 if (data.forYou.isNotEmpty()) add(HomeRow.ForYou(data.forYou))

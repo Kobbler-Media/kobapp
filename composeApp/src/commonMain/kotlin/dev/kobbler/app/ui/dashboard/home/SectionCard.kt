@@ -13,8 +13,13 @@ internal fun SectionCard(section: Section, onOpen: (Section) -> Unit, modifier: 
     val (label, icon) = when (section) {
         Section.Movies -> "All movies" to Lucide.Clapperboard
         Section.Tv -> "All shows" to Lucide.Tv
+        Section.Watchlist -> "See all" to Lucide.ArrowRight
         else -> "Calendar" to Lucide.Calendar
     }
-    val height = if (section == Section.Calendar) UpcomingCardHeight else KobappTheme.dimens.posterWidth * 1.5f
+    val height = when (section) {
+        Section.Calendar -> UpcomingCardHeight
+        Section.Watchlist -> KobappTheme.dimens.wideCardWidth * 9 / 16
+        else -> KobappTheme.dimens.posterWidth * 1.5f
+    }
     RowEndCard(label, icon, KobappTheme.colors.accentFor(section), height, { onOpen(section) }, modifier)
 }

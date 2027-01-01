@@ -12,6 +12,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.kobbler.app.platform.FormFactor
 
 val LocalFormFactor = staticCompositionLocalOf { FormFactor.Desktop }
@@ -19,7 +20,7 @@ val LocalFormFactor = staticCompositionLocalOf { FormFactor.Desktop }
 val KobappDimensDefault = KobappDimens()
 
 // Nothing on a TV is touched: the floor is tv-material3's 40dp button, not a fingertip.
-val KobappDimensTv = KobappDimens(minTouchTarget = 40.dp, buttonHeight = 40.dp, bigButtonHeight = 44.dp)
+val KobappDimensTv = KobappDimens(minTouchTarget = 40.dp, buttonHeight = 40.dp, bigButtonHeight = 44.dp, railGap = 12.dp, sectionGap = 20.dp)
 val KobappShapesDefault = KobappShapes()
 
 val cardShape = RoundedCornerShape(10.dp)
@@ -123,6 +124,15 @@ object KobappTheme {
     val displayTitle: TextStyle
         @Composable @ReadOnlyComposable get() = LocalKobappType.current.let {
             if (LocalFormFactor.current == FormFactor.Desktop) it.display else it.h1
+        }
+    /** Over a row of cards: a step up from [KobappTextStyles.h3] on a desktop, a step down on a phone. */
+    val rowTitle: TextStyle
+        @Composable @ReadOnlyComposable get() = LocalKobappType.current.h3.let {
+            when (LocalFormFactor.current) {
+                FormFactor.Desktop -> it.copy(fontSize = 22.sp)
+                FormFactor.Phone -> it.copy(fontSize = 19.sp)
+                FormFactor.TV -> it
+            }
         }
     val heroTitle: TextStyle
         @Composable @ReadOnlyComposable get() = LocalKobappType.current.let {

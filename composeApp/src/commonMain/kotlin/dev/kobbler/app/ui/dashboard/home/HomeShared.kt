@@ -43,7 +43,7 @@ fun KobappColors.accentForSection(sectionKey: String): Color = when {
     else -> accWanted
 }
 
-const val StremioContinueTitle = "Continue Watching from Stremio"
+const val StremioContinueTitle = "Continue watching from Stremio"
 
 @Composable
 fun StremioContinueCard(
@@ -64,7 +64,7 @@ fun StremioContinueCard(
     )
 }
 
-const val ForYouTitle = "For You"
+const val ForYouTitle = "For you"
 
 fun becauseLabel(because: List<String>): String = when (because.size) {
     0 -> ""

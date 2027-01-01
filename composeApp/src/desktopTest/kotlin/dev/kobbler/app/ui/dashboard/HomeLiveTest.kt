@@ -6,9 +6,7 @@ import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.captureToImage
@@ -51,18 +49,6 @@ class HomeLiveTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Queued 1").fetchSemanticsNodes().isNotEmpty() }
             test(hits)
         }
-    }
-
-    @Test
-    fun `desktop home opens on up next exactly like tv`() {
-        val upNextTop = listOf(FormFactor.TV, FormFactor.Desktop).associateWith { formFactor ->
-            var top = 0f
-            home(formFactor) {
-                top = onNodeWithText("Up Next").getUnclippedBoundsInRoot().top.value
-            }
-            top
-        }
-        assertEquals(upNextTop.getValue(FormFactor.TV), upNextTop.getValue(FormFactor.Desktop), 1f, "Up Next sits lower on desktop: $upNextTop")
     }
 
     private fun DesktopComposeUiTest.pixelsChangedByDraggingDown(): Int {

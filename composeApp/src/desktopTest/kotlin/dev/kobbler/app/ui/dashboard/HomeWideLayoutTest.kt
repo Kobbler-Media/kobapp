@@ -1,5 +1,7 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onLast
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.semantics.SemanticsActions
@@ -11,9 +13,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -24,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import dev.kobbler.app.theme.KobappDimens
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalKobappDimens
+import dev.kobbler.app.ui.components.BackdropArtTag
 import dev.kobbler.app.ui.navigation.wideDimens
 import dev.kobbler.app.ui.dashboard.home.HomeWide
 import dev.kobbler.app.ui.dashboard.home.RecentCardTag
@@ -50,16 +50,19 @@ class HomeWideLayoutTest {
         append("""],"sections":[""")
         append((1..6).joinToString(",") { section ->
             val items = (1..8).joinToString(",") {
-                """{"provider":"tmdb","provider_id":"$section-$it","media_type":"movie","title":"Pick $section.$it","year":2024}"""
+                """{"provider":"tmdb","provider_id":"$section-$it","media_type":"movie","title":"Pick $section.$it","year":2024,"backdrop_url":"/img/$section-$it"}"""
             }
             """{"title":"Shelf $section","section_key":"movie_shelf_$section","sort_order":$section,"items":[$items]}"""
         })
         append("]}")
     }
 
+    private lateinit var server: StubServer
+
     private fun home(formFactor: FormFactor, width: Int, height: Int, test: DesktopComposeUiTest.() -> Unit) =
         runUiTest(width = width, height = height) {
             StubServer(mapOf("/api/v1/admin/discover" to { _ -> discover })).use { stub ->
+                server = stub
                 val api = KobblerApi(HttpClient(), stub.url, "token")
                 val homeData = kotlinx.coroutines.runBlocking { api.getDiscover() }
                 setContent {
@@ -84,7 +87,7 @@ class HomeWideLayoutTest {
     @Test
     fun `tv shows recently added without scrolling`() = home(FormFactor.TV, width = 960, height = 540) {
         val top = onAllNodesWithText("Recent 1").onFirst().getUnclippedBoundsInRoot().top
-        assertTrue(top < 540.dp, "Recently Added starts at $top of a 540dp screen")
+        assertTrue(top < 540.dp, "Recently added starts at $top of a 540dp screen")
     }
 
     @Test
@@ -112,13 +115,11 @@ class HomeWideLayoutTest {
     fun `the backdrop shows behind the rows far down the page`() = home(FormFactor.TV, width = 960, height = 540) {
         onAllNodes(hasScrollToIndexAction()).onFirst().performScrollToIndex(7)
         onAllNodesWithText("Pick 6.1").onFirst().performSemanticsAction(SemanticsActions.RequestFocus)
-        val heading = { onAllNodesWithText("Shelf 6").onFirst().getUnclippedBoundsInRoot() }
-        waitUntil(timeoutMillis = UiTimeoutMs) { heading().bottom in 0.dp..540.dp }
-        mainClock.advanceTimeBy(1_000)
-        waitForIdle()
-        val pixels = onRoot().captureToImage().toPixelMap()
-        val y = ((heading().top + heading().bottom) / 2).value.toInt().coerceIn(0, pixels.height - 1)
-        val behind = (pixels.width * 3 / 4 until pixels.width).map { pixels[it, y] }.toSet()
-        assertTrue(behind.size > 1, "the right of the Shelf 6 heading is one flat colour: the backdrop is gone")
+        waitUntil("the picture of the title pointed at", UiTimeoutMs) {
+            mainClock.advanceTimeBy(500)
+            waitForIdle()
+            "/img/6-1" in server.requestBodies
+        }
+        assertTrue(onAllNodesWithTag(BackdropArtTag).onLast().getUnclippedBoundsInRoot().top == 0.dp, "the backdrop scrolled away with the rows")
     }
 }

@@ -14,7 +14,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.ContinueItem
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.KobblerApi
@@ -23,6 +22,7 @@ import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.data.UpcomingItem
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.Section
+import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.Spotlight
@@ -31,6 +31,8 @@ import dev.kobbler.app.ui.components.SpotlightState
 import dev.kobbler.app.ui.components.bleedHorizontally
 import dev.kobbler.app.ui.components.showingBadge
 import dev.kobbler.app.ui.components.spotlight
+import dev.kobbler.app.ui.dashboard.AddToHomeButton
+import dev.kobbler.app.ui.dashboard.HomeRowAdding
 import dev.kobbler.app.ui.navigation.PhoneRailGap
 import dev.kobbler.app.ui.navigation.UpNextCardGap
 import dev.kobbler.app.ui.offline.recentAvailableOffline
@@ -47,6 +49,7 @@ internal fun HomePhoneRow(
     onUpcomingClick: (UpcomingItem) -> Unit,
     onOpenSection: (Section) -> Unit,
     onSeeAll: (TitleFilter) -> Unit,
+    adding: HomeRowAdding? = null,
 ) {
     val colors = KobappTheme.colors
     val wantScope = rememberCoroutineScope()
@@ -103,6 +106,7 @@ internal fun HomePhoneRow(
         is HomeRow.Discover -> PhoneRail(
             row.title, row.section.items, spotlight, { it.spotlight() },
             end = row.section.seeAll?.let { whole -> { SeeAllCard({ onSeeAll(whole) }) } },
+            action = adding?.let { to -> row.section.seeAll?.let { whole -> { AddToHomeButton(to, whole, row.title, KobButtonStyle.Bare) } } },
         ) { item ->
             DiscoverPoster(
                 item = item,
@@ -121,19 +125,20 @@ internal fun HomePhoneRow(
 }
 
 @Composable
-private fun <T> PhoneRail(
+internal fun <T> PhoneRail(
     title: String,
     items: List<T>,
     spotlight: SpotlightState,
     spotlightOf: (T) -> Spotlight,
     gap: Dp = PhoneRailGap,
     end: (@Composable () -> Unit)? = null,
+    action: (@Composable () -> Unit)? = null,
     card: @Composable (T) -> Unit,
 ) {
     val gutter = KobappTheme.dimens.pageGutterPhone
     Column {
-        SectionHeading(title = title)
-        Spacer(Modifier.height(10.dp))
+        SectionHeading(title = title, trailing = action)
+        Spacer(Modifier.height(KobappTheme.dimens.s3))
         val rowState = rememberLazyListState()
         SpotlightOnRowScroll(spotlight, rowState) { items.getOrNull(it)?.let(spotlightOf) }
         LazyRow(

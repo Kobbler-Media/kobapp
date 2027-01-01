@@ -81,7 +81,7 @@ fun SkeletonRail(gap: Dp, modifier: Modifier = Modifier, content: @Composable Ro
 
 @Composable
 fun SectionHeadingSkeleton(modifier: Modifier = Modifier) {
-    SkeletonLine(KobappTheme.type.h3, modifier.width(150.dp))
+    SkeletonLine(KobappTheme.rowTitle, modifier.width(150.dp))
 }
 
 /** Pill and round buttons at the detail pages' PrimaryAction and IconAction sizes. */

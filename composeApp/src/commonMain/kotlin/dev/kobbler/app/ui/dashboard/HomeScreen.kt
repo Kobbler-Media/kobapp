@@ -43,7 +43,7 @@ internal fun HomeScreen(
     onOpenSection: (Section) -> Unit = {},
     onSeeAll: (TitleFilter) -> Unit = {},
     menu: List<MenuEntry> = defaultMenu(isKids = false),
-    topBar: (@Composable (transparent: Boolean) -> Unit)? = null,
+    topBar: (@Composable () -> Unit)? = null,
 ) {
     val (homeState, homeRetry) = rememberCached("home") { api.getDiscover() }
 
@@ -65,11 +65,14 @@ internal fun HomeScreen(
 
     // The loaded page draws the bar itself, over its hero; until then nothing else would.
     Column(modifier.fillMaxSize()) {
-        if (topBar != null && homeState !is Async.Ready) topBar(false)
+        if (topBar != null && homeState !is Async.Ready) topBar()
         AsyncContent(homeState, skeleton = { HomeSkeleton() }, onRetry = homeRetry, modifier = Modifier.weight(1f)) { homeData ->
             val live = rememberHomeLive(api, menu, isActive)
             if (homeData == HomeData() && live?.isEmpty() == true) {
-                EmptyState(Lucide.House, "Nothing here yet", firstSteps(menu))
+                Column(Modifier.fillMaxSize()) {
+                    topBar?.invoke()
+                    EmptyState(Lucide.House, "Nothing here yet", firstSteps(menu), Modifier.weight(1f))
+                }
                 return@AsyncContent
             }
             when (formFactor) {

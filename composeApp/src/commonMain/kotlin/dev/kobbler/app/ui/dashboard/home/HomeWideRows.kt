@@ -3,6 +3,7 @@ package dev.kobbler.app.ui.dashboard.home
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,12 +14,14 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
@@ -34,6 +37,8 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.Section
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.CenterFocusedItem
+import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.LocalQuietPosters
 import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.components.Spotlight
@@ -41,6 +46,8 @@ import dev.kobbler.app.ui.components.SpotlightState
 import dev.kobbler.app.ui.components.pageGutter
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.spotlightOn
+import dev.kobbler.app.ui.dashboard.AddToHomeButton
+import dev.kobbler.app.ui.dashboard.HomeRowAdding
 import dev.kobbler.app.ui.offline.recentAvailableOffline
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -58,6 +65,7 @@ internal fun HomeWideRow(
     onUpcomingClick: (UpcomingItem) -> Unit,
     onOpenSection: (Section) -> Unit,
     onSeeAll: (TitleFilter) -> Unit,
+    adding: HomeRowAdding? = null,
 ) {
     val colors = KobappTheme.colors
     val rail = rememberRailFocus()
@@ -71,7 +79,14 @@ internal fun HomeWideRow(
             }
         }
     val wantScope = rememberCoroutineScope()
-    HomeRail(title = row.title, state = rail.state, key = row.key) {
+    val whole = (row as? HomeRow.Discover)?.section?.seeAll
+    val remote = LocalFormFactor.current == FormFactor.TV
+    HomeRail(
+        title = row.title,
+        state = rail.state,
+        key = row.key,
+        action = if (adding != null && whole != null && !remote) { { AddToHomeButton(adding, whole, row.title, KobButtonStyle.Bare) } } else null,
+    ) {
         when (row) {
             is HomeRow.Continue -> itemsIndexed(row.queue.items) { c, item ->
                 UpNextCard(
@@ -131,7 +146,12 @@ internal fun HomeWideRow(
                         modifier = Modifier.card(c) { item.spotlight() },
                     )
                 }
-                row.section.seeAll?.let { whole -> item { SeeAllCard({ onSeeAll(whole) }, Modifier.card(row.section.items.size) { Spotlight() }) } }
+                if (whole != null) {
+                    val end = row.section.items.size
+                    item { SeeAllCard({ onSeeAll(whole) }, Modifier.card(end) { Spotlight() }) }
+                    // In the heading it would stand in a remote's way from one row to the next.
+                    if (adding != null && remote) item { AddToHomeCard(adding, whole, row.title, Modifier.card(end + 1) { Spotlight() }) }
+                }
             }
             is HomeRow.Browse -> itemsIndexed(row.tiles) { c, tile ->
                 BrowseTileCard(tile, onSeeAll, Modifier.card(c) { Spotlight() })
@@ -163,24 +183,30 @@ private fun CenterFocusedRailItem(rail: RailFocus) {
     CenterFocusedItem(rail.state, rail.focused)
 }
 
+/** A heading and its cards; with a mouse to hand, the heading carries the page buttons. */
 @Composable
-private fun HomeRail(
-    title: String,
-    state: LazyListState,
-    key: String,
-    content: LazyListScope.() -> Unit,
-) {
+internal fun HomeRail(title: String, state: LazyListState, key: String, action: (@Composable () -> Unit)? = null, content: LazyListScope.() -> Unit) {
     val gutter = pageGutter()
-    val railGap = KobappTheme.dimens.railGap
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).focusKeyGroup(key)) {
-        SectionHeading(title = title, modifier = Modifier.padding(horizontal = gutter))
-        Spacer(Modifier.height(10.dp))
-        RailPager(state, gutter, enabled = LocalFormFactor.current != FormFactor.TV) {
+    val dimens = KobappTheme.dimens
+    val pointer = LocalFormFactor.current == FormFactor.Desktop
+    Column(modifier = Modifier.fillMaxWidth().padding(top = dimens.sectionGap).focusKeyGroup(key)) {
+        SectionHeading(
+            title = title,
+            modifier = Modifier.padding(horizontal = gutter),
+            trailing = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    action?.invoke()
+                    if (pointer) RailArrows(state)
+                }
+            },
+        )
+        Spacer(Modifier.height(dimens.s3))
+        CompositionLocalProvider(LocalQuietPosters provides pointer) {
             LazyRow(
                 state = state,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().shiftWheelScrolls(state),
                 contentPadding = PaddingValues(horizontal = gutter),
-                horizontalArrangement = Arrangement.spacedBy(railGap),
+                horizontalArrangement = Arrangement.spacedBy(dimens.railGap),
                 content = content,
             )
         }
