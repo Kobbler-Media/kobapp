@@ -48,4 +48,29 @@ class FocusFirstLateContentTest {
             assertEquals("content", scope.save(), "preferredEntry=$preferred: entry focus went to chrome")
         }
     }
+
+    /** A page that loads while the host is already down to its last resort arrives all at once, chrome first. */
+    @Test
+    fun aPageThatLoadsLateIsEnteredWhereItAsksToBe() {
+        for (frames in listOf(4, 20, 36, 44, 52, 70)) runComposeUiTest {
+            lateinit var scope: FocusScope
+            setContent {
+                FocusScopeHost(id = "page", store = FocusScopeStore()) {
+                    scope = LocalFocusScope.current
+                    var loaded by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        repeat(frames) { withFrameNanos { } }
+                        loaded = true
+                    }
+                    if (loaded) Column {
+                        Box(Modifier.size(10.dp).focusKey("chrome", entryEligible = false).focusable())
+                        Box(Modifier.size(10.dp).focusKey("content").focusable())
+                        Box(Modifier.size(10.dp).focusKey("entry", preferredEntry = true).focusable())
+                    }
+                }
+            }
+            waitForIdle()
+            assertEquals("entry", scope.save(), "loaded after $frames frames")
+        }
+    }
 }
