@@ -2,7 +2,11 @@ package dev.kobbler.app.ui.detail.tvshow
 
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import dev.kobbler.app.UiTimeoutMs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,5 +43,20 @@ class EpisodeRowRemoteTest {
         press(Key.Enter)
         waitUntil("saved", UiTimeoutMs) { "/api/v1/admin/tv/episodes/e3-1/watch-state" in stub.requestBodies }
         assertFocusSettlesOn("Episode 1 options")
+    }
+
+    @Test
+    fun `OK let go on the options button does not cost the menu its first press`() = showPage { stub ->
+        moveUntil(Key.DirectionDown, { it == "Play episode 1" }, maxSteps = 8)
+        onAllNodes(isRoot()).onLast().performKeyInput {
+            keyDown(Key.Enter)
+            repeat(2) { pressKey(Key.DirectionRight) }
+            keyUp(Key.Enter)
+        }
+        assertFocusSettlesOn("Episode 1 options")
+        press(Key.Enter)
+        waitUntil("the menu", UiTimeoutMs) { focusedText() == "Mark as watched" }
+        press(Key.Enter)
+        waitUntil("saved", UiTimeoutMs) { "/api/v1/admin/tv/episodes/e3-1/watch-state" in stub.requestBodies }
     }
 }

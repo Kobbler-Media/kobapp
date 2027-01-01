@@ -90,7 +90,8 @@ internal fun EpisodeRow(
             .bleedHorizontally(RowInset)
             .focusKeyGroup("episode.${episode.number}")
             .background(if (isCurrent) accent.copy(alpha = 0.08f) else Color.Transparent, RoundedCornerShape(RowRadius))
-            .focusGroup(),
+            .focusGroup()
+            .trackConfirmHold(),
         verticalAlignment = if (formFactor == FormFactor.TV) Alignment.CenterVertically else Alignment.Top,
     ) {
         PlayableStill(episode, onPlay, openMenu, formFactor, if (onPlay != null) entry else null, still)
@@ -110,7 +111,6 @@ internal fun EpisodeRow(
                         .focusKey("about", entryEligible = false)
                         .tvAutoGlow(cornerRadiusDp = 8f, scale = TvFocusScale.None)
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .trackConfirmHold()
                         .combinedClickable(hover, indication = null, onLongClick = openMenu, onClick = press ?: {}),
                 )
                 .padding(horizontal = if (phone) 4.dp else 8.dp, vertical = RowInset + 2.dp)
@@ -153,7 +153,6 @@ private fun PlayableStill(
         .focusKey("play")
         .tvAutoGlow(cornerRadiusDp = StillRadius.value, scale = TvFocusScale.None)
         .pointerHoverIcon(PointerIcon.Hand)
-        .trackConfirmHold()
         .combinedClickable(hover, indication = null, role = Role.Button, onClickLabel = "Play", onLongClick = openMenu, onClick = onPlay)
         .semantics { contentDescription = "Play episode ${episode.number}" }
     Box(Modifier.padding(RowInset)) {
