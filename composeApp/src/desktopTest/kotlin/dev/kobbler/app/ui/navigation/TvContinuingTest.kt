@@ -60,7 +60,7 @@ class TvContinuingTest {
                     }
                 }
             }
-            waitUntil(timeoutMillis = UiTimeoutMs) { has("Ended Show") && has("Continue Watching") }
+            waitUntil(timeoutMillis = UiTimeoutMs) { has("Ended Show") && has("Continue watching") }
             onNodeWithText("Returning").performClick()
             waitUntil(timeoutMillis = UiTimeoutMs) { has("Carousel") }
             test(nav)
@@ -72,8 +72,8 @@ class TvContinuingTest {
     @Test
     fun `continuing shows have no continue watching or recently added rails`() = tvShows {
         waitForIdle()
-        assertFalse(has("Continue Watching"), "Continue Watching shown under Returning")
-        assertFalse(has("Recently Added"), "Recently Added shown under Returning")
+        assertFalse(has("Continue watching"), "Continue watching shown under Returning")
+        assertFalse(has("Recently Added"), "Recently added shown under Returning")
     }
 
     @Test

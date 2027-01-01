@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class TopBarKeyboardTest {
 
-    private val barLabels = setOf("Search library & Discover", "Fullscreen", "Cast")
+    private val barLabels = setOf("Search kobbler", "Fullscreen", "Cast", "Account")
 
     private val movies = (1..30).joinToString(",", """{"items":[""", """],"total_count":30}""") {
         """{"id":"m$it","title":"Movie $it","year":2020}"""
@@ -132,6 +132,7 @@ class TopBarKeyboardTest {
     fun `toggling fullscreen from the bar hands focus back to the page`() = onTab(Destination.Tab.Movies, "Movie 1") {
         val page = upIntoBar()
         repeat(4) { press(Key.DirectionRight) }
+        press(Key.DirectionLeft)
         assertTrue("Fullscreen" in focusedLabels())
         press(Key.Enter)
         assertEquals(page, focusedLabels())
@@ -142,9 +143,9 @@ class TopBarKeyboardTest {
         upIntoBar()
         assertTrue("Search" in focusedLabels(), "Up landed on ${focusedLabels()}")
         press(Key.Enter)
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Search library & Discover").fetchSemanticsNodes().isEmpty() }
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Search kobbler").fetchSemanticsNodes().isEmpty() }
         press(Key.Escape)
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Search library & Discover").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Search kobbler").fetchSemanticsNodes().isNotEmpty() }
         if (focusedLabels().isEmpty() || inBar()) press(Key.DirectionDown)
         val before = focusedLabels()
         press(Key.DirectionDown)
@@ -154,7 +155,7 @@ class TopBarKeyboardTest {
     @Test
     fun `Ctrl+K opens search from anywhere on a page`() = onTab(Destination.Tab.Movies, "Movie 1") {
         onRoot().performKeyInput { withKeyDown(Key.CtrlLeft) { pressKey(Key.K) } }
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Search library & Discover").fetchSemanticsNodes().isEmpty() }
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Search kobbler").fetchSemanticsNodes().isEmpty() }
     }
 
     @Test

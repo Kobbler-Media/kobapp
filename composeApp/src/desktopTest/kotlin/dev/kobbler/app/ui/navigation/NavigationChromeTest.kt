@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.AuthState
@@ -28,6 +30,7 @@ import dev.kobbler.app.ui.player.StubServer
 import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class NavigationChromeTest {
@@ -93,12 +96,34 @@ class NavigationChromeTest {
 
     @Test
     fun `the avatar's menu leads to the inbox`() = app(FormFactor.Desktop, 1280) { nav ->
-        onNodeWithText("K").performClick()
+        waitUntil("the unread mark", UiTimeoutMs) { onAllNodes(hasStateDescription("3 unread")).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription("Account").performClick()
         await("Your profile")
-        waitUntil("the count, beside Activity and in the menu", UiTimeoutMs) { onAllNodesWithText("3").fetchSemanticsNodes().size == 2 }
+        assertEquals(1, onAllNodesWithText("3").fetchSemanticsNodes().size, "the count beside Notifications")
         onNodeWithText("Notifications").performClick()
         await("Dune is ready")
-        runOnIdle { assertEquals(Destination.Tab.Activity, nav.current) }
+        runOnIdle { assertEquals(Destination.Tab.Home, nav.current, "the inbox opens over the page") }
+        onNodeWithContentDescription("Close").performClick()
+        waitForIdle()
+        assertTrue(onAllNodesWithText("Dune is ready").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun `the avatar stands at the page's right edge`() = app(FormFactor.Desktop, 1280) { _ ->
+        val right = onNodeWithContentDescription("Account").getUnclippedBoundsInRoot().right
+        assertTrue(right in 1246.dp..1250.dp, "it ends at $right of 1280")
+    }
+
+    @Test
+    fun `a page the account menu opens stays open`() = app(FormFactor.Desktop, 1280) { nav ->
+        for ((item, page) in listOf("Downloads" to Destination.Tab.Downloads, "Settings" to Destination.Tab.Settings)) {
+            onNodeWithContentDescription("Account").performClick()
+            await("Your profile")
+            onNodeWithText(item).performClick()
+            mainClock.advanceTimeBy(1_000)
+            waitForIdle()
+            runOnIdle { assertEquals(page, nav.current) }
+        }
     }
 
     @Test

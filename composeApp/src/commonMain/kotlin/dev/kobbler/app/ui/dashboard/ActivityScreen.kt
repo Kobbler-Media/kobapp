@@ -310,7 +310,7 @@ private fun parseInstant(s: String): Instant? = try {
     null
 }
 
-private fun relativeTime(s: String): String {
+internal fun relativeTime(s: String): String {
     val then = parseInstant(s) ?: return ""
     val now = Clock.System.now()
     val seconds = (now - then).inWholeSeconds

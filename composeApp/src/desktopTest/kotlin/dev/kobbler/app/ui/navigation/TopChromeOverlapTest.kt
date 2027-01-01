@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.navigation
 
+import androidx.compose.runtime.mutableStateOf
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.foundation.layout.Box
@@ -80,13 +81,13 @@ class TopChromeOverlapTest {
             HomePhone(homeData = runBlocking { api.getDiscover() }, api = api, onContinueClick = {}, onRecentClick = {}, onDiscoverItemClick = {})
         },
         Case("movies", "Movies") { api -> MoviesScreen(api = api, formFactor = FormFactor.Phone, onMovieClick = {}) },
-        Case("tv", "TV Shows") { api -> TvShowsScreen(api = api, formFactor = FormFactor.Phone, onShowClick = {}) },
+        Case("tv", "TV shows") { api -> TvShowsScreen(api = api, formFactor = FormFactor.Phone, onShowClick = {}) },
         Case("settings", "Settings") { _ -> SettingsScreen(serverUrl = "http://kobbler", onLogout = {}, formFactor = FormFactor.Phone) },
         Case("books", "Books", "Book 1") { api ->
             BooksScreen(api = api, audiobooksOnly = false, formFactor = FormFactor.Phone, onBookClick = {}, onAuthorClick = {}, onSeriesClick = {})
         },
         Case("watchlist", "Watchlist") { api -> WatchlistScreen(api = api, formFactor = FormFactor.Phone) },
-        Case("wanted", "Wanted", "Want 1") { api -> WantedScreen(api = api, formFactor = FormFactor.Phone, initialTab = WantedTab.Wanted) },
+        Case("wanted", "Wanted", "Want 1") { api -> WantedScreen(api = api, formFactor = FormFactor.Phone, tab = mutableStateOf(WantedTab.Wanted)) },
         Case("downloads", "Downloads", "Download 1") { api -> WantedScreen(api = api, formFactor = FormFactor.Phone) },
         Case("activity", "Activity", "Watched 1") { api -> ActivityPage(api = api, formFactor = FormFactor.Phone) },
         Case("notifications", "Notifications", "Note 1") { api -> NotificationsScreen(api = api, formFactor = FormFactor.Phone) },
@@ -166,7 +167,7 @@ class TopChromeOverlapTest {
 
     private val desktopTabs = listOf(
         Destination.Tab.Movies to "Movies",
-        Destination.Tab.TvShows to "TV Shows",
+        Destination.Tab.TvShows to "TV shows",
         Destination.Tab.Books to "Book 1",
         Destination.Tab.Downloads to "Download 1",
         Destination.Tab.Activity to "Watched 1",

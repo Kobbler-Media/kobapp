@@ -1,5 +1,10 @@
 package dev.kobbler.app.ui.navigation
 
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.text.style.TextOverflow
 import dev.kobbler.app.ui.components.Edge
 import dev.kobbler.app.ui.components.edgeLine
 import androidx.compose.animation.core.animateDpAsState
@@ -25,7 +30,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -44,7 +48,6 @@ import dev.kobbler.app.resources.Res
 import dev.kobbler.app.resources.brand
 import dev.kobbler.app.ui.components.Lucide
 import org.jetbrains.compose.resources.painterResource
-import dev.kobbler.app.ui.auth.ProfileAvatar
 
 data class SidebarItem(
     val section: Section,
@@ -56,8 +59,11 @@ data class SidebarItem(
 /** What follows the sections of the library, set apart by a line as on the web. */
 private val ExtraSections = setOf(Section.Watchlist, Section.Downloads, Section.Offline, Section.Calendar, Section.Settings, Section.Activity)
 
-private val RailPadStart = 10.dp
-private val RailPadEnd = 10.dp
+/** Google's TV drawer sets 24dp icons in 48dp rows for 3 to 7 destinations; this one lists up to 14, so both are a step smaller. */
+private class RailLook(val pad: Dp, val row: Dp, val icon: Dp, val logo: Dp)
+
+private val TvRail = RailLook(pad = 8.dp, row = 40.dp, icon = 20.dp, logo = 28.dp)
+private val DesktopRail = RailLook(pad = 12.dp, row = 44.dp, icon = 20.dp, logo = 34.dp)
 
 /**
  * A fixed slot, as wide as the collapsed rail's content area, that a row's glyph is
@@ -71,13 +77,8 @@ private val RailPadEnd = 10.dp
  * left every section icon a few dp left of the brand mark above it.
  */
 @Composable
-private fun RailGlyph(collapsedWidth: Dp, content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier.width(collapsedWidth - RailPadStart - RailPadEnd),
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
-    }
+private fun RailGlyph(width: Dp, content: @Composable () -> Unit) {
+    Box(Modifier.width(width), contentAlignment = Alignment.Center) { content() }
 }
 
 @Composable
@@ -92,13 +93,15 @@ fun KobSidebar(
     onSelect: (Section) -> Unit = {},
     onSearchClick: (() -> Unit)? = null,
     unread: Int = 0,
-    onProfileClick: () -> Unit = {},
-    profileMenu: @Composable () -> Unit = {},
+    accountSelected: Boolean = false,
+    onAccountClick: () -> Unit = {},
 ) {
     val colors = KobappTheme.colors
     val dimens = KobappTheme.dimens
     val collapsedWidth = if (tvMode) dimens.sidebarTv else dimens.sidebarCollapsed
     val expandedWidth = dimens.sidebarExpanded
+    val look = if (tvMode) TvRail else DesktopRail
+    val glyph = collapsedWidth - look.pad * 2
     val width = animateDpAsState(
         if (expanded) expandedWidth else collapsedWidth,
         animationSpec = tween(260),
@@ -126,16 +129,16 @@ fun KobSidebar(
             modifier = Modifier
                 .fillMaxHeight()
                 .width(expandedWidth)
-                .padding(start = RailPadStart, end = RailPadEnd, top = 20.dp, bottom = 14.dp),
+                .padding(start = look.pad, end = look.pad, top = 18.dp, bottom = 14.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 6.dp, bottom = 18.dp),
+                    .padding(top = 2.dp, bottom = 18.dp),
             ) {
-                RailGlyph(collapsedWidth) {
-                    Image(painterResource(Res.drawable.brand), contentDescription = null, modifier = Modifier.requiredSize(34.dp).clip(CircleShape))
+                RailGlyph(glyph) {
+                    Image(painterResource(Res.drawable.brand), contentDescription = null, modifier = Modifier.requiredSize(look.logo).clip(CircleShape))
                 }
                 Text(
                     "kobbler",
@@ -143,7 +146,7 @@ fun KobSidebar(
                     style = wordmarkStyle(),
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(start = 12.dp).graphicsLayer { alpha = reveal() },
+                    modifier = Modifier.padding(start = 4.dp).graphicsLayer { alpha = reveal() },
                 )
             }
 
@@ -153,8 +156,8 @@ fun KobSidebar(
                     icon = Lucide.Search,
                     isActive = searchSelected,
                     reveal = reveal,
-                    collapsedWidth = collapsedWidth,
-                    tvMode = tvMode,
+                    glyph = glyph,
+                    look = look,
                     onClick = onSearchClick,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -179,87 +182,76 @@ fun KobSidebar(
                 when {
                     activeIdx <= visible.first().index -> listState.animateScrollToItem(activeIdx)
                     // Land it against the bottom edge so stepping down moves one row, not a page.
-                    activeIdx >= row.index -> listState.animateScrollToItem(activeIdx, -(viewport - row.size))
+                    activeIdx >= row.index -> {
+                        listState.animateScrollToItem(activeIdx, -(viewport - row.size))
+                        // The row under the divider is taller than the last one seen.
+                        val landed = listState.layoutInfo.visibleItemsInfo.find { it.index == activeIdx } ?: return@LaunchedEffect
+                        listState.animateScrollBy((landed.offset + landed.size - listState.layoutInfo.viewportEndOffset).coerceAtLeast(0).toFloat())
+                    }
                 }
             }
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(bottom = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.weight(1f),
             ) {
                 itemsIndexed(items, key = { _, item -> item.section }) { i, item ->
                     if (i == tail && i > 0) {
-                        Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).fillMaxWidth().height(1.dp).background(colors.lineSoft))
+                        Box(Modifier.padding(horizontal = 12.dp, vertical = if (tvMode) 6.dp else 12.dp).fillMaxWidth().height(1.dp).background(colors.lineSoft))
                     }
                     SidebarRow(
                         label = item.label,
                         icon = item.icon,
                         badgeCount = item.badgeCount,
-                        isActive = item.section == active && !searchSelected,
+                        isActive = item.section == active && !searchSelected && !accountSelected,
                         reveal = reveal,
-                        collapsedWidth = collapsedWidth,
-                        tvMode = tvMode,
+                        glyph = glyph,
+                        look = look,
                         onClick = { onSelect(item.section) },
                     )
                 }
             }
 
-            // Profile foot — separator + avatar (+ name/sublabel once the rail is open).
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(colors.lineSoft),
-            )
-            val avatar = if (tvMode) 36.dp else 32.dp
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .clickable(onClick = onProfileClick)
-                    .padding(top = 4.dp, bottom = 4.dp),
-            ) {
-                RailGlyph(collapsedWidth) {
-                    profileMenu()
-                    WithUnreadDot(unread) {
-                        if (profile != null) {
-                            ProfileAvatar(profile, size = avatar, modifier = Modifier.requiredSize(avatar))
-                        } else {
-                            Box(
-                                Modifier.requiredSize(avatar).clip(CircleShape)
-                                    .background(Brush.linearGradient(listOf(colors.accBooks, colors.accAudio))),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text("K", color = colors.bg, style = KobappTheme.type.bodySm)
-                            }
-                        }
-                    }
-                }
-                Column(modifier = Modifier.weight(1f).padding(start = 10.dp).graphicsLayer { alpha = reveal() }) {
-                    Text(
-                        profile?.displayName ?: "—",
-                        color = colors.textHi,
-                        style = KobappTheme.type.bodySm.inMenuFace(),
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
-                        softWrap = false,
-                    )
-                    val subLabel = profile?.email
-                    if (subLabel != null) Text(
-                        subLabel,
-                        color = colors.textLo,
-                        style = KobappTheme.type.caption,
-                        maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
-                        softWrap = false,
-                    )
-                }
+            if (tvMode) {
+                Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(colors.lineSoft))
+                AccountRow(profile, unread, accountSelected, glyph, reveal, onAccountClick)
             }
         }
     }
 }
+
+/** A remote has no top corner to reach for, so a TV's account sits at the foot of the menu. */
+@Composable
+private fun AccountRow(profile: Profile?, unread: Int, selected: Boolean, glyph: Dp, reveal: () -> Float, onClick: () -> Unit) {
+    val colors = KobappTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(TvRail.row)
+            .clip(RowShape)
+            .drawBehind { if (selected) drawActive(colors.action, glyph, reveal()) }
+            .clickable(onClickLabel = "Account", onClick = onClick),
+    ) {
+        RailGlyph(glyph) { WithUnreadDot(unread) { AccountAvatar(profile, TvRail.logo) } }
+        Text(
+            profile?.displayName ?: "Account",
+            color = if (selected) colors.onAction else colors.textMd,
+            style = KobappTheme.type.body.inMenuFace(),
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+            softWrap = false,
+            modifier = Modifier.weight(1f).padding(end = 12.dp).graphicsLayer { alpha = reveal() },
+        )
+    }
+}
+
+private val RowShape = RoundedCornerShape(10.dp)
+
+/** The rail only shows a row's first square, so the block grows with it. */
+private fun DrawScope.drawActive(color: Color, square: Dp, reveal: Float) =
+    drawRoundRect(color, size = size.copy(width = lerp(square.toPx(), size.width, reveal)), cornerRadius = CornerRadius(10.dp.toPx()))
 
 @Composable
 private fun SidebarRow(
@@ -267,50 +259,47 @@ private fun SidebarRow(
     icon: ImageVector,
     isActive: Boolean,
     reveal: () -> Float,
-    collapsedWidth: Dp,
-    tvMode: Boolean,
+    glyph: Dp,
+    look: RailLook,
     onClick: () -> Unit,
     badgeCount: Int = 0,
 ) {
     val colors = KobappTheme.colors
-    val tint = if (isActive) colors.onAction else colors.textMd
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val tint = if (isActive) colors.onAction else if (hovered) colors.textHi else colors.textMd
 
+    // No side padding: the rail's width is clamped by the animating window, so any would come
+    // straight out of the leading glyph slot while it is narrow and walk the icon off its line.
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .height(look.row)
+            .clip(RowShape)
             .drawBehind {
-                if (!isActive) return@drawBehind
-                // The rail only shows the row's first square, so the block grows with it.
-                val square = (collapsedWidth - RailPadStart - RailPadEnd).toPx()
-                drawRoundRect(colors.action, size = size.copy(width = lerp(square, size.width, reveal())), cornerRadius = CornerRadius(10.dp.toPx()))
+                if (isActive) drawActive(colors.action, glyph, reveal()) else if (hovered) drawActive(colors.elev1, glyph, reveal())
             }
-            .clickable(onClick = onClick)
-            // Vertical only. The rail's width is clamped by the animating window, so
-            // a trailing pad here comes straight out of the leading glyph slot while
-            // it is narrow — which walked every icon left of the brand mark above.
-            // The label carries its own trailing space instead.
-            .padding(top = 10.dp, bottom = 10.dp),
+            .clickable(hover, indication = null, onClick = onClick),
     ) {
-        RailGlyph(collapsedWidth) {
+        RailGlyph(glyph) {
             Icon(
                 icon, label,
                 tint = tint,
-                modifier = Modifier.requiredSize(22.dp),
+                modifier = Modifier.requiredSize(look.icon),
             )
         }
         Row(
-            modifier = Modifier.weight(1f).padding(start = 12.dp, end = 12.dp).graphicsLayer { alpha = reveal() },
+            modifier = Modifier.weight(1f).padding(end = 12.dp).graphicsLayer { alpha = reveal() },
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 label,
                 color = tint,
-                style = (if (tvMode) KobappTheme.type.body else KobappTheme.type.bodySm).inMenuFace(),
+                style = KobappTheme.type.body.inMenuFace(),
                 maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+                overflow = TextOverflow.Clip,
                 softWrap = false,
                 modifier = Modifier.weight(1f),
             )
