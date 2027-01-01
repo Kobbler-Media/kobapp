@@ -36,7 +36,6 @@ internal data class RowAction(
 )
 
 private const val MostBeside = 2
-private const val MostUnder = 3
 
 /**
  * A title's row: the lead, then the [first] of what it can do, as many as there is room for by design
@@ -44,7 +43,7 @@ private const val MostUnder = 3
  */
 internal fun List<RowAction>.leadThen(wide: Boolean, vararg first: String): List<RowAction> {
     val (standing, others) = drop(1).partition { it.prominent }
-    val room = if (wide) MostBeside - standing.size else MostUnder
+    val room = if (wide) MostBeside - standing.size else MostBeside
     if (others.size <= room) return take(1) + standing + others
     val placed = first.mapNotNull { key -> others.find { it.key == key } }.take(room)
     return take(1) + standing + placed + (others - placed.toSet()).map { it.copy(tucked = true) }
@@ -53,7 +52,7 @@ internal fun List<RowAction>.leadThen(wide: Boolean, vararg first: String): List
 /** The choice every title's row makes: asking for a title that is not here comes before its trailer. */
 internal fun List<RowAction>.inTitleRow(wide: Boolean, hasFile: Boolean): List<RowAction> {
     val first = if (hasFile) listOf("trailer", "watchlist") else listOf("want", "watchlist", "trailer")
-    return leadThen(wide, *(first + listOf("download", "downloadShow")).toTypedArray())
+    return leadThen(wide, *(first + "watched").toTypedArray())
 }
 
 /** What stands in for Stream until there is one to play. */

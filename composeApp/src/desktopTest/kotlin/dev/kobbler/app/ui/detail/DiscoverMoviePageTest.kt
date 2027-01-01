@@ -92,7 +92,7 @@ class DiscoverMoviePageTest {
         val shown = labels.mapNotNull { action(it) }
         val row = if (shown.size < labels.size) shown + assertNotNull(action("More"), "an action is hidden with no More") else shown
         row.forEach { assertEquals(play.center.y, it.center.y, 1f) }
-        assertTrue(bounds("Released").bottom < play.top, "release line ${bounds("Released")} vs play $play")
+        assertTrue(bounds("· Released").bottom < play.top, "release line ${bounds("· Released")} vs play $play")
         assertTrue(bounds(synopsis).width > 500f, "synopsis squeezed to ${bounds(synopsis).width}dp")
     }
 

@@ -62,9 +62,9 @@ class MovieHeaderTest {
 
     @Test
     fun `on a wide page the row names two at most and More has the rest`() = movie(FormFactor.Desktop, 1280, 900) {
-        onNodeWithContentDescription("Watchlist").assertExists()
-        for (tucked in listOf("From start", "Mark as watched", "Rate")) onAllNodesWithContentDescription(tucked).assertCountEquals(0)
+        for (named in listOf("Watchlist", "Mark as watched")) onNodeWithContentDescription(named).assertExists()
+        for (tucked in listOf("From start", "Rate")) onAllNodesWithContentDescription(tucked).assertCountEquals(0)
         openOverflowIfAny()
-        for (tucked in listOf("From start", "Mark as watched", "Rate")) onNodeWithText(tucked).assertExists()
+        for (tucked in listOf("From start", "Rate")) onNodeWithText(tucked).assertExists()
     }
 }

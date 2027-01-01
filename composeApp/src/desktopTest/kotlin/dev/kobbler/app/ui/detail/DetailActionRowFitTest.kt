@@ -108,7 +108,7 @@ class DetailActionRowFitTest {
     }
 
     @Test
-    fun `how far in the viewer is stands under the lead on a phone and centred under a wide row`() {
+    fun `how far in the viewer is stands centred under the lead`() {
         for (wide in listOf(true, false)) runUiTest(width = 1200, height = 400) {
             setContent {
                 KobappTheme(formFactor = if (wide) FormFactor.Desktop else FormFactor.Phone) {
@@ -123,26 +123,22 @@ class DetailActionRowFitTest {
             val last = onNodeWithContentDescription(names[1]).getBoundsInRoot()
             val middle = (bar.left + bar.right) / 2
             assertTrue(bar.top > lead.bottom, "wide $wide: $bar is not under $lead")
-            if (wide) {
-                assertEquals((lead.left + last.right).value / 2, middle.value, 2f, "not in the middle of the buttons")
-                assertTrue(bar.right - bar.left <= 180.dp)
-            } else {
-                assertEquals(188f, middle.value, 2f, "not in the middle of the page")
-                assertTrue(bar.bottom < last.top, "$bar is not above the captioned icons at $last")
-            }
+            assertEquals((lead.left + lead.right).value / 2, middle.value, 2f, "wide $wide: not in the middle of the lead")
+            assertTrue(bar.left >= lead.left && bar.right <= lead.right, "wide $wide: $bar is wider than $lead")
+            if (!wide) assertTrue(bar.bottom < last.top, "$bar is not above the captioned icons at $last")
         }
     }
 
     @Test
-    fun `a row names two beside its lead when wide and stands three under it on a phone, whatever else there is`() {
+    fun `a row has its lead, two more and More, beside it or under it on a phone`() {
         val keys = { wide: Boolean, hasFile: Boolean ->
             val all = listOf("play", "watched", "rate", "download", "trailer", "watchlist", "want").map { RowAction(it, it, Lucide.Download, {}) }
             all.inTitleRow(wide, hasFile).filterNot { it.tucked }.map { it.key }
         }
         assertEquals(listOf("play", "trailer", "watchlist"), keys(true, true))
         assertEquals(listOf("play", "want", "watchlist"), keys(true, false))
-        assertEquals(listOf("play", "trailer", "watchlist", "download"), keys(false, true))
-        assertEquals(listOf("play", "want", "watchlist", "trailer"), keys(false, false))
+        assertEquals(listOf("play", "trailer", "watchlist"), keys(false, true))
+        assertEquals(listOf("play", "want", "watchlist"), keys(false, false))
     }
 
     @Test
