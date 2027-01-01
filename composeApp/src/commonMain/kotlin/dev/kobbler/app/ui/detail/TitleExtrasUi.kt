@@ -43,7 +43,7 @@ internal fun ExtraRails(extras: TitleExtras, api: KobblerApi, gutter: Dp, modifi
                 bleedStart = gutter,
                 topGap = 0.dp,
                 titleGap = DetailTitleGap,
-                modifier = Modifier.padding(horizontal = gutter).focusKeyGroup("extras.${row.title}"),
+                modifier = Modifier.padding(horizontal = gutter).focusKeyGroup("extras.${row.title}").rowEndsHere(),
             ) {
                 items(row.items, key = { "${it.mediaType}.${it.providerId}" }) { item ->
                     // In a series the year tells the films apart; a release day would leave it out.

@@ -271,7 +271,7 @@ private fun AuthorAndSeries(
 ) {
     val colors = KobappTheme.colors
     val align = if (centered) Alignment.CenterHorizontally else Alignment.Start
-    Column(horizontalAlignment = align) {
+    Column(Modifier.rowEndsHere(), horizontalAlignment = align) {
         if (book.authors.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 book.authors.forEachIndexed { i, ref ->

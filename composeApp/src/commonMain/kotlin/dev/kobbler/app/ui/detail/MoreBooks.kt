@@ -32,7 +32,7 @@ internal fun MoreBooks(book: Book, api: KobblerApi, accent: Color, gutter: Dp, o
         bleedStart = gutter,
         topGap = 0.dp,
         titleGap = DetailTitleGap,
-        modifier = Modifier.padding(horizontal = gutter).focusKeyGroup("more"),
+        modifier = Modifier.padding(horizontal = gutter).focusKeyGroup("more").rowEndsHere(),
     ) {
         items(more, key = { it.id }) {
             PosterCard(
