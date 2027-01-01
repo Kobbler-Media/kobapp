@@ -2876,6 +2876,25 @@ class KobblerApi(
         invalidateBooks()
     }
 
+    /** Whether the signed-in person has marked the book finished, or a device has. */
+    suspend fun isBookFinished(bookId: String): Boolean =
+        decode<BookReadingDto>(get("/api/v1/admin/books/$bookId/reading")).status == FinishedStatus
+
+    suspend fun setBookFinished(bookId: String, finished: Boolean) {
+        put("/api/v1/admin/books/$bookId/reading", buildJsonObject { put("status", if (finished) FinishedStatus else "") }.toString())
+        DataCache.invalidate(DataCache.bookProgressKey(bookId))
+        invalidateBooks()
+    }
+
+    suspend fun getShelves(): List<BookShelf> = decode<BookShelvesDto>(get("/api/v1/library/shelves?limit=200")).items
+
+    suspend fun createShelf(name: String): String =
+        decode<CreateEntityResponse>(post("/api/v1/library/shelves", buildJsonObject { put("name", name) }.toString())).id
+
+    suspend fun addToShelf(shelfId: String, bookId: String) {
+        post("/api/v1/library/shelves/$shelfId/items", buildJsonObject { putJsonArray("book_ids") { add(JsonPrimitive(bookId)) } }.toString())
+    }
+
     /** Whether the server now counts the movie watched; null when it did not say, or the save was queued offline. */
     suspend fun reportMovieProgress(movieId: String, positionSeconds: Int): Boolean? =
         savedVerdict(patch("/api/v1/admin/movies/$movieId/watch-state/position", positionBody(positionSeconds)))

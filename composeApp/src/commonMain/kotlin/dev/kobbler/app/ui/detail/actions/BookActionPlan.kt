@@ -10,6 +10,8 @@ internal sealed interface BookAction {
     data object DownloadBook : BookAction
     data object DownloadAudio : BookAction
     data class Want(val wanted: Boolean) : BookAction
+    data object Shelve : BookAction
+    data class SetFinished(val finished: Boolean) : BookAction
     data object Replace : BookAction
 }
 
@@ -32,6 +34,9 @@ internal data class BookActionState(
     val wantable: Boolean = false,
     val wanted: Boolean = false,
     val replaceable: Boolean = false,
+    val shelvable: Boolean = false,
+    /** Null until known, which offers neither answer. */
+    val finished: Boolean? = null,
 )
 
 internal const val FinishedPercent = 95.0
@@ -45,7 +50,11 @@ internal fun stageOf(percent: Double?): Stage = when {
 internal fun bookActions(state: BookActionState): List<BookAction> = with(state) {
     fun BookMedium.opens() = !offline || onDevice
     fun BookMedium.progress() = percent.takeIf { stageOf(it) == Stage.InProgress }
-    val read = if (readable && text.opens()) BookAction.Read(stageOf(text.percent), text.progress()) else null
+    val read = when {
+        !readable || !text.opens() -> null
+        finished == true -> BookAction.Read(Stage.Finished)
+        else -> BookAction.Read(stageOf(text.percent), text.progress())
+    }
     val listen = if (audio && listening.opens()) BookAction.Listen(stageOf(listening.percent), listening.progress()) else null
     val stageOf: (BookAction) -> Stage = { (it as? BookAction.Read)?.stage ?: (it as BookAction.Listen).stage }
     val media = listOfNotNull(read, listen).let { if (listenFirst) it.reversed() else it }
@@ -58,7 +67,9 @@ internal fun bookActions(state: BookActionState): List<BookAction> = with(state)
     buildList {
         addAll(media)
         if (comic && (!offline || text.onDevice)) add(if (readable) BookAction.ViewComic else BookAction.ReadComic)
+        if (shelvable && !offline) add(BookAction.Shelve)
         addAll(downloads)
+        if (finished != null && !offline) add(BookAction.SetFinished(!finished))
         if (wantable && !offline) add(BookAction.Want(wanted))
         if (replaceable && !offline) add(BookAction.Replace)
     }
