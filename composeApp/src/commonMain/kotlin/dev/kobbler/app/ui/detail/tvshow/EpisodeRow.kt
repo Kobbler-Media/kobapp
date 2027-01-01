@@ -57,7 +57,7 @@ import dev.kobbler.app.ui.detail.RowActionMenuEntry
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 
-private val RowInset = 8.dp
+internal val RowInset = 8.dp
 private val RowRadius = 14.dp
 
 /**
@@ -83,6 +83,9 @@ internal fun EpisodeRow(
     var menuOpen by remember { mutableStateOf(false) }
     val anchor = remember { FocusRequester() }
     val openMenu = if (menu.isEmpty()) null else ({ menuOpen = true })
+    // The picture, the words and the menu start level, or the arrows take the one that starts lower for
+    // what is below. A TV centres them instead.
+    val level = if (formFactor == FormFactor.TV) 0.dp else RowInset
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -105,6 +108,7 @@ internal fun EpisodeRow(
             lines = if (expanded) Int.MAX_VALUE else if (phone) 0 else 2,
             Modifier
                 .weight(1f)
+                .padding(top = level)
                 .then(if (entry != null && onPlay == null && press != null) Modifier.focusRequester(entry) else Modifier)
                 .then(
                     if (press == null && openMenu == null) Modifier else Modifier
@@ -113,12 +117,13 @@ internal fun EpisodeRow(
                         .pointerHoverIcon(PointerIcon.Hand)
                         .combinedClickable(hover, indication = null, onLongClick = openMenu, onClick = press ?: {}),
                 )
-                .padding(horizontal = if (phone) 4.dp else 8.dp, vertical = RowInset + 2.dp)
+                .padding(horizontal = if (phone) 4.dp else 8.dp)
+                .padding(top = RowInset - level + 2.dp, bottom = RowInset + 2.dp)
                 .animateContentSize(),
             lit = hovered && press != null,
         )
         if (openMenu != null) {
-            Box(Modifier.padding(top = if (formFactor == FormFactor.TV) 0.dp else 4.dp, start = if (formFactor == FormFactor.TV) 6.dp else 0.dp, end = if (formFactor == FormFactor.Phone) 0.dp else 6.dp)) {
+            Box(Modifier.padding(top = level, start = if (formFactor == FormFactor.TV) 6.dp else 0.dp, end = if (formFactor == FormFactor.Phone) 0.dp else 6.dp)) {
                 IconBtn(
                     icon = Lucide.Ellipsis,
                     description = "Episode ${episode.number} options",

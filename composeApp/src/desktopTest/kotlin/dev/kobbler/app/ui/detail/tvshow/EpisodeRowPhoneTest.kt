@@ -33,7 +33,7 @@ class EpisodeRowPhoneTest {
                     val accent = KobappTheme.colors.textHi
                     LazyColumn {
                         episodeList(
-                            season = season, seasonIdx = 0, accent = accent, artTone = accent, fallbackArt = null, currentEpisodeId = null,
+                            season = season, seasonIdx = 0, columns = 1, accent = accent, artTone = accent, fallbackArt = null, currentEpisodeId = null,
                             api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token"),
                             watchedOverrides = mutableStateMapOf(), wantOverrides = mutableStateMapOf(),
                             onPlayEpisode = { _, _, _ -> }, onStreamEpisode = { _, _ -> }, onStreamEpisodePick = { _, _ -> },

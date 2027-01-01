@@ -67,6 +67,8 @@ import dev.kobbler.app.ui.components.FocusEdgeMargin
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
 import dev.kobbler.app.ui.components.StripedArt
+import dev.kobbler.kobfocus.FocusVisibility
+import dev.kobbler.kobfocus.LocalFocusVisibility
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.launch
 
@@ -127,6 +129,7 @@ class PageTopHold internal constructor(
     private val scroll: PageScroll,
     private val enabled: Boolean,
     private val edgeMarginPx: Float,
+    private val focusVisibility: FocusVisibility,
 ) {
     private var focused by mutableStateOf(false)
 
@@ -151,6 +154,14 @@ class PageTopHold internal constructor(
 
     internal var anchorNode: PageTopAnchorNode? = null
 
+    private var wheeledAtStep: Int? = null
+
+    /** [strayPx] is what nothing under the pointer scrolled by: over the rail and the pinned bar, all of it. */
+    internal fun onWheel(strayPx: Float) {
+        wheeledAtStep = focusVisibility.steps
+        if (strayPx != 0f) scroll.jumpBy(strayPx)
+    }
+
     @OptIn(ExperimentalFoundationApi::class)
     val spec: BringIntoViewSpec = object : BringIntoViewSpec {
         override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
@@ -158,6 +169,9 @@ class PageTopHold internal constructor(
             // control can change: measure it now rather than tracking its bounds.
             anchorNode?.let { fitsAtTop = it.focusedFitsAtTop(scroll.offset) }
             if (holding) return 0f
+            // Focus taken since the wheel turned was handed out by the page, as when a search
+            // ends and its button is swapped: it must not pull the page back from where it was left.
+            if (wheeledAtStep == focusVisibility.steps) return 0f
             // Measure against the part of the viewport the bar does not cover. The delta
             // returned applies unchanged, since scrolling moves all of the content.
             val inset = overlayTopPx.toFloat().coerceIn(0f, containerSize)
@@ -225,7 +239,9 @@ internal class PageTopAnchorNode(private var hold: PageTopHold) : DelegatingNode
 fun rememberPageTopHold(scroll: PageScroll): PageTopHold {
     val enabled = LocalFormFactor.current == FormFactor.TV
     val margin = with(LocalDensity.current) { FocusEdgeMargin.toPx() }
-    val hold = remember(scroll, enabled, margin) { PageTopHold(scroll, enabled, margin) }
+    val focusVisibility = LocalFocusVisibility.current
+    val hold = remember(scroll, enabled, margin, focusVisibility) { PageTopHold(scroll, enabled, margin, focusVisibility) }
+    LocalPageWheel.current.Track(hold)
     // Arriving at the action block from further down the page still has to travel; the
     // spec only refuses scrolls, it cannot produce the one that gets us to the top.
     LaunchedEffect(hold.holding) {

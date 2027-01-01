@@ -55,6 +55,7 @@ import dev.kobbler.app.ui.components.bleedHorizontally
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.detail.tvshow.SeasonFocus
 import dev.kobbler.app.ui.detail.tvshow.SeasonTabs
+import dev.kobbler.app.ui.detail.tvshow.episodeColumns
 import dev.kobbler.app.ui.kobTopInset
 import dev.kobbler.app.ui.safeTopPadding
 import dev.kobbler.kobfocus.LocalFocusScope
@@ -79,7 +80,7 @@ internal fun ShowDetailLayout(
     onBack: () -> Unit,
     actions: @Composable (wide: Boolean, anchor: Modifier, exitDown: FocusRequester?) -> Unit,
     seasonMenu: @Composable (fallbackFocus: FocusRequester?) -> SeasonMenu?,
-    episodes: LazyListScope.(seasonFocus: SeasonFocus?) -> Unit,
+    episodes: LazyListScope.(seasonFocus: SeasonFocus?, columns: Int) -> Unit,
     modifier: Modifier = Modifier,
     api: KobblerApi? = null,
     online: TitleExtras = TitleExtras(),
@@ -112,6 +113,7 @@ internal fun ShowDetailLayout(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val stacked = detailStacked(formFactor, maxWidth)
         val hero = show.spotlight().hasBackdrop
+        val columns = episodeColumns(formFactor, maxWidth)
         val top = when {
             !stacked -> kobTopInset + (if (formFactor == FormFactor.TV) 56.dp else detailWideTop(formFactor)) + if (hero) heroTop(formFactor) else 0.dp
             hero -> maxOf(stackedHeroTop(maxWidth), detailStackedTop)
@@ -125,7 +127,7 @@ internal fun ShowDetailLayout(
                 modifier = Modifier
                     .fillMaxSize()
                     .scrollWhenFocusIsStuck(pageScroll, asFocusTarget = false)
-                    .focusReveal { key -> listState.revealEpisode(key, season) },
+                    .focusReveal { key -> listState.revealEpisode(key, season, columns) },
                 state = listState,
                 contentPadding = PaddingValues(
                     start = gutter,
@@ -140,7 +142,7 @@ internal fun ShowDetailLayout(
                     }
                 }
                 when (tab) {
-                    PageTab.Episodes -> episodes(seasonFocus.takeIf { !stacked })
+                    PageTab.Episodes -> episodes(seasonFocus.takeIf { !stacked }, columns)
                     PageTab.Overview -> {
                         val facts = showFacts(show)
                         if (facts.isNotEmpty()) {
@@ -196,15 +198,15 @@ private const val ManageKey = "manage"
 
 /**
  * Scrolls a remembered episode row into composition so a restore can land on it. Assumes
- * the `episodes` slot lists [season]'s episodes in order, straight after the head item.
+ * the `episodes` slot lists [season]'s episodes in order, [columns] to an item, straight after the head item.
  */
-private suspend fun LazyListState.revealEpisode(key: String, season: Season?): Boolean {
+private suspend fun LazyListState.revealEpisode(key: String, season: Season?, columns: Int): Boolean {
     if (season == null) return false
     val number = key.removePrefix("season.${season.number}.episode.").takeIf { it != key }
         ?.substringBefore('.')?.toIntOrNull() ?: return false
     val idx = season.episodes.indexOfFirst { it.number == number }
     if (idx < 0) return false
-    scrollToItem(idx + 1)
+    scrollToItem(idx / columns + 1)
     return true
 }
 
