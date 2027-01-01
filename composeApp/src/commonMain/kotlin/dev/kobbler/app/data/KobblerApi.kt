@@ -2739,7 +2739,6 @@ class KobblerApi(
             ?: throw Exception("Season $seasonId has no show_id")
     }
 
-
     private fun invalidateLists(vararg lists: String) {
         DataCache.invalidate(*lists)
         lists.forEach { DataCache.invalidatePrefix("$it:") }
