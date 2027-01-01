@@ -26,14 +26,14 @@ fun miniPlayerOnBackSetting(): Boolean = miniPlayerOnBackEnabled(Settings.getStr
 /**
  * Whether leaving the app by Home may shrink the player into a system window; the Android
  * activity reads it for both auto-enter and onUserLeaveHint. Only a fullscreen player that
- * is playing arms it, so BACK, which leaves that player, never can.
+ * is playing, or refilling its buffer to go on, arms it, so BACK, which leaves that player, never can.
  */
 object PictureInPicture {
     private val _armed = MutableStateFlow(false)
     val armed: StateFlow<Boolean> = _armed.asStateFlow()
 
-    fun follow(formFactor: FormFactor, isPlaying: Boolean) {
-        _armed.value = isPlaying && pictureInPictureSetting(formFactor)
+    fun follow(formFactor: FormFactor, goingOn: Boolean) {
+        _armed.value = goingOn && pictureInPictureSetting(formFactor)
     }
 
     fun disarm() {

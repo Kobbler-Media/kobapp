@@ -9,8 +9,10 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.PlaybackLifecycle
 import dev.kobbler.app.platform.PlaybackTimeline
 import dev.kobbler.kobplayer.Player
+import dev.kobbler.kobplayer.PlayerState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
@@ -47,7 +49,9 @@ internal fun PlayerSessionEffects(
     // was not playing anything — there is nothing for a picture-in-picture to show, and
     // no way back to the full player except through it.
     LaunchedEffect(player) {
-        player.isPlaying.collect { PictureInPicture.follow(formFactor, it) }
+        combine(player.isPlaying, player.state, player.pictureShown) { playing, state, pictureShown ->
+            playing || state == PlayerState.BUFFERING && pictureShown
+        }.collect { PictureInPicture.follow(formFactor, it) }
     }
     LaunchedEffect(player) {
         holdScreenWhilePlaying(player.isPlaying, setKeepScreenOn = PlaybackLifecycle::setKeepScreenOn)

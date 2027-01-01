@@ -170,6 +170,7 @@ internal fun PlayButton(isPlaying: Boolean, colors: PlayerColors, diameter: Dp, 
             .clip(CircleShape)
             .background(if (lit.focused) colors.accent else colors.primary)
             .press(lit, onClick = onClick)
+            .swipesAreNoTaps()
             .semantics { contentDescription = "Play/Pause" },
         contentAlignment = Alignment.Center,
     ) {
