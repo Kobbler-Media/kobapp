@@ -1486,6 +1486,7 @@ private fun DetailContent(
                     onViewComic = { nav.navigate(Destination.ComicViewer(book.id)) },
                     onAuthorClick = { authorId -> nav.navigate(Destination.AuthorDetail(authorId)) },
                     onSeriesClick = { seriesId -> nav.navigate(Destination.SeriesDetail(seriesId)) },
+                    onBookClick = { nav.navigate(Destination.BookDetail(it)) },
                 )
             }
         }

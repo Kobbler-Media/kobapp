@@ -1054,6 +1054,9 @@ data class LibraryBookDto(
     val rating: Double? = null,
 )
 
+@Serializable
+private data class BookRecommendationDto(val id: String, val title: String, val authors: List<String> = emptyList())
+
 // -- Movies list DTO --
 
 @Serializable
@@ -2222,6 +2225,13 @@ private fun BookDetailDto.toBook(base: String): Book = Book(
     seriesMemberships = seriesMemberships.map { BookSeriesEntry(seriesId = it.seriesId, seriesName = it.seriesName, seriesIndex = it.seriesIndex) },
 )
 
+private fun BookRecommendationDto.toBook(base: String): Book = Book(
+    id = id,
+    title = title,
+    author = authors.joinToString(", "),
+    coverUrl = resolveUrl(base, "/api/v1/library/books/$id/cover"),
+)
+
 private fun AuthorSummaryDto.toAuthor(base: String): Author = Author(
     id = id,
     name = name,
@@ -3167,6 +3177,11 @@ class KobblerApi(
 
     fun seriesListToModels(items: List<SeriesSummaryDto>): List<Series> =
         items.map { it.toSeries(apiUrl) }
+
+    suspend fun getBookRecommendations(id: String): List<Book> =
+        decodeMap<List<BookRecommendationDto>, List<Book>>(get("/api/v1/library/books/$id/recommendations")) { dtos ->
+            dtos.map { it.toBook(apiUrl) }
+        }
 
     suspend fun getSeries(id: String): Series =
         decode<SeriesSummaryDto>(get("/api/v1/library/series/$id")).toSeries(apiUrl)

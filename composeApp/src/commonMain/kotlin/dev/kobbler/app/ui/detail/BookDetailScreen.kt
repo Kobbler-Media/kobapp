@@ -44,6 +44,7 @@ fun BookDetailScreen(
     onViewComic: () -> Unit = {},
     onAuthorClick: (String) -> Unit = {},
     onSeriesClick: (String) -> Unit = {},
+    onBookClick: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val accent = KobappTheme.colors.accBooks
@@ -68,6 +69,7 @@ fun BookDetailScreen(
                 modifier = anchor,
             )
         },
+        extras = { gutter -> MoreBooks(book, api, accent, gutter, onBookClick) },
         overlay = { ToastOverlay(toast, Modifier.align(Alignment.BottomCenter)) },
     )
 }

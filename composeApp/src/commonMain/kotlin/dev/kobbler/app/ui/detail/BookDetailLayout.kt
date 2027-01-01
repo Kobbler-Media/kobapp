@@ -66,6 +66,7 @@ internal fun BookDetailLayout(
     onAuthorClick: (String) -> Unit = {},
     onSeriesClick: (String) -> Unit = {},
     release: String? = null,
+    extras: @Composable (gutter: Dp) -> Unit = {},
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val gutter = gutterFor(formFactor)
@@ -126,6 +127,7 @@ internal fun BookDetailLayout(
                 }
             }
 
+            extras(gutter)
             Spacer(Modifier.height(64.dp))
         }
         }
