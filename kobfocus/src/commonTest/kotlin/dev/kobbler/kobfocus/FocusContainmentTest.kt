@@ -116,6 +116,28 @@ class FocusContainmentTest {
         assertEquals("rail.item3", scope.save())
     }
 
+    /** Android focuses a page's first control by itself while the page is coming up. */
+    @Test
+    fun aPageThePlatformFocusedFirstStillReturnsToTheViewersPlace() = runComposeUiTest {
+        val store = FocusScopeStore().apply { store("page", "b") }
+        val first = FocusRequester()
+        lateinit var scope: FocusScope
+
+        setContent {
+            FocusScopeHost(id = "page", store = store) {
+                scope = LocalFocusScope.current
+                Column {
+                    Box(Modifier.size(10.dp).focusKey("a", first, preferredEntry = true).focusable())
+                    Box(Modifier.size(10.dp).focusKey("b").focusable())
+                }
+                LaunchedEffect(Unit) { first.requestFocus() }
+            }
+        }
+        waitForIdle()
+
+        assertEquals("b", scope.focused)
+    }
+
     /** Focus memory has to survive the screen being torn down and rebuilt. */
     @Test
     fun focusIsRestoredAcrossRecomposition() = runComposeUiTest {

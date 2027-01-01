@@ -5,7 +5,10 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.collectLatest
@@ -68,6 +71,7 @@ fun FocusScopeHost(
     content: @Composable () -> Unit,
 ) {
     val scope = remember(id) { FocusScope() }
+    var entered by remember(id) { mutableStateOf(false) }
 
     // No wrapper element here on purpose. An enclosing focusGroup() made 2D traversal
     // fail outright — moveFocus returned false from every element inside it, so the
@@ -91,12 +95,15 @@ fun FocusScopeHost(
                 return@collectLatest
             }
             granted = when {
-                // The live memory first: a host re-enabled in place — its layer uncovered — has
-                // never been disposed, so the store still holds whatever it had before.
-                scope.returnTo(scope.save() ?: store.recall(id)) -> true
+                // Ahead of the live memory until the page has been entered: Android focuses its first
+                // control by itself as it comes up, which is not where the viewer was.
+                !entered && scope.returnTo(store.recall(id)) -> true
+                // A host re-enabled in place — its layer uncovered — has never been disposed.
+                scope.returnTo(scope.save()) -> true
                 fallback != null -> { fallback(scope); true }
                 else -> scope.focusFirst()
             }
+            if (granted) entered = true
         }
     }
 
