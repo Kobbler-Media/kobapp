@@ -2,9 +2,12 @@ package dev.kobbler.kobplayer.ui
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 
@@ -27,7 +30,7 @@ data class SideGestureConfig(
 internal enum class DragKind { Brightness, Volume, Sideways }
 
 private val DragDecidedAfter = 12.dp
-private val DeadEdge = 24.dp
+internal val DeadEdge = 24.dp
 
 internal fun dragKind(startX: Float, moved: Offset, width: Float): DragKind? = when {
     abs(moved.x) > abs(moved.y) -> DragKind.Sideways
@@ -39,6 +42,21 @@ internal fun dragKind(startX: Float, moved: Offset, width: Float): DragKind? = w
 /** The outer rim belongs to the system: its back, home and shade swipes start there. */
 internal fun startsInside(start: Offset, width: Float, height: Float, edge: Float): Boolean =
     start.x in edge..(width - edge) && start.y in edge..(height - edge)
+
+/**
+ * Tap detectors take a release anywhere inside them for a tap, however far the finger went, unless
+ * its movement was consumed. Goes after the detector in a modifier chain, which is where it is asked first.
+ */
+internal fun Modifier.swipesAreNoTaps(): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val down = awaitFirstDown()
+        if (down.type != PointerType.Touch) return@awaitEachGesture
+        do {
+            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) change.consume()
+        } while (change.pressed)
+    }
+}
 
 internal suspend fun PointerInputScope.detectPlayerDrags(
     onStart: (DragKind) -> Boolean,

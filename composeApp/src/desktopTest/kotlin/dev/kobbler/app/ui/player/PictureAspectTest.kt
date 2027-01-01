@@ -12,6 +12,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.Settings
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.kobplayer.AspectRatio
+import dev.kobbler.kobplayer.ui.PictureShape
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.runBlocking
 import kotlin.test.AfterTest
@@ -28,9 +29,9 @@ class PictureAspectTest {
     private val api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token")
 
     @AfterTest
-    fun clear() = listOf("aspect_ratio:wide", "aspect_ratio:16:9").forEach(Settings::remove)
+    fun clear() = listOf("aspect_ratio:4:3", "aspect_ratio:wide", "aspect_ratio:16:9").forEach(Settings::remove)
 
-    private fun opened(picture: PictureArea?): AspectRatio {
+    private fun opened(picture: PictureArea?, measuredLate: Boolean = false): AspectRatio {
         Settings.putString("aspect_ratio:wide", AspectRatio.CROP.name)
         Settings.putString("aspect_ratio:16:9", AspectRatio.FIT.name)
         val player = FakePlayer()
@@ -50,9 +51,11 @@ class PictureAspectTest {
                     newTitle = "Film", newSubtitle = null, newPosterUrl = null, newLogoUrl = null, destination = null,
                 )
             }
-            gps.picture = picture
+            if (!measuredLate) gps.picture = picture
             gps.videoWidth = 1920
             gps.videoHeight = 1080
+            waitForIdle()
+            gps.picture = picture
             waitForIdle()
         }
         return player.aspectRatio.value
@@ -61,6 +64,31 @@ class PictureAspectTest {
     @Test
     fun `a letterboxed film takes the choice saved for wide pictures`() {
         assertEquals(AspectRatio.CROP, opened(PictureArea(x = 0.0, y = 0.122, width = 1.0, height = 0.756)))
+    }
+
+    @Test
+    fun `bars measured while it plays bring the choice saved for the picture inside them`() {
+        val inside = PictureArea(x = 0.0, y = 0.094, width = 1.0, height = 0.817)
+        assertEquals(AspectRatio.CROP, opened(inside, measuredLate = true))
+        Settings.putString("aspect_ratio:4:3", "AUTO")
+        // The test's window is 4:3, which such a picture fills and the 16:9 frame round it does not.
+        assertEquals(AspectRatio.CROP, opened(PictureArea(x = 0.125, y = 0.0, width = 0.75, height = 1.0), measuredLate = true))
+    }
+
+    @Test
+    fun `a shape picked by hand before the bars were known stays`() {
+        Settings.putString("aspect_ratio:wide", AspectRatio.FIT.name)
+        val player = FakePlayer()
+        val gps = GlobalPlayerState().apply { lastStreamUrl = "http://127.0.0.1:1/m1.mkv"; videoWidth = 1920; videoHeight = 1080 }
+        runUiTest {
+            lateinit var shaping: PictureShaping
+            setContent { shaping = rememberPictureShaping(gps, player) }
+            waitForIdle()
+            runOnUiThread { shaping.onShape(PictureShape.Fill) }
+            gps.picture = PictureArea(x = 0.0, y = 0.094, width = 1.0, height = 0.817)
+            waitForIdle()
+        }
+        assertEquals(AspectRatio.CROP, player.aspectRatio.value)
     }
 
     @Test

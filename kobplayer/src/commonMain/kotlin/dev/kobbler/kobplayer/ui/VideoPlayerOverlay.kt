@@ -463,7 +463,7 @@ fun VideoPlayerOverlay(
             .surfaceKeys()
             .focusable()
             .pointerInput(chrome) {
-                val dead = 24.dp.toPx()
+                fun inside(at: Offset) = startsInside(at, size.width.toFloat(), size.height.toFloat(), DeadEdge.toPx())
                 detectTapGestures(
                     onTap = { at ->
                         if (loadingNow) {
@@ -481,7 +481,7 @@ fun VideoPlayerOverlay(
                         }
                         // A finger has no hover, so while playing the sides are its way to the
                         // controls without pausing.
-                        if (chrome == PlayerChrome.Pointer || touch && (pausedNow || inMiddle(at.x, size.width))) {
+                        if (chrome == PlayerChrome.Pointer || touch && inside(at) && (pausedNow || inMiddle(at.x, size.width))) {
                             onPlayPauseNow()
                             controls.show()
                         } else if (controls.visible) {
@@ -492,7 +492,7 @@ fun VideoPlayerOverlay(
                         surfaceFocus.requestFocus()
                     },
                     onDoubleTap = { at ->
-                        if (touch && !startsInside(at, size.width.toFloat(), size.height.toFloat(), dead)) return@detectTapGestures
+                        if (touch && !inside(at)) return@detectTapGestures
                         if (touch && inMiddle(at.x, size.width)) {
                             onPlayPauseNow()
                             controls.show()
@@ -503,6 +503,7 @@ fun VideoPlayerOverlay(
                     },
                 )
             }
+            .swipesAreNoTaps()
             .then(
                 if (!touch) Modifier.pointerInput(Unit) { watchMouse { pointerMoved(it) } }
                 else Modifier.pointerInput(Unit) {
@@ -545,7 +546,7 @@ fun VideoPlayerOverlay(
                         discNow?.onPoint(at, size, true)
                         showExit()
                     }
-                },
+                }.swipesAreNoTaps(),
             ),
     ) {
         sideGestures?.let { SideMeters(it, dragged, hintVisible && !discHolds, EdgeGutter, colors) }
