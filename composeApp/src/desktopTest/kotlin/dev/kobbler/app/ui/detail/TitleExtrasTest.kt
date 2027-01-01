@@ -3,10 +3,14 @@ package dev.kobbler.app.ui.detail
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -14,6 +18,7 @@ import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.ui.detail.tvshow.SHOW_PATH
+import dev.kobbler.app.ui.detail.tvshow.StillTag
 import dev.kobbler.app.ui.detail.tvshow.detailPage
 import dev.kobbler.app.ui.detail.tvshow.focusedText
 import dev.kobbler.app.ui.detail.tvshow.moveUntil
@@ -49,6 +54,8 @@ class TitleExtrasTest {
         "/api/v1/admin/discover/person/tmdb/10127" to { _ -> person },
         "/api/v1/admin/people/p1" to { _ -> """{"id":"p1","name":"Al Pacino"}""" },
         "/api/v1/admin/people/p1/filmography" to { _ -> """{"credits":[]}""" },
+        "/api/v1/admin/tv/episodes/e1-3" to { _ -> """{"id":"e1-3","season_id":"season-1","episode_identifier":"3","episode_sort_order":3}""" },
+        "/api/v1/admin/tv/seasons/season-1" to { _ -> """{"id":"season-1","show_id":"show-1","season_identifier":"1","season_sort_order":1}""" },
         SHOW_PATH to { _ ->
             showJson().replaceFirst("{", """{"identifiers":{"tmdb_id":"77"},"status":"ended","cast":[{"person_id":"p1","person_name":"Al Pacino","character_name":"Hanna"}],""")
         },
@@ -112,6 +119,23 @@ class TitleExtrasTest {
             await("Hanna")
             open("Episodes")
             onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("S3E1 title", substring = true))
+        }
+    }
+
+    @Test
+    fun `an episode shows what is like its show`() = page(Destination.EpisodeDetail("e1-3"), FormFactor.Desktop) {
+        for (text in listOf("More like this", "Ronin")) await(text)
+    }
+
+    @Test
+    fun `everything on a show's page starts on one line`() {
+        for (formFactor in FormFactor.entries) page(Destination.TvShowDetail("show-1"), formFactor) {
+            await("More like this")
+            val season = onNodeWithText("Season 1").onParent().getUnclippedBoundsInRoot().left
+            val rail = onNodeWithText("More like this").getUnclippedBoundsInRoot().left
+            val still = onAllNodesWithTag(StillTag, useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot().left
+            assertEquals(rail, still, "$formFactor: the pictures")
+            assertEquals(rail, season, "$formFactor: the seasons")
         }
     }
 

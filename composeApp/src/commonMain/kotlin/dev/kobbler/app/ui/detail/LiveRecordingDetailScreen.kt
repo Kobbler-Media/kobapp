@@ -131,7 +131,6 @@ fun LiveRecordingDetailScreen(
                     IconAction(
                         icon = Lucide.Stop,
                         label = "Stop recording",
-                        accent = accent,
                         enabled = !busy,
                         onClick = {
                             scope.launch {
@@ -148,7 +147,6 @@ fun LiveRecordingDetailScreen(
                     IconAction(
                         icon = Lucide.Trash2,
                         label = "Delete recording",
-                        accent = accent,
                         tint = colors.err,
                         enabled = !busy,
                         onClick = {

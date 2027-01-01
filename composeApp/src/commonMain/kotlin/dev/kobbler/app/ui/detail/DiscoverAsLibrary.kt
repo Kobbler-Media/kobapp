@@ -24,7 +24,6 @@ internal fun DiscoverDetail.asMovie(): Movie = Movie(
     rating = rating,
     genres = genres,
     synopsis = description,
-    tagline = tagline,
     contentRating = contentRating,
     duration = formatRuntime(runtime),
     runtimeMinutes = runtime,
@@ -78,8 +77,6 @@ private fun DiscoverEpisode.asEpisode() = Episode(
     runtimeMinutes = runtime,
     airDate = parseIsoDate(airDate),
 )
-
-internal fun DiscoverDetail.episodeTotal(): Int = listedSeasons.filter { it.seasonNumber > 0 }.sumOf { it.episodeCount ?: 0 }
 
 internal fun DiscoverDetail.streamTarget(episodes: Map<Int, List<DiscoverEpisode>>): DiscoverEpisodeRef? {
     val season = listedSeasons.firstOrNull { it.episodeCount != 0 }

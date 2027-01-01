@@ -29,7 +29,7 @@ internal data class VideoFileDto(
     @SerialName("release_title") val releaseTitle: String? = null,
 ) {
     fun toModel(media: LibraryMedia) = LibraryFile(
-        id, filePath.substringAfterLast('/'), qualityLabel() ?: format?.uppercase(), fileSize, media,
+        id, filePath.substringAfterLast('/'), listOfNotNull(qualityLabel(), format?.uppercase()).joinToString(" · ").ifEmpty { null }, fileSize, media,
         releaseTitle?.trim()?.ifEmpty { null },
     )
 

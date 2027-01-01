@@ -1,10 +1,10 @@
 package dev.kobbler.app.ui.detail.actions
 
-import dev.kobbler.app.ui.player.StreamOutlook
-import dev.kobbler.app.ui.player.waiting
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.ui.detail.actions.MovieAction.*
+import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.app.ui.player.resumeSeconds
+import dev.kobbler.app.ui.player.waiting
 
 internal sealed interface MovieAction {
     data class Resume(val positionSeconds: Int) : MovieAction
@@ -14,14 +14,10 @@ internal sealed interface MovieAction {
     data object FromStart : MovieAction
     data object DiscMenus : MovieAction
     data object Download : MovieAction
-    /** [tucked] into More where there is a file to play instead. */
-    data class Streams(val tucked: Boolean = false) : MovieAction
     data class Want(val wanted: Boolean, val prominent: Boolean = false) : MovieAction
     data class SetWatched(val watched: Boolean) : MovieAction
     data object Watchlist : MovieAction
     data object Keep : MovieAction
-    data object Kids : MovieAction
-    data object Replace : MovieAction
 }
 
 internal data class MovieActionState(
@@ -36,8 +32,6 @@ internal data class MovieActionState(
     val downloadStarted: Boolean = false,
     val canWant: Boolean = false,
     val canKeep: Boolean = false,
-    val canManageKids: Boolean = false,
-    val canReplace: Boolean = false,
     val hasDiscMenus: Boolean = false,
 )
 
@@ -59,7 +53,6 @@ internal fun movieActions(state: MovieActionState): List<MovieAction> = with(sta
                 },
             )
         }
-        if (canPickStream && !offline && !nothing && !hasFile) add(Streams())
         if (wantable) add(Want(movie.isWanted, prominent = nothing && !movie.isWanted))
         if (!offline) add(Watchlist)
         if (canPlay) {
@@ -68,10 +61,10 @@ internal fun movieActions(state: MovieActionState): List<MovieAction> = with(sta
             if (hasDiscMenus && !offline) add(DiscMenus)
         }
         if (canDownload && (hasFile || canStream) && canPlayVideo && (!offline || downloadStarted)) add(Download)
-        if (offline) return@buildList
-        if (canPickStream && hasFile) add(Streams(tucked = true))
-        if (canKeep) add(Keep)
-        if (canManageKids) add(Kids)
-        if (canReplace && hasFile) add(Replace)
+        if (canKeep && !offline) add(Keep)
     }
+}
+
+internal fun offersStreams(state: MovieActionState): Boolean = with(state) {
+    canPickStream && canStream && canPlayVideo && !offline && !playableOffline && movie.filePath == null && outlook != StreamOutlook.None
 }

@@ -31,7 +31,7 @@ class DiscoverMoviePageTest {
     private fun routes(details: String = "") = mapOf<String, (HttpExchange) -> String>(
         "/api/v1/admin/discover/movie/tmdb/10681" to { _ ->
             """{"media_type":"movie","provider":"tmdb","details":{"title":"WALL-E","year":2008,"runtime":98,
-               "description":"$synopsis","tagline":"After 700 years of doing what he was built for",
+               "description":"$synopsis",
                "content_rating":"G","genres":["Animation","Family"],"rating":8.1,
                "cast":[{"name":"Ben Burtt","character":"WALL-E"}],
                "crew":[{"name":"Andrew Stanton","department":"Directing","job":"Director"},
@@ -57,7 +57,6 @@ class DiscoverMoviePageTest {
 
     @Test
     fun `the header carries what the library page shows`() = discoverMovie {
-        onNodeWithText("After 700 years of doing what he was built for").assertExists()
         onNodeWithText("G").assertExists()
         onNodeWithText("Andrew Stanton").assertExists()
         onNodeWithText("Jim Reardon, Pete Docter").assertExists()
@@ -88,7 +87,7 @@ class DiscoverMoviePageTest {
         val play = onNodeWithText("Stream").fetchSemanticsNode().boundsInRoot
         // How many fit depends on the system font's width (CI's DejaVu Sans is wider than
         // Noto Sans); what does not fit moves into More, which then sits on the row too.
-        val labels = listOf("Streams", "Want")
+        val labels = listOf(ChooseStreamLabel, "Want", "Watchlist")
         val shown = labels.mapNotNull { action(it) }
         val row = if (shown.size < labels.size) shown + assertNotNull(action("More"), "an action is hidden with no More") else shown
         row.forEach { assertEquals(play.center.y, it.center.y, 1f) }

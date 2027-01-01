@@ -1,7 +1,6 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -45,10 +44,7 @@ import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.BackButtonGutter
-import dev.kobbler.app.ui.components.BackButtonTop
 import dev.kobbler.app.ui.components.ExpandableText
-import dev.kobbler.app.ui.components.KobBackButton
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
 import dev.kobbler.app.ui.components.TvFocusScale
@@ -57,7 +53,6 @@ import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.kobTopInset
 import dev.kobbler.app.ui.offline.OfflineBadge
 import dev.kobbler.app.ui.offline.rememberOfflineItem
-import dev.kobbler.app.ui.safeTopPadding
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -70,7 +65,6 @@ internal fun BookDetailLayout(
     modifier: Modifier = Modifier,
     onAuthorClick: (String) -> Unit = {},
     onSeriesClick: (String) -> Unit = {},
-    topBarStatus: @Composable () -> Unit = {},
     release: String? = null,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -136,15 +130,7 @@ internal fun BookDetailLayout(
         }
         }
 
-        TopBar(
-            scroll = pageScroll,
-            book = book,
-            formFactor = formFactor,
-            gutter = gutter,
-            accent = accent,
-            status = topBarStatus,
-            onBack = onBack,
-        )
+        DetailTopBar(pageScroll.asPageScroll(), formFactor, onBack)
 
         overlay()
     }
@@ -432,39 +418,6 @@ private fun FormatChips(book: Book, accent: Color, centered: Boolean) {
         val audio = rememberOfflineItem(OfflineKind.Audiobook, book.id)?.state == OfflineState.Complete
         if (ebook || audio) {
             OfflineBadge(label = if (ebook && audio && book.hasAudiobook) "Book and audio offline" else "Available offline")
-        }
-    }
-}
-
-@Composable
-private fun TopBar(
-    book: Book,
-    scroll: ScrollState,
-    formFactor: FormFactor,
-    gutter: Dp,
-    accent: Color,
-    status: @Composable () -> Unit,
-    onBack: () -> Unit,
-) {
-    val colors = KobappTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .detailTopScrim(scroll.asPageScroll())
-            .safeTopPadding()
-            .padding(start = BackButtonGutter(formFactor, gutter), end = gutter, top = BackButtonTop, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // Not on TV: nothing in the D-pad graph reaches this pinned bar, and the
-        // remote's BACK already unwinds the detail destination.
-        if (formFactor != FormFactor.TV) {
-            KobBackButton(onBack)
-        }
-
-        if (formFactor != FormFactor.Phone) {
-            Spacer(Modifier.weight(1f))
-            status()
         }
     }
 }

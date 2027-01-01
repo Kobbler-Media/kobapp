@@ -90,6 +90,12 @@ fun DetailPoster(posterUrl: String?, accent: Color, modifier: Modifier = Modifie
     }
 }
 
+internal fun widePosterWidth(formFactor: FormFactor): Dp = when (formFactor) {
+    FormFactor.TV -> 200.dp
+    FormFactor.Phone -> 160.dp
+    FormFactor.Desktop -> 280.dp
+}
+
 // A landscape phone has no more height to spare than a stacked one, so its wide head starts
 // just as high and the back button floats over the poster's corner the same way.
 internal fun detailWideTop(formFactor: FormFactor): Dp =
@@ -302,15 +308,6 @@ fun InfoLine(label: String, value: String, formFactor: FormFactor) {
         )
         Text(value, style = KobappTheme.type.bodySm, color = colors.textHi)
     }
-}
-
-@Composable
-fun MetaText(text: String) {
-    Text(
-        text,
-        style = KobappTheme.type.caption,
-        color = KobappTheme.colors.textMd,
-    )
 }
 
 @Composable

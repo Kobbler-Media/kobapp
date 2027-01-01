@@ -11,9 +11,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -137,7 +135,7 @@ class DiscoverStreamTest {
             onNodeWithText("The Mayor").performClick()
             waitUntil(timeoutMillis = UiTimeoutMs) { page.viewed.isNotEmpty() }
 
-            onAllNodesWithText("Stream options").assertCountEquals(0)
+            onAllNodesWithText(ChooseStreamLabel).assertCountEquals(0)
             val search = stub.body("/api/v1/admin/stream/search")
             assertEquals("tv", search["media_type"]?.jsonPrimitive?.content)
             assertEquals(1, search["season"]?.jsonPrimitive?.int)
@@ -159,12 +157,10 @@ class DiscoverStreamTest {
     fun `an episode still plays when the page turns into its library page under it`() = runUiTest {
         val entries = listOf<ComposeUiTest.() -> Unit>(
             { onNodeWithText("The Mayor").performClick() },
+            { awaitLead("Stream").performClick() },
             {
-                waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Stream").fetchSemanticsNodes().isNotEmpty() }
-                onNodeWithText("Stream").performClick()
-            },
-            {
-                onNodeWithContentDescription("Streams").performClick()
+                waitUntil(timeoutMillis = UiTimeoutMs) { rowHas(ChooseStreamLabel) }
+                onNodeWithContentDescription(ChooseStreamLabel).performClick()
                 waitUntil(timeoutMillis = UiTimeoutMs) {
                     onAllNodesWithText("Mayor.of.Kingstown.S01.1080p.WEB.h264-GRP").fetchSemanticsNodes().isNotEmpty()
                 }
@@ -194,7 +190,7 @@ class DiscoverStreamTest {
         StubServer(routes).use { stub ->
             showPage(stub, show)
             expandFirstSeason()
-            onAllNodesWithContentDescription("Stream options").onFirst().performClick()
+            pickFromEpisode(1, ChooseStreamLabel)
             waitUntil(timeoutMillis = UiTimeoutMs) {
                 onAllNodesWithText("Mayor.of.Kingstown.S01.1080p.WEB.h264-GRP").fetchSemanticsNodes().isNotEmpty()
             }
@@ -216,7 +212,7 @@ class DiscoverStreamTest {
             waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Stream").fetchSemanticsNodes().isNotEmpty() }
             onNodeWithText("Stream").performClick()
             waitUntil(timeoutMillis = UiTimeoutMs) { page.viewed.isNotEmpty() }
-            onAllNodesWithText("Stream options").assertCountEquals(0)
+            onAllNodesWithText(ChooseStreamLabel).assertCountEquals(0)
             assertTrue(stub.body("/api/v1/admin/stream/resolve")["auto_create"] != null)
         }
     }
@@ -225,13 +221,14 @@ class DiscoverStreamTest {
     fun `back from the option list returns to the page, not past it`() = runUiTest {
         StubServer(routes).use { stub ->
             val page = showPage(stub, movie)
-            onNodeWithContentDescription("Streams").performClick()
+            waitUntil(timeoutMillis = UiTimeoutMs) { rowHas(ChooseStreamLabel) }
+            onNodeWithContentDescription(ChooseStreamLabel).performClick()
             waitForIdle()
-            onNodeWithText("Stream options").assertIsDisplayed()
+            onNodeWithText(ChooseStreamLabel).assertIsDisplayed()
 
             assertTrue(page.backs.consume(), "BACK went past the option list")
             waitForIdle()
-            onAllNodesWithText("Stream options").assertCountEquals(0)
+            onAllNodesWithText(ChooseStreamLabel).assertCountEquals(0)
             assertFalse(page.leftPage)
         }
     }
@@ -241,7 +238,7 @@ class DiscoverStreamTest {
         StubServer(routes).use { stub ->
             showPage(stub, show)
             expandFirstSeason()
-            onAllNodesWithContentDescription("Stream options").onFirst().performClick()
+            pickFromEpisode(1, ChooseStreamLabel)
             waitUntil(timeoutMillis = UiTimeoutMs) {
                 onAllNodesWithText("Mayor.of.Kingstown.S01.1080p.WEB.h264-GRP").fetchSemanticsNodes().isNotEmpty()
             }

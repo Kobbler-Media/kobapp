@@ -2,12 +2,15 @@ package dev.kobbler.app.ui.detail
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import dev.kobbler.app.UiTimeoutMs
 
@@ -33,6 +36,20 @@ internal fun ComposeUiTest.performAction(label: String) {
     waitForIdle()
 }
 
+/** The lead once its search is over. An episode's picture says "Stream" too, further down and from the first moment. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.awaitLead(label: String): SemanticsNodeInteraction {
+    waitUntil("$label leads", UiTimeoutMs) { rowHas(label) && !rowHas("Finding streams…") }
+    return onAllNodesWithText(label).onFirst()
+}
+
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.openManage() {
+    waitUntil(timeoutMillis = UiTimeoutMs) { rowHas("Manage") }
+    onNodeWithText("Manage").performScrollTo().performClick()
+    waitForIdle()
+}
+
 /** Each of [labels] is offered exactly once: on the row or in the overflow, never both, never neither. */
 @OptIn(ExperimentalTestApi::class)
 internal fun ComposeUiTest.assertOfferedOnce(vararg labels: String) {
@@ -44,4 +61,14 @@ internal fun ComposeUiTest.assertOfferedOnce(vararg labels: String) {
         val inMenu = texts(label) - textsBefore.getValue(label)
         kotlin.test.assertEquals(1, onRow.getValue(label) + inMenu, "$label: ${onRow.getValue(label)} on the row, $inMenu in the menu")
     }
+}
+
+/** Picks [option] from the menu at the end of an episode's row. */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.pickFromEpisode(number: Int, option: String) {
+    waitUntil(timeoutMillis = UiTimeoutMs) { rowHas("Episode $number options") }
+    onNodeWithContentDescription("Episode $number options").performClick()
+    waitUntil(option, UiTimeoutMs) { rowHas(option) }
+    onNodeWithText(option).performClick()
+    waitForIdle()
 }

@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.input.key.Key
@@ -35,7 +36,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** An admin swaps a broken library file for a fresh search, as the web's file list offers. */
+/** An admin swaps a broken library file for a fresh search: a film's under Manage, an episode's from its row, a book's from its actions. */
 @OptIn(ExperimentalTestApi::class)
 class ReplaceFileTest {
 
@@ -76,6 +77,13 @@ class ReplaceFileTest {
         }
     }
 
+    private fun DesktopComposeUiTest.replaceOne(at: Int = 0) {
+        openManage()
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(REPLACE_ONE).fetchSemanticsNodes().size > at }
+        onAllNodesWithText(REPLACE_ONE)[at].performScrollTo().performClick()
+        waitForIdle()
+    }
+
     private fun DesktopComposeUiTest.confirmReplace() {
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(CONFIRM_TEXT).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Replace").performClick()
@@ -89,7 +97,7 @@ class ReplaceFileTest {
     fun `a movie's only file is replaced after a confirm, and the page refetches`() =
         moviePage("[${videoFile("f1", "Heat.1995.1080p.mkv", "1080p")}]") { stub ->
             val before = DataCache.versionOf("movie-m1")
-            performAction("Replace file")
+            replaceOne()
             confirmReplace()
             waitUntil(timeoutMillis = UiTimeoutMs) { replaced(stub, REPLACE_MOVIE) != null }
             assertEquals("f1", replaced(stub, REPLACE_MOVIE))
@@ -101,9 +109,7 @@ class ReplaceFileTest {
     fun `with several files, the one picked is the one replaced`() = moviePage(
         "[${videoFile("f1", "Heat.1995.1080p.mkv", "1080p")},${videoFile("f2", "Heat.1995.2160p.mkv", "2160p")}]",
     ) { stub ->
-        performAction("Replace file")
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Heat.1995.2160p.mkv").fetchSemanticsNodes().isNotEmpty() }
-        onNodeWithText("Heat.1995.2160p.mkv").performClick()
+        replaceOne(at = 1)
         confirmReplace()
         waitUntil(timeoutMillis = UiTimeoutMs) { replaced(stub, REPLACE_MOVIE) != null }
         assertEquals("f2", replaced(stub, REPLACE_MOVIE))
@@ -113,14 +119,14 @@ class ReplaceFileTest {
     fun `each version is named by the release it was downloaded as`() = moviePage(
         "[${videoFile("f1", "Heat.1995.1080p.mkv", "1080p", release = "Heat.1995.1080p.BluRay.x264-GRP")},${videoFile("f2", "Heat.1995.2160p.mkv", "2160p")}]",
     ) {
-        performAction("Replace file")
+        openManage()
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Heat.1995.1080p.BluRay.x264-GRP").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Heat.1995.2160p.mkv").assertExists()
     }
 
     @Test
     fun `cancelling the confirm replaces nothing`() = moviePage("[${videoFile("f1", "Heat.mkv", "1080p")}]") { stub ->
-        performAction("Replace file")
+        replaceOne()
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(CONFIRM_TEXT).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText("Cancel").performClick()
         waitForIdle()
@@ -130,35 +136,30 @@ class ReplaceFileTest {
     @Test
     fun `a refusal is shown as the server's own message`() =
         moviePage("[${videoFile("f1", "Heat.mkv", "1080p")}]", replaceCode = 404) {
-            performAction("Replace file")
+            replaceOne()
             confirmReplace()
             awaitToast("File not found")
         }
 
     @Test
-    fun `a viewer is not offered it`() = moviePage("[]", canWant = false, canDelete = false) {
-        openOverflowIfAny()
-        assertFalse(rowHas("Replace file"))
+    fun `a viewer has no Manage tab`() = moviePage("[]", canWant = false, canDelete = false) {
+        assertFalse(rowHas("Manage"))
     }
 
     @Test
-    fun `a contributor is not offered it, as replacing deletes the file`() =
+    fun `a contributor sees the files but is not offered it, as replacing deletes the file`() =
         moviePage("[${videoFile("f1", "Heat.mkv", "1080p")}]", canDelete = false) {
-            openOverflowIfAny()
-            assertFalse(rowHas("Replace file"))
+            openManage()
+            waitUntil(timeoutMillis = UiTimeoutMs) { rowHas("Heat.mkv") }
+            assertFalse(rowHas(REPLACE_ONE))
         }
 
     @Test
-    fun `on a TV, the picker and the confirm take focus and walk in order`() = moviePage(
+    fun `on a TV, a file under Manage is reached and its confirm takes focus`() = moviePage(
         "[${videoFile("f1", "Heat.1995.1080p.mkv", "1080p")},${videoFile("f2", "Heat.1995.2160p.mkv", "2160p")}]",
         formFactor = FormFactor.TV,
     ) { stub ->
-        performAction("Replace file")
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Heat.1995.2160p.mkv").fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(focusedText()?.startsWith("Heat.1995.1080p.mkv") == true, "opened on ${focusedText()}")
-        press(Key.DirectionDown)
-        assertTrue(focusedText()?.startsWith("Heat.1995.2160p.mkv") == true, "DOWN went to ${focusedText()}")
-        press(Key.Enter)
+        replaceOne(at = 1)
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText(CONFIRM_TEXT).fetchSemanticsNodes().isNotEmpty() }
         assertEquals("Cancel", focusedText(), "a destructive confirm opens on Cancel")
         press(Key.DirectionRight)
@@ -306,6 +307,7 @@ class ReplaceFileTest {
     }
 
     private companion object {
+        const val REPLACE_ONE = "Replace…"
         const val REPLACE_MOVIE = "/api/v1/admin/library/movie/m1/replace"
         const val REPLACE_EPISODE = "/api/v1/admin/library/tv_episode/e3-3/replace"
         const val REPLACE_BOOK = "/api/v1/admin/library/book/b1/replace"

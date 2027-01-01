@@ -239,7 +239,6 @@ data class MovieDetailDto(
     val year: Int? = null,
     val runtime: Int? = null,
     val description: String? = null,
-    val tagline: String? = null,
     @SerialName("poster_url") val posterUrl: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
     @SerialName("logo_url") val logoUrl: String? = null,
@@ -2076,7 +2075,6 @@ internal fun MovieDetailDto.toMovie(base: String): Movie = Movie(
     rating = rating?.toFloat(),
     genres = genres ?: emptyList(),
     synopsis = description,
-    tagline = tagline?.takeIf { it.isNotBlank() },
     contentRating = contentRating?.takeIf { it.isNotBlank() },
     kidsOverride = kidsOverride,
     kidsAllowed = kidsAllowed,
@@ -4591,7 +4589,6 @@ class KobblerApi(
                 releaseDates = runCatching {
                     (d["release_dates"] as? JsonObject)?.let { json.decodeFromJsonElement(ReleaseDatesDto.serializer(), it).toModel() }
                 }.getOrNull(),
-                tagline = str("tagline")?.ifBlank { null },
                 contentRating = str("content_rating")?.ifBlank { null },
                 directors = crew.directors(),
                 writers = crew.writers(),

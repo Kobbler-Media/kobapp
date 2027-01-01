@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,14 +39,14 @@ internal enum class ScoreSource(val label: String, val colour: Color, path: Stri
 }
 
 /** What others made of a title. TMDB gives 0 to one nobody has rated. */
-internal fun scoreFacts(tmdb: Float?, scores: TitleScores? = null): Array<MetaItem?> = arrayOf(
+internal fun scoreFacts(tmdb: Float?, scores: TitleScores? = null): List<TitleFact> = listOfNotNull(
     tmdb?.takeIf { it > 0 }?.let { scoreFact(ScoreSource.Tmdb, formatRating(it)) },
     scores?.imdb?.let { scoreFact(ScoreSource.Imdb, "$it") },
     scores?.rottenTomatoes?.let { scoreFact(ScoreSource.RottenTomatoes, "$it%") },
 )
 
-private fun scoreFact(source: ScoreSource, score: String) = MetaItem {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun scoreFact(source: ScoreSource, score: String): TitleFact = {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         Icon(source.mark, source.label, tint = source.colour, modifier = Modifier.size(18.dp))
         Text(score, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = KobappTheme.colors.textHi)
     }

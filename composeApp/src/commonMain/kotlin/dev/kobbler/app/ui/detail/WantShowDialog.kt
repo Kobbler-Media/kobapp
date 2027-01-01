@@ -34,11 +34,6 @@ internal fun WantShowDialog(
     onWantMissingOnce: (() -> Unit)?,
 ) {
     val colors = KobappTheme.colors
-    val options = listOf(
-        Triple("all", "All episodes", "Every episode without a file, now and as they air"),
-        Triple("new_only", "New episodes", "Only episodes around their air date"),
-        Triple("fill_gaps", "Gaps only", "Missing episodes between the ones you have"),
-    )
     KobDialog(
         title = "Want this show",
         onDismiss = onDismiss,
@@ -47,10 +42,10 @@ internal fun WantShowDialog(
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            options.forEach { (mode, label, detail) ->
+            listOf("all", "new_only", "fill_gaps").forEach { mode ->
                 ChoiceRow(
-                    label = label,
-                    detail = detail,
+                    label = wantModeLabel(mode),
+                    detail = wantModeHelp(mode),
                     selected = currentMode == mode,
                     accent = accent,
                     focusKeyName = "wantmode.$mode",
@@ -88,4 +83,11 @@ internal fun wantModeLabel(mode: String): String = when (mode) {
     "new_only" -> "New episodes"
     "fill_gaps" -> "Gaps only"
     else -> "Nothing"
+}
+
+internal fun wantModeHelp(mode: String): String = when (mode) {
+    "all" -> "Every episode without a file, now and as they air"
+    "new_only" -> "Only episodes around their air date"
+    "fill_gaps" -> "Missing episodes between the ones you have"
+    else -> "Nothing is asked for unless you want an episode yourself"
 }

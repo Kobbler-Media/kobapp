@@ -141,7 +141,6 @@ fun LiveChannelDetailScreen(
                         icon = if (favourite) Lucide.HeartFilled else Lucide.Heart,
                         label = if (favourite) "Remove favourite" else "Add favourite",
                         tint = if (favourite) accent else colors.textHi,
-                        accent = accent,
                         onClick = {
                             val next = !favourite
                             favourite = next
@@ -311,7 +310,6 @@ private fun GuideEntryRow(
                 icon = recordIcon,
                 label = if (recorded) "Cancel recording" else "Record",
                 tint = recordTint,
-                accent = accent,
                 onClick = if (recorded) onCancel else onRecord,
                 captioned = false,
                 enabled = !busy,
@@ -332,7 +330,6 @@ private fun GuideEntryRow(
                 icon = Lucide.BookmarkPlus,
                 label = "Record every episode of ${entry.title}",
                 tint = colors.textHi,
-                accent = accent,
                 onClick = onSeriesRule,
                 captioned = false,
                 modifier = Modifier.focusKey("series", entryEligible = false),

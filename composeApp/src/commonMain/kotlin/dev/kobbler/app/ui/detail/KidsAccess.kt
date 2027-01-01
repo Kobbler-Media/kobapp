@@ -1,13 +1,14 @@
 package dev.kobbler.app.ui.detail
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.KobblerApi
@@ -16,8 +17,8 @@ import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.ChoiceRow
 import dev.kobbler.app.ui.components.KobButton
+import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
-import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -32,8 +33,7 @@ private val KidsChoices = listOf(
 )
 
 /**
- * Whether Kids profiles see this title. Held outside the row's overflow menu: menu content is
- * disposed on close, and the dialog it opens has to outlive it. The server owns the rating rule, so
+ * Whether Kids profiles see this title. The server owns the rating rule, so
  * after a change it is asked what the title now resolves to rather than guessed.
  */
 @Stable
@@ -53,7 +53,7 @@ internal class KidsAccessState(
     var picking by mutableStateOf(false)
     private var saving = false
 
-    val label: String get() = if (shown) "Kids: shown" else "Kids: hidden"
+    val choiceLabel: String get() = KidsChoices.first { it.override == current }.label
 
     fun pick(choice: Boolean?) {
         picking = false
@@ -109,9 +109,6 @@ internal fun rememberShowKidsAccess(show: TvShow, api: KobblerApi?, toast: Toast
     }
 }
 
-internal fun kidsAction(state: KidsAccessState) =
-    RowAction(key = "kids", icon = Lucide.Baby, label = state.label, onClick = { state.picking = true })
-
 @Composable
 internal fun KidsAccessDialog(state: KidsAccessState, accent: Color) {
     if (!state.picking) return
@@ -120,7 +117,9 @@ internal fun KidsAccessDialog(state: KidsAccessState, accent: Color) {
         title = "Kids profiles",
         onDismiss = { state.picking = false },
         confirmButton = {
-            KobButton(text = "Cancel", onClick = { state.picking = false }, modifier = Modifier.focusKey("kids.cancel"))
+            KobButton(onClick = { state.picking = false }, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("kids.cancel")) {
+                Text("Cancel", color = colors.textHi, style = KobappTheme.type.body)
+            }
         },
     ) {
         Column {

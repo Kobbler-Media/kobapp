@@ -1,6 +1,5 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.theme.LocalFormFactor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +22,6 @@ import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberCached
-import dev.kobbler.app.ui.components.remainingLabel
 import dev.kobbler.app.ui.detail.actions.BookAction
 import dev.kobbler.app.ui.detail.actions.BookActionState
 import dev.kobbler.app.ui.detail.actions.BookMedium
@@ -119,6 +117,7 @@ private fun ActionRow(
         when (action) {
             is BookAction.Read -> RowAction(
                 key = "read",
+                caption = if (action.stage == Stage.InProgress) "Resume" else "Read",
                 label = when (action.stage) {
                     Stage.Unstarted -> "Read"
                     Stage.InProgress -> "Resume reading"
@@ -130,6 +129,7 @@ private fun ActionRow(
             )
             is BookAction.Listen -> RowAction(
                 key = "listen",
+                caption = if (action.stage == Stage.InProgress) "Resume" else "Listen",
                 label = when (action.stage) {
                     Stage.Unstarted -> "Listen"
                     Stage.InProgress -> "Resume listening"
@@ -138,8 +138,6 @@ private fun ActionRow(
                 icon = Lucide.Headphones,
                 onClick = { onListen(action.stage == Stage.Finished) },
                 progress = action.progress?.let { (it / 100).toFloat() },
-                remaining = action.progress?.let { p -> book.durationSeconds?.let { remainingLabel((it * (1 - p / 100)).toInt()) } },
-                tint = colors.accAudio.takeIf { i > 0 && !listenFirst },
             )
             BookAction.ReadComic -> RowAction("read", "Read", Lucide.BookOpen, onViewComic)
             BookAction.ViewComic -> RowAction("comic", "View comic", Lucide.BookOpen, onViewComic)
@@ -161,7 +159,8 @@ private fun ActionRow(
         }
     }
     if (replace != null) ReplaceFileDialogs(replace, accent)
-    DetailActionRow(actions = actions, accent = accent, wide = LocalFormFactor.current != FormFactor.Phone, modifier = modifier)
+    // Beside the text on a wide page this stands under the cover, which is no wider than a phone.
+    DetailActionRow(actions.leadThen(wide = false, "read", "listen", "comic", "want", "download.book", "download.audio"), accent, wide = false, modifier)
 }
 
 private val ReadableFormats = setOf("EPUB", "KEPUB", "MOBI", "AZW3", "FB2", "PDF")

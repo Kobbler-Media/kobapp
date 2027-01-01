@@ -66,14 +66,13 @@ class ShowActionsTest {
         assertTrue(stub.requestBodies.getValue(SHOW_STATE).contains("\"watched\":false"), stub.requestBodies.getValue(SHOW_STATE))
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("S1 E1").fetchSemanticsNodes().isNotEmpty() }
         onAllNodesWithText("Resume").assertCountEquals(0)
-        onAllNodesWithText("0 / 12 watched", ignoreCase = true).assertCountEquals(1)
     }
 
     @Test
     fun `a streamed episode left part-way resumes with its progress`() =
         showPage(json = showJson(position = 600, inLibrary = { s, _ -> s < 3 })) {
             onNodeWithText("Resume").assertExists()
-            onNodeWithText("35m left").assertExists()
+            onNodeWithText("35m").assertExists()
             assertOfferedOnce("From start")
         }
 

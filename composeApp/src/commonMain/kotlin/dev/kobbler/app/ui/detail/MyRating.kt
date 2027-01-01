@@ -10,15 +10,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.RatedKind
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.IconBtn
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobDialog
-import dev.kobbler.app.ui.components.IconBtn
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.offline.rememberOnline
 import dev.kobbler.kobfocus.focusKey
@@ -26,7 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-private const val MaxStars = 5
+internal const val MaxStars = 5
 
 /** The viewer's own stars. Held outside the row's overflow menu, whose content goes when it closes. */
 @Stable
@@ -87,10 +86,11 @@ internal fun rateAction(state: MyRatingState) = RowAction(
     icon = if (state.stars != null) Lucide.StarFilled else Lucide.Star,
     onClick = { state.picking = true },
     selected = state.stars != null,
+    tucked = true,
 )
 
 @Composable
-internal fun MyRatingDialog(state: MyRatingState, title: String, accent: Color) {
+internal fun MyRatingDialog(state: MyRatingState, title: String) {
     if (!state.picking) return
     val colors = KobappTheme.colors
     val given = state.stars
@@ -110,7 +110,7 @@ internal fun MyRatingDialog(state: MyRatingState, title: String, accent: Color) 
                     icon = if (n <= (given ?: 0)) Lucide.StarFilled else Lucide.Star,
                     description = if (n == 1) "1 star" else "$n stars",
                     focusKey = "rate.$n",
-                    tint = if (n <= (given ?: 0)) accent else colors.textMd,
+                    tint = if (n <= (given ?: 0)) colors.action else colors.textMd,
                     onClick = { state.rate(n) },
                     preferredEntry = n == (given ?: 1),
                 )

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,16 +33,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.kobfocus.focusKey
 
-enum class ShowTab(val label: String) { Episodes("Episodes"), Overview("Overview") }
+enum class PageTab(val label: String) { Episodes("Episodes"), Overview("Overview"), Manage("Manage") }
 
 /** On a remote focus alone switches, as it does between seasons. */
 @Composable
-internal fun PageTabs(selected: ShowTab, onSelected: (ShowTab) -> Unit, formFactor: FormFactor, entry: FocusRequester, modifier: Modifier = Modifier) {
+internal fun PageTabs(tabs: List<PageTab>, selected: PageTab, onSelected: (PageTab) -> Unit, modifier: Modifier = Modifier) {
+    val entry = remember { FocusRequester() }
+    val tv = LocalFormFactor.current == FormFactor.TV
     val colors = KobappTheme.colors
     Box(modifier.fillMaxWidth()) {
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(colors.lineSoft))
@@ -48,7 +53,7 @@ internal fun PageTabs(selected: ShowTab, onSelected: (ShowTab) -> Unit, formFact
             Modifier.focusProperties { onEnter = { entry.requestFocus() } }.focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ShowTab.entries.forEach { tab ->
+            tabs.forEach { tab ->
                 val active = tab == selected
                 val focus = rememberTvFocusState()
                 Column(
@@ -56,9 +61,9 @@ internal fun PageTabs(selected: ShowTab, onSelected: (ShowTab) -> Unit, formFact
                         .focusKey("tab.${tab.name}", entryEligible = false)
                         .then(if (active) Modifier.focusRequester(entry) else Modifier)
                         .tvFocusGlow(focus, cornerRadiusDp = 8f, scale = 1.02f)
-                        .clip(KobappTheme.shapes.small)
+                        .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
                         .pointerHoverIcon(PointerIcon.Hand)
-                        .onFocusChanged { if (it.isFocused && formFactor == FormFactor.TV) onSelected(tab) }
+                        .onFocusChanged { if (it.isFocused && tv) onSelected(tab) }
                         .tvClickable(focus) { onSelected(tab) }
                         .semantics { role = Role.Tab; this.selected = active }
                         .width(IntrinsicSize.Max),

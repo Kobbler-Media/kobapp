@@ -1,7 +1,5 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.theme.LocalFormFactor
-import dev.kobbler.app.platform.FormFactor
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -9,6 +7,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.Spotlight
 import dev.kobbler.app.ui.components.SpotlightBackdrop
 import dev.kobbler.app.ui.components.rememberPageTint
@@ -33,12 +33,14 @@ internal fun heroTextWidth(formFactor: FormFactor): Dp = if (formFactor == FormF
 internal fun heroTop(formFactor: FormFactor, stacked: Boolean = false): Dp = when (formFactor) {
     // Too wide to stack, it only has to clear the back button floating over the corner.
     FormFactor.Phone -> if (stacked) 180.dp else 48.dp
-    FormFactor.Desktop -> 140.dp
+    FormFactor.Desktop -> 120.dp
     FormFactor.TV -> 0.dp
 }
 
 @Composable
 fun DetailBackdrop(spotlight: Spotlight, accent: Color, scroll: PageScroll, hero: Boolean = false, stacked: Boolean = false) {
+    val backdrop = spotlight.backdropUrl
+    if (hero && !stacked && backdrop != null) return HeroBackdrop(backdrop, scroll)
     val fadePx = with(LocalDensity.current) { DetailDimFade.toPx() }
     val phone = LocalFormFactor.current == FormFactor.Phone
     val top = when {

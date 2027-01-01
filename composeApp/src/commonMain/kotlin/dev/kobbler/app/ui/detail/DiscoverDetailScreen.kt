@@ -1,20 +1,20 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.data.localToday
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import dev.kobbler.app.data.DiscoverDetail
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.StreamTarget
+import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
@@ -152,6 +152,7 @@ fun DiscoverDetailScreen(
         )
     }
 
+    val release = releaseLine(currentDetail.releaseDates, currentDetail.releaseDate, localToday())
     Box(modifier.fillMaxSize()) {
         when (currentDetail.mediaType) {
             "tv" -> DiscoverShowPage(
@@ -183,10 +184,9 @@ fun DiscoverDetailScreen(
                     val stream = if (canStreamMedia) DiscoverStreamAction(null, streams.outlook(null), { streams.play(null) }, { streams.pick(null) }) else null
                     actions(wide, anchor, null, stream)
                 },
-                topBarStatus = { DiscoverStatus(currentDetail.libraryStatus) },
-                meta = { MovieMeta(currentDetail.asMovie(), online.scores) },
+                facts = { MovieFacts(currentDetail.asMovie(), online.scores, release = release) },
+                lines = movieFacts(currentDetail.asMovie(), released = release == null),
                 extras = { gutter -> ExtraRails(online, api, gutter) },
-                release = releaseLine(currentDetail.releaseDates, currentDetail.releaseDate, localToday()),
                 modifier = Modifier.focusInert(streams.showOptions),
             )
             else -> BookDetailLayout(
@@ -194,8 +194,7 @@ fun DiscoverDetailScreen(
                 formFactor = formFactor,
                 accent = accent,
                 onBack = onBack,
-                actions = { anchor -> actions(formFactor != FormFactor.Phone, anchor, null, null) },
-                topBarStatus = { DiscoverStatus(currentDetail.libraryStatus) },
+                actions = { anchor -> actions(false, anchor, null, null) },
                 release = currentDetail.releaseDate?.takeIf { it > localToday() }?.let { releaseLine(null, it, localToday()) },
             )
         }
@@ -220,7 +219,7 @@ fun DiscoverDetailScreen(
                 loading = streams.result == null,
                 onSelect = streams::playPicked,
                 onDismiss = { streams.showOptions = false },
-                playing = null,
+                another = streams.result?.options.orEmpty().any(gps.attempts::isDead),
                 onReports = streams::report,
             )
         }
