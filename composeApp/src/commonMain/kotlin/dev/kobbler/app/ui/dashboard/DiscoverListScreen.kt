@@ -92,7 +92,7 @@ internal fun DiscoverListScreen(
             KobBackHeader(
                 browse.heading(), accent, onBack, formFactor, gutter,
                 Modifier.padding(bottom = if (phone) dimens.s1 else dimens.s3),
-                trailing = adding?.let { { AddToHomeButton(it, browse.filter, browse.filter.rowName) } },
+                trailing = adding?.let { { AddToHomeButton(it, HomeRowOffer(browse.filter, browse.heading(), browse.heldTo())) } },
                 secondaryRow = { TitleToolbar(browse, api, menu) },
             )
             val state = when {

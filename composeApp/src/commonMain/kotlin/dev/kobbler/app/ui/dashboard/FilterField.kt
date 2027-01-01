@@ -17,11 +17,16 @@ internal class Choice<out F>(val label: String, val filter: F)
 
 /** One way to narrow a list, and what it is set to now. In the sheet it stands under [section]. */
 internal sealed class FilterField<out F>(val title: String, val value: String, val narrowed: Boolean, val section: String) {
+    /** What it is set to, for a heading that has shut it away. */
+    open fun said(names: Map<Pair<Lookup, Int>, String>): String = value
+
     class Pick<out F>(title: String, value: String, narrowed: Boolean, val choices: List<Choice<F>>, section: String = title) :
         FilterField<F>(title, value, narrowed, section)
 
     class Several(title: String, val options: List<NamedChoice>, val picked: List<Int>, section: String, val with: (List<Int>) -> TitleFilter) :
-        FilterField<TitleFilter>(title, "", picked.isNotEmpty(), section)
+        FilterField<TitleFilter>(title, "", picked.isNotEmpty(), section) {
+        override fun said(names: Map<Pair<Lookup, Int>, String>) = options.filter { it.id in picked }.joinToString(", ") { it.name }
+    }
 
     class Find(
         title: String,
@@ -30,13 +35,23 @@ internal sealed class FilterField<out F>(val title: String, val value: String, v
         val picked: List<Int>,
         section: String,
         val single: Boolean = false,
+        val leavesOut: Boolean = false,
         val with: (List<Int>) -> TitleFilter,
-    ) : FilterField<TitleFilter>(title, "", picked.isNotEmpty(), section)
+    ) : FilterField<TitleFilter>(title, "", picked.isNotEmpty(), section) {
+        override fun said(names: Map<Pair<Lookup, Int>, String>) =
+            picked.joinToString(", ") { (if (leavesOut) "not " else "") + (names[what to it] ?: "…") }
+    }
 
     /** [with] is null for text it can't read. */
     class Typed<out F>(title: String, val text: String?, val hint: String, section: String = title, val numeric: Boolean = false, val with: (String) -> F?) :
-        FilterField<F>(title, text.orEmpty(), text != null, section)
+        FilterField<F>(title, text.orEmpty(), text != null, section) {
+        override fun said(names: Map<Pair<Lookup, Int>, String>) = "$title $text"
+    }
 }
+
+/** What a group of filters is set to, all that shows of it while it is shut. */
+internal fun List<FilterField<TitleFilter>>.said(names: Map<Pair<Lookup, Int>, String>): String =
+    filter { it.narrowed }.joinToString(", ") { it.said(names) }.ifEmpty { singleOrNull()?.takeIf { it.section in AlwaysOneOf }?.value ?: "Any" }
 
 private const val Released = "Released"
 private const val Ratings = "Ratings"
@@ -44,8 +59,15 @@ private const val Origin = "Where it is from"
 private const val About = "About"
 private const val Details = "Details"
 
+private const val SortBy = "Sort by"
+private const val TrendingOver = "Trending"
+private const val Owned = "Titles you have"
+
 /** The sheet's headings from the top; one that isn't here comes last. */
-internal val FilterSections = listOf("Genre", "Sort by", "Trending", Released, Ratings, Origin, About, Details)
+internal val FilterSections = listOf("Genre", SortBy, TrendingOver, Released, Ratings, Origin, About, Details)
+
+/** Where one choice always holds, so nothing picked is not the same as any. */
+private val AlwaysOneOf = setOf(SortBy, TrendingOver, Owned)
 
 private fun <T, F> picks(title: String, now: T, plain: T, options: List<T>, label: (T) -> String, section: String = title, with: (T) -> F) =
     FilterField.Pick(title, label(now), now != plain, options.map { Choice(label(it), with(it)) }, section)
@@ -68,8 +90,8 @@ internal fun commonFields(now: TitleFilter, offered: TitleChoices): List<FilterF
             "Genre", now.genre ?: "All genres", now.genre != null,
             listOf(Choice("All genres", now.copy(genre = null))) + offered.genresFor(now.kind).map { Choice(it, now.copy(genre = it)) },
         ),
-        FilterField.Pick("Sort by", now.sort?.label.orEmpty(), now.sort != plain.sort, now.list.sorts.map { Choice(it.label, now.copy(sort = it)) }),
-        picks("Trending", now.today, false, listOf(false, true), { if (it) "Today" else "This week" }) { now.copy(today = it) }
+        FilterField.Pick(SortBy, now.sort?.label.orEmpty(), now.sort != plain.sort, now.list.sorts.map { Choice(it.label, now.copy(sort = it)) }),
+        picks(TrendingOver, now.today, false, listOf(false, true), { if (it) "Today" else "This week" }) { now.copy(today = it) }
             .takeIf { now.list == TitleList.Trending },
         picks(Released, now.period, plain.period, ReleasePeriod.entries, { if (now.list == TitleList.Upcoming) it.ahead else it.label }) { now.copy(period = it) }
             .takeIf { now.list != TitleList.Everything },
@@ -108,7 +130,7 @@ internal fun moreFields(now: TitleFilter, offered: TitleChoices): List<FilterFie
             now.copy(network = it)
         }.takeIf { narrows && shows },
         FilterField.Find("About", "Heist, time travel…", Lookup.Keywords, now.keywords, About) { now.copy(keywords = it) }.takeIf { narrows },
-        FilterField.Find("Not about", "Anything to leave out", Lookup.Keywords, now.withoutKeywords, About) { now.copy(withoutKeywords = it) }.takeIf { narrows },
+        FilterField.Find("Not about", "Anything to leave out", Lookup.Keywords, now.withoutKeywords, About, leavesOut = true) { now.copy(withoutKeywords = it) }.takeIf { narrows },
         orAny("Age rating", "Any rating", now.certificate, offered.certificates, Details, { it }) { now.copy(certificate = it) }.takeIf { narrows && films },
         orAny("Status", "Any status", now.status, ShowStatus.entries, Details, { it.label }) { now.copy(status = it) }.takeIf { narrows && shows },
         orAny("Language", "Any language", now.language, offered.languages.map { it.id }, Details, { id -> offered.languages.find { it.id == id }?.name ?: id }) {
@@ -117,11 +139,13 @@ internal fun moreFields(now: TitleFilter, offered: TitleChoices): List<FilterFie
         runtime("Runs at least", now.runtimeMin) { now.copy(runtimeMin = it) }.takeIf { narrows },
         runtime("Runs at most", now.runtimeMax) { now.copy(runtimeMax = it) }.takeIf { narrows },
         FilterField.Pick(
-            "Titles you have", "", hidesOwned != offered.hidesOwned,
-            listOf(true, false).map { hide -> Choice(if (hide) "Hide them" else "Show them", now.copy(owned = if (hide == offered.hidesOwned) null else !hide)) },
+            Owned, ownedLabel(hidesOwned), hidesOwned != offered.hidesOwned,
+            listOf(true, false).map { hide -> Choice(ownedLabel(hide), now.copy(owned = if (hide == offered.hidesOwned) null else !hide)) },
         ),
     )
 }
+
+private fun ownedLabel(hide: Boolean) = if (hide) "Hide them" else "Show them"
 
 /** Without anything [moreFields] can set. */
 internal fun TitleFilter.withoutMore() = TitleFilter(list, kind, sort, period, minScore = minScore, genre = genre, today = today)

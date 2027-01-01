@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isFocused
@@ -102,10 +103,11 @@ class DiscoverScreenTest {
         waitForIdle()
     }
 
-    private fun DesktopComposeUiTest.narrow(formFactor: FormFactor, chip: String, choice: String) {
+    private fun DesktopComposeUiTest.narrow(formFactor: FormFactor, chip: String, group: String, choice: String) {
         if (formFactor != FormFactor.Phone) return pick(chip, choice)
         onNodeWithText("Filters", substring = true).performClick()
         await("Show titles")
+        onNode(hasText(group) and hasStateDescription("Shut")).performScrollTo().performClick()
         onNode(hasText(choice) and hasAnyAncestor(isDialog())).performScrollTo().performClick()
         onNodeWithText("Show titles").performClick()
         waitForIdle()
@@ -151,14 +153,14 @@ class DiscoverScreenTest {
     fun `filters narrow every row and stay while a list is open`() {
         for (formFactor in FormFactor.entries) app(formFactor) { nav ->
             await("Popular Movies")
-            narrow(formFactor, "All genres", "Horror")
+            narrow(formFactor, "All genres", "Genre", "Horror")
             waitUntil("only what matches, without tiles", UiTimeoutMs) { !shown("Trending TV") && !shown("Genres") && shown("Popular Movies") }
             onNodeWithText("See all").performClick()
             await("Listed")
             runOnIdle { nav.goBack() }
             await("Popular Movies")
             assertTrue(!shown("Trending TV"))
-            narrow(formFactor, "Any score", "Rated 8+")
+            narrow(formFactor, "Any score", "Ratings", "Rated 8+")
             await("Nothing matches")
         }
     }

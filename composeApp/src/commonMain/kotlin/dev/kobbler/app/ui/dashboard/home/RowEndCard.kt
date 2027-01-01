@@ -18,7 +18,6 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.TvFocusScale
@@ -26,6 +25,7 @@ import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.dashboard.HomeRowAdding
+import dev.kobbler.app.ui.dashboard.HomeRowOffer
 
 /** The last card of a row, on to the page with all of it. */
 @Composable
@@ -54,14 +54,14 @@ internal fun SeeAllCard(onClick: () -> Unit, modifier: Modifier = Modifier) =
     RowEndCard("See all", Lucide.ArrowRight, KobappTheme.colors.accHome, KobappTheme.dimens.posterWidth * 1.5f, onClick, modifier)
 
 @Composable
-internal fun AddToHomeCard(adding: HomeRowAdding, filter: TitleFilter, name: String, modifier: Modifier = Modifier) {
-    val added = filter in adding.added
+internal fun AddToHomeCard(adding: HomeRowAdding, offer: HomeRowOffer, modifier: Modifier = Modifier) {
+    val added = offer.filter in adding.added
     RowEndCard(
         if (added) "On Home" else "Add to Home",
         if (added) Lucide.Check else Lucide.Plus,
         KobappTheme.colors.accHome,
         KobappTheme.dimens.posterWidth * 1.5f,
-        { if (!added) adding.asked = filter to name },
+        { if (!added) adding.asked = offer },
         modifier,
     )
 }

@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithText
@@ -24,20 +26,24 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.AuthState
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.TitleFilter
+import dev.kobbler.app.data.TitleKind
 import dev.kobbler.app.data.LocalAuthState
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
+import dev.kobbler.app.theme.KobappColorsDefault
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.components.PosterCard
@@ -171,10 +177,10 @@ class DiscoverListTest {
     fun `see all opens the list the row is the start of, narrowed to that row`() {
         class Case(val seeAll: String, val list: String, val query: Map<String, String>, val chips: List<String>, val without: List<String> = emptyList())
         for (case in listOf(
-            Case("""{"list":"popular","params":{"type":"tv"}}""", "popular", mapOf("type" to "tv", "sort" to "popular"), listOf("Popular", "Most popular")),
-            Case("""{"list":"popular","params":{"service":"8"}}""", "popular", mapOf("sort" to "popular", "service" to "8"), listOf("Popular", "More filters (1)")),
-            Case("""{"list":"popular","params":{"keywords":"10051"}}""", "popular", mapOf("sort" to "popular", "keywords" to "10051"), listOf("Popular", "More filters (1)")),
-            Case("""{"list":"trending","params":{"type":"movie"}}""", "trending", mapOf("type" to "movie"), listOf("Trending", "This week"), without = listOf("Most popular")),
+            Case("""{"list":"popular","params":{"type":"tv"}}""", "popular", mapOf("type" to "tv", "sort" to "popular"), listOf("Popular shows", "Most popular")),
+            Case("""{"list":"popular","params":{"service":"8"}}""", "popular", mapOf("sort" to "popular", "service" to "8"), listOf("Popular movies and shows", "More filters (1)")),
+            Case("""{"list":"popular","params":{"keywords":"10051"}}""", "popular", mapOf("sort" to "popular", "keywords" to "10051"), listOf("Popular movies and shows", "More filters (1)")),
+            Case("""{"list":"trending","params":{"type":"movie"}}""", "trending", mapOf("type" to "movie"), listOf("Trending movies", "This week"), without = listOf("Most popular")),
         )) {
             home = home(row("A row", case.seeAll, title(2, "Trendy")))
             app(FormFactor.Desktop) { nav ->
@@ -216,6 +222,43 @@ class DiscoverListTest {
         await("Show titles")
     }
 
+    private val shut = hasStateDescription("Shut")
+    private fun group(name: String) = hasText(name) and (shut or hasStateDescription("Open"))
+
+    private fun DesktopComposeUiTest.openGroup(name: String) {
+        onNode(group(name) and shut).performScrollTo().performClick()
+        waitForIdle()
+    }
+
+    @Test
+    fun `every group of the sheet is a shut row saying what it is set to, and one opens at a time`() {
+        for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
+            nav.openDiscoverList(TitleFilter(genre = "Horror", services = listOf(8)))
+            await("Scary")
+            onNodeWithText(if (formFactor == FormFactor.Phone) "Filters (2)" else "More filters (1)").performClick()
+            await("Show titles")
+            fun said(group: String, value: String, set: Boolean) {
+                val text = onNode(hasText(value) and hasAnySibling(hasText(group)), useUnmergedTree = true)
+                val layouts = mutableListOf<TextLayoutResult>()
+                text.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                assertEquals(set, layouts.first().layoutInput.style.color == KobappColorsDefault.action, "$formFactor: $group · $value")
+            }
+            assertEquals(0, onAllNodes(hasStateDescription("Open")).fetchSemanticsNodes().size, "$formFactor")
+            if (formFactor == FormFactor.Phone) said("Genre", "Horror", set = true)
+            said("Where it is from", "Netflix", set = true)
+            said("Details", "Any", set = false)
+            assertTrue(!shown("Disney Plus"), "$formFactor")
+
+            openGroup("Where it is from")
+            assertTrue(shown("Disney Plus"), "$formFactor")
+            openGroup("Details")
+            assertTrue(!shown("Disney Plus") && shown("PG"), "$formFactor")
+            onNode(group("Details")).performClick()
+            waitForIdle()
+            assertTrue(!shown("PG"), "$formFactor: it shuts again")
+        }
+    }
+
     @Test
     fun `the rest of the filters are in a sheet, whose button counts those that narrow`() {
         for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
@@ -223,7 +266,10 @@ class DiscoverListTest {
             await("Fresh 1")
             openSheet(formFactor)
             for (heading in listOf("Released", "Ratings", "Where it is from", "About", "Details")) assertTrue(shown(heading), "$formFactor: $heading")
-            for (choice in listOf("Netflix", "Disney Plus", "R", "Show them")) onNodeWithText(choice).performScrollTo().performClick()
+            for ((group, choices) in listOf("Where it is from" to listOf("Netflix", "Disney Plus"), "Details" to listOf("R"), "Titles you have" to listOf("Show them"))) {
+                openGroup(group)
+                for (choice in choices) onNodeWithText(choice).performScrollTo().performClick()
+            }
             waitUntil("$formFactor: the filters are asked for", UiTimeoutMs) {
                 asked.last().let { it["service"] == "8%2C337" && it["certificate"] == "R" && it["owned"] == "show" }
             }
@@ -255,6 +301,7 @@ class DiscoverListTest {
         nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         openSheet(FormFactor.Phone)
+        openGroup("Released")
         val from = onNode(hasSetTextAction() and hasText("1990", substring = true)).performScrollTo()
         val until = onNode(hasSetTextAction() and hasText("1999", substring = true))
         assertEquals(from.getUnclippedBoundsInRoot().top, until.getUnclippedBoundsInRoot().top)
@@ -270,6 +317,7 @@ class DiscoverListTest {
         nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         openSheet(FormFactor.Desktop)
+        openGroup("About")
         onNode(hasSetTextAction() and hasText("Heist, time travel…")).performScrollTo().performTextInput("hei")
         settle()
         await("heist")
@@ -282,15 +330,17 @@ class DiscoverListTest {
         val before = kept
         for (formFactor in FormFactor.entries) app(formFactor, width = if (formFactor == FormFactor.Phone) 412 else 1280) { nav ->
             kept = before
-            nav.openDiscoverList(TitleFilter(genre = "Horror"))
+            nav.openDiscoverList(TitleFilter(genre = "Horror", kind = TitleKind.Movies, services = listOf(8)))
             await("Add to Home")
             onNodeWithText("Add to Home").performClick()
             await("Save")
+            await("New releases · Horror movies · Netflix")
+            assertTrue(onAllNodes(hasSetTextAction() and hasText("New releases · Horror movies")).fetchSemanticsNodes().isNotEmpty(), "$formFactor: the name is filled in")
             onNodeWithText("Save").performClick()
             waitUntil("the row is saved", UiTimeoutMs) { "Horror" in kept }
             val rows = Json.parseToJsonElement(kept).jsonArray
             assertEquals(3, rows.size)
-            assertEquals("New releases Horror", rows.first().jsonObject.getValue("title").jsonPrimitive.content)
+            assertEquals("New releases · Horror movies", rows.first().jsonObject.getValue("title").jsonPrimitive.content)
             await("On Home")
         }
     }
@@ -329,7 +379,8 @@ class DiscoverListTest {
             assertTrue(filters.top < kinds.bottom && kinds.top < filters.bottom, "$formFactor: not on one line")
             onNodeWithText("Filters").performClick()
             await("Filter and sort")
-            for (title in listOf("Genre", "Sort by")) onNodeWithText(title).assertIsDisplayed()
+            for (title in listOf("Genre", "Sort by")) onNode(group(title)).assertIsDisplayed()
+            openGroup("Sort by")
             onNodeWithText("Highest rated").performScrollTo().performClick()
             waitUntil("the best first", UiTimeoutMs) { asked.last()["sort"] == "rating" }
         }
@@ -340,6 +391,7 @@ class DiscoverListTest {
         nav.openDiscoverList(TitleFilter())
         await("Fresh 1")
         openSheet(FormFactor.Phone)
+        openGroup("Ratings")
         val chip = onNodeWithText("Rated 7+").performScrollTo()
         val drawn = chip.getUnclippedBoundsInRoot()
         val slack = (48.dp - (drawn.bottom - drawn.top)) / 2 - 1.dp

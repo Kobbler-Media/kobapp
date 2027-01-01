@@ -54,6 +54,23 @@ class GenreKindsTest {
     }
 
     @Test
+    fun `a list is called what it holds`() {
+        for ((filter, title) in listOf(
+            TitleFilter(TitleList.Popular) to "Popular movies and shows",
+            TitleFilter(TitleList.Popular, kind = TitleKind.Movies) to "Popular movies",
+            TitleFilter(TitleList.Popular, kind = TitleKind.Shows) to "Popular shows",
+            TitleFilter(TitleList.Trending) to "Trending movies and shows",
+            TitleFilter(TitleList.Upcoming, kind = TitleKind.Movies) to "Upcoming movies",
+            TitleFilter(TitleList.New) to "New movies and shows",
+            TitleFilter(TitleList.Popular, genre = "Comedy") to "Comedy",
+            TitleFilter(TitleList.Popular, kind = TitleKind.Movies, genre = "Comedy") to "Comedy movies",
+            TitleFilter(TitleList.New, kind = TitleKind.Shows, genre = "Drama") to "New releases · Drama shows",
+            TitleFilter(TitleList.Everything) to "Discover",
+        )) assertEquals(title, filter.title())
+        assertEquals("HBO · Comedy shows", TitleFilter(TitleList.Popular, kind = TitleKind.Shows, genre = "Comedy").title("HBO"))
+    }
+
+    @Test
     fun `a network or studio is never called Popular`() {
         val network = TitleFilter(TitleList.Popular, kind = TitleKind.Shows, network = 49)
         val studio = TitleFilter(TitleList.Popular, kind = TitleKind.Movies, studio = 3)

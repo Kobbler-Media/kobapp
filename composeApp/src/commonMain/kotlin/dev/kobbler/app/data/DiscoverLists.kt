@@ -8,9 +8,10 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
 /** A whole list behind a row on Home. The server can't sort Trending, and can narrow it by less. */
-enum class TitleList(val title: String, val param: String, val sorts: List<TitleSort>, val narrows: Boolean = true) {
-    New("New releases", "new", TitleSort.entries),
-    Popular("Popular", "popular", listOf(TitleSort.Popular, TitleSort.Newest, TitleSort.Rating)),
+enum class TitleList(val title: String, val param: String, val sorts: List<TitleSort>, val narrows: Boolean = true, val besideOthers: String? = title) {
+    New("New", "new", TitleSort.entries, besideOthers = "New releases"),
+    /** Only the order a narrowed list comes in, so its name goes there. */
+    Popular("Popular", "popular", listOf(TitleSort.Popular, TitleSort.Newest, TitleSort.Rating), besideOthers = null),
     Trending("Trending", "trending", emptyList(), narrows = false),
     Upcoming("Upcoming", "upcoming", emptyList()),
     /** Every row of the Discover page at once. */

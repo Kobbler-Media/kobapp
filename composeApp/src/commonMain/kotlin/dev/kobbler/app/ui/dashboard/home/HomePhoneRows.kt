@@ -33,6 +33,7 @@ import dev.kobbler.app.ui.components.showingBadge
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.dashboard.AddToHomeButton
 import dev.kobbler.app.ui.dashboard.HomeRowAdding
+import dev.kobbler.app.ui.dashboard.HomeRowOffer
 import dev.kobbler.app.ui.navigation.PhoneRailGap
 import dev.kobbler.app.ui.navigation.UpNextCardGap
 import dev.kobbler.app.ui.offline.recentAvailableOffline
@@ -106,7 +107,7 @@ internal fun HomePhoneRow(
         is HomeRow.Discover -> PhoneRail(
             row.title, row.section.items, spotlight, { it.spotlight() },
             end = row.section.seeAll?.let { whole -> { SeeAllCard({ onSeeAll(whole) }) } },
-            action = adding?.let { to -> row.section.seeAll?.let { whole -> { AddToHomeButton(to, whole, row.title, KobButtonStyle.Bare) } } },
+            action = adding?.let { to -> row.section.seeAll?.let { whole -> { AddToHomeButton(to, HomeRowOffer(whole, row.title), KobButtonStyle.Bare) } } },
         ) { item ->
             DiscoverPoster(
                 item = item,

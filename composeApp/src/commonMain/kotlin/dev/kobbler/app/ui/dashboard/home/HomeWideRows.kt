@@ -48,6 +48,7 @@ import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.spotlightOn
 import dev.kobbler.app.ui.dashboard.AddToHomeButton
 import dev.kobbler.app.ui.dashboard.HomeRowAdding
+import dev.kobbler.app.ui.dashboard.HomeRowOffer
 import dev.kobbler.app.ui.offline.recentAvailableOffline
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
@@ -85,7 +86,7 @@ internal fun HomeWideRow(
         title = row.title,
         state = rail.state,
         key = row.key,
-        action = if (adding != null && whole != null && !remote) { { AddToHomeButton(adding, whole, row.title, KobButtonStyle.Bare) } } else null,
+        action = if (adding != null && whole != null && !remote) { { AddToHomeButton(adding, HomeRowOffer(whole, row.title), KobButtonStyle.Bare) } } else null,
     ) {
         when (row) {
             is HomeRow.Continue -> itemsIndexed(row.queue.items) { c, item ->
@@ -150,7 +151,7 @@ internal fun HomeWideRow(
                     val end = row.section.items.size
                     item { SeeAllCard({ onSeeAll(whole) }, Modifier.card(end) { Spotlight() }) }
                     // In the heading it would stand in a remote's way from one row to the next.
-                    if (adding != null && remote) item { AddToHomeCard(adding, whole, row.title, Modifier.card(end + 1) { Spotlight() }) }
+                    if (adding != null && remote) item { AddToHomeCard(adding, HomeRowOffer(whole, row.title), Modifier.card(end + 1) { Spotlight() }) }
                 }
             }
             is HomeRow.Browse -> itemsIndexed(row.tiles) { c, tile ->
