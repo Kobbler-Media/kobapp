@@ -27,6 +27,10 @@ internal object ConfirmKeyHold {
 
 internal fun Modifier.trackConfirmHold(): Modifier = onPreviewKeyEvent { ConfirmKeyHold.track(it); false }
 
+/** For a whole page: focus can move on while OK is down, to a control that does not track it. */
+internal fun Modifier.trackConfirmRelease(): Modifier =
+    onPreviewKeyEvent { if (it.type == KeyEventType.KeyUp) ConfirmKeyHold.track(it); false }
+
 /**
  * For a window that opened while OK was still held. A remote keeps repeating the key-down
  * until it is let go, and a clickable that sees a down and then the up clicks — so the

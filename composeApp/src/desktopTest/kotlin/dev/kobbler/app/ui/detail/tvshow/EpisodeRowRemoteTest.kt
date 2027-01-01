@@ -8,8 +8,10 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import dev.kobbler.app.UiTimeoutMs
+import dev.kobbler.app.ui.components.ConfirmKeyHold
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** On a remote the picture plays, the words one step right open the episode, and its menu is one further, in a modal that gives the focus back. */
@@ -43,6 +45,20 @@ class EpisodeRowRemoteTest {
         press(Key.Enter)
         waitUntil("saved", UiTimeoutMs) { "/api/v1/admin/tv/episodes/e3-1/watch-state" in stub.requestBodies }
         assertFocusSettlesOn("Episode 1 options")
+    }
+
+    @Test
+    fun `OK let go wherever focus went is not taken for held`() = showPage {
+        moveUntil(Key.DirectionDown, { it == "Play episode 1" }, maxSteps = 8)
+        for (away in listOf(Key.DirectionRight, Key.DirectionUp)) {
+            onAllNodes(isRoot()).onLast().performKeyInput {
+                keyDown(Key.Enter)
+                pressKey(away)
+                keyUp(Key.Enter)
+            }
+            waitForIdle()
+            assertFalse(ConfirmKeyHold.held, "let go on ${focusedText()}")
+        }
     }
 
     @Test

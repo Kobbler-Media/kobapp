@@ -12,6 +12,7 @@ import dev.kobbler.app.ui.components.ComicSkeleton
 import dev.kobbler.app.ui.components.ReaderSkeleton
 import dev.kobbler.app.ui.components.PlayerSkeleton
 import dev.kobbler.app.ui.components.ChannelSkeleton
+import dev.kobbler.app.ui.components.trackConfirmRelease
 import dev.kobbler.app.ui.dashboard.WantedTab
 import dev.kobbler.app.ui.detail.refreshesForProgress
 import dev.kobbler.app.ui.components.Async
@@ -848,6 +849,7 @@ internal fun DesktopScaffold(
                         if (it.isFocused && zone == Zone.Content) keyScope.launch { pageFocus.returnFocus() }
                     }
                     .focusable()
+                    .trackConfirmRelease()
                     .backInput(handleBack)
                     .onPreviewKeyEvent { event ->
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
