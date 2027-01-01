@@ -119,7 +119,9 @@ internal fun moreFields(now: TitleFilter, offered: TitleChoices): List<FilterFie
     val films = now.kind != TitleKind.Shows
     val shows = now.kind != TitleKind.Movies
     val narrows = now.list.narrows
-    val usualLanguage = offered.defaultLanguage
+    // What a studio, network or subject has is wanted as it is; the server sees it the same way.
+    val namesASource = narrows && (now.studio != null && films || now.network != null && shows || now.keywords.isNotEmpty())
+    val usualLanguage = if (namesASource) AnyLanguage else offered.defaultLanguage
     val languages = (listOf(usualLanguage, AnyLanguage) + offered.languages.map { it.id }).distinct()
     val hidesOwned = now.owned?.not() ?: offered.hidesOwned
     return listOfNotNull(
