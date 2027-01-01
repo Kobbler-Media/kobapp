@@ -156,6 +156,7 @@ fun OfflineAction(
                 else -> colors.textHi
             },
             onClick = { if (item == null) onDownload() else open = true },
+            menuOpen = open && item != null,
             modifier = Modifier.focusKey(focusKeyName, preferredEntry = preferredEntry).focusRequester(anchor),
         )
         if (item != null) OptionsMenu(expanded = open, title = item.title, anchor = anchor, onClose = { open = false }) { close ->

@@ -1,6 +1,7 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -50,6 +51,7 @@ import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonIcon
 import dev.kobbler.app.ui.components.KobButtonSize
 import dev.kobbler.app.ui.components.KobButtonStyle
+import dev.kobbler.app.ui.components.MenuOpenShade
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.focusDecorated
 import dev.kobbler.app.ui.components.rememberTvFocusState
@@ -67,9 +69,10 @@ internal fun LabelledAction(
     caption: String = label,
     selected: Boolean = false,
     prominent: Boolean = false,
+    menuOpen: Boolean = false,
 ) {
     if (LocalActionsUnderLead.current) {
-        CaptionedAction(icon, label, caption, onClick, modifier.semantics { this.selected = selected }, tint, enabled, prominent)
+        CaptionedAction(icon, label, caption, onClick, modifier.semantics { this.selected = selected }, tint, enabled, prominent, menuOpen)
         return
     }
     val colors = KobappTheme.colors
@@ -78,6 +81,7 @@ internal fun LabelledAction(
         style = if (prominent) KobButtonStyle.Primary else KobButtonStyle.Ghost,
         size = KobButtonSize.Big,
         enabled = enabled,
+        menuOpen = menuOpen,
         modifier = modifier.semantics { contentDescription = label; this.selected = selected },
     ) {
         KobButtonIcon(icon, KobButtonSize.Big, if (prominent) colors.onAction else tint)
@@ -92,6 +96,7 @@ internal val LocalActionsUnderLead = compositionLocalOf { false }
 @Composable
 private fun CaptionedAction(
     icon: ImageVector, label: String, caption: String, onClick: () -> Unit, modifier: Modifier, tint: Color, enabled: Boolean, prominent: Boolean,
+    menuOpen: Boolean,
 ) {
     val colors = KobappTheme.colors
     val focus = rememberTvFocusState()
@@ -100,6 +105,7 @@ private fun CaptionedAction(
             .fillMaxWidth()
             .tvFocusGlow(focus, cornerRadiusDp = 10f, scale = TvFocusScale.Subtle)
             .clip(KobappTheme.shapes.card)
+            .then(if (menuOpen) Modifier.background(MenuOpenShade) else Modifier)
             .onFocusChanged { focus.isFocused = it.isFocused }
             .clickable(enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label }

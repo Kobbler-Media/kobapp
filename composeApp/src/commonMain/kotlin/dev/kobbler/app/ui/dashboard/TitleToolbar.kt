@@ -94,7 +94,7 @@ internal fun <F> ChoiceButton(
     var open by remember { mutableStateOf(false) }
     val anchor = remember { FocusRequester() }
     Box {
-        ToolbarButton(field.title, label, field.narrowed, { open = true }, anchor, style, end = Lucide.ChevronDown)
+        ToolbarButton(field.title, label, field.narrowed, { open = true }, anchor, style, end = Lucide.ChevronDown, menuOpen = open)
         OptionsMenu(open, field.title, anchor, { open = false }) { close ->
             field.choices.forEach { choice ->
                 OptionItem(choice.label, null, choice.label, selected = choice.filter == now, onClick = { close(); onPick(choice.filter) })
@@ -113,6 +113,7 @@ internal fun ToolbarButton(
     style: KobButtonStyle = KobButtonStyle.Bare,
     start: ImageVector? = null,
     end: ImageVector? = null,
+    menuOpen: Boolean = false,
 ) {
     val colors = KobappTheme.colors
     val tint = if (narrowed) colors.action else colors.textHi
@@ -120,6 +121,7 @@ internal fun ToolbarButton(
         onClick = onClick,
         style = style,
         size = KobButtonSize.Small,
+        menuOpen = menuOpen,
         modifier = (if (LocalFormFactor.current == FormFactor.Phone) Modifier.minimumInteractiveComponentSize() else Modifier)
             .focusKey("filter.$key", focusRequester = anchor, entryEligible = false),
     ) {

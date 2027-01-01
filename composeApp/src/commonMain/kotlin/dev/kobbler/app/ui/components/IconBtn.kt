@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -26,6 +27,7 @@ internal fun IconBtn(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     preferredEntry: Boolean = false,
+    menuOpen: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -33,6 +35,7 @@ internal fun IconBtn(
             .focusKey(focusKey, preferredEntry = preferredEntry)
             .tvAutoGlow(cornerRadiusDp = 999f, scale = 1.08f)
             .clip(CircleShape)
+            .then(if (menuOpen) Modifier.background(MenuOpenShade) else Modifier)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,

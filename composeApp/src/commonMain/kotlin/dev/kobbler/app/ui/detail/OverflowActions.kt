@@ -41,12 +41,13 @@ internal fun OverflowActions(round: Boolean, content: @Composable ColumnScope.(c
             KobButton(
                 onClick = { open = true },
                 size = KobButtonSize.Round,
+                menuOpen = open,
                 modifier = anchored.size(KobButtonSize.Big.height).semantics { contentDescription = MoreLabel },
             ) {
                 KobButtonIcon(Lucide.Ellipsis, KobButtonSize.Round)
             }
         } else {
-            LabelledAction(Lucide.Ellipsis, MoreLabel, onClick = { open = true }, modifier = anchored)
+            LabelledAction(Lucide.Ellipsis, MoreLabel, onClick = { open = true }, modifier = anchored, menuOpen = open)
         }
         OptionsMenu(open, MoreLabel, anchor, onClose = { open = false }, content = content)
     }

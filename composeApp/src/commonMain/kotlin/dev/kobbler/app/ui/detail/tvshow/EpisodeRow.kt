@@ -147,6 +147,7 @@ internal fun EpisodeRow(
                     focusKey = "more",
                     tint = KobappTheme.colors.textMd,
                     onClick = openMenu,
+                    menuOpen = menuOpen,
                     modifier = (if (entry != null && onPlay == null && onDetails == null) Modifier.focusRequester(entry) else Modifier).focusRequester(anchor).size(if (formFactor == FormFactor.TV) 40.dp else 44.dp),
                 )
                 OptionsMenu(menuOpen, episode.title, anchor, onClose = { menuOpen = false }) { close ->

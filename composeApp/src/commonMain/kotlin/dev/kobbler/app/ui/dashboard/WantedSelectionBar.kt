@@ -45,7 +45,7 @@ internal fun WantedSelectionBar(
     onDone: () -> Unit,
 ) {
     if (!selecting) {
-        KobButton("Select", onClick = onStart, enabled = canSelect, size = KobButtonSize.Small, icon = Lucide.SquareCheck, modifier = Modifier.focusKey("wanted-select"))
+        KobButton("Select", onClick = onStart, enabled = canSelect, size = KobButtonSize.Small, icon = Lucide.SquareCheck, modifier = Modifier.focusKey("wanted-select", entryEligible = false))
         return
     }
     val acting = chosen.isNotEmpty() && !busy
@@ -88,7 +88,7 @@ private fun MoreButton(actions: List<SelectionAction>, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     val anchor = remember { FocusRequester() }
     Box(modifier, propagateMinConstraints = true) {
-        KobButton("More", { open = true }, Modifier.focusKey("wanted-more", focusRequester = anchor))
+        KobButton("More", { open = true }, Modifier.focusKey("wanted-more", focusRequester = anchor), menuOpen = open)
         OptionsMenu(open, "More", anchor, { open = false }) { close ->
             actions.forEach { OptionItem(it.key, it.icon, it.label, enabled = it.enabled, onClick = { close(); it.onClick() }) }
         }

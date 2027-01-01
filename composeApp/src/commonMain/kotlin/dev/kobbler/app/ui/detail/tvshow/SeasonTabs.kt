@@ -139,6 +139,7 @@ fun SeasonTabs(
                         season = season,
                         active = active,
                         menu = menu != null,
+                        menuOpen = menuIdx == idx,
                         remote = focusSelects,
                         onSelect = {
                             onSelected(idx)
@@ -165,6 +166,7 @@ private fun SeasonChip(
     season: Season,
     active: Boolean,
     menu: Boolean,
+    menuOpen: Boolean,
     remote: Boolean,
     onSelect: () -> Unit,
     onMenu: () -> Unit,
@@ -208,6 +210,7 @@ private fun SeasonChip(
                 Modifier
                     .width(42.dp)
                     .fillMaxHeight()
+                    .then(if (menuOpen) Modifier.background(ink.copy(alpha = 0.26f)) else Modifier)
                     .focusKey("season.more", entryEligible = false)
                     .focusRequester(menuAnchor)
                     .pointerHoverIcon(PointerIcon.Hand)

@@ -80,6 +80,10 @@ private fun KobButtonSize.padding(tv: Boolean): Dp = when (this) {
     KobButtonSize.Round -> 0.dp
 }
 
+/** What lies over a control for as long as the menu it opened is up. */
+internal val MenuOpenShade: Color
+    @Composable get() = KobappTheme.colors.textHi.copy(alpha = 0.26f)
+
 /** Every button of a size is one height, whatever is in it, so a row of them lines up. */
 @Composable
 fun KobButton(
@@ -88,6 +92,7 @@ fun KobButton(
     style: KobButtonStyle = KobButtonStyle.Ghost,
     size: KobButtonSize = KobButtonSize.Default,
     enabled: Boolean = true,
+    menuOpen: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colors = KobappTheme.colors
@@ -101,8 +106,8 @@ fun KobButton(
     var hasFocus by remember { mutableStateOf(false) }
     val lit = isFocused || hasFocus
     val focusProgress = tvFocusProgress(lit)
-    val pointed = hovered && enabled
-    val shade = colors.textHi.copy(alpha = 0.12f)
+    val pointed = (hovered && enabled) || menuOpen
+    val shade = if (menuOpen) MenuOpenShade else colors.textHi.copy(alpha = 0.12f)
     val fill = when (style) {
         KobButtonStyle.Ghost -> colors.bg.copy(alpha = 0.55f).let { if (pointed) shade.compositeOver(it) else it }
         KobButtonStyle.Primary -> if (pointed) lerp(colors.action, Color.White, 0.12f) else colors.action
@@ -125,7 +130,7 @@ fun KobButton(
             .kobFocusRing(focusProgress, cornerRadiusDp = PillRadius, accent = KobappTheme.accent)
             .clip(shape)
             .background(fill.copy(alpha = fill.alpha * strength))
-            .then(if (style == KobButtonStyle.Ghost) Modifier.border(1.dp, colors.textHi.copy(alpha = 0.22f * strength), shape) else Modifier)
+            .then(if (style == KobButtonStyle.Ghost) Modifier.border(1.dp, colors.textHi.copy(alpha = (if (menuOpen) 0.7f else 0.22f) * strength), shape) else Modifier)
             .pointerHoverIcon(if (enabled) PointerIcon.Hand else PointerIcon.Default)
             // Turned off while a remote is on it, it keeps focus until the remote moves away:
             // Compose would drop it to nowhere.
@@ -153,8 +158,9 @@ fun KobButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
     iconTint: Color = Color.Unspecified,
+    menuOpen: Boolean = false,
 ) {
-    KobButton(onClick = onClick, modifier = modifier, style = style, size = size, enabled = enabled) {
+    KobButton(onClick = onClick, modifier = modifier, style = style, size = size, enabled = enabled, menuOpen = menuOpen) {
         if (icon != null) KobButtonIcon(icon, size, iconTint)
         Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
