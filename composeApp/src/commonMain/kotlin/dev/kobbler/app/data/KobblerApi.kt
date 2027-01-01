@@ -686,6 +686,7 @@ data class LibraryStatsDto(
     @SerialName("sports_count") val sports: Long? = null,
     @SerialName("books_count") val books: Long? = null,
     @SerialName("audiobooks_count") val audiobooks: Long? = null,
+    @SerialName("downloads_active") val downloadsActive: Int = 0,
 )
 
 @Serializable
@@ -1820,7 +1821,7 @@ data class NotificationListResponse(
 )
 
 @Serializable
-data class UnreadCountResponse(
+data class CountResponse(
     val count: Int = 0,
 )
 
@@ -4747,6 +4748,9 @@ class KobblerApi(
 
     suspend fun getLibraryStats(): LibraryStatsDto = decode(get("/api/v1/library/stats"))
 
+    suspend fun getRunningJobsCount(): Int =
+        decode<CountResponse>(get("/api/v1/admin/jobs/running?exclude_routine=true")).count
+
     /**
      * Per-server capability probe. Memoised for the lifetime of the instance: concurrent
      * callers share one in-flight pair of requests, and a success is never re-fetched.
@@ -5439,7 +5443,7 @@ class KobblerApi(
         )
 
     suspend fun getUnreadNotificationCount(): Int =
-        decode<UnreadCountResponse>(get("/api/v1/admin/notifications/inbox/unread-count")).count
+        decode<CountResponse>(get("/api/v1/admin/notifications/inbox/unread-count")).count
 
     suspend fun markNotificationRead(id: String) {
         patch("/api/v1/admin/notifications/inbox/$id/read", "{}")

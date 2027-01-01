@@ -30,6 +30,7 @@ import dev.kobbler.app.data.LocalAuthState
 import dev.kobbler.app.data.Profile
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.auth.ProfileAvatar
+import dev.kobbler.app.ui.components.MenuOpenShade
 import dev.kobbler.app.ui.components.PillRadius
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.tvAutoGlow
@@ -51,6 +52,7 @@ internal fun AccountButton(nav: NavigationState, api: KobblerApi, tabs: List<Des
                     .focusRequester(anchor)
                     .tvAutoGlow(PillRadius, TvFocusScale.None)
                     .clip(CircleShape)
+                    .then(if (menu) Modifier.background(MenuOpenShade) else Modifier)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(role = Role.Button) { menu = true }
                     .semantics {
@@ -59,7 +61,7 @@ internal fun AccountButton(nav: NavigationState, api: KobblerApi, tabs: List<Des
                     },
                 contentAlignment = Alignment.Center,
             ) {
-                AccountAvatar(LocalAuthState.current.currentProfile, 40.dp)
+                AccountAvatar(LocalAuthState.current.currentProfile, if (menu) 36.dp else 40.dp)
             }
             if (unread > 0) {
                 Box(Modifier.align(Alignment.BottomEnd).offset((-1).dp, (-1).dp).size(12.dp).background(colors.bg, CircleShape), contentAlignment = Alignment.Center) {
@@ -67,7 +69,7 @@ internal fun AccountButton(nav: NavigationState, api: KobblerApi, tabs: List<Des
                 }
             }
         }
-        AccountMenu(menu, anchor, unread, tabs, AccountOpens(opens.tab, { inbox = true }, opens.activity, opens.wanted, opens.profile, opens.signOut)) { menu = false }
+        AccountMenu(menu, anchor, api, unread, tabs, AccountOpens(opens.tab, { inbox = true }, opens.activity, opens.wanted, opens.profile, opens.signOut)) { menu = false }
         if (inbox) {
             NotificationsPanel(
                 api,

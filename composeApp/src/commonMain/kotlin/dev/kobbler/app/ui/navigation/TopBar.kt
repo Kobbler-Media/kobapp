@@ -38,7 +38,6 @@ import dev.kobbler.app.ui.components.PillRadius
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.player.PlayOnButton
-import dev.kobbler.app.ui.player.playOnOffered
 
 internal val TopBarHeight = 64.dp
 
@@ -50,24 +49,25 @@ fun KobTopBar(
     onSearchClick: () -> Unit = {},
     onToggleFullscreen: (() -> Unit)? = null,
     account: (@Composable () -> Unit)? = null,
+    /** Kept clear at the start, for the way back of the page underneath. */
+    startRoom: Dp = 0.dp,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.fillMaxWidth().height(TopBarHeight).padding(horizontal = KobappTheme.dimens.pageGutter),
+        modifier = modifier.fillMaxWidth().height(TopBarHeight).padding(horizontal = KobappTheme.dimens.pageGutter).padding(start = startRoom),
     ) {
         Box(Modifier.weight(1f)) { SearchField(onSearchClick) }
         TopBarControls(isFullscreen, onToggleFullscreen, account)
     }
 }
 
-/** What stands in the page's top corner. On a title's own page, whose back button has the other corner, it is all there is. */
 @Composable
-internal fun TopBarControls(isFullscreen: Boolean, onToggleFullscreen: (() -> Unit)?, account: (@Composable () -> Unit)?, modifier: Modifier = Modifier) {
+private fun TopBarControls(isFullscreen: Boolean, onToggleFullscreen: (() -> Unit)?, account: (@Composable () -> Unit)?) {
     val colors = KobappTheme.colors
     Row(
         // Right from the last control otherwise wanders off to whatever lies furthest right on
         // the page below, a browse grid's alphabet bar.
-        modifier.focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() } }.focusGroup(),
+        Modifier.focusProperties { onExit = { if (requestedFocusDirection == FocusDirection.Right) cancelFocusChange() } }.focusGroup(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -83,13 +83,6 @@ internal fun TopBarControls(isFullscreen: Boolean, onToggleFullscreen: (() -> Un
         }
         account?.invoke()
     }
-}
-
-/** How much of the corner [TopBarControls] takes, for a page's own first line to stay clear of. */
-@Composable
-internal fun topBarControlsWidth(fullscreen: Boolean): Dp {
-    val button = KobappTheme.dimens.buttonHeight + 8.dp
-    return button * (1 + (if (fullscreen) 1 else 0) + (if (playOnOffered()) 1 else 0))
 }
 
 @Composable

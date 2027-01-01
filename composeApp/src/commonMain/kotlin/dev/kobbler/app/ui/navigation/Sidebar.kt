@@ -53,11 +53,10 @@ data class SidebarItem(
     val section: Section,
     val label: String,
     val icon: ImageVector,
-    val badgeCount: Int = 0,
 )
 
 /** What follows the sections of the library, set apart by a line as on the web. */
-private val ExtraSections = setOf(Section.Watchlist, Section.Downloads, Section.Offline, Section.Calendar, Section.Settings, Section.Activity)
+private val ExtraSections = setOf(Section.Watchlist, Section.Offline, Section.Calendar)
 
 /** Google's TV drawer sets 24dp icons in 48dp rows for 3 to 7 destinations; this one lists up to 14, so both are a step smaller. */
 private class RailLook(val pad: Dp, val row: Dp, val icon: Dp, val logo: Dp)
@@ -93,8 +92,6 @@ fun KobSidebar(
     onSelect: (Section) -> Unit = {},
     onSearchClick: (() -> Unit)? = null,
     unread: Int = 0,
-    accountSelected: Boolean = false,
-    onAccountClick: () -> Unit = {},
 ) {
     val colors = KobappTheme.colors
     val dimens = KobappTheme.dimens
@@ -135,7 +132,7 @@ fun KobSidebar(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 2.dp, bottom = 18.dp),
+                    .padding(top = 2.dp, bottom = if (tvMode) 10.dp else 18.dp),
             ) {
                 RailGlyph(glyph) {
                     Image(painterResource(Res.drawable.brand), contentDescription = null, modifier = Modifier.requiredSize(look.logo).clip(CircleShape))
@@ -160,7 +157,7 @@ fun KobSidebar(
                     look = look,
                     onClick = onSearchClick,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(4.dp))
             }
 
             // The rail is taller than a 1080p screen once every tab is listed, and its rows
@@ -192,7 +189,7 @@ fun KobSidebar(
             }
             LazyColumn(
                 state = listState,
-                contentPadding = PaddingValues(bottom = 8.dp),
+                contentPadding = PaddingValues(bottom = if (tvMode) 0.dp else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.weight(1f),
             ) {
@@ -203,8 +200,7 @@ fun KobSidebar(
                     SidebarRow(
                         label = item.label,
                         icon = item.icon,
-                        badgeCount = item.badgeCount,
-                        isActive = item.section == active && !searchSelected && !accountSelected,
+                        isActive = item.section == active && !searchSelected,
                         reveal = reveal,
                         glyph = glyph,
                         look = look,
@@ -215,7 +211,7 @@ fun KobSidebar(
 
             if (tvMode) {
                 Box(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(colors.lineSoft))
-                AccountRow(profile, unread, accountSelected, glyph, reveal, onAccountClick)
+                AccountRow(profile, unread, active == Section.More && !searchSelected, glyph, reveal) { onSelect(Section.More) }
             }
         }
     }
@@ -262,7 +258,6 @@ private fun SidebarRow(
     glyph: Dp,
     look: RailLook,
     onClick: () -> Unit,
-    badgeCount: Int = 0,
 ) {
     val colors = KobappTheme.colors
     val hover = remember { MutableInteractionSource() }
@@ -289,28 +284,14 @@ private fun SidebarRow(
                 modifier = Modifier.requiredSize(look.icon),
             )
         }
-        Row(
+        Text(
+            label,
+            color = tint,
+            style = KobappTheme.type.body.inMenuFace(),
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+            softWrap = false,
             modifier = Modifier.weight(1f).padding(end = 12.dp).graphicsLayer { alpha = reveal() },
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                label,
-                color = tint,
-                style = KobappTheme.type.body.inMenuFace(),
-                maxLines = 1,
-                overflow = TextOverflow.Clip,
-                softWrap = false,
-                modifier = Modifier.weight(1f),
-            )
-            if (badgeCount > 0) {
-                Box(
-                    Modifier.clip(KobappTheme.shapes.pill).background(if (isActive) colors.onAction else colors.action)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                ) {
-                    Text(badgeCount.toString(), color = if (isActive) colors.action else colors.onAction, style = KobappTheme.type.caption)
-                }
-            }
-        }
+        )
     }
 }

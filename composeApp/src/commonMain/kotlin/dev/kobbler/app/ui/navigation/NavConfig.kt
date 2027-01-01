@@ -4,6 +4,7 @@ import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.data.inDefaultOrder
 import dev.kobbler.app.offline.Offline
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.ui.dashboard.SearchScope
 
 /**
@@ -16,7 +17,14 @@ data class NavConfig(
     val libraryTabs: List<Destination.Tab>,
 ) {
     val moreTabs: List<Destination.Tab> = menuTabs - bottomBarTabs.toSet() - libraryTabs.toSet()
+
+    /** As on the web, what the account leads to is out of the sidebar. A remote has no corner to reach for, so a TV ends its own with the account. */
+    fun sidebarTabs(formFactor: FormFactor): List<Destination.Tab> =
+        if (formFactor == FormFactor.TV) menuTabs - moreTabs.toSet() + Destination.Tab.More else menuTabs - ManagedTabs
 }
+
+/** What needs managing, which the account leads to. */
+internal val ManagedTabs = setOf(Destination.Tab.Downloads, Destination.Tab.Activity)
 
 private val UsualLibrary = listOf(
     Destination.Tab.Movies,

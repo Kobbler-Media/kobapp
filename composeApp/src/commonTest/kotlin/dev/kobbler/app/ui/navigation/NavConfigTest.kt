@@ -3,6 +3,7 @@ package dev.kobbler.app.ui.navigation
 import dev.kobbler.app.data.MenuEntry
 import dev.kobbler.app.data.defaultMenu
 import dev.kobbler.app.data.withHidden
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.ui.dashboard.SearchScope
 import dev.kobbler.app.ui.navigation.Destination.Tab
 import kotlin.test.Test
@@ -43,6 +44,19 @@ class NavConfigTest {
             val config = config(menu)
             assertEquals(config.menuTabs.toSet(), (config.bottomBarTabs + config.libraryTabs + config.moreTabs).toSet() - setOf(Tab.Library, Tab.More))
         }
+    }
+
+    @Test
+    fun aTvReachesTheWholeMenuFromItsSidebarAndTheAccount() {
+        for (menu in listOf(everything, everything.withHidden("discover", true), menu("books", "watchlist", "movies", "activity"))) {
+            val config = config(menu)
+            val sidebar = config.sidebarTabs(FormFactor.TV)
+            assertEquals(Tab.More, sidebar.last())
+            assertEquals(config.menuTabs.toSet(), (sidebar + config.moreTabs).toSet() - Tab.More)
+            assertTrue(sidebar.none { it in config.moreTabs })
+        }
+        val leftOut = listOf(Tab.Watchlist, Tab.Downloads, Tab.Offline, Tab.Calendar, Tab.Activity)
+        assertEquals(leftOut.toSet(), config(everything).moreTabs.toSet())
     }
 
     @Test

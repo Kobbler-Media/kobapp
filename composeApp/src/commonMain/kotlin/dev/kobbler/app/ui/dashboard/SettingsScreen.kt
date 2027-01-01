@@ -6,6 +6,7 @@ import dev.kobbler.app.ui.components.KobSwitch
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.OptionItem
 import dev.kobbler.app.ui.components.OptionsMenu
+import dev.kobbler.app.ui.navigation.NoteBadge
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
 import androidx.compose.foundation.border
@@ -713,6 +714,8 @@ internal fun SettingsRow(
     key: String,
     value: String? = null,
     danger: Boolean = false,
+    /** Something going on there, lit up at the end of the row. */
+    note: String? = null,
     /** Marks a row that leads to a page of its own. */
     opens: Boolean = false,
     onClick: (() -> Unit)? = null,
@@ -758,6 +761,7 @@ internal fun SettingsRow(
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f).padding(start = 12.dp),
         )
+        if (note != null) NoteBadge(note)
         if (opens) {
             Spacer(Modifier.width(8.dp))
             Icon(Lucide.ChevronRight, null, tint = colors.textLo, modifier = Modifier.size(18.dp))
