@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.dashboard
 
+import dev.kobbler.app.data.AnyLanguage
 import dev.kobbler.app.data.Lookup
 import dev.kobbler.app.data.NamedChoice
 import dev.kobbler.app.data.ReleasePeriod
@@ -117,6 +118,8 @@ internal fun moreFields(now: TitleFilter, offered: TitleChoices): List<FilterFie
     val films = now.kind != TitleKind.Shows
     val shows = now.kind != TitleKind.Movies
     val narrows = now.list.narrows
+    val usualLanguage = offered.defaultLanguage
+    val languages = (listOf(usualLanguage, AnyLanguage) + offered.languages.map { it.id }).distinct()
     val hidesOwned = now.owned?.not() ?: offered.hidesOwned
     return listOfNotNull(
         date("From", now.from, "1990", end = false) { now.copy(from = it) },
@@ -133,9 +136,8 @@ internal fun moreFields(now: TitleFilter, offered: TitleChoices): List<FilterFie
         FilterField.Find("Not about", "Anything to leave out", Lookup.Keywords, now.withoutKeywords, About, leavesOut = true) { now.copy(withoutKeywords = it) }.takeIf { narrows },
         orAny("Age rating", "Any rating", now.certificate, offered.certificates, Details, { it }) { now.copy(certificate = it) }.takeIf { narrows && films },
         orAny("Status", "Any status", now.status, ShowStatus.entries, Details, { it.label }) { now.copy(status = it) }.takeIf { narrows && shows },
-        orAny("Language", "Any language", now.language, offered.languages.map { it.id }, Details, { id -> offered.languages.find { it.id == id }?.name ?: id }) {
-            now.copy(language = it)
-        },
+        picks("Language", now.language ?: usualLanguage, usualLanguage, languages, offered::languageLabel, Details) { now.copy(language = it.takeIf { it != usualLanguage }) }
+            .takeIf { offered.languages.isNotEmpty() },
         runtime("Runs at least", now.runtimeMin) { now.copy(runtimeMin = it) }.takeIf { narrows },
         runtime("Runs at most", now.runtimeMax) { now.copy(runtimeMax = it) }.takeIf { narrows },
         FilterField.Pick(
@@ -144,6 +146,8 @@ internal fun moreFields(now: TitleFilter, offered: TitleChoices): List<FilterFie
         ),
     )
 }
+
+private fun TitleChoices.languageLabel(id: String) = if (id == AnyLanguage) "Any language" else languages.find { it.id == id }?.name ?: id
 
 private fun ownedLabel(hide: Boolean) = if (hide) "Hide them" else "Show them"
 

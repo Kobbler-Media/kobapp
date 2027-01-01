@@ -52,6 +52,9 @@ data class NamedChoice(val id: Int, val name: String)
 @Serializable
 data class LanguageChoice(val id: String, val name: String)
 
+/** Stands for titles in every language, where a code would name one. */
+const val AnyLanguage = "any"
+
 /** What the server can narrow a list by. */
 @Immutable
 @Serializable
@@ -64,6 +67,8 @@ data class TitleChoices(
     val networks: List<NamedChoice> = emptyList(),
     val studios: List<NamedChoice> = emptyList(),
     val languages: List<LanguageChoice> = emptyList(),
+    /** What titles are in unless asked for: a code, or [AnyLanguage]. */
+    @SerialName("default_language") val defaultLanguage: String = AnyLanguage,
     val certificates: List<String> = emptyList(),
     @SerialName("hides_owned") val hidesOwned: Boolean = false,
 ) {
@@ -89,6 +94,7 @@ data class TitleFilter(
     val withoutKeywords: List<Int> = emptyList(),
     val studio: Int? = null,
     val network: Int? = null,
+    /** A code or [AnyLanguage]; null leaves it to the server's setting. */
     val language: String? = null,
     val runtimeMin: Int? = null,
     val runtimeMax: Int? = null,
