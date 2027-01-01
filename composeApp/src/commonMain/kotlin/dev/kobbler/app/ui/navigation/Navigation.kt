@@ -600,6 +600,7 @@ private enum class Zone { Sidebar, Content }
 
 private const val SIDEBAR_SEARCH_IDX = -1
 private const val SidebarNavDebounceMs = 300L
+private const val NothingToFocusMs = 500L
 
 private val RailPinnedFrom = 1100.dp
 
@@ -639,6 +640,7 @@ internal fun DesktopScaffold(
     val tabStates = rememberSaveableStateHolder()
     val pageFocus = remember { PageFocusReturn() }
     var barFocused by remember { mutableStateOf(false) }
+    var anyFocus by remember { mutableStateOf(false) }
     val keyScope = rememberCoroutineScope()
 
     val current = nav.current
@@ -674,7 +676,10 @@ internal fun DesktopScaffold(
             zone = Zone.Content
         }
     }
+    // Search asked for on a page goes back to what asked for it, and search stepped onto in the menu to the menu.
+    var searchOverPage by remember { mutableStateOf(false) }
     val openSearch = {
+        searchOverPage = zone == Zone.Content
         nav.openSearch()
         showSearchPage()
     }
@@ -719,7 +724,7 @@ internal fun DesktopScaffold(
             backInterceptors.consume() -> true
             showSearch -> {
                 closeSearch()
-                zone = if (tvMode) Zone.Sidebar else Zone.Content
+                zone = if (tvMode && !searchOverPage) Zone.Sidebar else Zone.Content
                 true
             }
             zone == Zone.Sidebar -> {
@@ -834,7 +839,10 @@ internal fun DesktopScaffold(
                     .focusRequester(rootFocus)
                     // Focus coming in from above the scaffold stops at this box, which shows
                     // nothing and leads nowhere: the page takes it from there.
-                    .onFocusChanged { if (it.isFocused && zone == Zone.Content) keyScope.launch { pageFocus.returnFocus() } }
+                    .onFocusChanged {
+                        anyFocus = it.hasFocus
+                        if (it.isFocused && zone == Zone.Content) keyScope.launch { pageFocus.returnFocus() }
+                    }
                     .focusable()
                     .backInput(handleBack)
                     .onPreviewKeyEvent { event ->
@@ -850,7 +858,12 @@ internal fun DesktopScaffold(
                                 Key.DirectionUp -> {
                                     if (sidebarIdx > minSidebarIdx) {
                                         sidebarIdx--
-                                        if (sidebarIdx < 0) nav.openSearch(from = railOrigin) else showSearch = false
+                                        if (sidebarIdx < 0) {
+                                            searchOverPage = false
+                                            nav.openSearch(from = railOrigin)
+                                        } else {
+                                            showSearch = false
+                                        }
                                     }
                                     true
                                 }
@@ -1004,6 +1017,12 @@ internal fun DesktopScaffold(
     // onPreviewKeyEvent on the root sees a focused descendant's keys before it does.
     LaunchedEffect(nav.current, zone, showSearch) {
         if (zone == Zone.Sidebar) rootFocus.requestFocus()
+    }
+    // A page with nothing to focus, an empty list say, would leave the remote's keys with nowhere to go.
+    LaunchedEffect(anyFocus, nav.current, zone) {
+        if (!tvMode || anyFocus || zone == Zone.Sidebar) return@LaunchedEffect
+        delay(NothingToFocusMs)
+        rootFocus.requestFocus()
     }
 }
 
@@ -1179,7 +1198,7 @@ private fun SingleTabContent(
                 onDiscoverItemClick = { item -> nav.navigate(discoverItemDestination(item)) },
                 onLiveClick = { card -> openLiveCard(card, nav, player, gps, api, playerScope) },
                 onUpcomingClick = { item -> linkDestination(item.link)?.let(nav::navigate) },
-                onOpenSection = { nav.navigate(tabForSection(it)) },
+                onOpenSection = { nav.openTab(tabForSection(it)) },
                 onSeeAll = nav::openDiscoverList,
                 onRecentClick = { item ->
                     val linked = item.link?.let(::linkDestination)

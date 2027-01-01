@@ -173,7 +173,7 @@ fun WatchHistoryScreen(
                             if (!allChosen) selected.addAll(entries.map { it.key() })
                         },
                         size = KobButtonSize.Small,
-                        modifier = Modifier.focusKey("select-all"),
+                        modifier = Modifier.focusKey("select-all", entryEligible = false),
                     )
                     if (chosen.isNotEmpty()) {
                         val unhide = chosen.all { it.excluded }

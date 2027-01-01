@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,8 @@ import dev.kobbler.app.data.GenreCount
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.kobfocus.FocusScope
+import dev.kobbler.kobfocus.LocalFocusScope
 import dev.kobbler.kobfocus.focusKey
 
 private const val AllCategories = "All categories"
@@ -65,8 +68,10 @@ fun CategoryPage(
     val entry = rememberFocusOnAppear(genres.isEmpty())
     // Focus cannot land on a tile the grid has not composed, so it starts at the one in force.
     val grid = remember(genres.isEmpty()) { LazyGridState(genres.indexOfFirst { it.name == entryName } + 1) }
+    // Its own memory: the page's must still name the control this was opened from.
+    val focusScope = remember { FocusScope() }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
+        CompositionLocalProvider(LocalFocusScope provides focusScope) { Column(
             Modifier
                 .fillMaxSize()
                 .background(colors.bg)
@@ -113,7 +118,7 @@ fun CategoryPage(
                     )
                 }
             }
-        }
+        } }
     }
 }
 

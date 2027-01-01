@@ -1,8 +1,10 @@
 package dev.kobbler.kobfocus
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
@@ -88,6 +90,10 @@ class FocusScope {
         return heirs.toList()
     }
 
+    /** What held focus went and left nobody to take it, as an error's Retry does, so whatever is shown next may. */
+    internal var orphaned by mutableStateOf(false)
+        private set
+
     internal suspend fun handOffVanished() {
         val gone = vanished.value ?: return
         vanished.value = null
@@ -96,9 +102,21 @@ class FocusScope {
         for (key in heirsOf(gone)) {
             if (requesters[key]?.takesFocus(key) == true) return
         }
+        orphaned = true
+    }
+
+    /** What coming back to the page gives focus to, for as long as it keeps it: the viewer's own place, so nothing else may claim it. */
+    var returnedTo: String? = null
+        private set
+
+    internal suspend fun returnTo(key: String?): Boolean {
+        returnedTo = key
+        return restore(key)
     }
 
     fun onFocused(key: String) {
+        orphaned = false
+        if (key != returnedTo) returnedTo = null
         lastFocusedKey = key
         focusedKey = key
     }

@@ -85,12 +85,15 @@ fun FocusScopeHost(
     LaunchedEffect(id, restoreEnabled) {
         if (!restoreEnabled) return@LaunchedEffect
         var granted = false
-        snapshotFlow { scope.registrations }.collectLatest {
-            if (granted) return@collectLatest
+        snapshotFlow { scope.registrations to scope.orphaned }.collectLatest { (_, orphaned) ->
+            if (granted) {
+                if (orphaned && scope.focused == null) scope.focusFirst()
+                return@collectLatest
+            }
             granted = when {
                 // The live memory first: a host re-enabled in place — its layer uncovered — has
                 // never been disposed, so the store still holds whatever it had before.
-                scope.restore(scope.save() ?: store.recall(id)) -> true
+                scope.returnTo(scope.save() ?: store.recall(id)) -> true
                 fallback != null -> { fallback(scope); true }
                 else -> scope.focusFirst()
             }

@@ -61,7 +61,7 @@ fun NotificationsScreen(
                                         icon = Lucide.CheckCheck,
                                         size = KobButtonSize.Small,
                                         onClick = inbox::readAll,
-                                        modifier = Modifier.focusKey("mark-all-read"),
+                                        modifier = Modifier.focusKey("mark-all-read", entryEligible = false),
                                     )
                                 }
                                 if (inbox.anyRead) {
@@ -70,7 +70,7 @@ fun NotificationsScreen(
                                         icon = Lucide.Trash2,
                                         size = KobButtonSize.Small,
                                         onClick = { confirmClear = true },
-                                        modifier = Modifier.focusKey("clear-read"),
+                                        modifier = Modifier.focusKey("clear-read", entryEligible = false),
                                     )
                                 }
                             }

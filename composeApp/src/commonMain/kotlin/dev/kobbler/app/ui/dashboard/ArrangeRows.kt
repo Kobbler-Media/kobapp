@@ -31,6 +31,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -163,6 +165,8 @@ internal fun ArrangeRows(
                                 } else {
                                     Modifier
                                         .focusKey("menu.$id")
+                                        // What stands below the rows starts further left, and Left would go there.
+                                        .focusProperties { left = FocusRequester.Cancel }
                                         .tvAutoGlow(cornerRadiusDp = 8f, scale = TvFocusScale.None)
                                         .clickable { if (held == id) drop() else held = id }
                                 },

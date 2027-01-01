@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.conflate
@@ -103,10 +104,10 @@ fun ErrorScreen(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (onBack != null) {
-                    KobButton(text = "Go Back", onClick = onBack)
+                    KobButton(text = "Go Back", onClick = onBack, modifier = Modifier.focusKey("error.back"))
                 }
                 if (onRetry != null) {
-                    KobButton(text = "Retry", onClick = onRetry, style = KobButtonStyle.Primary, icon = Lucide.RefreshCw)
+                    KobButton(text = "Retry", onClick = onRetry, style = KobButtonStyle.Primary, icon = Lucide.RefreshCw, modifier = Modifier.focusKey("error.retry", preferredEntry = true))
                 }
             }
         }

@@ -3,9 +3,9 @@ package dev.kobbler.app.ui.dashboard
 import androidx.compose.runtime.saveable.rememberSaveable
 import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.ReadingProgressDialog
 import dev.kobbler.app.ui.offline.bookAvailableOffline
 import dev.kobbler.app.ui.offline.continueAvailableOffline
-
 import androidx.compose.foundation.background
 import dev.kobbler.app.ui.scrollsUnderTopChrome
 import dev.kobbler.app.ui.LocalTopChromeOverlap
@@ -37,7 +37,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.app.data.*
@@ -329,7 +328,7 @@ private fun AllBooksGrid(
                 ),
                 horizontalArrangement = Arrangement.spacedBy(dimens.s3),
                 verticalArrangement = Arrangement.spacedBy(dimens.s4),
-                modifier = Modifier.scrollsUnderTopChrome(gridState).onSizeChanged { gridWidthPx = it.width }.fillMaxSize().focusInert(progressBook != null).focusRequester(gridFocus).swallowUpAtTop(focus, topRowKey),
+                modifier = Modifier.scrollsUnderTopChrome(gridState).onSizeChanged { gridWidthPx = it.width }.fillMaxSize().focusRequester(gridFocus).swallowUpAtTop(focus, topRowKey),
             ) {
                 if (readNext.isNotEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }, key = "read-next") {
@@ -428,19 +427,15 @@ private fun AllBooksGrid(
 
             LoadingMoreIndicator({ isLoadingMore }, accentColor)
 
-            val popoverBook = progressBook
-            if (popoverBook != null) {
-                val progressState by produceState(0f, popoverBook.id) {
+            val readBook = progressBook
+            if (readBook != null) {
+                val progressState by produceState(0f, readBook.id) {
                     value = try {
-                        val pct = api.getReaderProgress(popoverBook.id).progressPercent ?: 0.0
+                        val pct = api.getReaderProgress(readBook.id).progressPercent ?: 0.0
                         (pct / 100.0).toFloat().coerceIn(0f, 1f)
                     } catch (_: Exception) { 0f }
                 }
-                dev.kobbler.app.ui.components.ReadingProgressPopover(
-                    book = popoverBook,
-                    progress = progressState,
-                    onDismiss = { progressBook = null },
-                )
+                ReadingProgressDialog(readBook, progressState) { progressBook = null }
             }
         }
     }

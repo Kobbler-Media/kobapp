@@ -125,7 +125,7 @@ fun ClaimEntryFocus(
                 withFrameNanos { }
                 continue
             }
-            if (isContentKey(settled)) {
+            if (isContentKey(settled) || settled == scope.returnedTo) {
                 onClaimed()
                 return@LaunchedEffect
             }

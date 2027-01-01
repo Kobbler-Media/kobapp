@@ -248,10 +248,10 @@ fun LiveSeriesRuleScreen(
                     }
                 } else {
                     Row(
-                        Modifier.fillMaxSize().padding(horizontal = gutter, vertical = dimens.s2),
+                        Modifier.fillMaxSize().padding(start = gutter, end = gutter, top = dimens.s2, bottom = dimens.s6),
                         horizontalArrangement = Arrangement.spacedBy(dimens.s4),
                     ) {
-                        RuleList(data.rules, draft, accent, Modifier.width(210.dp).fillMaxHeight()) { draft = it; selectedId = it.id.takeIf { id -> id.isNotBlank() } }
+                        RuleList(data.rules, draft, accent, Modifier.width(210.dp).fillMaxHeight().verticalScroll(rememberScrollState())) { draft = it; selectedId = it.id.takeIf { id -> id.isNotBlank() } }
                         Box(Modifier.width(392.dp).fillMaxHeight()) {
                             RuleEditor(draft, data.channels, accent, Modifier.verticalScroll(rememberScrollState())) { draft = it }
                         }
