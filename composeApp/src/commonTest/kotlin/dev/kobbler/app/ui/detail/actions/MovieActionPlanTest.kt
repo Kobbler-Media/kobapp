@@ -5,12 +5,9 @@ import dev.kobbler.app.ui.detail.actions.MovieAction.DiscMenus
 import dev.kobbler.app.ui.detail.actions.MovieAction.Download
 import dev.kobbler.app.ui.detail.actions.MovieAction.FromStart
 import dev.kobbler.app.ui.detail.actions.MovieAction.Keep
-import dev.kobbler.app.ui.detail.actions.MovieAction.Kids
 import dev.kobbler.app.ui.detail.actions.MovieAction.Play
-import dev.kobbler.app.ui.detail.actions.MovieAction.Replace
 import dev.kobbler.app.ui.detail.actions.MovieAction.Resume
 import dev.kobbler.app.ui.detail.actions.MovieAction.SetWatched
-import dev.kobbler.app.ui.detail.actions.MovieAction.Streams
 import dev.kobbler.app.ui.detail.actions.MovieAction.Waiting
 import dev.kobbler.app.ui.detail.actions.MovieAction.Want
 import dev.kobbler.app.ui.detail.actions.MovieAction.WatchAgain
@@ -51,17 +48,17 @@ class MovieActionPlanTest {
             listOf(Want(wanted = true), Watchlist),
         ),
         Case(
-            "no file but a stream plays it and offers the picker",
+            "no file but a stream plays it",
             online.copy(movie = movie.copy(filePath = null), canStream = true, canPickStream = true),
-            listOf(Play, Streams(), Want(wanted = false), Watchlist, SetWatched(true), Download),
+            listOf(Play, Want(wanted = false), Watchlist, SetWatched(true), Download),
         ),
         Case(
             "while streams are looked for, the lead waits",
             streamed.copy(outlook = StreamOutlook.Finding),
-            listOf(Waiting(StreamOutlook.Finding), Streams(), Want(wanted = false), Watchlist, SetWatched(true), Download),
+            listOf(Waiting(StreamOutlook.Finding), Want(wanted = false), Watchlist, SetWatched(true), Download),
         ),
         Case(
-            "with no streams there is nothing to pick or restart, and Want stands out",
+            "with no streams there is nothing to restart, and Want stands out",
             streamed.copy(movie = streamed.movie.copy(watchPositionSeconds = 600), outlook = StreamOutlook.None),
             listOf(Waiting(StreamOutlook.None), Want(wanted = false, prominent = true), Watchlist, SetWatched(true), Download),
         ),
@@ -73,9 +70,8 @@ class MovieActionPlanTest {
         Case(
             "a search that failed leaves Stream to ask again",
             streamed.copy(outlook = StreamOutlook.Failed),
-            listOf(Play, Streams(), Want(wanted = false), Watchlist, SetWatched(true), Download),
+            listOf(Play, Want(wanted = false), Watchlist, SetWatched(true), Download),
         ),
-        Case("a film with a file keeps the choice of a stream in More", online.copy(canPickStream = true), listOf(Play, Watchlist, SetWatched(true), Download, Streams(tucked = true))),
         Case("a file does not wait on streams", online.copy(outlook = StreamOutlook.Finding), listOf(Play, Watchlist, SetWatched(true), Download)),
         Case("a disc plays with its menus too", online.copy(hasDiscMenus = true), listOf(Play, Watchlist, SetWatched(true), DiscMenus, Download)),
         Case("a downloaded film has left its disc behind", online.copy(hasDiscMenus = true, offline = true, playableOffline = true, downloadStarted = true), listOf(Play, Download)),
@@ -102,29 +98,28 @@ class MovieActionPlanTest {
             listOf(Watchlist),
         ),
         Case(
-            "keep and kids access come last",
-            online.copy(canKeep = true, canManageKids = true),
-            listOf(Play, Watchlist, SetWatched(true), Download, Keep, Kids),
-        ),
-        Case(
-            "a contributor can replace the file, after everything else",
-            online.copy(canKeep = true, canManageKids = true, canReplace = true),
-            listOf(Play, Watchlist, SetWatched(true), Download, Keep, Kids, Replace),
-        ),
-        Case(
-            "with no file there is nothing to replace",
-            online.copy(canReplace = true, movie = movie.copy(filePath = null)),
-            listOf(Want(wanted = false), Watchlist),
-        ),
-        Case(
-            "offline, nothing is replaced",
-            online.copy(canReplace = true, offline = true, playableOffline = true, downloadStarted = true),
-            listOf(Play, Download),
+            "keep comes last",
+            online.copy(canKeep = true),
+            listOf(Play, Watchlist, SetWatched(true), Download, Keep),
         ),
     )
 
     @Test
     fun `actions per state`() {
         for (case in cases) assertEquals(case.expected, movieActions(case.state), case.name)
+    }
+
+    @Test
+    fun `the list of streams is offered only while a stream is what would play`() {
+        val cases = listOf(
+            "ready" to streamed to true,
+            "still looking" to streamed.copy(outlook = StreamOutlook.Finding) to true,
+            "none" to streamed.copy(outlook = StreamOutlook.None) to false,
+            "a file" to online.copy(canPickStream = true, canStream = true) to false,
+            "a saved copy" to streamed.copy(playableOffline = true) to false,
+            "offline" to streamed.copy(offline = true) to false,
+            "nothing to pick with" to streamed.copy(canPickStream = false) to false,
+        )
+        for ((case, expected) in cases) assertEquals(expected, offersStreams(case.second), case.first)
     }
 }

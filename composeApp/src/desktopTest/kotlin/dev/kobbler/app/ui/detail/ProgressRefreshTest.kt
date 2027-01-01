@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.detail
 
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,11 +18,11 @@ import dev.kobbler.app.ui.navigation.NavigationState
 import dev.kobbler.app.ui.player.GlobalPlayerState
 import dev.kobbler.app.ui.player.reportProgress
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.runBlocking
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.test.Test
+import kotlinx.coroutines.runBlocking
 
 /** Progress saved while a detail page was away, or behind it, shows on the page without reopening it. */
 @OptIn(ExperimentalTestApi::class)
@@ -70,6 +71,10 @@ class ProgressRefreshTest {
         }
     }
 
+    private fun DesktopComposeUiTest.awaitMarks(count: Int) = waitUntil("$count episodes marked watched", UiTimeoutMs) {
+        onAllNodesWithContentDescription("Watched", useUnmergedTree = true).fetchSemanticsNodes().size == count
+    }
+
     @Test
     fun `an episode watched after Rewatch from the start shows as watched, and what came before stays reset`() {
         val reset = AtomicBoolean(false)
@@ -78,18 +83,18 @@ class ProgressRefreshTest {
             "$SHOW_PATH/watch-state" to { reset.set(true); """{"updated_count":12}""" },
         )
         val gps = GlobalPlayerState()
-        detailPage(Destination.TvShowDetail("show-1"), routes, gps = gps, formFactor = FormFactor.Desktop, width = 1280, height = 900) { stub ->
+        detailPage(Destination.TvShowDetail("show-1"), routes, gps = gps, formFactor = FormFactor.Desktop, width = 1280, height = 1600) { stub ->
             val api = KobblerApi(HttpClient(), stub.url, "token")
-            awaitText("6 / 12 watched")
+            awaitMarks(0)
             runBlocking { gps.reportProgress(api, "episode", "e3-2", 2_700_000L, finished = true) }
-            awaitText("7 / 12 watched")
+            awaitMarks(1)
 
             performAction("Rewatch from the start")
             onNodeWithText("Start over").performClick()
-            awaitText("0 / 12 watched")
+            awaitMarks(0)
 
             runBlocking { gps.reportProgress(api, "episode", "e1-1", 2_700_000L, finished = true) }
-            awaitText("1 / 12 watched")
+            awaitMarks(1)
             awaitText("S1 E2", substring = true)
         }
     }

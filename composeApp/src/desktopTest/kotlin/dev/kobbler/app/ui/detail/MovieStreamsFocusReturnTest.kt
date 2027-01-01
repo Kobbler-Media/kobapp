@@ -26,11 +26,11 @@ class MovieStreamsFocusReturnTest {
     @Test
     fun `closing a movie's stream options returns to the button that opened them`() =
         detailPage(Destination.MovieDetail("m1"), routes, canStream = true) {
-            moveUntil(Key.DirectionRight, { it == "Streams" })
-            assertEquals("Streams", focusedText())
+            moveUntil(Key.DirectionRight, { it == ChooseStreamLabel })
+            assertEquals(ChooseStreamLabel, focusedText())
             press(Key.Enter)
             waitUntil(timeoutMillis = UiTimeoutMs) { focusedText()?.contains("Film.2020.1080p") == true }
             press(Key.Back)
-            assertFocusSettlesOn("Streams")
+            assertFocusSettlesOn(ChooseStreamLabel)
         }
 }

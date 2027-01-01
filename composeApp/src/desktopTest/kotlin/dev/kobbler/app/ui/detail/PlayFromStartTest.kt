@@ -200,12 +200,12 @@ class PlayFromStartTest {
     fun markingAMovieUnwatchedForgetsWhereItWasLeft() = runUiTest {
         val watched = nearEnd.copy(isWatched = true)
         movieRig(watched, """{"watched":true,"position_seconds":5900}""") { rig ->
-            performAction("Mark unwatched")
+            performAction("Mark as unwatched")
             waitUntil(timeoutMillis = UiTimeoutMs) { rig.stub.requestBodies[MOVIE_STATE].orEmpty().contains("watched") }
             val sent = rig.stub.requestBodies.getValue(MOVIE_STATE)
             assertTrue(sent.contains("\"watched\":false"), sent)
             assertTrue(sent.contains("\"position_seconds\":0"), "unwatching kept the old position: $sent")
-            assertOfferedOnce("Mark watched")
+            assertOfferedOnce("Mark as watched")
             onNodeWithText("Play").assertExists()
             onAllNodesWithText("Resume").assertCountEquals(0)
         }

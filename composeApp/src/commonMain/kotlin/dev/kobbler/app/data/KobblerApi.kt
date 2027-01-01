@@ -239,7 +239,6 @@ data class MovieDetailDto(
     val year: Int? = null,
     val runtime: Int? = null,
     val description: String? = null,
-    val tagline: String? = null,
     @SerialName("poster_url") val posterUrl: String? = null,
     @SerialName("backdrop_url") val backdropUrl: String? = null,
     @SerialName("logo_url") val logoUrl: String? = null,
@@ -1054,6 +1053,9 @@ data class LibraryBookDto(
     @SerialName("series_index") val seriesIndex: Double? = null,
     val rating: Double? = null,
 )
+
+@Serializable
+private data class BookRecommendationDto(val id: String, val title: String, val authors: List<String> = emptyList())
 
 // -- Movies list DTO --
 
@@ -2078,7 +2080,6 @@ internal fun MovieDetailDto.toMovie(base: String): Movie = Movie(
     rating = rating?.toFloat(),
     genres = genres ?: emptyList(),
     synopsis = description,
-    tagline = tagline?.takeIf { it.isNotBlank() },
     contentRating = contentRating?.takeIf { it.isNotBlank() },
     kidsOverride = kidsOverride,
     kidsAllowed = kidsAllowed,
@@ -2224,6 +2225,13 @@ private fun BookDetailDto.toBook(base: String): Book = Book(
     isInLibrary = isInLibrary ?: true,
     wantStatus = wantStatus,
     seriesMemberships = seriesMemberships.map { BookSeriesEntry(seriesId = it.seriesId, seriesName = it.seriesName, seriesIndex = it.seriesIndex) },
+)
+
+private fun BookRecommendationDto.toBook(base: String): Book = Book(
+    id = id,
+    title = title,
+    author = authors.joinToString(", "),
+    coverUrl = "$base/api/v1/library/books/$id/cover",
 )
 
 private fun AuthorSummaryDto.toAuthor(base: String): Author = Author(
@@ -3171,6 +3179,11 @@ class KobblerApi(
 
     fun seriesListToModels(items: List<SeriesSummaryDto>): List<Series> =
         items.map { it.toSeries(apiUrl) }
+
+    suspend fun getBookRecommendations(id: String): List<Book> =
+        decodeMap<List<BookRecommendationDto>, List<Book>>(get("/api/v1/library/books/$id/recommendations")) { dtos ->
+            dtos.distinctBy { it.id }.map { it.toBook(apiUrl) }
+        }
 
     suspend fun getSeries(id: String): Series =
         decode<SeriesSummaryDto>(get("/api/v1/library/series/$id")).toSeries(apiUrl)
@@ -4593,7 +4606,6 @@ class KobblerApi(
                 releaseDates = runCatching {
                     (d["release_dates"] as? JsonObject)?.let { json.decodeFromJsonElement(ReleaseDatesDto.serializer(), it).toModel() }
                 }.getOrNull(),
-                tagline = str("tagline")?.ifBlank { null },
                 contentRating = str("content_rating")?.ifBlank { null },
                 directors = crew.directors(),
                 writers = crew.writers(),

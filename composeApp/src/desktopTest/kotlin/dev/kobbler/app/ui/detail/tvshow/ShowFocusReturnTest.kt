@@ -5,10 +5,13 @@ import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import dev.kobbler.app.UiTimeoutMs
-import kotlin.test.Test
+import dev.kobbler.app.ui.detail.ChooseStreamLabel
 import dev.kobbler.app.ui.player.GlobalPlayerState
+import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+
+private const val FIRST_MENU = "Episode 1 options"
 
 /**
  * Whatever the remote just pressed on the show page — a stream picker, a want, a dialog —
@@ -31,17 +34,21 @@ class ShowFocusReturnTest {
     private fun streamablePage(json: String = streamable, width: Int = 960, test: DesktopComposeUiTest.() -> Unit) =
         showPage(json = json, routes = routes, canStream = true, width = width) { test() }
 
-    private fun DesktopComposeUiTest.toFirstEpisode(action: String) {
+    private fun DesktopComposeUiTest.pickFrom(menu: String, option: String) {
+        moveUntil(Key.DirectionRight, { it == menu })
+        assertEquals(menu, focusedText())
+        press(Key.Enter)
+        waitUntil("the menu", UiTimeoutMs) { focusedText() != menu }
+        moveUntil(Key.DirectionDown, { it == option }, maxSteps = 10)
+        assertEquals(option, focusedText())
+        press(Key.Enter)
+    }
+
+    private fun DesktopComposeUiTest.pickFromFirstEpisode(option: String) {
         press(Key.DirectionDown)
         assertEquals("Season 3", focusedText())
         moveUntil(Key.DirectionDown, { it != "Season 3" })
-        moveUntil(Key.DirectionRight, { it == action })
-        assertEquals(action, focusedText())
-    }
-
-    private fun DesktopComposeUiTest.rightUntil(prefix: String) {
-        moveUntil(Key.DirectionRight, { it?.startsWith(prefix) == true })
-        assertEquals(true, focusedText()?.startsWith(prefix), "never reached $prefix, at ${focusedText()}")
+        pickFrom(FIRST_MENU, option)
     }
 
     private fun DesktopComposeUiTest.awaitText(text: String) =
@@ -49,37 +56,33 @@ class ShowFocusReturnTest {
 
     @Test
     fun `closing an episode's stream options returns to the button that opened them`() = streamablePage {
-        toFirstEpisode("Stream options")
-        press(Key.Enter)
+        pickFromFirstEpisode(ChooseStreamLabel)
         waitUntil(timeoutMillis = UiTimeoutMs) { focusedText()?.contains("Remote.Show.S03E01.1080p") == true }
         press(Key.Back)
-        assertFocusSettlesOn("Stream options")
+        assertFocusSettlesOn(FIRST_MENU)
     }
 
     @Test
-    fun `wanting an episode from its row keeps focus on the bookmark, which stops wanting it`() = streamablePage {
-        toFirstEpisode("Want episode")
-        press(Key.Enter)
-        assertFocusSettlesOn("Stop wanting episode")
-        press(Key.Enter)
-        assertFocusSettlesOn("Want episode")
+    fun `wanting an episode from its menu goes back to its row, whose menu stops wanting it`() = streamablePage {
+        pickFromFirstEpisode("Want this episode")
+        assertFocusSettlesOn(FIRST_MENU)
+        pickFrom(FIRST_MENU, "Stop looking for it")
+        assertFocusSettlesOn(FIRST_MENU)
     }
 
     @Test
-    fun `wanting the next episode from the action row moves focus to the next action`() =
+    fun `wanting the next episode from More returns to More`() =
         streamablePage(showJson(inLibrary = { s, _ -> s < 3 }, position = 0), width = 1700) {
-        rightUntil("Want S3")
-        press(Key.Enter)
+        pickFrom("More", "Want S3 E2")
         assertFocusSettlesOn("More")
     }
 
     @Test
-    fun `cancelling the want dialog returns to the button that opened it`() = streamablePage(width = 1700) {
-        rightUntil("Want")
-        press(Key.Enter)
+    fun `cancelling the want dialog returns to More, which opened it`() = streamablePage(width = 1700) {
+        pickFrom("More", "Want")
         awaitText("Want this show")
         press(Key.Back)
-        assertFocusSettlesOn("Want")
+        assertFocusSettlesOn("More")
     }
 
     @Test

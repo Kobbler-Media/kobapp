@@ -1,11 +1,8 @@
 package dev.kobbler.app.ui.player
 
-import dev.kobbler.app.ui.detail.performAction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.sun.net.httpserver.HttpExchange
@@ -18,6 +15,9 @@ import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
+import dev.kobbler.app.ui.detail.ChooseStreamLabel
+import dev.kobbler.app.ui.detail.performAction
+import dev.kobbler.app.ui.detail.pickFromEpisode
 import io.ktor.client.HttpClient
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -96,7 +96,7 @@ class StreamSwitchTest {
 
         runOnIdle { gps.onSwitchStream!!() }
         waitUntil(timeoutMillis = UiTimeoutMs) { gps.streamPicker?.result?.options?.isNotEmpty() == true }
-        onNodeWithText("Stream options").assertExists()
+        onNodeWithText(CHOOSE_STREAM).assertExists()
         onNodeWithText("Release.searchhash").performClick()
 
         waitUntil(timeoutMillis = UiTimeoutMs) { stub.requestBodies[RESOLVE]?.contains("searchhash") == true }
@@ -180,7 +180,7 @@ class StreamSwitchTest {
                 }
             }
             waitForIdle()
-            onAllNodesWithContentDescription("Stream options").onFirst().performClick()
+            pickFromEpisode(1, ChooseStreamLabel)
             waitUntil(timeoutMillis = UiTimeoutMs) { gps.streamPicker?.result?.options?.isNotEmpty() == true }
             onNodeWithText("Release.searchhash").performClick()
 
@@ -295,7 +295,7 @@ class StreamSwitchTest {
     fun aPickForAnotherEpisodeNamesItWhileItLoads() = runUiTest {
         whileAPickResolves(
             "ep-1",
-            openPicker = { onAllNodesWithContentDescription("Stream options")[1].performClick() },
+            openPicker = { pickFromEpisode(2, ChooseStreamLabel) },
             screen = episodeScreen(twoEpisodes.copy(continueEpisode = startedShow.continueEpisode)),
         ) { switching ->
             val gps = switching.gps

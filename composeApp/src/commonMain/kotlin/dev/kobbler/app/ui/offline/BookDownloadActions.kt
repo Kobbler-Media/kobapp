@@ -36,11 +36,13 @@ internal fun rememberBookDownloads(book: Book, accent: Color): BookDownloads {
             text, accent, { engine?.downloadBook(book) },
             label = if (book.hasAudiobook) "Save book offline" else "Save offline",
             key = "download.book",
+            caption = if (book.hasAudiobook) "Save book" else "Save",
         ),
         audioAction = offlineRowAction(
             audio, KobappTheme.colors.accAudio, { engine?.downloadAudiobook(book) },
             label = if (readable) "Save audio offline" else "Save offline",
             key = "download.audio",
+            caption = if (readable) "Save audio" else "Save",
         ),
     )
 }

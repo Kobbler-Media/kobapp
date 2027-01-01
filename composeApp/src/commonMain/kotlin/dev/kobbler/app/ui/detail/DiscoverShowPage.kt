@@ -1,12 +1,5 @@
 package dev.kobbler.app.ui.detail
 
-import androidx.compose.runtime.rememberCoroutineScope
-import dev.kobbler.app.ui.components.OptionItem
-import kotlinx.coroutines.launch
-import dev.kobbler.app.ui.components.Lucide
-import dev.kobbler.app.ui.components.rememberArtTone
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,9 +8,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -28,13 +24,16 @@ import dev.kobbler.app.data.DiscoverEpisode
 import dev.kobbler.app.data.DiscoverEpisodeRef
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.TitleExtras
-import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionItem
+import dev.kobbler.app.ui.components.rememberArtTone
 import dev.kobbler.app.ui.detail.tvshow.episodeList
 import dev.kobbler.app.ui.detail.tvshow.setEpisodeWanted
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * A show Discover found, on the library's show page. Nothing here has history: once a
@@ -124,7 +123,6 @@ internal fun DiscoverShowPage(
     val artTone = rememberArtTone(show.backdropUrl ?: show.posterUrl, accent)
     ShowDetailLayout(
         show = show,
-        episodeTotal = detail.episodeTotal(),
         formFactor = formFactor,
         accent = accent,
         selectedSeasonIdx = selectedSeasonIdx,
@@ -157,6 +155,7 @@ internal fun DiscoverShowPage(
                     seasonIdx = selectedSeasonIdx,
                     accent = accent,
                     artTone = artTone,
+                    fallbackArt = show.backdropUrl ?: show.posterUrl,
                     currentEpisodeId = null,
                     api = null,
                     watchedOverrides = noOverrides,
@@ -171,18 +170,8 @@ internal fun DiscoverShowPage(
                 )
             }
         },
-        topBarStatus = { DiscoverStatus(detail.libraryStatus) },
         overlay = { ToastOverlay(toast, Modifier.align(Alignment.BottomCenter)) },
     )
-}
-
-@Composable
-internal fun DiscoverStatus(status: LibraryStatus) {
-    when (status) {
-        LibraryStatus.NotInLibrary -> TopBarStatus("Not in library")
-        LibraryStatus.Wanted -> TopBarStatus("Wanted", KobappTheme.colors.warn)
-        LibraryStatus.InLibrary -> Unit
-    }
 }
 
 private fun discoverSeasonMenu(season: Int?, accent: Color, onWantSeason: ((Int) -> Unit)?): SeasonMenu? {

@@ -1,63 +1,58 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.ui.components.Lucide
-import dev.kobbler.app.ui.components.OptionsMenu
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.CoroutineScope
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import dev.kobbler.app.ui.components.KobButtonStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import dev.kobbler.app.ui.components.KobButton
+import dev.kobbler.app.ui.components.KobButtonIcon
+import dev.kobbler.app.ui.components.KobButtonSize
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionsMenu
+import dev.kobbler.app.ui.components.height
 import dev.kobbler.app.ui.player.KeepAction
 import dev.kobbler.kobfocus.focusKey
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
- * The "everything else" control at the end of an action row.
+ * The "everything else" control at the end of an action row: [round] beside named buttons, captioned
+ * like the others under a phone's lead.
  *
  * [content] receives a close callback; an item that starts work is responsible for
  * dismissing the menu itself, so a slow request does not hold it open.
  */
 @Composable
-internal fun OverflowActions(
-    accent: Color,
-    modifier: Modifier = Modifier,
-    title: String = "More",
-    label: String = "More",
-    icon: ImageVector = Lucide.Ellipsis,
-    focusKeyName: String = "action.more",
-    quiet: Boolean = false,
-    labelled: Boolean = false,
-    content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
-) {
+internal fun OverflowActions(round: Boolean, content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val anchor = remember { FocusRequester() }
-    Box(modifier) {
-        val anchored = Modifier.focusKey(focusKeyName).focusRequester(anchor)
-        if (labelled) {
-            LabelledAction(icon = icon, label = label, onClick = { open = true }, accent = accent, modifier = anchored)
-        } else {
-            IconAction(
-                icon = icon,
-                label = label,
+    val anchored = Modifier.focusKey("action.more").focusRequester(anchor)
+    Box {
+        if (round) {
+            KobButton(
                 onClick = { open = true },
-                accent = accent,
-                modifier = anchored,
-                style = if (quiet) KobButtonStyle.Bare else KobButtonStyle.Ghost,
-                captioned = !quiet,
-            )
+                size = KobButtonSize.Round,
+                modifier = anchored.size(KobButtonSize.Big.height).semantics { contentDescription = MoreLabel },
+            ) {
+                KobButtonIcon(Lucide.Ellipsis, KobButtonSize.Round)
+            }
+        } else {
+            LabelledAction(Lucide.Ellipsis, MoreLabel, onClick = { open = true }, modifier = anchored)
         }
-        OptionsMenu(open, title, anchor, onClose = { open = false }, content = content)
+        OptionsMenu(open, MoreLabel, anchor, onClose = { open = false }, content = content)
     }
 }
+
+private const val MoreLabel = "More"
 
 /**
  * Optimistic: the server round trip is not worth a spinner on a control whose entire

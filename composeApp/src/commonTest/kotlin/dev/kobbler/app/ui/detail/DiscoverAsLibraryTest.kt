@@ -61,11 +61,6 @@ class DiscoverAsLibraryTest {
     }
 
     @Test
-    fun `the episode count comes from the season list, not the episodes loaded so far`() {
-        assertEquals(18, detail(season(0, 3), season(1, 8), season(2, 10), season(3, null)).episodeTotal())
-    }
-
-    @Test
     fun `an episode is tagged as the library tags it`() {
         assertEquals("S1 E3", episodeTag(1, 3))
         assertEquals("S12 E110", episodeTag(12, 110))
@@ -75,13 +70,13 @@ class DiscoverAsLibraryTest {
     fun `a discover movie reads as a library movie`() {
         val m = detail().copy(
             mediaType = "movie", runtime = 125, genres = listOf("Drama", "War"),
-            tagline = "Hold the line", contentRating = "R", directors = listOf("D"), writers = listOf("W1", "W2"),
+            contentRating = "R", directors = listOf("D"), writers = listOf("W1", "W2"),
         ).asMovie()
         assertEquals(Triple("Show", 2021, "2h 5m"), Triple(m.title, m.year, m.duration))
         assertEquals(125, m.runtimeMinutes)
         assertEquals(listOf("Drama", "War"), m.genres)
         assertEquals(Pair("About", "b"), Pair(m.synopsis, m.backdropUrl))
-        assertEquals(Pair("Hold the line", "R"), Pair(m.tagline, m.contentRating))
+        assertEquals("R", m.contentRating)
         assertEquals(Pair(listOf("D"), listOf("W1", "W2")), Pair(m.directors, m.writers))
         assertNull(m.filePath)
     }

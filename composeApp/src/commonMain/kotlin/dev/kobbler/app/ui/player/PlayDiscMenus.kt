@@ -44,7 +44,7 @@ internal suspend fun GlobalPlayerState.playDiscMenus(player: Player, api: Kobble
             type = "movie", id = movie.id,
             streamUrl = session.url, newSessionId = session.sessionId,
             newTitle = movie.title, newSubtitle = subtitle,
-            newPosterUrl = movie.posterUrl, newLogoUrl = movie.logoUrl,
+            newPosterUrl = movie.posterUrl, newBackdropUrl = movie.backdropUrl, newLogoUrl = movie.logoUrl,
             destination = Destination.MovieDetail(movie.id),
             session = session,
             discStart = DiscStart.Menus,

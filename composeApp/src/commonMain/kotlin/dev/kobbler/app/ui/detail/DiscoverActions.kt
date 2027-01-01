@@ -1,9 +1,5 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.ui.components.Lucide
-import dev.kobbler.app.ui.components.playLabel
-import dev.kobbler.app.ui.player.StreamOutlook
-import dev.kobbler.app.ui.components.CardAction
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -12,6 +8,10 @@ import dev.kobbler.app.data.DiscoverDetail
 import dev.kobbler.app.data.LibraryStatus
 import dev.kobbler.app.data.Trailer
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.CardAction
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.playLabel
+import dev.kobbler.app.ui.player.StreamOutlook
 
 internal class DiscoverStreamAction(val detail: String?, val outlook: StreamOutlook, val play: () -> Unit, val pick: () -> Unit)
 
@@ -37,8 +37,8 @@ internal fun DiscoverActions(
     val nothing = stream?.outlook == StreamOutlook.None
     val actions = buildList {
         if (stream != null) {
-            add(waitingAction("play", stream.outlook) ?: RowAction("play", playLabel(started = false, streams = true), Lucide.Play, stream.play, detail = stream.detail))
-            if (!nothing) add(streamsAction(onPick = stream.pick))
+            val lead = waitingAction("play", stream.outlook) ?: RowAction("play", playLabel(started = false, streams = true), Lucide.Play, stream.play, detail = stream.detail)
+            add(lead.copy(onPickStream = stream.pick.takeUnless { nothing }))
         }
         if (wantable) add(RowAction("want", wantLabel, Lucide.Bookmark, onWant, enabled = !wantLoading, prominent = nothing))
         if (onAddToList != null && detail.libraryStatus == LibraryStatus.NotInLibrary) {
@@ -49,8 +49,8 @@ internal fun DiscoverActions(
             add(RowAction("refuse.$i", label, icon, refuse))
         }
         if (showWant && detail.libraryStatus == LibraryStatus.Wanted) {
-            add(RowAction("wanted", "Wanted", Lucide.BookmarkFilled, {}, tint = colors.warn))
+            add(RowAction("want", "Wanted", Lucide.BookmarkFilled, {}, tint = colors.warn))
         }
     }
-    DetailActionRow(actions = actions.withTrailer(trailer, toast = null), accent = accent, wide = wide, modifier = modifier, exitDown = exitDown)
+    DetailActionRow(actions.withTrailer(trailer, toast = null).inTitleRow(wide, hasFile = false), accent, wide, modifier, exitDown)
 }

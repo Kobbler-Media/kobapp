@@ -36,6 +36,7 @@ internal fun StreamSpecLine(option: StreamOption, playing: Boolean, marked: Bool
         itemVerticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(top = 3.dp),
     ) {
+        SpecBadge(option.quality.resolution ?: "SD", if (lit) colors.textHi else colors.bg, if (lit) colors.bg else colors.textHi)
         when {
             marked -> SpecBadge("Marked bad", tint(colors.err))
             playing -> SpecBadge("Playing", tint(colors.accMovies))
@@ -51,9 +52,9 @@ internal fun StreamSpecLine(option: StreamOption, playing: Boolean, marked: Bool
 }
 
 @Composable
-private fun SpecBadge(text: String, color: Color) = Text(
+private fun SpecBadge(text: String, color: Color, fill: Color = color.copy(alpha = 0.13f)) = Text(
     text, style = KobappTheme.type.caption.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1,
-    modifier = Modifier.background(color.copy(alpha = 0.13f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+    modifier = Modifier.background(fill, RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
 )
 
 @Composable

@@ -8,7 +8,6 @@ import dev.kobbler.app.ui.detail.actions.ShowAction.AutoDownload
 import dev.kobbler.app.ui.detail.actions.ShowAction.DownloadAll
 import dev.kobbler.app.ui.detail.actions.ShowAction.FromStart
 import dev.kobbler.app.ui.detail.actions.ShowAction.Keep
-import dev.kobbler.app.ui.detail.actions.ShowAction.Kids
 import dev.kobbler.app.ui.detail.actions.ShowAction.NextEpisode
 import dev.kobbler.app.ui.detail.actions.ShowAction.Play
 import dev.kobbler.app.ui.detail.actions.ShowAction.Resume
@@ -16,7 +15,6 @@ import dev.kobbler.app.ui.detail.actions.ShowAction.Rewatch
 import dev.kobbler.app.ui.detail.actions.ShowAction.StartOver
 import dev.kobbler.app.ui.detail.actions.ShowAction.Upcoming
 import dev.kobbler.app.ui.detail.actions.ShowAction.Stream
-import dev.kobbler.app.ui.detail.actions.ShowAction.Streams
 import dev.kobbler.app.ui.detail.actions.ShowAction.Waiting
 import dev.kobbler.app.ui.detail.actions.ShowAction.WantEpisode
 import dev.kobbler.app.ui.detail.actions.ShowAction.WantShow
@@ -124,29 +122,24 @@ class ShowActionPlanTest {
             listOf(Stream(at(2, 0), 600), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), DownloadAll, AutoDownload, StartOver),
         ),
         Case(
-            "a stream offers the others beside it",
+            "a stream found resumes where it stopped",
             streamed.copy(outlook = StreamOutlook.Ready),
-            listOf(Stream(at(2, 0), 600), Streams(at(2, 0)), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
-        ),
-        Case(
-            "an episode with a file keeps the choice of a stream in More",
-            online.copy(show = show(continueAt = Triple(1, 0, 600)), canPickStream = true, downloads = null),
-            listOf(Resume(at(1, 0), 600), WantShow(), Watchlist, NextEpisode(at(1, 1)), FromStart(at(1, 0)), StartOver, Streams(at(1, 0), tucked = true)),
+            listOf(Stream(at(2, 0), 600), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
         ),
         Case(
             "while streams are looked for, the lead waits",
             streamed.copy(outlook = StreamOutlook.Finding),
-            listOf(Waiting(StreamOutlook.Finding), Streams(at(2, 0)), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
+            listOf(Waiting(StreamOutlook.Finding), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
         ),
         Case(
-            "with no streams there is nothing to pick or restart, and Want stands out",
+            "with no streams there is nothing to restart, and Want stands out",
             streamed.copy(outlook = StreamOutlook.None),
             listOf(Waiting(StreamOutlook.None), WantShow(prominent = true), Watchlist, WantEpisode(at(2, 0), "e2-1"), StartOver),
         ),
         Case(
             "an episode saved here does not wait on streams",
             streamed.copy(outlook = StreamOutlook.None, streamsOnDevice = true),
-            listOf(Stream(at(2, 0), 600), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver, Streams(at(2, 0), tucked = true)),
+            listOf(Stream(at(2, 0), 600), WantShow(), Watchlist, WantEpisode(at(2, 0), "e2-1"), FromStart(at(2, 0)), StartOver),
         ),
         Case(
             "everything downloaded and followed only offers the follow toggle",
@@ -184,9 +177,9 @@ class ShowActionPlanTest {
             listOf(Rewatch(at(1, 0)), Watchlist),
         ),
         Case(
-            "keep and kids access come last",
-            online.copy(show = everythingWatched, downloads = null, canKeep = true, canManageKids = true),
-            listOf(Rewatch(at(1, 0)), WantShow(), Watchlist, Keep, Kids),
+            "keep comes last",
+            online.copy(show = everythingWatched, downloads = null, canKeep = true),
+            listOf(Rewatch(at(1, 0)), WantShow(), Watchlist, Keep),
         ),
         Case(
             "unwatching the resume episode here forgets its position",
@@ -213,5 +206,18 @@ class ShowActionPlanTest {
     @Test
     fun `actions per state`() {
         for (case in cases) assertEquals(case.expected, showActions(case.state), case.name)
+    }
+
+    @Test
+    fun `the list of streams is offered only while a stream is what would play`() {
+        val cases = listOf(
+            "ready" to streamed to at(2, 0),
+            "still looking" to streamed.copy(outlook = StreamOutlook.Finding) to at(2, 0),
+            "none" to streamed.copy(outlook = StreamOutlook.None) to null,
+            "a file" to online.copy(show = show(continueAt = Triple(1, 0, 600)), canPickStream = true) to null,
+            "an episode saved here" to streamed.copy(streamsOnDevice = true) to null,
+            "nothing to pick with" to streamed.copy(canPickStream = false) to null,
+        )
+        for ((case, expected) in cases) assertEquals(expected, streamsOfferedFor(case.second), case.first)
     }
 }

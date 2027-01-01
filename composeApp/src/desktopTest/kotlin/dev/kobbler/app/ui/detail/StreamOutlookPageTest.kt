@@ -76,11 +76,11 @@ class StreamOutlookPageTest {
                 onNodeWithText("Finding streams…").assertIsNotEnabled()
                 waitUntil("focus on the waiting button", UiTimeoutMs) { focusedText() == "Finding streams…" }
                 found.countDown()
-                waitFor(label)
+                val lead = awaitLead(label)
                 waitForIdle()
                 val none = label != "Stream"
-                assertEquals(none, onNodeWithText(label).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Disabled) != null, "${page.name}: $label")
-                assertEquals(if (none) 0 else 1, onAllNodesWithContentDescription("Streams").fetchSemanticsNodes().size, "${page.name}: Streams beside $label")
+                assertEquals(none, lead.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Disabled) != null, "${page.name}: $label")
+                assertEquals(if (none) 0 else 1, onAllNodesWithContentDescription(ChooseStreamLabel).fetchSemanticsNodes().size, "${page.name}: Streams beside $label")
                 assertEquals(label, focusedText()?.substringBefore(" S1"), "${page.name}: focus moved")
                 assertEquals(1, searches.size, "${page.name}: searched more than once")
             }

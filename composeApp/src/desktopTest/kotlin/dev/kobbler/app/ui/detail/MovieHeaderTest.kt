@@ -1,14 +1,15 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.runUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
 import io.ktor.client.HttpClient
 import kotlin.test.Test
@@ -25,7 +26,6 @@ class MovieHeaderTest {
         duration = "1h 39m", contentRating = "R", rating = 3.5f, genres = listOf("Horror", "Drama"),
         runtimeMinutes = 99, watchPositionSeconds = 300,
     )
-    // A viewer's row: a contributor's Replace file is meant to be the first thing into More.
     private val api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token", canWant = false)
 
     private fun movie(formFactor: FormFactor, width: Int, height: Int, test: androidx.compose.ui.test.DesktopComposeUiTest.() -> Unit) =
@@ -57,12 +57,14 @@ class MovieHeaderTest {
     @Test
     fun `on a phone, what does not fit beside Resume is in More`() = movie(FormFactor.Phone, 280, 900) {
         onNodeWithContentDescription("More").assertExists()
-        assertOfferedOnce("From start", "Mark watched", "Watchlist")
+        assertOfferedOnce("From start", "Mark as watched", "Watchlist")
     }
 
     @Test
-    fun `beside a poster, the row keeps the watched toggle and More has the rest`() = movie(FormFactor.Desktop, 1280, 900) {
-        onNodeWithContentDescription("Mark watched").assertExists()
-        assertOfferedOnce("Watchlist", "Rate")
+    fun `on a wide page the row names two at most and More has the rest`() = movie(FormFactor.Desktop, 1280, 900) {
+        onNodeWithContentDescription("Watchlist").assertExists()
+        for (tucked in listOf("From start", "Mark as watched", "Rate")) onAllNodesWithContentDescription(tucked).assertCountEquals(0)
+        openOverflowIfAny()
+        for (tucked in listOf("From start", "Mark as watched", "Rate")) onNodeWithText(tucked).assertExists()
     }
 }

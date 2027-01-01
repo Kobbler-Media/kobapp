@@ -21,6 +21,7 @@ import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
+import dev.kobbler.app.ui.detail.ChooseStreamLabel
 import io.ktor.client.HttpClient
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -154,11 +155,11 @@ class DeadStreamTest {
     }
 
     @Test
-    fun `Streams plays the one picked, from the search the page already made`() {
+    fun `the list plays the one picked, from the search the page already made`() {
         for (title in titles) for (onDisk in listOf(true, false)) {
             val pick: ComposeUiTest.() -> Unit = {
-                waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithContentDescription("Streams").fetchSemanticsNodes().isNotEmpty() }
-                onNodeWithContentDescription("Streams").performClick()
+                waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithContentDescription(ChooseStreamLabel).fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithContentDescription(ChooseStreamLabel).performClick()
                 waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithText("goodhash", substring = true).fetchSemanticsNodes().isNotEmpty() }
                 onAllNodesWithText("goodhash", substring = true).onFirst().performClick()
             }
@@ -187,8 +188,8 @@ class DeadStreamTest {
     @Test
     fun `Play does not go back to a picked stream that could not be opened`() {
         for (title in titles) rig(title, Phase.Buffering, autoPlay = false, press = {}, refuses = "deadhash", settled = false) { rig ->
-            waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithContentDescription("Streams").fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithContentDescription("Streams").performClick()
+            waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithContentDescription(ChooseStreamLabel).fetchSemanticsNodes().isNotEmpty() }
+            onNodeWithContentDescription(ChooseStreamLabel).performClick()
             waitUntil(timeoutMillis = WAIT_MS) { onAllNodesWithText("deadhash", substring = true).fetchSemanticsNodes().isNotEmpty() }
             onAllNodesWithText("deadhash", substring = true).onFirst().performClick()
             waitUntil(timeoutMillis = WAIT_MS) { rig.gps.loadingError != null }

@@ -1,7 +1,6 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.ui.components.Lucide
-import dev.kobbler.app.ui.player.StreamOutlook
+import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,8 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.ContinueEpisode
+import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
-import dev.kobbler.app.data.RatedKind
 import dev.kobbler.app.data.Trailer
 import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.data.localToday
@@ -27,20 +26,23 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.components.KobButtonStyle
 import dev.kobbler.app.ui.components.KobDialog
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.playLabel
-import dev.kobbler.app.ui.components.remainingLabel
+import dev.kobbler.app.ui.components.shortTime
 import dev.kobbler.app.ui.detail.actions.EpisodeRef
 import dev.kobbler.app.ui.detail.actions.ShowAction
 import dev.kobbler.app.ui.detail.actions.ShowActionState
 import dev.kobbler.app.ui.detail.actions.episodeAt
 import dev.kobbler.app.ui.detail.actions.firstEpisode
 import dev.kobbler.app.ui.detail.actions.showActions
+import dev.kobbler.app.ui.detail.actions.streamsOfferedFor
 import dev.kobbler.app.ui.detail.tvshow.upcomingLabel
 import dev.kobbler.app.ui.offline.LocalOfflineEngine
 import dev.kobbler.app.ui.offline.episodesPlayableOffline
 import dev.kobbler.app.ui.offline.isAvailableOffline
 import dev.kobbler.app.ui.offline.rememberShowDownloads
 import dev.kobbler.app.ui.player.KeepAction
+import dev.kobbler.app.ui.player.StreamOutlook
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.launch
 
@@ -53,6 +55,8 @@ internal fun ShowActions(
     watchedOverrides: SnapshotStateMap<String, Boolean>,
     wantOverrides: SnapshotStateMap<String, Boolean>,
     toast: ToastState,
+    rating: MyRatingState?,
+    want: ShowWantState?,
     onPlayEpisode: (Int, Int, Boolean) -> Unit,
     onRestarted: (ContinueEpisode?) -> Unit,
     wide: Boolean,
@@ -70,35 +74,29 @@ internal fun ShowActions(
     // Held out here, not in the action: menu content is disposed on close, so state
     // remembered in there resets to the fetched snapshot and offers "Add" again.
     var inList by remember(show.inWatchlist) { mutableStateOf(show.inWatchlist) }
-    var showWantPicker by remember { mutableStateOf(false) }
     var confirmRewatch by remember { mutableStateOf(false) }
-    var wantMode by remember(show.autoWantMode) { mutableStateOf(show.autoWantMode) }
-    val kids = rememberShowKidsAccess(show, api, toast)
-    val rating = rememberMyRating(RatedKind.Show, show.id, api, toast)
     val engine = LocalOfflineEngine.current
     val canStream = api?.canStream == true && supportsVideoPlayback
     val downloads = rememberShowDownloads(show, canStream)
     val streams = !isAvailableOffline(OfflineKind.Episode, show.continueEpisode?.episodeId)
 
-    val plan = showActions(
-        ShowActionState(
-            show = show,
-            selectedSeasonIdx = selectedSeasonIdx,
-            watched = watchedOverrides,
-            wanted = wantOverrides,
-            canPlayVideo = supportsVideoPlayback,
-            onDevice = episodesPlayableOffline(),
-            connected = api != null,
-            canWant = api?.canWant == true,
-            downloads = downloads,
-            canStream = canStream,
-            canPickStream = onStreamEpisodePick != null,
-            streamsOnDevice = !streams,
-            outlook = outlook,
-            canKeep = keep != null,
-            canManageKids = kids != null,
-        ),
+    val state = ShowActionState(
+        show = show,
+        selectedSeasonIdx = selectedSeasonIdx,
+        watched = watchedOverrides,
+        wanted = wantOverrides,
+        canPlayVideo = supportsVideoPlayback,
+        onDevice = episodesPlayableOffline(),
+        connected = api != null,
+        canWant = want != null,
+        downloads = downloads,
+        canStream = canStream,
+        canPickStream = onStreamEpisodePick != null,
+        streamsOnDevice = !streams,
+        outlook = outlook,
+        canKeep = keep != null,
     )
+    val pick = streamsOfferedFor(state)?.let { at -> onStreamEpisodePick?.let { open -> { open(at.seasonIdx, at.episodeIdx) } } }
     val tag: (EpisodeRef) -> String? = { at ->
         show.seasons.getOrNull(at.seasonIdx)?.let { season -> show.episodeAt(at)?.let { episodeTag(season.number, it.number) } }
     }
@@ -121,18 +119,18 @@ internal fun ShowActions(
             key = key, label = playLabel(started = true, fromInternet), icon = Lucide.Play, onClick = play(at, false),
             detail = tag(at),
             progress = total?.takeIf { it > 0 }?.let { position.toFloat() / it },
-            remaining = total?.let { remainingLabel(it - position) },
+            remaining = total?.let { shortTime(it - position) },
+            onPickStream = pick.takeIf { fromInternet },
         )
     }
 
-    val actions = plan.map { action ->
+    val actions = showActions(state).map { action ->
         when (action) {
-            is ShowAction.Waiting -> waitingAction("action.stream", action.outlook)!!
-            is ShowAction.Streams -> streamsAction(action.tucked) { onStreamEpisodePick?.invoke(action.at.seasonIdx, action.at.episodeIdx) }
+            is ShowAction.Waiting -> waitingAction("action.stream", action.outlook)!!.copy(onPickStream = pick)
             is ShowAction.Resume -> resumeAction("action.resume", false, action.at, action.positionSeconds)
             is ShowAction.Stream ->
                 if (action.positionSeconds > 0) resumeAction("action.stream", streams, action.at, action.positionSeconds)
-                else RowAction("action.stream", playLabel(started = false, streams), Lucide.Play, play(action.at, false), detail = tag(action.at))
+                else RowAction("action.stream", playLabel(started = false, streams), Lucide.Play, play(action.at, false), detail = tag(action.at), onPickStream = pick)
             is ShowAction.Play ->
                 RowAction("action.play", "Play", Lucide.Play, play(action.at, false), detail = tag(action.at))
             // One tap, no confirm: the button says what it does, and next-up is the first
@@ -185,14 +183,12 @@ internal fun ShowActions(
             ShowAction.StartOver ->
                 RowAction("rewatch", "Rewatch from the start", Lucide.RotateCcw, { confirmRewatch = true }, caption = "Rewatch")
             is ShowAction.WantShow -> RowAction(
-                key = "wantShow",
-                // Naming the mode is the only way to tell "wanting everything" from "wanting
-                // new ones" once it is already on.
-                label = if (wantMode != "none") "Wanting: ${wantModeLabel(wantMode)}" else "Want",
-                icon = if (wantMode != "none") Lucide.BookmarkFilled else Lucide.Bookmark,
-                selected = wantMode != "none",
-                prominent = action.prominent && wantMode == "none",
-                onClick = { showWantPicker = true },
+                key = "want",
+                label = if (want?.mode != "none") "Wanted" else "Want",
+                icon = if (want?.mode != "none") Lucide.BookmarkFilled else Lucide.Bookmark,
+                tint = if (want?.mode != "none") KobappTheme.colors.warn else null,
+                prominent = action.prominent && want?.mode == "none",
+                onClick = { want?.picking = true },
             )
             ShowAction.Watchlist -> watchlistAction(
                 inList = inList,
@@ -202,18 +198,12 @@ internal fun ShowActions(
                 toggle = { on -> if (on) api?.addToWatchlist("show", show.id) else api?.removeFromWatchlist("show", show.id) },
             )
             ShowAction.Keep -> keepAction(keep!!)
-            ShowAction.Kids -> kidsAction(kids!!)
         }
     }.withTrailer(trailer, toast) + listOfNotNull(rating?.let(::rateAction))
-
-    if (rating != null) MyRatingDialog(rating, show.title, accent)
-
-    if (kids != null) KidsAccessDialog(kids, accent)
 
     if (confirmRewatch && api != null) {
         RewatchDialog(
             title = show.title,
-            accent = accent,
             onDismiss = { confirmRewatch = false },
             onConfirm = {
                 confirmRewatch = false
@@ -222,40 +212,12 @@ internal fun ShowActions(
         )
     }
 
-    if (showWantPicker && api != null) {
-        WantShowDialog(
-            currentMode = wantMode,
-            accent = accent,
-            onDismiss = { showWantPicker = false },
-            onPickMode = { mode ->
-                showWantPicker = false
-                val previous = wantMode
-                wantMode = mode
-                actionScope.launch {
-                    runCatching { api.setShowAutoWant(show.id, mode) }
-                        .onSuccess { toast.show("Wanting ${wantModeLabel(mode).lowercase()}") }
-                        .onFailure {
-                            wantMode = previous
-                            toast.show("Could not change what this show wants")
-                        }
-                }
-            },
-            onWantMissingOnce = {
-                showWantPicker = false
-                actionScope.launch {
-                    runCatching { api.wantAllMissingEpisodes(show.id) }
-                        .onSuccess { toast.show("Wanted every missing episode") }
-                        .onFailure { toast.show("Could not want the missing episodes") }
-                }
-            },
-        )
-    }
-
-    DetailActionRow(actions = actions, accent = accent, wide = wide, modifier = modifier, exitDown = exitDown)
+    val hasFile = show.seasons.any { s -> s.episodes.any { it.filePath != null } }
+    DetailActionRow(actions.inTitleRow(wide, hasFile), accent, wide, modifier, exitDown)
 }
 
 @Composable
-internal fun RewatchDialog(title: String, accent: Color, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+internal fun RewatchDialog(title: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     val colors = KobappTheme.colors
     KobDialog(
         title = "Rewatch $title?",
@@ -269,7 +231,7 @@ internal fun RewatchDialog(title: String, accent: Color, onDismiss: () -> Unit, 
             )
         },
         dismissButton = {
-            KobButton(text = "Cancel", onClick = onDismiss, modifier = Modifier.focusKey("rewatch.cancel"))
+            KobButton(text = "Cancel", onClick = onDismiss, style = KobButtonStyle.Ghost, modifier = Modifier.focusKey("rewatch.cancel"))
         },
     ) {
         Text(

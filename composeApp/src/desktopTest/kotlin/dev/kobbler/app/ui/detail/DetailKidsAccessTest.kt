@@ -5,7 +5,9 @@ import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.TvShow
@@ -17,7 +19,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
-/** An admin decides, from the title page's actions, whether a Kids profile sees it. */
+/** An admin decides, under Manage, whether a Kids profile sees it. */
 @OptIn(ExperimentalTestApi::class)
 class DetailKidsAccessTest {
 
@@ -49,7 +51,7 @@ class DetailKidsAccessTest {
                             )
                         } else {
                             TvShowDetailScreen(
-                                show = TvShow(id = "t1", title = "Title", year = 2020, posterUrl = "", contentRating = "TV-MA"),
+                                show = TvShow(id = "t1", title = "Title", year = 2020, posterUrl = "", contentRating = "TV-MA", status = "Ended"),
                                 formFactor = FormFactor.Desktop, onBack = {}, onPlayEpisode = { _, _, _ -> }, api = api,
                             )
                         }
@@ -63,11 +65,13 @@ class DetailKidsAccessTest {
     @Test
     fun `admin allows a title for kids profiles`() {
         for (kind in listOf("movie", "show")) page(kind, admin = true) { patches ->
-            performAction("Kids: hidden")
+            openManage()
+            onNodeWithText("Hidden from kids profiles").assertExists()
+            onNodeWithText("By rating").performScrollTo().performClick()
+            waitForIdle()
             onAllNodesWithText("Always show").onFirst().performClick()
             waitUntil(timeoutMillis = UiTimeoutMs) { patches.isNotEmpty() }
-            openOverflowIfAny()
-            waitUntil(timeoutMillis = UiTimeoutMs) { rowHas("Kids: shown") }
+            waitUntil(timeoutMillis = UiTimeoutMs) { rowHas("Shown on kids profiles") }
             assertTrue(patches.any { it.contains("\"kids_override\":true") }, "$kind: $patches")
         }
     }
@@ -75,8 +79,8 @@ class DetailKidsAccessTest {
     @Test
     fun `only admins see the control`() {
         for (kind in listOf("movie", "show")) page(kind, admin = false) {
-            openOverflowIfAny()
-            assertTrue(!rowHas("Kids: hidden") && !rowHas("Kids: shown"), kind)
+            openManage()
+            assertTrue(!rowHas("Kids profiles"), kind)
         }
     }
 }

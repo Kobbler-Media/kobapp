@@ -1,114 +1,99 @@
 package dev.kobbler.app.ui.detail.tvshow
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.Season
-import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.theme.ButtonWeight
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.FocusEdgeSlack
+import dev.kobbler.app.ui.components.Lucide
+import dev.kobbler.app.ui.components.OptionsMenu
+import dev.kobbler.app.ui.components.PillRadius
+import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.bleedHorizontally
 import dev.kobbler.app.ui.components.focusEdgeScrollDistance
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
-import dev.kobbler.app.ui.detail.OverflowActions
-import dev.kobbler.app.ui.components.OptionsMenu
 import dev.kobbler.app.ui.detail.gutterFor
 import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.delay
 
 private const val SeasonFocusSelectDelayMs = 180L
 
-private val MenuFade = 24.dp
 private val PillHeight = 40.dp
 
 /**
- * The strip scrolls out to both edges of the screen. Where a season menu sits at its end,
- * tabs run under the menu and fade out ahead of it, and the selected one is kept clear of
- * it.
+ * The strip scrolls out to both edges of the screen. What can be done to the selected season opens from
+ * its own chip: a segment of it to press, or OK on a remote, where focus has already selected it.
  */
 @Composable
 fun SeasonTabs(
     seasons: List<Season>,
     selectedIdx: Int,
-    accent: Color,
     formFactor: FormFactor,
     onSelected: (Int) -> Unit,
     entryFocus: FocusRequester? = null,
     exitDown: FocusRequester? = null,
     menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
 ) {
-    val colors = KobappTheme.colors
     val gutter = gutterFor(formFactor)
     val scrollState = rememberScrollState()
     // Focus alone switches season on a remote, so browsing costs one keypress instead
     // of two. Driven by focus rather than hover so a mouse pointer never triggers it.
     val focusSelects = formFactor == FormFactor.TV
-    val menuButton = !focusSelects && menu != null
     var focusedIdx by remember { mutableStateOf(-1) }
     var menuIdx by remember { mutableStateOf(-1) }
-    var menuWidthPx by remember { mutableIntStateOf(0) }
     val density = LocalDensity.current
-    val menuWidth = with(density) { menuWidthPx.toDp() }
     var selectedSpan by remember { mutableStateOf<IntRange?>(null) }
-    val shelves = remember(seasons) { localToday().let { today -> seasons.map { it.shelf(today) } } }
-    // Every tab saying "none" says nothing.
-    val marked = shelves.any { it.have > 0 }
     // A remote reveals the tab it focuses; a click or a page opened mid-show selects one
-    // that may sit past the end of the strip, or under the menu.
+    // that may sit past the end of the strip.
     if (!focusSelects) {
-        LaunchedEffect(selectedSpan, menuWidthPx, scrollState.viewportSize) {
+        LaunchedEffect(selectedSpan, scrollState.viewportSize) {
             val span = selectedSpan ?: return@LaunchedEffect
             val gutterPx = with(density) { gutter.roundToPx() }
             // The span is measured inside the strip's padding; the scroll runs over it.
-            val start = span.first
-            val end = span.last + gutterPx * 2 + menuWidthPx + with(density) { MenuFade.roundToPx() }
             val distance = focusEdgeScrollDistance(
-                offset = (start - scrollState.value).toFloat(),
-                size = (end - start).toFloat(),
+                offset = (span.first - scrollState.value).toFloat(),
+                size = (span.last - span.first + gutterPx * 2).toFloat(),
                 containerSize = scrollState.viewportSize.toFloat(),
                 margin = 0f,
                 hold = false,
@@ -125,109 +110,112 @@ fun SeasonTabs(
             onSelected(focusedIdx)
         }
     }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-        // Its own slack, and its own spec: the page above installs a vertical bring-into-view
-        // rule that would otherwise be applied to this strip's horizontal axis.
-        FocusEdgeSlack {
-            Row(
-                modifier = Modifier
-                    .bleedHorizontally(gutter)
-                    .then(if (menuButton) Modifier.fadeOutBefore(gutter + menuWidth) else Modifier)
-                    .horizontalScroll(scrollState)
-                    .padding(start = gutter, end = gutter + menuWidth + if (menuButton) MenuFade else 0.dp)
-                    // Geometry picks whatever sits under the tab, which past the first few
-                    // seasons is an episode's action icon rather than an episode. A season
-                    // still loading has no rows to take it, and geometry stands.
-                    .focusProperties {
-                        onExit = {
-                            if (requestedFocusDirection == FocusDirection.Down) runCatching { exitDown?.requestFocus() }
-                        }
+    // Its own slack, and its own spec: the page above installs a vertical bring-into-view
+    // rule that would otherwise be applied to this strip's horizontal axis.
+    FocusEdgeSlack {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .bleedHorizontally(gutter)
+                .horizontalScroll(scrollState)
+                .padding(horizontal = gutter)
+                // Geometry picks whatever sits under the tab, which past the first few
+                // seasons is an episode's menu rather than an episode. A season
+                // still loading has no rows to take it, and geometry stands.
+                .focusProperties {
+                    onExit = {
+                        if (requestedFocusDirection == FocusDirection.Down) runCatching { exitDown?.requestFocus() }
                     }
-                    .focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                seasons.forEachIndexed { idx, season ->
-                    val active = idx == selectedIdx
-                    val focusState = rememberTvFocusState()
-                    val anchor = remember { FocusRequester() }
-                    Box(if (active) Modifier.onPlaced { selectedSpan = it.positionInParent().x.toInt().let { x -> x..x + it.size.width } } else Modifier) {
-                        Row(
-                            modifier = Modifier
-                                .focusKey("season.${season.number}")
-                                .focusRequester(anchor)
-                                // Entry lands on the selected season rather than whichever tab is
-                                // geometrically nearest, which on a remote is always season one.
-                                .then(if (active && entryFocus != null) Modifier.focusRequester(entryFocus) else Modifier)
-                                .tvFocusGlow(focusState, cornerRadiusDp = 999f, scale = 1.02f)
-                                .clip(KobappTheme.shapes.pill)
-                                .background(if (active) colors.textHi else colors.elev1)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .onFocusChanged { if (it.isFocused) focusedIdx = idx }
-                                .tvClickable(focusState) {
-                                    onSelected(idx)
-                                    // Focus already selects on a remote, which leaves OK free to
-                                    // open the season's own menu without stepping off the tab.
-                                    if (focusSelects && menu != null) menuIdx = idx
-                                }
-                                .height(PillHeight)
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            // Weight is fixed across states on purpose: selection follows focus on
-                            // TV, and a bolder active label re-measures the row and shunts every
-                            // season after it sideways on each keypress.
-                            Text(
-                                season.label,
-                                style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold),
-                                color = if (active) colors.bg else colors.textMd,
-                            )
-                            shelves[idx].takeIf { marked && it.aired > 0 }?.let { ShelfMark(it, tint = if (active) colors.bg else colors.ok) }
-                        }
-                        if (menu != null && menuIdx == idx) {
-                            OptionsMenu(expanded = true, title = season.label, anchor = anchor, onClose = { menuIdx = -1 }, content = menu)
-                        }
+                }
+                .focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            seasons.forEachIndexed { idx, season ->
+                val active = idx == selectedIdx
+                val anchor = remember { FocusRequester() }
+                Box(if (active) Modifier.onPlaced { selectedSpan = it.positionInParent().x.toInt().let { x -> x..x + it.size.width } } else Modifier) {
+                    SeasonChip(
+                        season = season,
+                        active = active,
+                        menu = menu != null,
+                        remote = focusSelects,
+                        onSelect = {
+                            onSelected(idx)
+                            if (focusSelects && menu != null) menuIdx = idx
+                        },
+                        onMenu = { menuIdx = idx },
+                        // Entry lands on the selected season rather than whichever tab is
+                        // geometrically nearest, which on a remote is always season one.
+                        modifier = (if (active && entryFocus != null) Modifier.focusRequester(entryFocus) else Modifier)
+                            .onFocusChanged { if (it.isFocused) focusedIdx = idx },
+                        menuAnchor = anchor,
+                    )
+                    if (menu != null && menuIdx == idx) {
+                        OptionsMenu(expanded = true, title = season.label, anchor = anchor, onClose = { menuIdx = -1 }, content = menu)
                     }
                 }
             }
         }
-        // A pointer selects by clicking, so the menu needs a control of its own there.
-        if (menuButton) {
-            OverflowActions(
-                accent = accent,
-                label = "${seasons.getOrNull(selectedIdx)?.label} options",
-                focusKeyName = "season.more",
-                quiet = true,
-                content = menu,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .onSizeChanged { menuWidthPx = it.width },
-            )
-        }
     }
 }
 
-// Faded in a layer of its own rather than the whole strip's: an offscreen graphics layer
-// clips to the strip's height, and the focus ring is drawn above and below the tabs.
-private fun Modifier.fadeOutBefore(end: Dp): Modifier = drawWithContent {
-    val clear = size.width - end.toPx()
-    val fadeStart = clear - MenuFade.toPx()
-    val top = -size.height
-    val bottom = size.height * 2
-    clipRect(left = -size.width, top = top, right = fadeStart, bottom = bottom) {
-        this@drawWithContent.drawContent()
-    }
-    val band = Rect(fadeStart, top, clear, bottom)
-    drawIntoCanvas { canvas ->
-        canvas.saveLayer(band, Paint())
-        clipRect(band.left, band.top, band.right, band.bottom) { this@drawWithContent.drawContent() }
-        drawRect(
-            Brush.horizontalGradient(0f to Color.Black, 1f to Color.Transparent, startX = band.left, endX = band.right),
-            topLeft = band.topLeft,
-            size = band.size,
-            blendMode = BlendMode.DstIn,
-        )
-        canvas.restore()
+@Composable
+private fun SeasonChip(
+    season: Season,
+    active: Boolean,
+    menu: Boolean,
+    remote: Boolean,
+    onSelect: () -> Unit,
+    onMenu: () -> Unit,
+    menuAnchor: FocusRequester,
+    modifier: Modifier = Modifier,
+) {
+    val colors = KobappTheme.colors
+    val focus = rememberTvFocusState()
+    val fill = if (active) colors.textHi else colors.elev1
+    val ink = if (active) colors.bg else colors.textMd
+    val segment = menu && active && !remote
+    Row(
+        // Drawn by each chip's own row on a remote, where a clip here would cut its focus ring off.
+        Modifier.height(PillHeight).then(if (remote) Modifier else Modifier.clip(KobappTheme.shapes.pill).background(fill)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            modifier
+                .focusKey("season.${season.number}")
+                .then(if (segment) Modifier else Modifier.focusRequester(menuAnchor))
+                .tvFocusGlow(focus, cornerRadiusDp = PillRadius, scale = TvFocusScale.Subtle)
+                .clip(KobappTheme.shapes.pill)
+                .then(if (remote) Modifier.background(fill) else Modifier)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .tvClickable(focus, onSelect)
+                .fillMaxHeight()
+                .padding(start = 16.dp, end = if (segment) 12.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            // Weight is fixed across states on purpose: selection follows focus on
+            // TV, and a bolder active label re-measures the row and shunts every
+            // season after it sideways on each keypress.
+            Text(season.label, style = KobappTheme.type.bodySm.copy(fontWeight = ButtonWeight), color = ink)
+            // The same goes for the sign that OK has more to offer: every chip keeps room for it.
+            if (menu && remote) Icon(Lucide.Ellipsis, null, tint = if (active) ink else Color.Transparent, modifier = Modifier.size(16.dp))
+        }
+        if (segment) {
+            Box(Modifier.width(1.dp).fillMaxHeight().background(ink.copy(alpha = 0.24f)))
+            Box(
+                Modifier
+                    .width(42.dp)
+                    .fillMaxHeight()
+                    .focusKey("season.more", entryEligible = false)
+                    .focusRequester(menuAnchor)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(role = Role.Button, onClick = onMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Lucide.Ellipsis, "${season.label} options", tint = ink, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }

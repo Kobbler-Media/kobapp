@@ -1,32 +1,33 @@
 package dev.kobbler.app.ui.detail
 
-import dev.kobbler.app.ui.player.StreamOutlook
-import dev.kobbler.app.ui.offline.LocalOfflineEngine
-import dev.kobbler.app.ui.offline.episodesPlayableOffline
-
-import dev.kobbler.app.offline.downloadEpisodes
-
-import dev.kobbler.app.ui.components.PrefetchToDisk
-import dev.kobbler.app.ui.components.rememberArtTone
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.kobbler.app.data.ContinueEpisode
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.RatedKind
 import dev.kobbler.app.data.TvShow
+import dev.kobbler.app.offline.downloadEpisodes
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.PrefetchToDisk
+import dev.kobbler.app.ui.components.rememberArtTone
+import dev.kobbler.app.ui.detail.manage.ShowManage
 import dev.kobbler.app.ui.detail.tvshow.episodeList
+import dev.kobbler.app.ui.offline.LocalOfflineEngine
+import dev.kobbler.app.ui.offline.episodesPlayableOffline
+import dev.kobbler.app.ui.offline.rememberOnline
 import dev.kobbler.app.ui.player.KeepAction
+import dev.kobbler.app.ui.player.StreamOutlook
 
 @Composable
 fun TvShowDetailScreen(
@@ -93,10 +94,12 @@ fun TvShowDetailScreen(
     }
 
     val online = rememberTitleExtras(api, "tv", shown.tmdbId)
+    val rating = rememberMyRating(RatedKind.Show, shown.id, api, toast)
+    val want = rememberShowWant(shown, api, toast)
+    val kids = rememberShowKidsAccess(shown, api, toast)
     val artTone = rememberArtTone(shown.backdropUrl ?: shown.posterUrl, accent)
     ShowDetailLayout(
         show = shown,
-        episodeTotal = shown.regularEpisodes.size,
         formFactor = formFactor,
         accent = accent,
         selectedSeasonIdx = selectedSeasonIdx,
@@ -105,6 +108,9 @@ fun TvShowDetailScreen(
         modifier = modifier,
         api = api,
         online = online,
+        mine = rating,
+        watched = shown.regularEpisodes.let { all -> all.isNotEmpty() && all.all { it.isWatchedNow(watchedOverrides) } },
+        manage = if (want == null || !rememberOnline()) null else ({ ShowManage(shown, want, wantOverrides, kids) }),
         actions = { wide, anchor, exitDown ->
             ShowActions(
                 show = shown,
@@ -114,6 +120,8 @@ fun TvShowDetailScreen(
                 watchedOverrides = watchedOverrides,
                 wantOverrides = wantOverrides,
                 toast = toast,
+                rating = rating,
+                want = want,
                 onPlayEpisode = onPlayEpisode,
                 onRestarted = onRestarted,
                 wide = wide,
@@ -132,6 +140,7 @@ fun TvShowDetailScreen(
                 seasonIdx = selectedSeasonIdx,
                 accent = accent,
                 artTone = artTone,
+                fallbackArt = shown.backdropUrl ?: shown.posterUrl,
                 currentEpisodeId = shown.continueEpisode?.episodeId,
                 api = api,
                 watchedOverrides = watchedOverrides,
@@ -147,17 +156,11 @@ fun TvShowDetailScreen(
                 onEpisodeDetails = onEpisodeDetails,
             )
         },
-        topBarStatus = { WatchedCount(shown, watchedOverrides) },
         overlay = { ToastOverlay(toast, Modifier.align(Alignment.BottomCenter)) },
     )
-}
-
-@Composable
-private fun WatchedCount(show: TvShow, watchedOverrides: Map<String, Boolean>) {
-    val total = show.regularEpisodes.size
-    if (total == 0) return
-    val watched = show.regularEpisodes.count { it.isWatchedNow(watchedOverrides) }
-    TopBarStatus("$watched / $total watched", if (watched == total) KobappTheme.colors.ok else KobappTheme.colors.textHi)
+    if (rating != null) MyRatingDialog(rating, shown.title)
+    if (want != null) ShowWantDialog(want, accent)
+    if (kids != null) KidsAccessDialog(kids, accent)
 }
 
 /** Watched state after any change this screen has made since the show was fetched. */

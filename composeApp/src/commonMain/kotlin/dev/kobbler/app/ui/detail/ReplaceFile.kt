@@ -109,6 +109,9 @@ internal val ReplaceFileIcon = Lucide.Replace
 internal fun replaceFileAction(state: ReplaceFileState) =
     RowAction(key = "replace", label = ReplaceFileLabel, icon = ReplaceFileIcon, onClick = state::start)
 
+internal fun LibraryFile.about(): String? =
+    listOfNotNull(kind, sizeBytes?.takeIf { it > 0 }?.let(::formatBytes)).joinToString(" · ").ifEmpty { null }
+
 @Composable
 internal fun ReplaceFileDialogs(state: ReplaceFileState, accent: Color) {
     val colors = KobappTheme.colors
@@ -124,8 +127,7 @@ internal fun ReplaceFileDialogs(state: ReplaceFileState, accent: Color) {
                 state.choices.forEachIndexed { i, file ->
                     ChoiceRow(
                         label = file.releaseTitle ?: file.name,
-                        detail = listOfNotNull(file.kind, file.sizeBytes?.takeIf { it > 0 }?.let(::formatBytes))
-                            .joinToString(" · ").ifEmpty { null },
+                        detail = file.about(),
                         selected = false,
                         accent = accent,
                         focusKeyName = "replace.${file.id}",

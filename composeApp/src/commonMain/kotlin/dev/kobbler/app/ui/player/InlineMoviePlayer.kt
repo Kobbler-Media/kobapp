@@ -31,7 +31,6 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 
-
 @Composable
 fun InlineMoviePlayer(
     movie: Movie,
@@ -126,7 +125,7 @@ fun InlineMoviePlayer(
                             streamUrl = session.url, newSessionId = session.sessionId,
                             newTitle = movie.title,
                             newSubtitle = movieSubtitle,
-                            newPosterUrl = movie.posterUrl, newLogoUrl = movie.logoUrl,
+                            newPosterUrl = movie.posterUrl, newBackdropUrl = movie.backdropUrl, newLogoUrl = movie.logoUrl,
                             destination = Destination.MovieDetail(movie.id),
                             seekToSec = start.seekToSec,
                             session = session,
@@ -339,7 +338,7 @@ fun InlineMoviePlayer(
                                     streamUrl = start.session.url, newSessionId = start.session.sessionId,
                                     newTitle = movie.title,
                                     newSubtitle = movieSubtitle,
-                                    newPosterUrl = movie.posterUrl, newLogoUrl = movie.logoUrl,
+                                    newPosterUrl = movie.posterUrl, newBackdropUrl = movie.backdropUrl, newLogoUrl = movie.logoUrl,
                                     destination = Destination.MovieDetail(movie.id),
                                     seekToSec = start.seekToSec,
                                     session = start.session,
@@ -423,7 +422,7 @@ private suspend fun playDebridSession(
         streamUrl = session.url, newSessionId = session.sessionId,
         newTitle = movie.title,
         newSubtitle = "${movie.year} • ${movie.duration ?: ""}",
-        newPosterUrl = movie.posterUrl, newLogoUrl = movie.logoUrl,
+        newPosterUrl = movie.posterUrl, newBackdropUrl = movie.backdropUrl, newLogoUrl = movie.logoUrl,
         destination = Destination.MovieDetail(movie.id),
         seekToSec = resumeSeekSeconds(resumeSec, session.serverStartSeconds),
         session = session,

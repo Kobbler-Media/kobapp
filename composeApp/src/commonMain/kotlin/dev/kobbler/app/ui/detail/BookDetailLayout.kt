@@ -1,7 +1,6 @@
 package dev.kobbler.app.ui.detail
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -45,10 +45,7 @@ import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.ui.components.BackButtonGutter
-import dev.kobbler.app.ui.components.BackButtonTop
 import dev.kobbler.app.ui.components.ExpandableText
-import dev.kobbler.app.ui.components.KobBackButton
 import dev.kobbler.app.ui.components.KobChip
 import dev.kobbler.app.ui.components.KobChipStyle
 import dev.kobbler.app.ui.components.TvFocusScale
@@ -57,7 +54,6 @@ import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.kobTopInset
 import dev.kobbler.app.ui.offline.OfflineBadge
 import dev.kobbler.app.ui.offline.rememberOfflineItem
-import dev.kobbler.app.ui.safeTopPadding
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -70,8 +66,8 @@ internal fun BookDetailLayout(
     modifier: Modifier = Modifier,
     onAuthorClick: (String) -> Unit = {},
     onSeriesClick: (String) -> Unit = {},
-    topBarStatus: @Composable () -> Unit = {},
     release: String? = null,
+    extras: @Composable (gutter: Dp) -> Unit = {},
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val gutter = gutterFor(formFactor)
@@ -132,19 +128,12 @@ internal fun BookDetailLayout(
                 }
             }
 
+            extras(gutter)
             Spacer(Modifier.height(64.dp))
         }
         }
 
-        TopBar(
-            scroll = pageScroll,
-            book = book,
-            formFactor = formFactor,
-            gutter = gutter,
-            accent = accent,
-            status = topBarStatus,
-            onBack = onBack,
-        )
+        DetailTopBar(pageScroll.asPageScroll(), formFactor, onBack)
 
         overlay()
     }
@@ -341,7 +330,7 @@ private fun AuthorAndSeries(
                         ref.name,
                         style = KobappTheme.type.body.copy(fontWeight = FontWeight.Medium),
                         color = accent,
-                        modifier = Modifier.detailLink { onAuthorClick(ref.id) },
+                        modifier = Modifier.detailLink(centered) { onAuthorClick(ref.id) },
                     )
                 }
             }
@@ -360,24 +349,28 @@ private fun AuthorAndSeries(
                     label.uppercase(),
                     style = KobappTheme.type.bodySm.copy(letterSpacing = 0.12.em),
                     color = colors.textMd,
-                    modifier = Modifier.detailLink { onSeriesClick(sId) },
+                    modifier = Modifier.detailLink(centered) { onSeriesClick(sId) },
                 )
             }
         }
     }
 }
 
-private fun Modifier.detailLink(onClick: () -> Unit): Modifier = this
+/** Its words start on the page's own edge; the room around them for a press hangs outside it. */
+private fun Modifier.detailLink(centered: Boolean, onClick: () -> Unit): Modifier = this
+    .offset(x = if (centered) 0.dp else -LinkRoom)
     .tvAutoGlow(cornerRadiusDp = 6f, scale = TvFocusScale.Subtle)
     .clip(RoundedCornerShape(6.dp))
     .pointerHoverIcon(PointerIcon.Hand)
     .clickable(onClick = onClick)
-    .padding(horizontal = 4.dp, vertical = 2.dp)
+    .padding(horizontal = LinkRoom, vertical = 2.dp)
+
+private val LinkRoom = 4.dp
 
 @Composable
 private fun StatRow(book: Book) {
     val items = buildList {
-        if (book.rating != null) add("Rating" to "★ ${formatRating(book.rating)}")
+        if (book.rating != null) add("Rating" to formatRatingOutOf(book.rating, BOOK_RATING_OUT_OF))
         if (book.narrator != null) add("Narrator" to book.narrator)
         if (book.durationSeconds != null) add("Duration" to formatDuration(book.durationSeconds))
         if (book.formats.isNotEmpty()) add("Formats" to "${book.formats.size}")
@@ -432,39 +425,6 @@ private fun FormatChips(book: Book, accent: Color, centered: Boolean) {
         val audio = rememberOfflineItem(OfflineKind.Audiobook, book.id)?.state == OfflineState.Complete
         if (ebook || audio) {
             OfflineBadge(label = if (ebook && audio && book.hasAudiobook) "Book and audio offline" else "Available offline")
-        }
-    }
-}
-
-@Composable
-private fun TopBar(
-    book: Book,
-    scroll: ScrollState,
-    formFactor: FormFactor,
-    gutter: Dp,
-    accent: Color,
-    status: @Composable () -> Unit,
-    onBack: () -> Unit,
-) {
-    val colors = KobappTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .detailTopScrim(scroll.asPageScroll())
-            .safeTopPadding()
-            .padding(start = BackButtonGutter(formFactor, gutter), end = gutter, top = BackButtonTop, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        // Not on TV: nothing in the D-pad graph reaches this pinned bar, and the
-        // remote's BACK already unwinds the detail destination.
-        if (formFactor != FormFactor.TV) {
-            KobBackButton(onBack)
-        }
-
-        if (formFactor != FormFactor.Phone) {
-            Spacer(Modifier.weight(1f))
-            status()
         }
     }
 }

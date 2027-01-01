@@ -94,17 +94,55 @@ class DetailActionRowFitTest {
             setContent {
                 KobappTheme(formFactor = FormFactor.Desktop) {
                     Box(Modifier.width(2000.dp)) {
-                        DetailActionRow(listOf(actions[0], streamsAction(tucked = true) {}, actions[1]), accent = Color.Red, wide = wide)
+                        DetailActionRow(listOf(actions[0], RowAction("rate", "Rate", Lucide.Download, {}, tucked = true), actions[1]), accent = Color.Red, wide = wide)
                     }
                 }
             }
             waitForIdle()
-            assertEquals(0, onAllNodesWithContentDescription("Streams").fetchSemanticsNodes().size, "wide $wide")
+            assertEquals(0, onAllNodesWithContentDescription("Rate").fetchSemanticsNodes().size, "wide $wide")
             onNodeWithContentDescription(names[0]).assertExists()
             onNodeWithContentDescription("More").performClick()
             waitForIdle()
-            onNodeWithText("Streams").assertExists()
+            onNodeWithText("Rate").assertExists()
         }
+    }
+
+    @Test
+    fun `how far in the viewer is stands under the lead on a phone and centred under a wide row`() {
+        for (wide in listOf(true, false)) runUiTest(width = 1200, height = 400) {
+            setContent {
+                KobappTheme(formFactor = if (wide) FormFactor.Desktop else FormFactor.Phone) {
+                    Box(Modifier.width(if (wide) 1000.dp else 376.dp).testTag("row")) {
+                        DetailActionRow(listOf(actions[0].copy(progress = 0.4f)) + actions.slice(1..2), accent = Color.Red, wide = wide)
+                    }
+                }
+            }
+            waitForIdle()
+            val bar = onNodeWithTag(LeadProgressTag, useUnmergedTree = true).getBoundsInRoot()
+            val lead = onNodeWithText("Rewatch").getBoundsInRoot()
+            val last = onNodeWithContentDescription(names[1]).getBoundsInRoot()
+            val middle = (bar.left + bar.right) / 2
+            assertTrue(bar.top > lead.bottom, "wide $wide: $bar is not under $lead")
+            if (wide) {
+                assertEquals((lead.left + last.right).value / 2, middle.value, 2f, "not in the middle of the buttons")
+                assertTrue(bar.right - bar.left <= 180.dp)
+            } else {
+                assertEquals(188f, middle.value, 2f, "not in the middle of the page")
+                assertTrue(bar.bottom < last.top, "$bar is not above the captioned icons at $last")
+            }
+        }
+    }
+
+    @Test
+    fun `a row names two beside its lead when wide and stands three under it on a phone, whatever else there is`() {
+        val keys = { wide: Boolean, hasFile: Boolean ->
+            val all = listOf("play", "watched", "rate", "download", "trailer", "watchlist", "want").map { RowAction(it, it, Lucide.Download, {}) }
+            all.inTitleRow(wide, hasFile).filterNot { it.tucked }.map { it.key }
+        }
+        assertEquals(listOf("play", "trailer", "watchlist"), keys(true, true))
+        assertEquals(listOf("play", "want", "watchlist"), keys(true, false))
+        assertEquals(listOf("play", "trailer", "watchlist", "download"), keys(false, true))
+        assertEquals(listOf("play", "want", "watchlist", "trailer"), keys(false, false))
     }
 
     @Test
@@ -145,7 +183,7 @@ class DetailActionRowFitTest {
         val lead = onNodeWithText("Rewatch").getBoundsInRoot()
         val controls = listOf(lead) + shown.map { onNodeWithContentDescription(it).getBoundsInRoot() } +
             listOfNotNull(if (overflowing) onNodeWithContentDescription("More").getBoundsInRoot() else null)
-        for (name in shown + listOfNotNull("More".takeIf { overflowing })) {
+        for (name in shown) {
             val c = onNodeWithContentDescription(name).getBoundsInRoot()
             assertTrue(c.right - c.left > (c.bottom - c.top) * 2, "$at: $name is a bare icon, not a named button: $c")
         }

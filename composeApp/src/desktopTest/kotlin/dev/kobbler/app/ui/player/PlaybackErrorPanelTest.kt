@@ -32,8 +32,6 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.UiTimeoutMs
-import dev.kobbler.app.data.StreamOption
-import dev.kobbler.app.data.StreamQuality
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
@@ -55,13 +53,6 @@ private const val MIN_BUTTON_PX = 40f
 @OptIn(ExperimentalTestApi::class)
 class PlaybackErrorPanelTest {
 
-    private fun option(n: Int) = StreamOption(
-        id = "o$n", releaseTitle = "Show.S04E17.720p.v$n", size = 1, indexer = "idx", releaseKey = "h$n",
-        quality = StreamQuality("720p", "h264", null, null), qualityJson = null, totalScore = 1.0,
-        debridProvider = "realdebrid", debridProviderId = "p1", cached = true,
-        sourceType = "torrent", fileId = null, publishDate = null,
-    )
-
     private val trace = buildString {
         appendLine("Playback failed")
         appendLine()
@@ -77,8 +68,8 @@ class PlaybackErrorPanelTest {
     @Test
     fun `the reason leads, the trace waits behind details, and Want asks for a download`() = runUiTest {
         var wanted = 0
-        var picked: StreamOption? = null
-        val alt = option(9)
+        var tried = 0
+        var chose = 0
         setContent {
             Box(Modifier.size(1280.dp, 720.dp)) {
                 KobappTheme(formFactor = FormFactor.TV) {
@@ -88,8 +79,8 @@ class PlaybackErrorPanelTest {
                         details = "Playback failed\n\nApiException: boom\n\tat Somewhere.kt:1",
                         onBack = {},
                         want = WantAction { wanted++ },
-                        alternatives = listOf(alt),
-                        onPickAlternative = { picked = it },
+                        onTryAnother = { tried++ },
+                        onChooseStream = { chose++ },
                     )
                 }
             }
@@ -104,12 +95,9 @@ class PlaybackErrorPanelTest {
         performAction("Want")
         waitUntil(timeoutMillis = UiTimeoutMs) { wanted == 1 }
 
-        onAllNodesWithText("720p").assertCountEquals(0)
-        performAction("Choose a release")
-        onNodeWithText("720p").assertIsDisplayed()
-
-        performAction("Try another")
-        assertEquals(alt, picked)
+        performAction("Choose another stream")
+        performAction("Try another stream")
+        assertEquals(1 to 1, tried to chose)
     }
 
     @Test
@@ -136,7 +124,7 @@ class PlaybackErrorPanelTest {
     private data class Screen(val name: String, val formFactor: FormFactor, val width: Dp, val height: Dp)
 
     @Test
-    fun `the buttons stay on one line on screen with the trace and the release list open`() {
+    fun `the buttons stay on one line on screen with the trace open`() {
         val screens = listOf(
             Screen("tv with overscan", FormFactor.TV, 900.dp, 480.dp),
             Screen("small phone portrait", FormFactor.Phone, 360.dp, 600.dp),
@@ -153,16 +141,16 @@ class PlaybackErrorPanelTest {
                             onBack = {},
                             onRetry = {},
                             want = WantAction {},
-                            alternatives = (1..6).map(::option),
+                            onTryAnother = {},
+                            onChooseStream = {},
                         )
                     }
                 }
             }
             performAction("Details")
-            performAction("Choose a release")
 
             val visible = onNodeWithTag("screen").fetchSemanticsNode().boundsInRoot
-            val shown = (listOf("Try another", "Back", "Want", "Hide details", "More")).filter { onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() }
+            val shown = (listOf("Try another stream", "Choose another stream", "Back", "Want", "Hide details", "More")).filter { onAllNodesWithContentDescription(it).fetchSemanticsNodes().isNotEmpty() }
             assertTrue("Back" in shown, "${screen.name}: no way back in sight, only $shown")
             val bounds = shown.associateWith { onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot } +
                 ("Try again" to button("Try again").fetchSemanticsNode().boundsInRoot)
@@ -199,7 +187,7 @@ class PlaybackErrorPanelTest {
                                 )
                                 PlaybackErrorPanel(
                                     title = "Couldn't play this",
-                                    eyebrow = "Project Hail Mary",
+                                    name = "Project Hail Mary",
                                     reason = "Playback stalled. Try again, or check the file for damage.",
                                     details = trace,
                                     onBack = {},

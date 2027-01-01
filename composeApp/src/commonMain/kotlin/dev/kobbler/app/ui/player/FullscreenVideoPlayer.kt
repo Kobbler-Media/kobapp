@@ -1,5 +1,9 @@
 package dev.kobbler.app.ui.player
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,7 +42,6 @@ import dev.kobbler.kobfocus.LocalFocusScope
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
-import dev.kobbler.kobplayer.DiscStart
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.PlayerState
 import dev.kobbler.kobplayer.VideoSurface
@@ -67,11 +70,12 @@ fun FullscreenVideoPlayer(
     onOpenGuide: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
+    val startButtonsDue = rememberStartButtonsDue(state)
     val mediaId = state.mediaId
     val mediaType = state.mediaType
     // Raised by beginPreparing before there is a session: the stream is still being found.
     if (mediaId == null || mediaType == null) {
-        if (state.isPreparing) PendingStart(state, KobappTheme.colors.accentFor(section)) { state.chooseAnotherStream(player, api, scope) }
+        if (state.isPreparing) PendingStart(state, startButtonsDue) { state.chooseAnotherStream(player, api, scope) }
         return
     }
     val colors = KobappTheme.colors
@@ -211,9 +215,10 @@ fun FullscreenVideoPlayer(
     // than timing out — the control a layer was opened from has to still be there when it
     // closes. A tune's own preparing shell counts: it covers the player too.
     val busy = state.live.busy
-    val choosesStream = rememberStreamChoice(state.isStarting && !state.isPreparing && state.canChooseStream && !isLive)
-    val overlaid = pane != null || state.isPreparing || playOnOpen || state.loadingError != null || busy != null || editing ||
-        (choosesStream && formFactor == FormFactor.TV)
+    val opening = state.opening && !isLive || state.isPreparing
+    // Playing with no picture yet, the film's art still stands in, but asking for the controls brings them.
+    val starting = !isInPip && state.loadingError == null && (opening || !isLive && !pictureUp && !controls.visible)
+    val overlaid = pane != null || opening || playOnOpen || state.loadingError != null || busy != null || editing
     // A panel registers into this same scope rather than hosting its own, so entry focus
     // for it is this scope's preferred pass — which lands on the current channel's or
     // episode's card.
@@ -320,10 +325,8 @@ fun FullscreenVideoPlayer(
                     colors = playerColors(accent),
                     controls = controls,
                     loading = (state.isStarting || state.discLoading) && !state.isPreparing,
-                    // The preparing shell carries its own logo, and a channel change its own title.
-                    pictureShown = pictureUp && !state.isStarting && !state.discLoading || state.isPreparing || state.channelComing != null,
-                    startStatus = state.startStatus(buffered),
-                    startBackdrop = if (state.discStart == DiscStart.Menus) ({ StartArt(state) }) else null,
+                    // A film's start has a screen of its own, and a channel change its own title.
+                    pictureShown = !isLive || pictureUp && !state.isStarting || state.isPreparing || state.channelComing != null,
                     thumbnailPreview = if (cues.isEmpty()) null else { fraction -> ThumbnailPreview(cues = cues, durationMs = live?.durationMs ?: durationMs, seekFraction = fraction) },
                     chapterThumbnail = if (cues.isEmpty()) null else { startMs -> ThumbnailFrame(cues = cues, atMs = startMs, width = 200.dp) },
                     sideGestures = if (formFactor == FormFactor.Phone) rememberPhoneGestures(player, onSwipeChannel = if (isLive) ({ stepRow(if (it) 1 else -1) }) else null) else null,
@@ -350,7 +353,7 @@ fun FullscreenVideoPlayer(
 
         Box(Modifier.focusInert(pane != null)) {
             PlaybackFailurePanel(
-                state, player, api,
+                state, player, api, overPicture = pictureUp || isLive,
                 waysOut = if (!isLive) emptyList() else listOfNotNull(
                     WayOut("nextstream", "Try another stream", Lucide.SkipForward) { scope.launch { tryNextStream(state, player, api) } }.takeIf { !tuner && state.live.streamCount > 1 },
                     previous?.let { WayOut("last", "Back to ${it.name}", Lucide.History) { changeTo(it) } },
@@ -371,10 +374,9 @@ fun FullscreenVideoPlayer(
         )
         if (editing) SkipEditor(player, state, api, formFactor, durationMs, cues) { editing = false }
         if (busy != null) BusyTuners(busy, dial.column, formFactor, onPick = changeTo) { state.live.busy = null }
-        if (choosesStream) ChooseStreamButton { state.chooseAnotherStream(player, api, scope) }
-        if (state.isPreparing) {
-            PreparingShell(
-                state = state, accent = accent, inert = pane != null,
+        AnimatedVisibility(starting, enter = EnterTransition.None, exit = fadeOut(tween(StartFadeMs))) {
+            StartScreen(
+                state, buffered, inert = pane != null || !opening, startButtonsDue,
                 onCancel = { state.cancelStart(player, api, scope) },
                 onChooseStream = { state.chooseAnotherStream(player, api, scope) },
             )
@@ -382,6 +384,7 @@ fun FullscreenVideoPlayer(
     }
 }
 
+private const val StartFadeMs = 600
 private val FindsSubtitles = setOf("movie", "episode")
 
 private fun GlobalPlayerState.addSubtitle(track: PlaybackSubtitleTrackDto, player: Player) {

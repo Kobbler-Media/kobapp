@@ -1,6 +1,5 @@
 package dev.kobbler.app.ui.detail
 
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.UiTimeoutMs
 import androidx.compose.runtime.CompositionLocalProvider
@@ -150,23 +149,26 @@ class DiscoverShowPageTest {
     fun `closing an episode's stream options returns to the button that opened them`() = discoverPage {
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("The Mayor").fetchSemanticsNodes().isNotEmpty() }
         moveUntil(Key.DirectionDown, { it?.contains("The Mayor") == true })
-        moveUntil(Key.DirectionRight, { it == "Stream options" })
-        assertEquals("Stream options", focusedText())
+        press(Key.DirectionRight)
+        assertEquals("Episode 1 options", focusedText())
+        press(Key.Enter)
+        waitUntil(timeoutMillis = UiTimeoutMs) { focusedText() == ChooseStreamLabel }
         press(Key.Enter)
         waitUntil(timeoutMillis = UiTimeoutMs) { focusedText()?.contains("Mayor.of.Kingstown.S01E01.1080p") == true }
         press(Key.Back)
-        assertFocusSettlesOn("Stream options")
+        assertFocusSettlesOn("Episode 1 options")
     }
 
     @Test
     fun `an episode can be wanted from its row`() = discoverPage(mapOf("/api/v1/admin/discover/want-episode" to { _ -> """{"episode_id":"lib-2"}""" })) { stub ->
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == 2 }
-        onAllNodesWithContentDescription("Want episode")[1].performClick()
+        pickFromEpisode(2, "Want this episode")
         waitUntil(timeoutMillis = UiTimeoutMs) { "/api/v1/admin/discover/want-episode" in stub.requestBodies }
         val want = Json.parseToJsonElement(stub.requestBodies.getValue("/api/v1/admin/discover/want-episode")).jsonObject
         assertEquals(1 to 2, want["season_number"]?.jsonPrimitive?.int to want["episode_number"]?.jsonPrimitive?.int)
-        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == 1 }
+        waitUntil(timeoutMillis = UiTimeoutMs) { wantedRows() == 1 }
     }
+
+    private fun DesktopComposeUiTest.wantedRows() = onAllNodesWithText("Wanted", useUnmergedTree = true).fetchSemanticsNodes().size
 
     @Test
     fun `an episode wanted from its row can be let go of again`() {
@@ -177,14 +179,11 @@ class DiscoverShowPageTest {
                 *(if (refused) emptyArray() else arrayOf(bulk to { _: HttpExchange -> """{"updated":1}""" })),
             ),
         ) { stub ->
-            waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == 2 }
-            onAllNodesWithContentDescription("Want episode")[1].performClick()
+            pickFromEpisode(2, "Want this episode")
             waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Added to wanted").fetchSemanticsNodes().isNotEmpty() }
-            onAllNodesWithContentDescription("Stop wanting episode")[0].performClick()
+            pickFromEpisode(2, "Stop looking for it")
             waitUntil("asked, refused $refused", UiTimeoutMs) { stub.requestBodies[bulk]?.contains("lib-2") == true }
-            waitUntil("shown, refused $refused", UiTimeoutMs) {
-                onAllNodesWithContentDescription("Want episode").fetchSemanticsNodes().size == if (refused) 1 else 2
-            }
+            waitUntil("shown, refused $refused", UiTimeoutMs) { wantedRows() == if (refused) 1 else 0 }
         }
     }
 }

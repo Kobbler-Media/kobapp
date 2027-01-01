@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -88,6 +89,7 @@ class StartShellTest {
         mediaId = "ep-1"
         sessionId = "s1"
         title = "Slow Horses"
+        subtitle = "S1 E1"
         backdropUrl = "http://127.0.0.1:1/backdrop.jpg"
         isFullscreen = true
         isStarting = true
@@ -116,6 +118,30 @@ class StartShellTest {
         )
     }
 
+    @Test
+    fun `a remote stands on another stream from the search to the first picture`() {
+        val state = finding().apply {
+            onChooseRelease = {}
+            onSwitchStream = {}
+        }
+        shell(state) {
+            fun assertStands(stage: String) {
+                mainClock.advanceTimeBy(1_500)
+                assertTrue(onAllNodes(hasText(CHOOSE_STREAM) and isFocused()).fetchSemanticsNodes().isNotEmpty(), "focus is elsewhere $stage")
+            }
+            assertStands("while the stream is found")
+            runOnUiThread {
+                state.isDebrid = true
+                state.mediaType = "episode"
+                state.mediaId = "ep-1"
+                state.sessionId = "s1"
+                state.isPreparing = false
+                state.isStarting = true
+            }
+            assertStands("once it is loading")
+        }
+    }
+
     private fun underTitle(text: String) = hasText(text) and hasAnyAncestor(hasTestTag(TITLE_BRANDING_TAG))
 
     private fun titleBounds(state: GlobalPlayerState): DpRect {
@@ -127,7 +153,7 @@ class StartShellTest {
     @Test
     fun `the title holds still when a status line comes and goes under it`() {
         val cases = mapOf(
-            "a slow start's ring" to starting(StartWait.Stuck),
+            "a slow start's bar" to starting(StartWait.Stuck),
             "caching" to finding().apply {
                 beginCachingPreparation(onCancel = {}, onChooseRelease = {})
                 cachingNote = "Queued on Real-Debrid — it hasn't started downloading yet"
@@ -206,7 +232,7 @@ class StartShellTest {
         }
         onNode(underTitle("Arrival")).assertExists()
         onNodeWithText("Searching…").assertDoesNotExist()
-        onNodeWithText("Cancel").assertDoesNotExist()
+        onNodeWithText("Choose another stream").assertDoesNotExist()
     }
 
     @Test
@@ -229,6 +255,19 @@ class StartShellTest {
         onNodeWithText("Searching…").assertDoesNotExist()
         onNodeWithText("Finding a stream…").assertDoesNotExist()
         onNodeWithText("Cancel").assertDoesNotExist()
+        mainClock.advanceTimeBy(1_000)
+        onNodeWithText("Cancel").assertIsDisplayed()
+    }
+
+    @Test
+    fun `everything a start says is in the bottom left corner, the way on before the way out`() = shell(finding().apply { onChooseRelease = {} }) {
+        mainClock.advanceTimeBy(1_000)
+        val title = onNode(underTitle("Slow Horses")).getBoundsInRoot()
+        val choose = onNodeWithText("Choose another stream").getBoundsInRoot()
+        val cancel = onNodeWithText("Cancel").getBoundsInRoot()
+        assertTrue(title.left < 60.dp && title.top > 270.dp, "the title is at $title")
+        assertTrue(choose.top > title.bottom && choose.left < cancel.left && choose.top == cancel.top, "$choose, $cancel under $title")
+        assertTrue(cancel.bottom < 540.dp)
     }
 
     @Test
@@ -260,37 +299,37 @@ class StartShellTest {
         assertTrue(!state.isPreparing && !state.isFullscreen, "the shell stayed up")
     }
 
-    private fun ring(range: ProgressBarRangeInfo) = hasProgressBarRangeInfo(range) and hasAnyAncestor(hasTestTag(TITLE_BRANDING_TAG))
+    private fun bar(range: ProgressBarRangeInfo) = hasProgressBarRangeInfo(range) and hasAnyAncestor(hasTestTag(TITLE_BRANDING_TAG))
 
-    private val anyRing = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo) and
+    private val anyBar = SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo) and
         hasAnyAncestor(hasTestTag(TITLE_BRANDING_TAG))
 
     @Test
     fun `an opening stream shows its title without a status`() = shell(starting()) {
         onNode(underTitle("Slow Horses")).assertIsDisplayed()
         onNodeWithText("Starting…").assertDoesNotExist()
-        onNode(anyRing).assertDoesNotExist()
+        onNode(anyBar).assertDoesNotExist()
     }
 
     @Test
     fun `a slow start spins without words until data arrives`() = shell(starting(StartWait.Slow)) {
-        onNode(ring(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        onNode(bar(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
         onNodeWithText("Buffering", substring = true).assertDoesNotExist()
         onNodeWithText(STILL_CONNECTING_NOTE).assertDoesNotExist()
     }
 
     @Test
-    fun `a slow start's ring fills with the player's buffer`() {
+    fun `a slow start's bar fills with the player's buffer`() {
         val player = FakePlayer().apply { bufferPercent.value = 0.4f }
         shell(starting(StartWait.Slow), player) {
             mainClock.advanceTimeBy(1_000)
-            onNode(ring(ProgressBarRangeInfo(0.4f, 0f..1f))).assertIsDisplayed()
+            onNode(bar(ProgressBarRangeInfo(0.4f, 0f..1f))).assertIsDisplayed()
         }
     }
 
     @Test
     fun `a start that has gone quiet says it is still connecting`() = shell(starting(StartWait.Stuck)) {
-        onNode(ring(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        onNode(bar(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
         onNode(underTitle(STILL_CONNECTING_NOTE)).assertIsDisplayed()
     }
 
@@ -299,7 +338,7 @@ class StartShellTest {
         val player = FakePlayer().apply { bufferPercent.value = 0.6f }
         shell(starting(StartWait.Stuck), player) {
             mainClock.advanceTimeBy(1_000)
-            onNode(ring(ProgressBarRangeInfo(0.6f, 0f..1f))).assertIsDisplayed()
+            onNode(bar(ProgressBarRangeInfo(0.6f, 0f..1f))).assertIsDisplayed()
             onNodeWithText(STILL_CONNECTING_NOTE).assertDoesNotExist()
         }
     }
@@ -315,6 +354,7 @@ class StartShellTest {
             onNodeWithTag(TITLE_BRANDING_TAG).assertExists()
             assertEquals(1, onAllNodes(hasText("Slow Horses")).fetchSemanticsNodes().size, "the title is said twice")
             onNodeWithText("Queued on Real-Debrid — it hasn't started downloading yet").assertIsDisplayed()
+            mainClock.advanceTimeBy(1_000)
             onNodeWithText("Cancel").assertIsDisplayed()
             onNodeWithText("Choose another stream").performClick()
             assertTrue(chose, "the release picker was not offered")
@@ -325,6 +365,7 @@ class StartShellTest {
     fun `caching without a picker offers only cancel`() {
         val state = finding().apply { beginCachingPreparation(onCancel = {}) }
         shell(state) {
+            mainClock.advanceTimeBy(1_000)
             onNodeWithText("Cancel").assertIsDisplayed()
             onNodeWithText("Choose another stream").assertDoesNotExist()
         }

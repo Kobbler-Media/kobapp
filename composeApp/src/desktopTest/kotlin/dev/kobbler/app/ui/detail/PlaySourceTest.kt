@@ -1,11 +1,18 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.ContinueEpisode
 import dev.kobbler.app.data.Episode
@@ -16,8 +23,8 @@ import dev.kobbler.app.data.TvShow
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.detail.tvshow.StillTag
 import dev.kobbler.app.ui.player.StubServer
-import com.sun.net.httpserver.HttpExchange
 import io.ktor.client.HttpClient
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
@@ -30,7 +37,7 @@ class PlaySourceTest {
 
     private val labels = listOf("Play", "Resume", "Stream", "Watch again", "Stream again")
 
-    private fun DesktopComposeUiTest.offered() = labels.filter { onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+    private fun DesktopComposeUiTest.offered() = labels.filter { onAllNodes(hasText(it) and !hasTestTag(StillTag)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun `a movie says where it plays from`() {
@@ -55,6 +62,9 @@ class PlaySourceTest {
             assertEquals(listOf(expected), offered())
         }
     }
+
+    private fun SemanticsNode.says(text: String): Boolean =
+        config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text == text } || children.any { it.says(text) }
 
     private fun show(vararg episodes: Episode, position: Int = 0) = TvShow(
         id = "s1", title = "Show", year = 2020, posterUrl = "", seasons = listOf(Season(1, episodes.toList())),
@@ -95,24 +105,25 @@ class PlaySourceTest {
             show(away, position = 600) to "Resume",
         )) showPage(page) {
             assertEquals(listOf(expected), offered())
-            val marks = onAllNodesWithContentDescription("Streams from the internet", useUnmergedTree = true).fetchSemanticsNodes().size
+            val marks = onAllNodesWithTag(StillTag, useUnmergedTree = true).fetchSemanticsNodes().count { it.says("Stream") }
             assertEquals(if (page.seasons[0].episodes[0].filePath == null) 1 else 0, marks, expected)
         }
     }
 
     @Test
-    fun `the bookmark on a row wants the episode and stops wanting it`() {
+    fun `a row's menu wants the episode and stops wanting it`() {
         val away = Episode(id = "e1", number = 1, title = "One")
         showPage(show(away)) { wants ->
-            onNodeWithContentDescription("Want episode").performClick()
+            pickFromEpisode(1, "Want this episode")
             waitUntil("wanted", UiTimeoutMs) { wants == listOf("want") }
-            onNodeWithContentDescription("Stop wanting episode").performClick()
+            pickFromEpisode(1, "Stop looking for it")
             waitUntil("no longer wanted", UiTimeoutMs) { wants == listOf("want", "unwant") }
             waitUntil("said auto-want is off", UiTimeoutMs) { onAllNodesWithText("Auto-want is now off", substring = true).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithContentDescription("Want episode").assertExists()
+            onNodeWithContentDescription("Episode 1 options").performClick()
+            onNodeWithText("Want this episode").assertExists()
         }
         showPage(show(away.copy(wantStatus = "wanted"))) { wants ->
-            onNodeWithContentDescription("Stop wanting episode").performClick()
+            pickFromEpisode(1, "Stop looking for it")
             waitUntil("no longer wanted", UiTimeoutMs) { wants == listOf("unwant") }
         }
     }

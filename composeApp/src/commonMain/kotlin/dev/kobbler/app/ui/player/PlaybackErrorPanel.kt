@@ -5,18 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -36,17 +31,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
-import dev.kobbler.app.data.StreamOption
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberFocusOnAppear
 import dev.kobbler.app.ui.detail.DetailActionRow
 import dev.kobbler.app.ui.detail.RowAction
-import dev.kobbler.app.ui.kobChromeInsets
+import dev.kobbler.app.ui.detail.leadThen
 import dev.kobbler.kobfocus.focusKeyGroup
+import dev.kobbler.kobplayer.ui.TitleBranding
 
-private val WideLayoutMin = 720.dp
 private val OneLineMin = 560.dp
 
 /** Somewhere else to go from a channel that isn't coming through. */
@@ -54,8 +47,8 @@ private val OneLineMin = 560.dp
 class WayOut(val key: String, val label: String, val icon: ImageVector, val onTake: () -> Unit)
 
 /**
- * A failed playback, drawn over whatever the player last showed. [details] is the full
- * diagnostic, kept behind a toggle for reports.
+ * A failed playback, in the corner its start was announced in, over whatever is behind: [shaded] where
+ * that is the player's last frame. [details] is the full diagnostic, kept behind a toggle for reports.
  */
 @Composable
 fun PlaybackErrorPanel(
@@ -64,11 +57,13 @@ fun PlaybackErrorPanel(
     details: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    eyebrow: String? = null,
+    name: String? = null,
+    logoUrl: String? = null,
+    shaded: Boolean = true,
     onRetry: (() -> Unit)? = null,
+    onTryAnother: (() -> Unit)? = null,
+    onChooseStream: (() -> Unit)? = null,
     want: WantAction? = null,
-    alternatives: List<StreamOption> = emptyList(),
-    onPickAlternative: (StreamOption) -> Unit = {},
     reportStatus: ReportStatus = ReportStatus.Idle,
     onRetryReport: (() -> Unit)? = null,
     waysOut: List<WayOut> = emptyList(),
@@ -76,57 +71,37 @@ fun PlaybackErrorPanel(
     val colors = KobappTheme.colors
     val type = KobappTheme.type
     val dimens = KobappTheme.dimens
-    val accent = colors.accMovies
     var showDetails by remember(details) { mutableStateOf(false) }
-    var showAlternatives by remember(alternatives) { mutableStateOf(false) }
 
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
-            .background(Brush.verticalGradient(listOf(colors.bg.copy(alpha = 0.72f), colors.bg.copy(alpha = 0.94f))))
-            .windowInsetsPadding(kobChromeInsets),
+            // Only being there keeps presses from what is under it. Consuming them would also cancel one on its own buttons.
+            .pointerInput(Unit) { }
+            .then(if (shaded) Modifier.background(Brush.verticalGradient(listOf(colors.bg.copy(alpha = 0.6f), colors.bg.copy(alpha = 0.94f)))) else Modifier),
     ) {
-        val wide = maxWidth >= WideLayoutMin
-        val gutter = if (wide) dimens.pageGutterTv * 2 else dimens.pageGutterPhone
-        Column(
-            Modifier
-                .align(if (wide) Alignment.BottomStart else Alignment.Center)
-                .padding(horizontal = gutter, vertical = dimens.s5)
-                .widthIn(max = 560.dp)
-                .fillMaxWidth()
-                .focusKeyGroup("playbackerror"),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(colors.err))
-                Spacer(Modifier.size(dimens.s2))
-                Text(
-                    (eyebrow ?: "Playback").uppercase(),
-                    style = type.labelSm.copy(letterSpacing = 0.14.em),
-                    color = colors.textMd,
-                    maxLines = 1,
-                )
+        val wide = maxWidth >= OneLineMin
+        PlayerCorner(Modifier.focusKeyGroup("playbackerror")) {
+            if (name != null) {
+                TitleBranding(logoUrl, name, alignment = Alignment.BottomStart, breathing = false, color = colors.textHi)
+                Spacer(Modifier.height(dimens.s4))
             }
-            Spacer(Modifier.height(dimens.s3))
-            Text(title, style = if (wide) type.h1 else type.h2, color = colors.textHi)
-            Spacer(Modifier.height(dimens.s2))
-            Text(reason, style = type.body, color = colors.textMd)
+            Text(title, style = if (name == null) type.h1 else type.h3, color = colors.textHi)
+            Spacer(Modifier.height(dimens.s1))
+            Text(reason, style = type.body, color = colors.textHi)
             reportLine(reportStatus)?.let {
                 Spacer(Modifier.height(dimens.s2))
-                Text(it, style = type.caption, color = colors.textLo)
+                Text(it, style = type.bodySm, color = colors.textMd)
             }
             Spacer(Modifier.height(dimens.s5))
 
             val entry = rememberFocusOnAppear()
-            val ways = listOfNotNull(
+            val actions = listOfNotNull(
                 onRetry?.let { RowAction("retry", "Try again", Lucide.RefreshCw, it) },
                 *waysOut.map { RowAction(it.key, it.label, it.icon, it.onTake) }.toTypedArray(),
-                alternatives.firstOrNull()?.let { next -> RowAction("tryanother", "Try another", Lucide.SkipForward, { onPickAlternative(next) }) },
-            )
-            val back = RowAction("back", "Back", Lucide.ChevronLeft, onBack)
-            val rest = listOfNotNull(
-                RowAction("choose", "Choose a release", Lucide.ListVideo, { showAlternatives = true })
-                    .takeIf { alternatives.isNotEmpty() && !showAlternatives },
+                onTryAnother?.let { RowAction("tryanother", "Try another stream", Lucide.SkipForward, it) },
+                onChooseStream?.let { RowAction("choose", CHOOSE_STREAM, Lucide.ListVideo, it, caption = "All streams") },
+                RowAction("back", "Back", Lucide.ChevronLeft, onBack),
                 want?.let { rememberWantAction(it) },
                 // The report goes on its own; a button only when it could not be delivered.
                 onRetryReport?.takeIf { reportStatus == ReportStatus.Failed }?.let { RowAction("report", "Retry report", Lucide.Bug, it) },
@@ -137,22 +112,16 @@ fun PlaybackErrorPanel(
             )
             DetailActionRow(
                 // Back stays in sight, whatever else has to go into More.
-                actions = ways.take(1) + back + ways.drop(1) + rest,
-                accent = accent,
-                wide = this@BoxWithConstraints.maxWidth >= OneLineMin,
-                modifier = Modifier.focusRequester(entry),
+                actions.leadThen(wide, "choose", "back", *waysOut.map { it.key }.toTypedArray(), "want"),
+                colors.accMovies,
+                wide,
+                Modifier.focusRequester(entry),
             )
 
-            // The trace and the release list scroll; the actions above never leave the screen.
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                if (showAlternatives) {
-                    Spacer(Modifier.height(dimens.s4))
-                    AlternativesSection(alternatives, accent, onPickAlternative)
-                }
-                if (showDetails) {
-                    Spacer(Modifier.height(dimens.s4))
-                    Diagnostic(details)
-                }
+            // The trace scrolls; the actions above never leave the screen.
+            if (showDetails) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                Spacer(Modifier.height(dimens.s4))
+                Diagnostic(details)
             }
         }
     }

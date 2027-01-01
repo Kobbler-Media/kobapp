@@ -493,7 +493,7 @@ internal suspend fun GlobalPlayerState.loadEpisode(
         streamUrl = streamUrl, newSessionId = sessionId,
         newTitle = show.title,
         newSubtitle = subtitle,
-        newPosterUrl = show.posterUrl, newLogoUrl = show.logoUrl,
+        newPosterUrl = show.posterUrl, newBackdropUrl = show.backdropUrl, newLogoUrl = show.logoUrl,
         destination = Destination.TvShowDetail(show.id),
         seekToSec = seekToSec,
         session = session,

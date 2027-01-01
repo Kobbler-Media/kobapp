@@ -1,128 +1,66 @@
 package dev.kobbler.app.ui.detail
 
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.selected
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.foundation.clickable
-import dev.kobbler.app.ui.components.rememberTvFocusState
-import dev.kobbler.app.ui.components.tvFocusGlow
-import dev.kobbler.app.ui.components.TvFocusScale
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.foundation.layout.padding
-import dev.kobbler.app.ui.components.focusDecorated
-import dev.kobbler.kobplayer.ui.HoverLabel
-import androidx.compose.foundation.background
-import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.KobButton
+import dev.kobbler.app.ui.components.KobButtonIcon
 import dev.kobbler.app.ui.components.KobButtonSize
 import dev.kobbler.app.ui.components.KobButtonStyle
-
-/**
- * The one action anyone opened the page for. How far in you are rides inside it, so
- * Resume needs no second line and no free-floating bar beneath the row.
- */
-@Composable
-internal fun PrimaryAction(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    detail: String? = null,
-    progress: Float? = null,
-    remaining: String? = null,
-) {
-    val colors = KobappTheme.colors
-    val fg = if (enabled) colors.bg else colors.textMd
-    // Off, it is quiet rather than disabled: a remote still has to be able to stand on it.
-    KobButton(
-        onClick = { if (enabled) onClick() },
-        style = if (enabled) KobButtonStyle.Primary else KobButtonStyle.Ghost,
-        size = KobButtonSize.Big,
-        modifier = if (enabled) modifier else modifier.semantics { disabled() },
-    ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(22.dp))
-        ActionLines(label, detail, progress, remaining, fg)
-    }
-}
-
-@Composable
-private fun ActionLines(
-    label: String,
-    detail: String?,
-    progress: Float?,
-    remaining: String?,
-    fg: Color,
-) {
-    Column(Modifier.width(IntrinsicSize.Max), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val style = KobappTheme.type.body.copy(fontWeight = FontWeight.Bold)
-            Text(label, style = style, color = fg, maxLines = 1)
-            if (detail != null) Text(detail, style = style, color = fg, maxLines = 1)
-            if (remaining != null) {
-                Text("·", style = style, color = fg, modifier = Modifier.clearAndSetSemantics { })
-                Text(remaining, style = style, color = fg, maxLines = 1)
-            }
-        }
-        if (progress != null) {
-            Box(Modifier.fillMaxWidth().widthIn(min = 56.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(fg.copy(alpha = 0.3f))) {
-                Box(Modifier.fillMaxHeight().fillMaxWidth(progress.coerceIn(0f, 1f)).background(fg))
-            }
-        }
-    }
-}
+import dev.kobbler.app.ui.components.TvFocusScale
+import dev.kobbler.app.ui.components.focusDecorated
+import dev.kobbler.app.ui.components.rememberTvFocusState
+import dev.kobbler.app.ui.components.tvFocusGlow
+import dev.kobbler.kobplayer.ui.HoverLabel
 
 @Composable
 internal fun LabelledAction(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    accent: Color,
     modifier: Modifier = Modifier,
     tint: Color = KobappTheme.colors.textHi,
     enabled: Boolean = true,
@@ -142,15 +80,9 @@ internal fun LabelledAction(
         enabled = enabled,
         modifier = modifier.semantics { contentDescription = label; this.selected = selected },
     ) {
-        Icon(icon, null, tint = if (prominent) colors.bg else tint, modifier = Modifier.size(20.dp))
+        KobButtonIcon(icon, KobButtonSize.Big, if (prominent) colors.onAction else tint)
         // The button carries the name; read twice, it would also count twice for anything matching by text.
-        Text(
-            label,
-            style = if (prominent) KobappTheme.type.body.copy(fontWeight = FontWeight.Bold) else KobappTheme.type.body,
-            color = if (prominent) colors.bg else colors.textHi,
-            maxLines = 1,
-            modifier = Modifier.clearAndSetSemantics { },
-        )
+        Text(label, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
     }
 }
 
@@ -198,7 +130,7 @@ private fun CaptionedAction(
             style = KobappTheme.type.small.copy(fontWeight = FontWeight.SemiBold),
             color = if (prominent) colors.textHi else colors.textMd,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.clearAndSetSemantics { },
         )
@@ -217,7 +149,6 @@ internal fun IconAction(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    accent: Color,
     modifier: Modifier = Modifier,
     tint: Color = KobappTheme.colors.textHi,
     style: KobButtonStyle = KobButtonStyle.Ghost,

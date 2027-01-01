@@ -10,21 +10,21 @@ import dev.kobbler.app.data.DiscoverItem
 class TitleLinks(
     private val openPerson: (CastMember) -> Unit,
     private val openTitle: (DiscoverItem) -> Unit,
-    private val leftOn: MutableMap<String, ShowTab> = mutableMapOf(),
+    private val leftOn: MutableMap<String, PageTab> = mutableMapOf(),
 ) {
     fun person(member: CastMember): (() -> Unit)? =
         if (member.personId == null && member.tmdbId == null) null else ({ openPerson(member) })
 
     fun title(item: DiscoverItem) = openTitle(item)
 
-    internal fun leaving(showId: String, tab: ShowTab) = TitleLinks(
-        openPerson = { leftOn[showId] = tab; openPerson(it) },
-        openTitle = { leftOn[showId] = tab; openTitle(it) },
+    internal fun leaving(titleId: String, tab: PageTab) = TitleLinks(
+        openPerson = { leftOn[titleId] = tab; openPerson(it) },
+        openTitle = { leftOn[titleId] = tab; openTitle(it) },
         leftOn = leftOn,
     )
 
     /** The tab a show was left on by a link, once: opened afresh it starts on its episodes. */
-    internal fun returnTab(showId: String): ShowTab? = leftOn.remove(showId)
+    internal fun returnTab(titleId: String): PageTab? = leftOn.remove(titleId)
 }
 
 val LocalTitleLinks = staticCompositionLocalOf<TitleLinks?> { null }

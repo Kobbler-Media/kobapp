@@ -23,7 +23,7 @@ class LabelledIconButtonTouchTest {
 
     private val buttons = listOf<@Composable (onClick: () -> Unit) -> Unit>(
         { LabelledIconButton(Lucide.ArrowLeftRight, "Switch stream", onClick = it) },
-        { IconAction(Lucide.ArrowLeftRight, "Switch stream", onClick = it, accent = Color.Red) },
+        { IconAction(Lucide.ArrowLeftRight, "Switch stream", onClick = it) },
     )
 
     private fun button(test: DesktopComposeUiTest.(clicks: () -> Int) -> Unit) {

@@ -76,7 +76,7 @@ class DialogFocusTest {
         Case("want", hasText("New episodes"), Key.DirectionDown, hasText("Gaps only")) { WantShow("new_only") },
         Case("want nothing yet", hasText("All episodes"), Key.DirectionDown, hasText("New episodes")) { WantShow("none") },
         Case("rewatch", hasText("Start over"), Key.DirectionLeft, hasText("Cancel")) {
-            RewatchDialog("Show", Color.Red, onDismiss = {}, onConfirm = {})
+            RewatchDialog("Show", onDismiss = {}, onConfirm = {})
         },
         Case("genre", hasText("Genre 30"), Key.DirectionUp, hasText("Genre 29"), open = { onNodeWithText("Genre 30").performClick() }) {
             Filters(TitleFilter(genre = "Genre 30"))
@@ -164,7 +164,7 @@ class DialogFocusTest {
                             picking = true
                         }
                     },
-                    "Heat", Color.Red,
+                    "Heat",
                 )
             }
             runUiTest(width = 960, height = 720) { walk(case, formFactor) }

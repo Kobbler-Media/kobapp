@@ -1,5 +1,6 @@
 package dev.kobbler.app.ui.detail
 
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +15,7 @@ import dev.kobbler.app.ui.navigation.Destination
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 @OptIn(ExperimentalTestApi::class)
 class MyRatingTest {
@@ -36,16 +38,22 @@ class MyRatingTest {
         ),
     )
 
+    private fun ComposeUiTest.openRating(stars: String) {
+        waitUntil(timeoutMillis = UiTimeoutMs) { rowHas(stars) }
+        onNodeWithContentDescription(stars).performClick()
+        waitForIdle()
+    }
+
     @Test
     fun `stars given before show, and new ones are saved`() {
         for (case in cases) detailPage(
             case.page, case.routes + (case.ratingPath to { _ -> """{"rating":3}""" }),
             formFactor = FormFactor.Desktop, width = 1700, height = 1000,
         ) { stub ->
-            performAction("You gave it 3 of 5")
+            openRating("You gave it 3 of 5")
             onNodeWithContentDescription("5 stars").performClick()
             waitUntil("${case.page}: saved", UiTimeoutMs) { stub.requestBodies[case.ratingPath] == """{"rating":5}""" }
-            assertOfferedOnce("You gave it 5 of 5")
+            waitUntil("${case.page}: shown", UiTimeoutMs) { rowHas("You gave it 5 of 5") }
         }
     }
 
@@ -57,11 +65,13 @@ class MyRatingTest {
                 case.page, case.routes + (case.ratingPath to { ex -> methods += ex.requestMethod; """{"rating":3}""" }),
                 formFactor = FormFactor.Desktop, width = 1700, height = 1000,
             ) {
-                performAction("You gave it 3 of 5")
+                openRating("You gave it 3 of 5")
                 onNodeWithText("Clear rating").performClick()
                 waitUntil(timeoutMillis = UiTimeoutMs) { methods.any { it != "GET" } }
                 assertEquals(if (case.page is Destination.TvShowDetail) "DELETE" else "PUT", methods.last { it != "GET" })
-                assertOfferedOnce("Rate")
+                assertFalse(rowHas("You gave it 3 of 5"))
+                performAction("Rate")
+                onNodeWithContentDescription("5 stars").assertExists()
             }
         }
     }

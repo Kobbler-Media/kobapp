@@ -18,7 +18,6 @@ class MovieDetailMappingTest {
         year = 2026,
         runtime = 109,
         description = "A hopeless romantic gets exactly what he asked for.",
-        tagline = "Be careful what you wish for.",
         contentRating = "R",
         rating = 4.1,
         isInLibrary = isInLibrary,
@@ -32,9 +31,8 @@ class MovieDetailMappingTest {
     )
 
     @Test
-    fun taglineAndCertificationSurvive() {
+    fun certificationSurvives() {
         val movie = dto().toMovie(base)
-        assertEquals("Be careful what you wish for.", movie.tagline)
         assertEquals("R", movie.contentRating)
     }
 
