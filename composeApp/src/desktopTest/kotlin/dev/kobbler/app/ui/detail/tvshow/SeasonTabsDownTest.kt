@@ -19,7 +19,9 @@ class SeasonTabsDownTest {
             assertEquals("Season $season", focusedText())
             press(Key.DirectionDown)
             val landed = focusedText()
-            assertTrue(landed?.contains("S${season}E1 title") == true, "down from Season $season landed on $landed")
+            assertTrue(landed?.startsWith("Play episode 1") == true, "down from Season $season landed on $landed")
+            press(Key.DirectionRight)
+            assertTrue(focusedText()?.contains("S${season}E1 title") == true, "down from Season $season landed beside ${focusedText()}")
         }
     }
 }

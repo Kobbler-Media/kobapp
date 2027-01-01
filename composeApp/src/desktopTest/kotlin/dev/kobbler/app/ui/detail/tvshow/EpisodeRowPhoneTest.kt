@@ -51,7 +51,7 @@ class EpisodeRowPhoneTest {
             onAllNodesWithText(synopsis, useUnmergedTree = true).assertCountEquals(0)
             onNodeWithText("Pilot", useUnmergedTree = true).performClick()
             waitForIdle()
-            assertTrue(onNodeWithText(synopsis, useUnmergedTree = true).getUnclippedBoundsInRoot().left == texts[0].left)
+            assertTrue(onNodeWithText(synopsis, useUnmergedTree = true).getUnclippedBoundsInRoot().left == texts[0].left, "with no page to open, the words open the description")
         }
     }
 }

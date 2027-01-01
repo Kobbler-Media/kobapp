@@ -5,13 +5,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
@@ -127,7 +125,6 @@ fun LazyListScope.episodeList(
             if (onDownload != null && ep.id != null && (canPlayLocal || savesStream)) {
                 add(offlineRowAction(offline, accent, { onDownload(ep) }, label = "Save offline", key = "download"))
             }
-            if (details != null) add(RowAction("details", "About this episode", Lucide.Info, details))
             if (replace != null) add(RowAction("replace", ReplaceFileLabel, ReplaceFileIcon, replace::start))
         }
         EpisodeRow(

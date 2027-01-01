@@ -42,9 +42,9 @@ class LongSeasonTest {
     private fun DesktopComposeUiTest.downToEpisode(n: Int): String {
         press(Key.DirectionDown)
         assertEquals("Season 1", focusedText())
-        moveUntil(Key.DirectionDown, { it?.contains("S1E$n title") == true }, maxSteps = n + 2)
+        moveUntil(Key.DirectionDown, { it == "Play episode $n" }, maxSteps = n + 2)
         val row = focusedText()
-        assertTrue(row?.contains("S1E$n title") == true, "never reached episode $n, at $row")
+        assertEquals("Play episode $n", row)
         return row!!
     }
 
