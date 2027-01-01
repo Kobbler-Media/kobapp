@@ -95,7 +95,9 @@ class HomeBillboardTest {
                 }
             }
             waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithTag("$UpNextCardTag.0").fetchSemanticsNodes().isNotEmpty() }
-            waitUntil(timeoutMillis = UiTimeoutMs) { runCatching { onNodeWithTag("$UpNextCardTag.0").assertIsFocused() }.isSuccess }
+            waitUntil(timeoutMillis = UiTimeoutMs) { runCatching { onNodeWithTag(HomeBillboardPlayTag).assertIsFocused() }.isSuccess }
+            press(listOf(Key.DirectionDown))
+            onNodeWithTag("$UpNextCardTag.0").assertIsFocused()
             test(nav, hits)
         }
     }

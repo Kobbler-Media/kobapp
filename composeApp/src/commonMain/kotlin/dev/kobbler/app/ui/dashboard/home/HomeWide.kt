@@ -56,6 +56,7 @@ import dev.kobbler.app.ui.components.rememberSpotlightState
 import dev.kobbler.app.ui.components.spotlight
 import dev.kobbler.app.ui.components.spotlightOn
 import dev.kobbler.app.ui.dashboard.scrolledDim
+import dev.kobbler.kobfocus.LocalFocusScope
 import dev.kobbler.kobfocus.focusKey
 
 const val HomeHeroTag = "home-hero"
@@ -116,13 +117,24 @@ internal fun HomeWide(
         }
     }
 
+    val focusScope = LocalFocusScope.current
+    val onHero = {
+        val first = upNext.firstOrNull()
+        // A new visit opens on the first title, not on the one the last visit left the hero on.
+        if (first != null && focusedKey.value == null && focusScope.returnedTo == null) {
+            heroId.value = first.mediaId
+            spotlight.open(first.spotlight())
+        }
+        focusedKey.value = HeroKey
+    }
+
     PrefetchBackdrops(upNext)
 
     val listState = rememberLazyListState()
 
     val upNextRow = if (hasHero) 0 else -1
-    // Up Next is the row entry focus lands on, and the hero above it is the thing that
-    // row is describing — hold the page at the top until focus moves past it.
+    // The hero and Up Next, which it describes, are one block: hold the page at the top
+    // until focus moves past them.
     CenterFocusedPageRow(listState, focusedRow, topRow = upNextRow)
 
     val density = LocalDensity.current
@@ -157,7 +169,7 @@ internal fun HomeWide(
                             ) {
                                 homeHero(spotlight.subject, upNext, heroId.value, rows, opens)?.let {
                                     // The page-top hold covers the billboard too.
-                                    HomeBillboard(it, heroHeight, onFocused = { focusedKey.value = HeroKey })
+                                    HomeBillboard(it, heroHeight, onFocused = onHero)
                                 }
                             }
                             if (upNext.isNotEmpty()) {
@@ -233,7 +245,7 @@ private fun UpNextStrip(
                     onClick = { onClick(i) },
                     modifier = Modifier
                         .testTag("$UpNextCardTag.$i")
-                        .focusKey("item.$i", preferredEntry = i == 0)
+                        .focusKey("item.$i")
                         .spotlightOn(spotlight) { item.spotlight() }
                         .onFocusChanged {
                             if (it.isFocused) { rail.focused = i; onFocused(i) }

@@ -17,6 +17,8 @@ class TvFocusReturnTest {
     private val openers = listOf(
         Opener("Home", "Queued 1 Queued 1", hold = true),
         Opener("Home", "See all"),
+        Opener("Home", "Details"),
+        Opener("Home", "Pick 1.1 2024"),
         Opener("Discover", "All genres"),
         Opener("Discover", "More filters"),
         Opener("Discover", "Search Discover"),

@@ -33,7 +33,7 @@ private fun tab(tab: Destination.Tab, ready: String, top: String, opensOn: Strin
 
 /** Every page outside a title's own, and the control it starts on. */
 internal val tvPages = listOf(
-    tab(Destination.Tab.Home, "Shelf 1", "Queued 1", "Queued 1"),
+    tab(Destination.Tab.Home, "Shelf 1", "Queued 1", "Resume"),
     tab(Destination.Tab.Discover, "Found 1.1", "Discover", "Action"),
     TvPage("Discover list", "Fresh 1", "New movies and shows", "Fresh 1") { it.openDiscoverList(TitleFilter()) },
     tab(Destination.Tab.Movies, "Film 1", "Movies", "Queued 1"),

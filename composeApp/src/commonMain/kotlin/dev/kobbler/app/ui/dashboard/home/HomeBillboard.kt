@@ -114,7 +114,7 @@ private fun HeroActions(hero: HomeHero, phone: Boolean, onFocused: () -> Unit) {
                 icon = hero.lead.icon,
                 modifier = Modifier
                     .testTag(HomeBillboardPlayTag)
-                    .focusKey("play", focusRequester = play, entryEligible = false)
+                    .focusKey("play", focusRequester = play, preferredEntry = true)
                     .onFocusChanged { if (it.isFocused) onFocused() },
             )
             hero.details?.let { details ->
