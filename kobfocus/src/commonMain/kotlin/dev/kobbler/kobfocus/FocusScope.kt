@@ -190,9 +190,12 @@ class FocusScope {
      */
     suspend fun focusFirst(maxFrames: Int = 24): Boolean {
         if (focusFrom({ preferred.toList() }, PREFERRED_ENTRY_FRAMES)) return true
-        if (focusFrom({ requesters.keys.filter { it !in chrome } }, maxFrames)) return true
-        return focusFrom({ requesters.keys.toList() }, maxFrames)
+        if (focusFrom({ inEntryOrder().filter { it !in chrome } }, maxFrames)) return true
+        return focusFrom(::inEntryOrder, maxFrames)
     }
+
+    // A later pass can be the one polling when a slow page registers, all of it in one frame.
+    private fun inEntryOrder() = requesters.keys.sortedBy { if (it in preferred) 0 else if (it in chrome) 2 else 1 }
 
     private suspend fun focusFrom(keys: () -> List<String>, maxFrames: Int): Boolean {
         repeat(maxFrames) {
