@@ -12,6 +12,7 @@ import android.graphics.drawable.Icon
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.view.KeyEvent
 import androidx.annotation.RequiresApi
 import android.os.Bundle
 import android.os.PowerManager
@@ -162,6 +163,11 @@ class MainActivity : ComponentActivity() {
         window.setBackgroundDrawable(null)
         CastConnect.handle(intent)
     }
+
+    // From Android 16 the system turns this key into a Back of its own whatever the window does with
+    // it, so a screen that also saw the key would go back twice.
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && event.keyCode == KeyEvent.KEYCODE_BACK) || super.dispatchKeyEvent(event)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
