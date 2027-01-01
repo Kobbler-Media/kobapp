@@ -111,7 +111,17 @@ class FocusScope {
 
     internal suspend fun returnTo(key: String?): Boolean {
         returnedTo = key
-        return restore(key)
+        return focusWhenThere(key, RESTORE_FRAMES)
+    }
+
+    // The page itself is choosing, or chose, where it starts, as a calendar does with today.
+    private var pageClaimed = false
+
+    /** [returnTo] for a page shown afresh, which gives way to a start the page chose itself. */
+    internal suspend fun reenterAt(key: String?): Boolean {
+        if (pageClaimed) return false
+        returnedTo = key
+        return focusWhenThere(key, RESTORE_FRAMES) { pageClaimed }
     }
 
     fun onFocused(key: String) {
@@ -136,10 +146,16 @@ class FocusScope {
      * registered is offered to the [focusReveal] whose group encloses it.
      * Returns true once focus is taken.
      */
-    suspend fun restore(key: String?, maxFrames: Int = 8): Boolean {
+    suspend fun restore(key: String?, maxFrames: Int = RESTORE_FRAMES): Boolean {
+        pageClaimed = key != null
+        return focusWhenThere(key, maxFrames).also { pageClaimed = it }
+    }
+
+    private suspend fun focusWhenThere(key: String?, maxFrames: Int, yielded: () -> Boolean = { false }): Boolean {
         if (key == null) return false
         var revealed = false
         repeat(maxFrames) {
+            if (yielded()) return false
             val requester = requesters[key]
             if (requester != null && requester.takesFocus(key)) return true
             if (requester == null && !revealed) revealed = reveal(key)
@@ -233,6 +249,7 @@ class FocusScope {
 
     private companion object {
         const val PREFERRED_ENTRY_FRAMES = 8
+        const val RESTORE_FRAMES = 8
     }
 }
 

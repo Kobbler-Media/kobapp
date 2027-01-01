@@ -96,8 +96,8 @@ fun FocusScopeHost(
             }
             granted = when {
                 // Ahead of the live memory until the page has been entered: Android focuses its first
-                // control by itself as it comes up, which is not where the viewer was.
-                !entered && scope.returnTo(store.recall(id)) -> true
+                // control by itself as it comes up, which is neither where the viewer was nor the page's choice.
+                !entered && scope.reenterAt(store.recall(id)) -> true
                 // A host re-enabled in place — its layer uncovered — has never been disposed.
                 scope.returnTo(scope.save()) -> true
                 fallback != null -> { fallback(scope); true }
