@@ -61,6 +61,7 @@ import dev.kobbler.app.ui.UnderTopBar
 import dev.kobbler.app.theme.Section
 import dev.kobbler.app.ui.components.LocalTvFocusDecor
 import dev.kobbler.app.ui.components.LocalCoveredByPlayer
+import dev.kobbler.app.ui.components.ConfirmKeyHold
 import dev.kobbler.app.ui.components.DataCache
 import dev.kobbler.app.ui.dashboard.home.forYouRefusals
 import dev.kobbler.app.ui.dashboard.DiscoverBrowse
@@ -874,6 +875,7 @@ internal fun DesktopScaffold(
                                 // goes to that tab's root, even the tab the page was opened from.
                                 Key.Enter, Key.DirectionCenter -> {
                                     if (sidebarIdx == accountIdx) {
+                                        ConfirmKeyHold.track(event)
                                         accountOpen = true
                                         return@onPreviewKeyEvent true
                                     }

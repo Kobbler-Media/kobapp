@@ -50,10 +50,12 @@ class TvAccountMenuTest {
             waitForIdle()
             press(Key.Escape)
             repeat(defaultNavConfig.menuTabs.size + 2) { press(Key.DirectionDown) }
-            press(Key.Enter)
+            onAllNodes(isRoot())[0].performKeyInput { keyDown(Key.Enter) }
             waitUntil(timeoutMillis = UiTimeoutMs) {
                 onAllNodes(isFocused() and hasAnyAncestor(hasTestTag(OptionsModalTag))).fetchSemanticsNodes().size == 1
             }
+            // The window the press opened gets the rest of it: what a held key repeats, then its release.
+            press(Key.Enter)
             test(nav)
         }
     }
@@ -73,6 +75,9 @@ class TvAccountMenuTest {
         waitUntil(timeoutMillis = UiTimeoutMs) { modals() == 0 }
         assertTrue(onAllNodesWithText("kobbler").fetchSemanticsNodes().isNotEmpty())
     }
+
+    @Test
+    fun `holding OK a moment too long chooses nothing`() = tv { assertEquals(1, modals()) }
 
     @Test
     fun `its first option is the inbox`() = tv { nav ->
