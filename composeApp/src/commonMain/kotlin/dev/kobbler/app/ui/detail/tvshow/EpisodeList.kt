@@ -1,16 +1,24 @@
 package dev.kobbler.app.ui.detail.tvshow
 
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LibraryMedia
@@ -18,7 +26,9 @@ import dev.kobbler.app.data.Season
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.offline.savableOffline
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
+import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.detail.ChooseStreamLabel
 import dev.kobbler.app.ui.detail.ReplaceFileDialogs
@@ -30,6 +40,7 @@ import dev.kobbler.app.ui.detail.isWantedNow
 import dev.kobbler.app.ui.detail.isWatchedNow
 import dev.kobbler.app.ui.detail.line
 import dev.kobbler.app.ui.detail.rememberReplaceFile
+import dev.kobbler.app.ui.detail.rowEndsHere
 import dev.kobbler.app.ui.offline.offlineRowAction
 import dev.kobbler.app.ui.offline.rememberOfflineItem
 import dev.kobbler.app.ui.offline.rememberOnline
@@ -43,6 +54,14 @@ class UnlistedEpisodes(
     val markEarlier: (Episode) -> Unit,
     val save: ((Episode) -> Unit)?,
 )
+
+// `EpisodeGrid.svelte`: two columns once 1500 px of list stand between the web's 48 px gutters, 24 px
+// between what lights up behind two rows, which here reaches RowInset past each of them.
+private val TwoColumnPage = 1500.dp + 48.dp * 2
+private val ColumnGap = 24.dp + RowInset * 2
+
+internal fun episodeColumns(formFactor: FormFactor, pageWidth: Dp): Int =
+    if (formFactor == FormFactor.Desktop && pageWidth >= TwoColumnPage) 2 else 1
 
 fun LazyListScope.episodeList(
     season: Season?,
@@ -58,6 +77,7 @@ fun LazyListScope.episodeList(
     onStreamEpisode: ((Int, Int) -> Unit)?,
     onStreamEpisodePick: ((Int, Int) -> Unit)?,
     wantOverrides: SnapshotStateMap<String, Boolean>,
+    columns: Int,
     seasonFocus: SeasonFocus? = null,
     isUpcoming: ((Episode) -> Boolean)? = null,
     onDownload: ((Episode) -> Unit)? = null,
@@ -77,11 +97,8 @@ fun LazyListScope.episodeList(
     } else {
         Modifier
     }
-    itemsIndexed(
-        season.episodes,
-        key = { idx, ep -> ep.id ?: "${season.number}:$idx" },
-        contentType = { _, _ -> "episode" },
-    ) { idx, ep ->
+    @Composable
+    fun Listed(idx: Int, ep: Episode, modifier: Modifier) {
         val online = rememberOnline()
         val canPlayLocal = ep.filePath != null && supportsVideoPlayback
         val canStream = onStreamEpisode != null && supportsVideoPlayback
@@ -154,7 +171,7 @@ fun LazyListScope.episodeList(
             airsSoon = airsSoon,
             // Scoped per season: without it every season registers `episode.1`, and a restore
             // after recomposition hands focus to whichever season claimed the key last.
-            modifier = Modifier.focusKeyGroup("season.${season.number}").then(if (idx == 0) firstRow else Modifier),
+            modifier = modifier.focusKeyGroup("season.${season.number}"),
             entry = seasonFocus?.episodes?.takeIf { idx == 0 },
         ) { width, playShown, place ->
             EpisodeThumbnail(
@@ -175,6 +192,22 @@ fun LazyListScope.episodeList(
                 playShown = playShown,
                 modifier = place.width(width),
             )
+        }
+    }
+    itemsIndexed(
+        season.episodes.chunked(columns),
+        key = { line, episodes -> episodes.first().id ?: "${season.number}:${line * columns}" },
+        contentType = { _, _ -> "episodes" },
+    ) { line, episodes ->
+        val lineGap = if (LocalFormFactor.current == FormFactor.Desktop) 4.dp else 0.dp
+        Row(
+            (if (line == 0) firstRow else Modifier.padding(top = lineGap)).rowEndsHere(),
+            horizontalArrangement = Arrangement.spacedBy(ColumnGap),
+        ) {
+            episodes.forEachIndexed { column, ep ->
+                key(ep.id ?: column) { Listed(line * columns + column, ep, Modifier.weight(1f)) }
+            }
+            repeat(columns - episodes.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }

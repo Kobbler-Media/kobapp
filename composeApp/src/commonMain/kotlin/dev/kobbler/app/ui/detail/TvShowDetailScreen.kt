@@ -146,7 +146,7 @@ fun TvShowDetailScreen(
             )
         },
         seasonMenu = { fallback -> seasonMenu(shown, selectedSeason, api, watchedOverrides, wantOverrides, toast, accent, fallbackFocus = fallback) },
-        episodes = { seasonFocus ->
+        episodes = { seasonFocus, columns ->
             episodeList(
                 season = selectedSeason,
                 seasonIdx = selectedSeasonIdx,
@@ -160,6 +160,7 @@ fun TvShowDetailScreen(
                 onPlayEpisode = onPlayEpisode,
                 onStreamEpisode = onStreamEpisode,
                 onStreamEpisodePick = onStreamEpisodePick,
+                columns = columns,
                 seasonFocus = seasonFocus,
                 onDownload = offline?.let { engine ->
                     { ep -> engine.downloadEpisodes(shown, listOf(ep), fromStream = true) }

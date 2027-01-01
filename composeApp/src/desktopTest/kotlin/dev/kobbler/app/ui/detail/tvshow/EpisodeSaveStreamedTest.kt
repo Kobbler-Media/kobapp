@@ -61,6 +61,7 @@ class EpisodeSaveStreamedTest {
                             episodeList(
                                 season = Season(number = 1, episodes = listOf(episode)),
                                 seasonIdx = 0,
+                                columns = 1,
                                 accent = accent,
                                 artTone = accent,
                                 fallbackArt = null,

@@ -139,7 +139,7 @@ internal fun DiscoverShowPage(
         manage = manage,
         actions = { wide, anchor, exitDown -> actions(wide, anchor, exitDown, target) },
         seasonMenu = { discoverSeasonMenu(show.seasons.getOrNull(selectedSeasonIdx), accent, library, onWantSeason) },
-        episodes = { seasonFocus ->
+        episodes = { seasonFocus, columns ->
             val n = selectedNumber
             when {
                 n == null -> Unit
@@ -169,6 +169,7 @@ internal fun DiscoverShowPage(
                     onPlayEpisode = { s, e, _ -> refAt(s, e)?.let { onStreamEpisode?.invoke(it) } },
                     onStreamEpisode = onStreamEpisode?.let { stream -> { s, e -> refAt(s, e)?.let(stream) } },
                     onStreamEpisodePick = onStreamEpisodePick?.let { pick -> { s, e -> refAt(s, e)?.let(pick) } },
+                    columns = columns,
                     unlisted = library?.let {
                         val at: (Episode) -> DiscoverEpisodeRef = { ep -> DiscoverEpisodeRef(n, ep.number) }
                         UnlistedEpisodes(
