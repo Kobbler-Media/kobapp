@@ -2879,6 +2879,11 @@ class KobblerApi(
         invalidateBooks()
     }
 
+    suspend fun unwantBook(bookId: String) {
+        post("/api/v1/library/books/$bookId/skip", "{}")
+        invalidateBooks()
+    }
+
     /** Whether the signed-in person has marked the book finished, or a device has. */
     suspend fun isBookFinished(bookId: String): Boolean =
         decode<BookReadingDto>(get("/api/v1/admin/books/$bookId/reading")).status == FinishedStatus
@@ -2934,6 +2939,7 @@ class KobblerApi(
             RatedKind.Movie -> get("/api/v1/admin/movies/$id/watch-state")
             RatedKind.Show -> get("/api/v1/admin/tv/shows/$id/rating")
             RatedKind.Episode -> get("/api/v1/admin/tv/episodes/$id/watch-state")
+            RatedKind.Book -> get("/api/v1/admin/books/$id/reading")
         }
         return decode<MyRatingDto?>(saved)?.rating?.roundToInt()
     }
@@ -2945,6 +2951,8 @@ class KobblerApi(
             RatedKind.Show ->
                 if (stars == null) delete("/api/v1/admin/tv/shows/$id/rating") else put("/api/v1/admin/tv/shows/$id/rating", body)
             RatedKind.Episode -> put("/api/v1/admin/tv/episodes/$id/watch-state", body)
+            // Null leaves a book's rating alone; 0 is what clears it.
+            RatedKind.Book -> put("/api/v1/admin/books/$id/reading", """{"rating":${stars ?: 0}}""")
         }
     }
 
@@ -4659,14 +4667,19 @@ class KobblerApi(
         return resp.mediaId
     }
 
-    /** Gives a show or movie a place in the library, wanting nothing. Safe to repeat. [seasons] have their episodes once it answers. */
+    /** Gives a show, movie or book a place in the library, wanting nothing. Safe to repeat. [seasons] have their episodes once it answers. */
     suspend fun addDiscoverTitle(detail: DiscoverDetail, seasons: List<Int> = emptyList()): AddedTitle {
         val body = discoverSpec(detail) {
             put("media_type", detail.mediaType)
             if (seasons.isNotEmpty()) putJsonArray("seasons") { seasons.forEach { add(JsonPrimitive(it)) } }
+            if (detail.authors.isNotEmpty()) putJsonArray("authors") { detail.authors.forEach { add(JsonPrimitive(it)) } }
         }
         val added = decode<AddedTitle>(post("/api/v1/admin/discover/add", body.toString(), timeoutMs = ADD_TITLE_TIMEOUT_MS))
-        if (detail.mediaType == "tv") invalidateTvShows() else invalidateMovies()
+        when (detail.mediaType) {
+            "tv" -> invalidateTvShows()
+            "book" -> invalidateBooks()
+            else -> invalidateMovies()
+        }
         return added
     }
 
@@ -4752,29 +4765,9 @@ class KobblerApi(
 
     /** Create a book from discover data as wanted. Returns the kobbler ID. */
     suspend fun wantBook(detail: DiscoverDetail): String {
-        val body = buildJsonObject {
-            put("title", detail.title)
-            put("want", true)
-            if (detail.authors.isNotEmpty()) {
-                putJsonArray("authors") {
-                    detail.authors.forEach { name ->
-                        add(buildJsonObject { put("name", name) })
-                    }
-                }
-            }
-            detail.description?.let { put("description", it) }
-            detail.posterUrl.takeIf { it.isNotEmpty() }?.let { put("cover_url", it) }
-            if (detail.identifiers.isNotEmpty()) {
-                putJsonObject("identifiers") { detail.identifiers.forEach { (k, v) -> put(k, v) } }
-            }
-            if (detail.genres.isNotEmpty()) {
-                putJsonArray("genres") { detail.genres.forEach { add(JsonPrimitive(it)) } }
-            }
-            detail.rating?.let { put("rating", it.toDouble()) }
-        }
-        val resp = decode<CreateEntityResponse>(post("/api/v1/library/books", body.toString()))
-        invalidateBooks()
-        return resp.id
+        val id = addDiscoverTitle(detail).mediaId
+        wantBookById(id)
+        return id
     }
 
     // -- Debrid streaming --

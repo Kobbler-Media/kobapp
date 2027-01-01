@@ -9,17 +9,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.LibraryFile
-import dev.kobbler.app.data.Movie
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.detail.KidsAccessState
 import dev.kobbler.app.ui.detail.ReplaceFileState
 import dev.kobbler.app.ui.detail.about
 
-/** What whoever looks after the library does with a film, kept apart from watching it. */
+/** What whoever looks after the library does with a film or a book, kept apart from watching or reading it. */
 @Composable
-internal fun MovieManage(
-    movie: Movie,
+internal fun TitleManage(
+    hasFile: Boolean,
     wanted: Boolean,
     onWant: (Boolean) -> Unit,
     kids: KidsAccessState?,
@@ -28,7 +27,7 @@ internal fun MovieManage(
     modifier: Modifier = Modifier,
 ) {
     ManageGrid(modifier) {
-        if (movie.filePath == null) ManageCard("Wanted") {
+        if (!hasFile) ManageCard("Wanted") {
             ManageNote(if (wanted) "Kobbler is looking for it" else "Not wanted")
             ManageButtons { ManageButton("want", if (wanted) "Remove from Wanted" else "Add to Wanted", { onWant(!wanted) }) }
         }

@@ -21,8 +21,8 @@ import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.CardAction
-import dev.kobbler.app.ui.detail.manage.MovieManage
 import dev.kobbler.app.ui.detail.manage.ShowManage
+import dev.kobbler.app.ui.detail.manage.TitleManage
 import dev.kobbler.app.ui.player.GlobalPlayerState
 import dev.kobbler.app.ui.player.WarmStream
 import dev.kobbler.app.ui.player.rememberedAudioTitle
@@ -167,6 +167,9 @@ fun DiscoverDetailScreen(
         )
     }
 
+    val manage: (@Composable () -> Unit)? = library?.let {
+        { TitleManage(hasFile = false, wanted = false, onWant = { onWantPressed() }, kids = it.kids, replace = null, files = Async.Ready(emptyList())) }
+    }
     val release = releaseLine(currentDetail.releaseDates, currentDetail.releaseDate, localToday())
     Box(modifier.fillMaxSize()) {
         when (currentDetail.mediaType) {
@@ -217,9 +220,7 @@ fun DiscoverDetailScreen(
                 },
                 facts = { MovieFacts(currentDetail.asMovie(), online.scores, library?.rating, release) },
                 lines = movieFacts(currentDetail.asMovie()),
-                manage = library?.let {
-                    { MovieManage(currentDetail.asMovie(), wanted = false, onWant = { onWantPressed() }, kids = it.kids, replace = null, files = Async.Ready(emptyList())) }
-                },
+                manage = manage,
                 extras = { gutter -> ExtraRails(online, api, gutter) },
                 modifier = Modifier.focusInert(streams.showOptions),
             )
@@ -229,6 +230,7 @@ fun DiscoverDetailScreen(
                 accent = accent,
                 onBack = onBack,
                 actions = { wide, anchor -> actions(wide, anchor, null, null) },
+                manage = manage,
                 release = currentDetail.releaseDate?.takeIf { it > localToday() }?.let { releaseLine(null, it, localToday()) },
             )
         }
@@ -249,6 +251,7 @@ fun DiscoverDetailScreen(
         if (library != null) {
             MyRatingDialog(library.rating, currentDetail.title)
             library.kids?.let { KidsAccessDialog(it, accent) }
+            ShelfDialog(library.shelf, accent)
         }
 
         if (currentDetail.mediaType != "tv") ToastOverlay(toast, Modifier.align(Alignment.BottomCenter))

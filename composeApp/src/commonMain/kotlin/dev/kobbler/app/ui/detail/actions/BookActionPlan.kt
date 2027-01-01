@@ -67,10 +67,10 @@ internal fun bookActions(state: BookActionState): List<BookAction> = with(state)
     buildList {
         addAll(media)
         if (comic && (!offline || text.onDevice)) add(if (readable) BookAction.ViewComic else BookAction.ReadComic)
+        if (wantable && !offline) add(BookAction.Want(wanted))
         if (shelvable && !offline) add(BookAction.Shelve)
         addAll(downloads)
         if (finished != null && !offline) add(BookAction.SetFinished(!finished))
-        if (wantable && !offline) add(BookAction.Want(wanted))
         if (replaceable && !offline) add(BookAction.Replace)
     }
 }

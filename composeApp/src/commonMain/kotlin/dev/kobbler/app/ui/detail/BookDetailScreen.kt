@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.Book
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.LibraryMedia
+import dev.kobbler.app.data.RatedKind
 import dev.kobbler.app.data.isWantedStatus
 import dev.kobbler.app.offline.OfflineState
 import dev.kobbler.app.platform.FormFactor
@@ -27,6 +28,7 @@ import dev.kobbler.app.ui.detail.actions.BookActionState
 import dev.kobbler.app.ui.detail.actions.BookMedium
 import dev.kobbler.app.ui.detail.actions.Stage
 import dev.kobbler.app.ui.detail.actions.bookActions
+import dev.kobbler.app.ui.detail.manage.TitleManage
 import dev.kobbler.app.ui.offline.rememberBookDownloads
 import dev.kobbler.app.ui.offline.rememberOnline
 import kotlinx.coroutines.async
@@ -49,6 +51,20 @@ fun BookDetailScreen(
 ) {
     val accent = KobappTheme.colors.accBooks
     val toast = rememberToastState()
+    val rating = rememberMyRating(RatedKind.Book, book.id, api, toast)
+    val scope = rememberCoroutineScope()
+    var wanted by remember(book.id, book.wantStatus) { mutableStateOf(isWantedStatus(book.wantStatus)) }
+    val onWant: (Boolean) -> Unit = { want ->
+        wanted = want
+        scope.launch {
+            runCatching { if (want) api.wantBookById(book.id) else api.unwantBook(book.id) }
+                .onFailure { wanted = !want }
+        }
+    }
+    // A book with a file has nothing here that its row does not.
+    val manage: (@Composable () -> Unit)? = if (book.isInLibrary || !api.canWant || !rememberOnline()) null else {
+        { TitleManage(hasFile = false, wanted, onWant, kids = null, replace = null, files = Async.Ready(emptyList())) }
+    }
     BookDetailLayout(
         book = book,
         formFactor = formFactor,
@@ -57,6 +73,7 @@ fun BookDetailScreen(
         onAuthorClick = onAuthorClick,
         onSeriesClick = onSeriesClick,
         modifier = modifier,
+        manage = manage,
         actions = { wide, anchor ->
             ActionRow(
                 book = book,
@@ -66,6 +83,9 @@ fun BookDetailScreen(
                 onListen = onListen,
                 onViewComic = onViewComic,
                 toast = toast,
+                rating = rating,
+                wanted = wanted,
+                onWant = onWant,
                 wide = wide,
                 modifier = anchor,
             )
@@ -73,6 +93,7 @@ fun BookDetailScreen(
         extras = { gutter -> MoreBooks(book, api, accent, gutter, onBookClick) },
         overlay = { ToastOverlay(toast, Modifier.align(Alignment.BottomCenter)) },
     )
+    if (rating != null) MyRatingDialog(rating, book.title)
 }
 
 @Composable
@@ -84,6 +105,9 @@ private fun ActionRow(
     onListen: (fromStart: Boolean) -> Unit,
     onViewComic: () -> Unit,
     toast: ToastState,
+    rating: MyRatingState?,
+    wanted: Boolean,
+    onWant: (Boolean) -> Unit,
     wide: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -99,7 +123,6 @@ private fun ActionRow(
     var finishedHere by remember(book.id) { mutableStateOf<Boolean?>(null) }
     val shelf = rememberShelfPicker(book, api, toast)
     val downloads = rememberBookDownloads(book, accent)
-    var wantedHere by remember(book.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // Opened from Audiobooks, the book is being listened to; anywhere else, read.
     val listenFirst = LocalSection.current == Section.Audio
@@ -115,13 +138,13 @@ private fun ActionRow(
             canDownloadText = downloads.canText,
             canDownloadAudio = downloads.canAudio,
             wantable = !book.isInLibrary && api.canWant,
-            wanted = wantedHere || isWantedStatus(book.wantStatus),
+            wanted = wanted,
             replaceable = replace != null,
-            shelvable = book.isInLibrary,
+            shelvable = true,
             finished = finishedHere ?: savedFinished,
         ),
     )
-    val actions = plan.mapIndexed { i, action ->
+    val actions = plan.map { action ->
         when (action) {
             is BookAction.Read -> RowAction(
                 key = "read",
@@ -151,42 +174,31 @@ private fun ActionRow(
             BookAction.ViewComic -> RowAction("comic", "View comic", Lucide.BookOpen, onViewComic)
             BookAction.DownloadBook -> downloads.textAction
             BookAction.DownloadAudio -> downloads.audioAction
-            BookAction.Shelve -> RowAction("shelf", "Add to shelf", Lucide.ListPlus, { shelf.open = true }, caption = "Shelf")
-            is BookAction.SetFinished -> RowAction(
-                key = "finished",
-                label = if (action.finished) "Mark as finished" else "Mark as not read",
-                icon = if (action.finished) Lucide.Check else Lucide.RotateCcw,
-                caption = if (action.finished) "Finished" else "Not read",
-                onClick = {
-                    finishedHere = action.finished
-                    scope.launch {
-                        runCatching { api.setBookFinished(book.id, action.finished) }
-                            .onSuccess { toast.show(if (action.finished) "Marked as finished" else "Marked as not read") }
-                            .onFailure {
-                                finishedHere = !action.finished
-                                toast.show("Could not update your reading status")
-                            }
-                    }
-                },
-            )
+            BookAction.Shelve -> shelfAction(shelf)
+            is BookAction.SetFinished -> finishedAction(action.finished) {
+                finishedHere = action.finished
+                scope.launch {
+                    runCatching { api.setBookFinished(book.id, action.finished) }
+                        .onSuccess { toast.show(if (action.finished) "Marked as finished" else "Marked as not read") }
+                        .onFailure {
+                            finishedHere = !action.finished
+                            toast.show("Could not update your reading status")
+                        }
+                }
+            }
             BookAction.Replace -> replaceFileAction(replace!!)
             is BookAction.Want -> RowAction(
                 key = "want",
                 label = if (action.wanted) "Wanted" else "Want",
                 icon = if (action.wanted) Lucide.BookmarkFilled else Lucide.Bookmark,
                 tint = if (action.wanted) colors.accWanted else null,
-                onClick = {
-                    if (!action.wanted) {
-                        wantedHere = true
-                        scope.launch { runCatching { api.wantBookById(book.id) }.onFailure { wantedHere = false } }
-                    }
-                },
+                onClick = { if (!action.wanted) onWant(true) },
             )
         }
     }
     if (replace != null) ReplaceFileDialogs(replace, accent)
     ShelfDialog(shelf, accent)
-    DetailActionRow(actions.leadThen(wide, "read", "listen", "comic", "want", "shelf", "finished"), accent, wide, modifier)
+    DetailActionRow((actions + listOfNotNull(rating?.let(::rateAction))).leadThen(wide, "read", "listen", "comic", "want", "shelf", "finished"), accent, wide, modifier)
 }
 
 private val ReadableFormats = setOf("EPUB", "KEPUB", "MOBI", "AZW3", "FB2", "PDF")
@@ -198,7 +210,7 @@ private fun rememberBookProgress(book: Book, api: KobblerApi, readable: Boolean)
         coroutineScope {
             val read = async { if (readable) api.readerProgressOrNull(book.id)?.progressPercent else null }
             val listen = async { if (book.hasAudiobook) api.getAudioPosition(book.id).progressPercent else null }
-            val finished = async { if (book.isInLibrary) runCatching { api.isBookFinished(book.id) }.getOrNull() else null }
+            val finished = async { runCatching { api.isBookFinished(book.id) }.getOrNull() }
             Triple(read.await(), listen.await(), finished.await())
         }
     }
