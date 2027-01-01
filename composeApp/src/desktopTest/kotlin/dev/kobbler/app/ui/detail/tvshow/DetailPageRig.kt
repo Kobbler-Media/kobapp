@@ -36,8 +36,11 @@ import dev.kobbler.app.ui.player.GlobalPlayerState
 import dev.kobbler.app.ui.player.StreamPickerHost
 import dev.kobbler.app.ui.player.StubServer
 import dev.kobbler.kobfocus.FocusScopeStore
+import dev.kobbler.kobfocus.FocusVisibility
 import dev.kobbler.kobfocus.LocalFocusScopeStore
+import dev.kobbler.kobfocus.LocalFocusVisibility
 import dev.kobbler.kobfocus.focusInert
+import dev.kobbler.kobfocus.trackFocusVisibility
 import io.ktor.client.HttpClient
 
 internal const val SHOW_PATH = "/api/v1/admin/tv/shows/show-1"
@@ -121,13 +124,15 @@ internal fun detailPage(
             // would otherwise restore focus to wherever the last one left it.
             val owner = LocalFocusManager.current
             val focusManager = remember(owner) { androidFocus?.wrap(owner) ?: owner }
+            val focusVisibility = remember { FocusVisibility(visible = true) }
             CompositionLocalProvider(
+                LocalFocusVisibility provides focusVisibility,
                 LocalAuthState provides auth,
                 LocalFocusScopeStore provides FocusScopeStore(),
                 LocalFocusManager provides focusManager,
             ) {
                 KobappTheme(formFactor = formFactor) {
-                    Column {
+                    Column(Modifier.trackFocusVisibility(focusVisibility)) {
                         above()
                         // AdaptiveScaffold's covered layer; it cannot be hosted here, as it builds
                         // the real player.

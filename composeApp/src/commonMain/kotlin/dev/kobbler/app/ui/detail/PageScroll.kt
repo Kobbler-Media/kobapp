@@ -17,6 +17,8 @@ sealed interface PageScroll {
     suspend fun scrollBy(px: Float)
 
     suspend fun scrollToTop()
+
+    fun jumpBy(px: Float)
 }
 
 fun ScrollState.asPageScroll(): PageScroll = ColumnPageScroll(this)
@@ -30,6 +32,9 @@ private data class ColumnPageScroll(val state: ScrollState) : PageScroll {
         state.animateScrollBy(px)
     }
     override suspend fun scrollToTop() = state.animateScrollTo(0)
+    override fun jumpBy(px: Float) {
+        state.dispatchRawDelta(px)
+    }
 }
 
 private data class LazyPageScroll(val state: LazyListState) : PageScroll {
@@ -39,4 +44,7 @@ private data class LazyPageScroll(val state: LazyListState) : PageScroll {
         state.animateScrollBy(px)
     }
     override suspend fun scrollToTop() = state.animateScrollToItem(0)
+    override fun jumpBy(px: Float) {
+        state.dispatchRawDelta(px)
+    }
 }

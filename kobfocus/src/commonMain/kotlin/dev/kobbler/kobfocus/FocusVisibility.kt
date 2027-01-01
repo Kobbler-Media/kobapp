@@ -25,6 +25,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 class FocusVisibility(visible: Boolean) {
     var visible by mutableStateOf(visible)
         internal set
+
+    /** Counts the steering keys pressed, so a page can tell whether one came since the wheel last moved it. */
+    var steps = 0
+        internal set
 }
 
 /** Static because the instance never changes; reads of [FocusVisibility.visible] are tracked on their own. */
@@ -36,7 +40,10 @@ val LocalFocusVisibility = staticCompositionLocalOf { FocusVisibility(visible = 
  */
 fun Modifier.trackFocusVisibility(state: FocusVisibility): Modifier = this
     .onPreviewKeyEvent {
-        if (it.type == KeyEventType.KeyDown && it.key in SteeringKeys) state.visible = true
+        if (it.type == KeyEventType.KeyDown && it.key in SteeringKeys) {
+            state.visible = true
+            state.steps++
+        }
         false
     }
     .pointerInput(state) {

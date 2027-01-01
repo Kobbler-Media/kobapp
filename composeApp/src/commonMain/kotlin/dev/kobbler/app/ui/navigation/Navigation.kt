@@ -46,8 +46,11 @@ import dev.kobbler.app.data.*
 import dev.kobbler.app.data.CastMember
 import dev.kobbler.app.data.FilmographyCredit
 import dev.kobbler.app.platform.FormFactor
+import dev.kobbler.app.ui.detail.LocalPageWheel
 import dev.kobbler.app.ui.detail.LocalTitleLinks
+import dev.kobbler.app.ui.detail.PageWheel
 import dev.kobbler.app.ui.detail.TitleLinks
+import dev.kobbler.app.ui.detail.wheelTurns
 import dev.kobbler.app.theme.KobappColorsDefault
 import dev.kobbler.app.theme.KobappDimensDefault
 import dev.kobbler.kobfocus.FocusScopeHost
@@ -639,6 +642,7 @@ internal fun DesktopScaffold(
     var showSearch by nav::searchOpen
     val tabStates = rememberSaveableStateHolder()
     val pageFocus = remember { PageFocusReturn() }
+    val pageWheel = remember { PageWheel() }
     var barFocused by remember { mutableStateOf(false) }
     var anyFocus by remember { mutableStateOf(false) }
     val keyScope = rememberCoroutineScope()
@@ -810,7 +814,7 @@ internal fun DesktopScaffold(
     val currentSection = nav.currentTab.section
     val selectedSection = railSelection(zone == Zone.Sidebar, sidebarIdx, allSidebarTabs, allSidebarTabs.getOrNull(railIdxOf(nav.currentTab)) ?: nav.currentTab)
 
-    CompositionLocalProvider(LocalSection provides currentSection) {
+    CompositionLocalProvider(LocalSection provides currentSection, LocalPageWheel provides pageWheel) {
         // The rail slides the content sideways rather than sharing a Row with it.
         // Sharing a Row re-measured the content to ~85% width on expand, which squashed
         // the section selectors into tall thin columns. Translating keeps the layout
@@ -832,7 +836,7 @@ internal fun DesktopScaffold(
         // whole scaffold ~15 times per open.
         val sidebarPx = remember { mutableIntStateOf(railPx) }
         val windowDensity = androidx.compose.ui.platform.LocalDensity.current
-        Box(modifier = Modifier.fillMaxSize().onSizeChanged { windowWidth = with(windowDensity) { it.width.toDp() } }) {
+        Box(modifier = Modifier.fillMaxSize().wheelTurns(pageWheel).onSizeChanged { windowWidth = with(windowDensity) { it.width.toDp() } }) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()

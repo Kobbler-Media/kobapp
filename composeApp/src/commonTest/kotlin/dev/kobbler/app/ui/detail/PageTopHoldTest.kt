@@ -3,6 +3,7 @@ package dev.kobbler.app.ui.detail
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.lazy.LazyListState
+import dev.kobbler.kobfocus.FocusVisibility
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -16,7 +17,7 @@ class PageTopHoldTest {
 
     private fun spec(scrolled: Int) = spec(ScrollState(scrolled).asPageScroll())
 
-    private fun spec(scroll: PageScroll) = PageTopHold(scroll, enabled = false, edgeMarginPx = 28f).spec
+    private fun spec(scroll: PageScroll) = PageTopHold(scroll, enabled = false, edgeMarginPx = 28f, FocusVisibility(visible = true)).spec
 
     // The page registers itself as a focus target, and it is taller than the viewport.
     @Test
