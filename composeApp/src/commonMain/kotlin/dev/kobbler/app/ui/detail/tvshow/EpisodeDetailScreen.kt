@@ -1,13 +1,6 @@
 package dev.kobbler.app.ui.detail.tvshow
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,17 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerIcon
-import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.EpisodePage
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.LibraryMedia
 import dev.kobbler.app.data.Movie
 import dev.kobbler.app.data.RatedKind
-import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.offline.OfflineKind
 import dev.kobbler.app.platform.FormFactor
@@ -36,31 +25,32 @@ import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.StripedArt
-import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.playLabel
-import dev.kobbler.app.ui.components.remainingLabel
-import dev.kobbler.app.ui.components.rememberTvFocusState
-import dev.kobbler.app.ui.components.tvClickable
-import dev.kobbler.app.ui.components.tvFocusGlow
+import dev.kobbler.app.ui.components.shortTime
 import dev.kobbler.app.ui.detail.DetailActionRow
-import dev.kobbler.app.ui.detail.DetailMeta
+import dev.kobbler.app.ui.detail.ExtraRails
 import dev.kobbler.app.ui.detail.MovieDetailLayout
 import dev.kobbler.app.ui.detail.MyRatingDialog
+import dev.kobbler.app.ui.detail.MyRatingState
 import dev.kobbler.app.ui.detail.RowAction
+import dev.kobbler.app.ui.detail.TitleFacts
 import dev.kobbler.app.ui.detail.ToastOverlay
 import dev.kobbler.app.ui.detail.ToastState
 import dev.kobbler.app.ui.detail.episodeTag
-import dev.kobbler.app.ui.detail.metaRuntime
-import dev.kobbler.app.ui.detail.scoreFacts
-import dev.kobbler.app.ui.detail.metaText
+import dev.kobbler.app.ui.detail.leadThen
+import dev.kobbler.app.ui.detail.movieFacts
 import dev.kobbler.app.ui.detail.rateAction
+import dev.kobbler.app.ui.detail.rememberFilesOnDisk
 import dev.kobbler.app.ui.detail.rememberMyRating
+import dev.kobbler.app.ui.detail.rememberTitleExtras
 import dev.kobbler.app.ui.detail.rememberToastState
-import dev.kobbler.app.ui.detail.streamsAction
+import dev.kobbler.app.ui.detail.runtimeFact
+import dev.kobbler.app.ui.detail.summary
+import dev.kobbler.app.ui.detail.titleScores
 import dev.kobbler.app.ui.detail.waitingAction
+import dev.kobbler.app.ui.detail.wordsFact
 import dev.kobbler.app.ui.offline.isAvailableOffline
 import dev.kobbler.app.ui.player.StreamOutlook
-import dev.kobbler.kobfocus.focusKey
 import kotlinx.coroutines.launch
 
 internal const val EpisodeStillTag = "episode-still"
@@ -98,37 +88,37 @@ fun EpisodeDetailScreen(
             writers = page.writers,
         )
     }
+    val files by rememberFilesOnDisk(LibraryMedia.Episode, episode.id, episode.filePath, api)
     val previous = page.neighbour(-1)
     val next = page.neighbour(1)
+    val rating = rememberMyRating(RatedKind.Episode, episode.id, api, toast)
+    val online = rememberTitleExtras(api, "tv", show.tmdbId)
     MovieDetailLayout(
         movie = head,
         formFactor = formFactor,
         accent = accent,
         onBack = onBack,
         modifier = modifier,
+        lines = movieFacts(head, onDisk = files.summary(), season = page.season.label),
         heading = "${episodeTag(page.season.number, episode.number)} · ${episode.title}",
-        meta = {
-            DetailMeta(
-                *scoreFacts(page.rating),
-                metaText(episode.airDate?.let { airDateLabel(it, today) }, KobappTheme.colors.textHi),
-                metaRuntime(episode.duration, KobappTheme.colors.textHi),
+        facts = {
+            TitleFacts(
+                scores = titleScores(page.rating, null, rating),
+                facts = listOf(wordsFact(episode.airDate?.let { airDateLabel(it, today) }), runtimeFact(episode.duration)),
+                about = listOf("Watched".takeIf { episode.isWatched }),
             )
         },
-        actions = { wide, anchor -> EpisodeActions(page, api, accent, toast, wide, outlook, onPlay, onStreams, onWatchedChanged, onOpenShow, anchor) },
-        extras = if (previous == null && next == null) null else {
-            { gutter ->
-                Row(Modifier.fillMaxWidth().padding(horizontal = gutter - NeighbourInset)) {
-                    listOf("Previous episode" to previous, "Next episode" to next).forEach { (label, at) ->
-                        if (at != null) NeighbourCard(label, at.first, at.second, accent, onOpenEpisode, Modifier.weight(1f, fill = false))
-                    }
-                }
-            }
+        actions = { wide, anchor -> EpisodeActions(page, api, accent, toast, rating, wide, outlook, onPlay, onStreams, onWatchedChanged, onOpenShow, anchor) },
+        afterFacts = if (previous == null && next == null) null else {
+            { EpisodeNeighbours(previous, next, show.backdropUrl ?: show.posterUrl, accent, onOpenEpisode) }
         },
+        extras = if (online.rows.isEmpty()) null else ({ gutter -> ExtraRails(online, api, gutter) }),
         picture = episode.thumbnailUrl?.let { still ->
             { place -> StripedArt(still, accent, place.testTag(EpisodeStillTag).aspectRatio(16f / 9f).clip(KobappTheme.shapes.card)) }
         },
         overlay = { ToastOverlay(toast, Modifier.align(Alignment.BottomCenter)) },
     )
+    if (rating != null) MyRatingDialog(rating, episode.title)
 }
 
 @Composable
@@ -137,6 +127,7 @@ private fun EpisodeActions(
     api: KobblerApi,
     accent: Color,
     toast: ToastState,
+    rating: MyRatingState?,
     wide: Boolean,
     outlook: StreamOutlook,
     onPlay: () -> Unit,
@@ -148,7 +139,6 @@ private fun EpisodeActions(
     val episode = page.episode
     val id = episode.id ?: return
     val scope = rememberCoroutineScope()
-    val rating = rememberMyRating(RatedKind.Episode, id, api, toast)
     var watched by remember(page) { mutableStateOf(episode.isWatched) }
     var wanted by remember(page) { mutableStateOf(episode.isWanted) }
     val savedHere = isAvailableOffline(OfflineKind.Episode, id)
@@ -163,16 +153,15 @@ private fun EpisodeActions(
     val actions = buildList {
         if (playable) {
             add(
-                waitingAction("play", outlook).takeIf { streams } ?: RowAction(
+                (waitingAction("play", outlook).takeIf { streams } ?: RowAction(
                     key = "play", label = playLabel(started = progress != null, streams), icon = Lucide.Play, onClick = onPlay,
                     progress = progress,
-                    remaining = progress?.let { p -> episode.runtimeMinutes?.let { remainingLabel((it * 60 * (1 - p)).toInt()) } },
-                ),
+                    remaining = progress?.let { p -> episode.runtimeMinutes?.let { shortTime((it * 60 * (1 - p)).toInt()) } },
+                )).copy(onPickStream = onStreams.takeIf { streams && !nothing }),
             )
         } else if (airs != null) {
             add(RowAction("upcoming", upcomingLabel(airs, today), Lucide.Calendar, {}, enabled = false))
         }
-        if (onStreams != null && playable && !nothing) add(streamsAction(tucked = !streams, onStreams))
         if (api.canWant && episode.filePath == null) {
             add(
                 RowAction(
@@ -193,6 +182,8 @@ private fun EpisodeActions(
             RowAction(
                 key = "watched",
                 label = if (watched) "Mark unwatched" else "Mark watched",
+                caption = if (watched) "Watched" else "Mark watched",
+                selected = watched,
                 icon = if (watched) Lucide.EyeOff else Lucide.Eye,
                 onClick = {
                     val mark = !watched
@@ -206,42 +197,5 @@ private fun EpisodeActions(
         if (rating != null) add(rateAction(rating))
         add(RowAction("show", "All episodes", Lucide.Tv, onOpenShow))
     }
-    if (rating != null) MyRatingDialog(rating, page.episode.title, accent)
-    DetailActionRow(actions = actions, accent = accent, wide = wide, modifier = modifier)
-}
-
-private val NeighbourInset = 8.dp
-
-@Composable
-private fun NeighbourCard(
-    label: String,
-    season: Season,
-    episode: Episode,
-    accent: Color,
-    onOpen: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val id = episode.id ?: return
-    val colors = KobappTheme.colors
-    val focus = rememberTvFocusState()
-    Column(
-        modifier
-            .widthIn(max = 260.dp)
-            .focusKey("episode.$id")
-            .pointerHoverIcon(PointerIcon.Hand)
-            .tvClickable(focus, null) { onOpen(id) }
-            .tvFocusGlow(focus, 10f, TvFocusScale.Standard, accent)
-            .padding(NeighbourInset),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        EpisodeThumbnail(episode, accent, colors.elev2, watched = episode.isWatched, airsSoon = false, offline = false, streams = false, width = 244.dp)
-        Text(label, style = KobappTheme.type.bodySm, color = colors.textLo)
-        Text(
-            "${episodeTag(season.number, episode.number)} · ${episode.title}",
-            style = KobappTheme.type.body,
-            color = colors.textHi,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
+    DetailActionRow(actions.leadThen(wide, "want", "watched", "show"), accent, wide, modifier)
 }

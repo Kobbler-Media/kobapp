@@ -3,10 +3,12 @@ package dev.kobbler.app.ui.detail.tvshow
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.performClick
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
 import dev.kobbler.app.data.Season
@@ -18,7 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** A phone row: the still, everything there is to read beside it, and the buttons down the side. */
+/** A phone row: the still that plays, what it is called beside it, and one menu at the end. */
 @OptIn(ExperimentalTestApi::class)
 class EpisodeRowPhoneTest {
 
@@ -31,7 +33,7 @@ class EpisodeRowPhoneTest {
                     val accent = KobappTheme.colors.textHi
                     LazyColumn {
                         episodeList(
-                            season = season, seasonIdx = 0, accent = accent, artTone = accent, currentEpisodeId = null,
+                            season = season, seasonIdx = 0, accent = accent, artTone = accent, fallbackArt = null, currentEpisodeId = null,
                             api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token"),
                             watchedOverrides = mutableStateMapOf(), wantOverrides = mutableStateMapOf(),
                             onPlayEpisode = { _, _, _ -> }, onStreamEpisode = { _, _ -> }, onStreamEpisodePick = { _, _ -> },
@@ -40,15 +42,16 @@ class EpisodeRowPhoneTest {
                 }
             }
             waitForIdle()
-            val still = onNodeWithContentDescription("Streams from the internet", useUnmergedTree = true).getUnclippedBoundsInRoot()
-            assertTrue(still.left <= 8.dp, "the still is set in from the page's edge: $still")
-            val texts = listOfNotNull("Pilot", "E1", synopsis).map { onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot() }
-            assertEquals(1, texts.map { it.left }.distinct().size, "the text does not share an edge: $texts")
-            assertTrue(texts.first().left >= 104.dp, "the text is not beside the still: $texts")
-            for (label in listOf("Want episode", "Stream options", "Mark watched")) {
-                val button = onNodeWithContentDescription(label, useUnmergedTree = true).getUnclippedBoundsInRoot()
-                assertTrue(texts.all { it.right <= button.left }, "$label at $button is not beside the text at $texts")
-            }
+            val still = onNodeWithContentDescription("Play episode 1").getUnclippedBoundsInRoot()
+            val menu = onNodeWithContentDescription("Episode 1 options").getUnclippedBoundsInRoot()
+            val texts = listOf("Pilot", "E1").map { onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot() }
+            assertEquals(texts[0].left, texts[1].left, "the text does not share an edge: $texts")
+            assertTrue(texts.all { it.left >= still.right && it.right <= menu.left }, "$texts is not between $still and $menu")
+            if (synopsis == null) return@runUiTest
+            onAllNodesWithText(synopsis, useUnmergedTree = true).assertCountEquals(0)
+            onNodeWithText("Pilot", useUnmergedTree = true).performClick()
+            waitForIdle()
+            assertTrue(onNodeWithText(synopsis, useUnmergedTree = true).getUnclippedBoundsInRoot().left == texts[0].left)
         }
     }
 }

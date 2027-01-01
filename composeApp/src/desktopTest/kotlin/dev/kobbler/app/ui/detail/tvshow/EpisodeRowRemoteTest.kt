@@ -1,0 +1,39 @@
+package dev.kobbler.app.ui.detail.tvshow
+
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onAllNodesWithText
+import dev.kobbler.app.UiTimeoutMs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/** On a remote the row plays and its menu is one step right, in a modal that gives the focus back. */
+@OptIn(ExperimentalTestApi::class)
+class EpisodeRowRemoteTest {
+
+    @Test
+    fun `right from an episode is its menu, whose Back returns to it`() = showPage {
+        moveUntil(Key.DirectionDown, { it?.startsWith("S3E1 title") == true }, maxSteps = 8)
+        press(Key.DirectionRight)
+        assertEquals("Episode 1 options", focusedText())
+        press(Key.Enter)
+        waitUntil("the menu", UiTimeoutMs) { focusedText() == "Mark as watched" }
+        assertTrue(onAllNodesWithText("S3E1 title").fetchSemanticsNodes().size == 2, "the menu does not say which episode")
+        press(Key.Back)
+        assertFocusSettlesOn("Episode 1 options")
+        press(Key.DirectionDown)
+        assertEquals("Episode 2 options", focusedText())
+    }
+
+    @Test
+    fun `the menu marks the episode watched`() = showPage { stub ->
+        moveUntil(Key.DirectionDown, { it?.startsWith("S3E1 title") == true }, maxSteps = 8)
+        press(Key.DirectionRight)
+        press(Key.Enter)
+        waitUntil("the menu", UiTimeoutMs) { focusedText() == "Mark as watched" }
+        press(Key.Enter)
+        waitUntil("saved", UiTimeoutMs) { "/api/v1/admin/tv/episodes/e3-1/watch-state" in stub.requestBodies }
+        assertFocusSettlesOn("Episode 1 options")
+    }
+}

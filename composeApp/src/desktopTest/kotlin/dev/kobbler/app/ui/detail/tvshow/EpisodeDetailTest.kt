@@ -67,10 +67,10 @@ class EpisodeDetailTest {
             val nav = NavigationState()
             detailPage(Destination.EpisodeDetail("e1-3"), routes(), nav = nav, formFactor = formFactor) {
                 waitFor("S1 E3 · S1E3 title")
-                listOf("Dee Rector", "Ray Ter", "Lead Actor", "Guest Actor", "S1 E2 · S1E2 title").forEach {
+                listOf("Dee Rector", "Ray Ter", "Lead Actor", "Guest Actor", "Previous · S1 E2", "S1E2 title").forEach {
                     assertTrue(shown(it), "$formFactor: $it")
                 }
-                onNodeWithText("S2 E1 · S2E1 title").performScrollTo().performClick()
+                onNodeWithText("Next · S2 E1").performScrollTo().performClick()
                 waitForIdle()
                 assertEquals<Destination>(Destination.EpisodeDetail("e2-1"), nav.current, "$formFactor")
                 nav.goBack()
@@ -108,7 +108,7 @@ class EpisodeDetailTest {
         showPage(routes = routes(), nav = nav, formFactor = FormFactor.Desktop) {
             scrollToEpisode()
             onAllNodesWithText("S3E1 title").onFirst().performTouchInput { longClick() }
-            onNodeWithText("Episode details").performClick()
+            onNodeWithText("About this episode").performClick()
             waitForIdle()
             assertEquals<Destination>(Destination.EpisodeDetail("e3-1"), nav.current)
         }

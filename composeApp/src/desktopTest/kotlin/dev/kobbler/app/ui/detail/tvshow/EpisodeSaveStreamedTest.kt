@@ -5,8 +5,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -22,17 +22,18 @@ import dev.kobbler.app.offline.stopAndDelete
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.detail.ChooseStreamLabel
 import dev.kobbler.app.ui.offline.LocalOfflineEngine
 import dev.kobbler.app.ui.player.StubServer
 import io.ktor.client.HttpClient
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 /** An episode the server only streams is saved from its stream, without wanting it into the library. */
 @OptIn(ExperimentalTestApi::class)
@@ -62,6 +63,7 @@ class EpisodeSaveStreamedTest {
                                 seasonIdx = 0,
                                 accent = accent,
                                 artTone = accent,
+                                fallbackArt = null,
                                 currentEpisodeId = null,
                                 api = api,
                                 watchedOverrides = mutableStateMapOf(),
@@ -80,24 +82,30 @@ class EpisodeSaveStreamedTest {
         }
     }
 
-    private fun androidx.compose.ui.test.ComposeUiTest.assertTucked(label: String, title: String) {
-        onAllNodesWithContentDescription(label).assertCountEquals(0)
+    private fun androidx.compose.ui.test.ComposeUiTest.pick(label: String, title: String) {
         onNodeWithText(title).performTouchInput { longClick() }
         waitForIdle()
         onNodeWithText(label).performClick()
     }
 
     @Test
-    fun aFileOnThePhoneKeepsItsStreamChoiceInTheMenu() = row(Episode(id = "e1", number = 1, title = "On disk", filePath = "/a.mkv")) {
-        assertTucked("Stream options", "On disk")
-        waitForIdle()
-        assertEquals(listOf(0), picked.toList())
-        onAllNodesWithContentDescription("Save episode offline").assertCountEquals(1)
+    fun onlyAStreamedEpisodeHasStreamsToChooseFrom() {
+        row(Episode(id = "e1", number = 1, title = "Streamed")) {
+            pick(ChooseStreamLabel, "Streamed")
+            waitForIdle()
+            assertEquals(listOf(0), picked.toList())
+        }
+        row(Episode(id = "e1", number = 1, title = "On disk", filePath = "/a.mkv")) {
+            onNodeWithText("On disk").performTouchInput { longClick() }
+            waitForIdle()
+            onAllNodesWithText(ChooseStreamLabel).assertCountEquals(0)
+            onAllNodesWithText("Save offline").assertCountEquals(1)
+        }
     }
 
     @Test
     fun savingAStreamedEpisodeQueuesItWithoutWantingIt() = row(Episode(id = "e1", number = 1, title = "Streamed")) {
-        assertTucked("Save episode offline", "Streamed")
+        pick("Save offline", "Streamed")
         waitUntil(timeoutMillis = UiTimeoutMs) { saved.isNotEmpty() }
         mainClock.advanceTimeBy(1_000)
         waitForIdle()
@@ -107,6 +115,8 @@ class EpisodeSaveStreamedTest {
 
     @Test
     fun anEpisodeNotOutYetHasNothingToSave() = row(Episode(id = "e1", number = 1, title = "Soon", airDate = kotlinx.datetime.LocalDate(2999, 1, 1))) {
-        onAllNodesWithContentDescription("Save episode offline").assertCountEquals(0)
+        onNodeWithText("Soon").performTouchInput { longClick() }
+        waitForIdle()
+        onAllNodesWithText("Save offline").assertCountEquals(0)
     }
 }

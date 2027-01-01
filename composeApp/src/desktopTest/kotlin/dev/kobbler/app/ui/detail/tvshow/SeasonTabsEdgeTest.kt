@@ -32,7 +32,7 @@ class SeasonTabsEdgeTest {
                 KobappTheme(formFactor = formFactor) {
                     Box(Modifier.fillMaxWidth().padding(horizontal = gutterFor(formFactor))) {
                         SeasonTabs(
-                            seasons, selected, KobappTheme.colors.accTv, formFactor, {},
+                            seasons, selected, formFactor, {},
                             menu = { Text("Mark season watched") },
                         )
                     }
