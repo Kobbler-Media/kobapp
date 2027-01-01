@@ -49,22 +49,22 @@ fun WantedScreen(
     api: KobblerApi,
     modifier: Modifier = Modifier,
     formFactor: FormFactor = FormFactor.Desktop,
-    initialTab: WantedTab = WantedTab.Downloads,
+    tab: MutableState<WantedTab> = remember { mutableStateOf(WantedTab.Downloads) },
     onItemClick: (WantedItem) -> Unit = {},
     onDownloadClick: (DownloadTarget) -> Unit = {},
 ) {
-    var tab by rememberSaveable(initialTab) { mutableStateOf(initialTab) }
+    var shown by tab
     val colors = KobappTheme.colors
     val tabSwitch: @Composable () -> Unit = {
         SegmentedFilter(
             options = WantedTab.entries.map { it.label },
-            selectedIndex = tab.ordinal,
+            selectedIndex = shown.ordinal,
             modifier = Modifier.focusKeyGroup("tabs"),
-            onSelected = { tab = WantedTab.entries[it] },
+            onSelected = { shown = WantedTab.entries[it] },
         )
     }
 
-    when (tab) {
+    when (shown) {
         WantedTab.Wanted -> WantedList(api, modifier, formFactor, tabSwitch, onItemClick)
         WantedTab.Downloads -> DownloadsScreen(api, modifier, formFactor, tabSwitch, onDownloadClick)
     }

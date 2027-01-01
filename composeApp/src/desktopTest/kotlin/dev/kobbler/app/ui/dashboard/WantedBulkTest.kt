@@ -1,5 +1,8 @@
 package dev.kobbler.app.ui.dashboard
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
@@ -18,6 +21,9 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.KobblerApi
@@ -61,14 +67,14 @@ class WantedBulkTest {
         """{"done":${ids.size - failed},"skipped":0,"failed":$failed,"results":[$results]}"""
     }
 
-    private fun wanted(formFactor: FormFactor, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = 1280, height = 1200) {
+    private fun wanted(formFactor: FormFactor, width: Int = 1280, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = width, height = 1200) {
         DataCache.clear()
         StubServer(mapOf("/api/v1/admin/wanted/items" to { _ -> items }, "/api/v1/admin/wanted/bulk" to bulk)).use { stub ->
             server = stub
             setContent {
                 FocusScopeHost(id = "wanted", store = FocusScopeStore()) {
                     KobappTheme(formFactor = formFactor) {
-                        WantedScreen(KobblerApi(HttpClient(), stub.url, "token"), formFactor = formFactor, initialTab = WantedTab.Wanted)
+                        WantedScreen(KobblerApi(HttpClient(), stub.url, "token"), formFactor = formFactor, tab = mutableStateOf(WantedTab.Wanted))
                     }
                 }
             }
@@ -109,6 +115,19 @@ class WantedBulkTest {
     }
 
     @Test
+    fun `the buttons of a selection are one size and stand on one line`() {
+        for ((formFactor, width) in listOf(FormFactor.Phone to 412, FormFactor.Desktop to 1280, FormFactor.TV to 960)) wanted(formFactor, width) {
+            tap("Select")
+            fun bounds(label: String) = onNode(hasText(label) and hasClickAction()).getUnclippedBoundsInRoot()
+            val phone = formFactor == FormFactor.Phone
+            val row = (if (phone) listOf("Done", "Select all", "More") else listOf("Search now", "Done", "Select all", "Unwant", "Cancel downloads")).map(::bounds)
+            assertEquals(1, row.map { it.top to it.bottom }.toSet().size, "$formFactor: $row")
+            assertEquals(row.first().height, bounds("Search now").height, "$formFactor")
+            if (phone) assertTrue(row.maxOf { it.width } - row.minOf { it.width } <= 1.dp, "$formFactor: $row")
+        }
+    }
+
+    @Test
     fun `cancel sends only the selected items that are downloading`() = wanted(FormFactor.Desktop) {
         tap("Select")
         tap("Select all")
@@ -129,7 +148,7 @@ class WantedBulkTest {
 
     @Test
     fun `starting and ending a selection keeps the remote on the bar`() = wanted(FormFactor.TV) {
-        for ((press, lands) in listOf("Select" to "Search now", "Done" to "Select")) {
+        for ((press, lands) in listOf("Select" to "Done", "Done" to "Select")) {
             onNode(hasText(press) or hasContentDescription(press)).performSemanticsAction(SemanticsActions.RequestFocus)
             onRoot().performKeyInput { pressKey(Key.Enter) }
             mainClock.advanceTimeBy(500)
