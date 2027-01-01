@@ -76,7 +76,8 @@ private fun ArtLayer(art: Art, alignment: Alignment, alpha: () -> Float, onReady
     val request = remember(art) {
         ImageRequest.Builder(context)
             .data(art.url)
-            .apply { if (art.softened) size(art.px) }
+            // Under a key of its own: Coil hands out a larger copy it already holds, and the page shows the cover sharp too.
+            .apply { if (art.softened) size(art.px).memoryCacheKeyExtra("softened", art.px.toString()) }
             .build()
     }
     AsyncImage(
