@@ -42,7 +42,7 @@ sealed interface SearchSection {
         override val collapsible get() = true
         override val expandKey get() = "disc:$mediaType"
         override val title get() = discoverTitle(mediaType)
-        override val firstRowKey get() = items.firstOrNull()?.let { "disc.${it.provider}.${it.providerId}" }
+        override val firstRowKey get() = items.firstOrNull()?.let { "disc.${it.listKey}" }
         override val firstTitle get() = items.firstOrNull()?.title
         override fun slice(from: Int, until: Int) = copy(items = items.subList(from, until))
     }

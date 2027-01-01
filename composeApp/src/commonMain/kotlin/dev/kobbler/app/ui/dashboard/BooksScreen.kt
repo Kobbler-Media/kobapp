@@ -65,6 +65,7 @@ import dev.kobbler.app.ui.components.BrowseGridHeading
 import dev.kobbler.app.ui.components.tvAutoGlow
 import dev.kobbler.app.ui.components.LocalPageBackdrop
 import dev.kobbler.app.ui.components.PageBackdropHost
+import dev.kobbler.app.ui.components.addUnseen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -186,7 +187,7 @@ private fun AllBooksGrid(
     LaunchedEffect(state) {
         val page = (state as? Async.Ready)?.value ?: return@LaunchedEffect
         books.clear()
-        books.addAll(page.items)
+        books.addUnseen(page.items) { it.id }
         nextCursor = page.next
         prevCursor = page.prev
         totalCount = page.total
@@ -262,7 +263,7 @@ private fun AllBooksGrid(
                 isLoadingMore = true
                 try {
                     val result = api.getBooks(kind, filter, cursor = nextCursor, loaded = books.size)
-                    books.addAll(api.bookListToModels(result.items, kind, filter.sort))
+                    books.addUnseen(api.bookListToModels(result.items, kind, filter.sort)) { it.id }
                     nextCursor = result.nextCursor
                 } catch (_: Exception) {}
                 isLoadingMore = false
@@ -283,7 +284,7 @@ private fun AllBooksGrid(
                     val result = api.getBooks(kind, filter, cursor = prevCursor, direction = "backward")
                     val newBooks = api.bookListToModels(result.items, kind, filter.sort)
                     if (newBooks.isNotEmpty()) {
-                        books.addAll(0, newBooks)
+                        books.addUnseen(newBooks, at = 0) { it.id }
                         prevCursor = result.prevCursor
                     } else {
                         prevCursor = null
@@ -459,7 +460,7 @@ private fun AuthorsGrid(api: KobblerApi, gutter: Dp, onAuthorClick: (String) -> 
     LaunchedEffect(state) {
         val page = (state as? Async.Ready)?.value ?: return@LaunchedEffect
         authors.clear()
-        authors.addAll(page.items)
+        authors.addUnseen(page.items) { it.id }
         nextCursor = page.next
     }
 
@@ -479,7 +480,7 @@ private fun AuthorsGrid(api: KobblerApi, gutter: Dp, onAuthorClick: (String) -> 
                 isLoadingMore = true
                 try {
                     val result = api.getAuthors(cursor = nextCursor)
-                    authors.addAll(api.authorListToModels(result.items))
+                    authors.addUnseen(api.authorListToModels(result.items)) { it.id }
                     nextCursor = result.nextCursor
                 } catch (_: Exception) {}
                 isLoadingMore = false
@@ -515,7 +516,7 @@ private fun SeriesGrid(api: KobblerApi, gutter: Dp, onSeriesClick: (String) -> U
     LaunchedEffect(state) {
         val page = (state as? Async.Ready)?.value ?: return@LaunchedEffect
         seriesList.clear()
-        seriesList.addAll(page.items)
+        seriesList.addUnseen(page.items) { it.id }
         nextCursor = page.next
     }
 
@@ -535,7 +536,7 @@ private fun SeriesGrid(api: KobblerApi, gutter: Dp, onSeriesClick: (String) -> U
                 isLoadingMore = true
                 try {
                     val result = api.getSeriesList(cursor = nextCursor)
-                    seriesList.addAll(api.seriesListToModels(result.items))
+                    seriesList.addUnseen(api.seriesListToModels(result.items)) { it.id }
                     nextCursor = result.nextCursor
                 } catch (_: Exception) {}
                 isLoadingMore = false

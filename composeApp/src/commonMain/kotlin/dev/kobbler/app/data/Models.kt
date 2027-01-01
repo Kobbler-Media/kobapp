@@ -929,6 +929,7 @@ data class StreamCachingStatus(
 data class WatchHistoryEntry(
     val mediaType: String,
     val tmdbId: Long?,
+    val libraryId: String?,
     val title: String,
     val year: Int?,
     val posterUrl: String?,
