@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
@@ -194,7 +196,14 @@ private fun EpisodeWords(episode: Episode, isCurrent: Boolean, accent: Color, ai
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(line, style = KobappTheme.type.bodySm, color = if (isCurrent) accent else colors.textLo)
+        val small = KobappTheme.type.bodySm
+        Text(
+            line,
+            style = small,
+            color = if (isCurrent) accent else colors.textLo,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = small.fontSize, stepSize = 0.5.sp),
+        )
         val synopsis = episode.synopsis?.takeIf { !airsSoon && it.isNotBlank() }
         if (synopsis != null && lines > 0) {
             Text(

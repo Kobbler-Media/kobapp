@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -329,7 +330,7 @@ private fun AuthorAndSeries(
                         ref.name,
                         style = KobappTheme.type.body.copy(fontWeight = FontWeight.Medium),
                         color = accent,
-                        modifier = Modifier.detailLink { onAuthorClick(ref.id) },
+                        modifier = Modifier.detailLink(centered) { onAuthorClick(ref.id) },
                     )
                 }
             }
@@ -348,24 +349,28 @@ private fun AuthorAndSeries(
                     label.uppercase(),
                     style = KobappTheme.type.bodySm.copy(letterSpacing = 0.12.em),
                     color = colors.textMd,
-                    modifier = Modifier.detailLink { onSeriesClick(sId) },
+                    modifier = Modifier.detailLink(centered) { onSeriesClick(sId) },
                 )
             }
         }
     }
 }
 
-private fun Modifier.detailLink(onClick: () -> Unit): Modifier = this
+/** Its words start on the page's own edge; the room around them for a press hangs outside it. */
+private fun Modifier.detailLink(centered: Boolean, onClick: () -> Unit): Modifier = this
+    .offset(x = if (centered) 0.dp else -LinkRoom)
     .tvAutoGlow(cornerRadiusDp = 6f, scale = TvFocusScale.Subtle)
     .clip(RoundedCornerShape(6.dp))
     .pointerHoverIcon(PointerIcon.Hand)
     .clickable(onClick = onClick)
-    .padding(horizontal = 4.dp, vertical = 2.dp)
+    .padding(horizontal = LinkRoom, vertical = 2.dp)
+
+private val LinkRoom = 4.dp
 
 @Composable
 private fun StatRow(book: Book) {
     val items = buildList {
-        if (book.rating != null) add("Rating" to "★ ${formatRating(book.rating)}")
+        if (book.rating != null) add("Rating" to formatRatingOutOf(book.rating, BOOK_RATING_OUT_OF))
         if (book.narrator != null) add("Narrator" to book.narrator)
         if (book.durationSeconds != null) add("Duration" to formatDuration(book.durationSeconds))
         if (book.formats.isNotEmpty()) add("Formats" to "${book.formats.size}")

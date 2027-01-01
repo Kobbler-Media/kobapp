@@ -52,7 +52,7 @@ class DiscoverBookPageTest {
             discoverBook(formFactor, height = if (formFactor == FormFactor.TV) 540 else 900) {
                 noDetailsPanel("$formFactor")
                 onNodeWithText("Ursula K. Le Guin").assertExists()
-                onNodeWithText("★ 4.2").assertExists()
+                onNodeWithText("4.2 / 5").assertExists()
                 assertEquals(0, onAllNodesWithText("Not in library", ignoreCase = true).fetchSemanticsNodes().size, "$formFactor")
                 if (formFactor == FormFactor.TV) assertTrue(bounds(synopsis).width > 500.dp, "synopsis squeezed to ${bounds(synopsis).width}")
             }
