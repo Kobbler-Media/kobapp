@@ -12,11 +12,9 @@ class FactsTest {
         val movie = Movie(id = "m", title = "Raw", year = 2017, posterUrl = "")
         assertEquals(emptyList(), movieFacts(movie))
         assertEquals(
-            listOf("Directors" to "A, B", "Writer" to "C", "Released" to "10 Mar 2017", "Original title" to "Grave"),
+            listOf("Directed by" to "A, B", "Written by" to "C", "Released" to "10 Mar 2017", "Original title" to "Grave"),
             movieFacts(movie.copy(directors = listOf("A", "B"), writers = listOf("C"), releaseDate = LocalDate(2017, 3, 10), originalTitle = "Grave")),
         )
-
-        assertEquals(emptyList(), movieFacts(movie.copy(releaseDate = LocalDate(2017, 3, 10)), released = false), "a release line above says it already")
 
         val show = TvShow(id = "s", title = "Dark", year = 2017, posterUrl = "")
         assertEquals(emptyList(), showFacts(show))

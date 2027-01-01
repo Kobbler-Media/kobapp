@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import dev.kobbler.app.data.DiscoverDetail
@@ -18,7 +19,10 @@ import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.supportsVideoPlayback
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.Async
 import dev.kobbler.app.ui.components.CardAction
+import dev.kobbler.app.ui.detail.manage.MovieManage
+import dev.kobbler.app.ui.detail.manage.ShowManage
 import dev.kobbler.app.ui.player.GlobalPlayerState
 import dev.kobbler.app.ui.player.WarmStream
 import dev.kobbler.app.ui.player.rememberedAudioTitle
@@ -38,6 +42,7 @@ fun DiscoverDetailScreen(
     onViewInLibrary: (mediaType: String, libraryId: String) -> Unit,
     modifier: Modifier = Modifier,
     refusals: List<CardAction> = emptyList(),
+    onViewSeason: (showId: String, seasonId: String) -> Unit = { showId, _ -> onViewInLibrary("tv", showId) },
 ) {
     val colors = KobappTheme.colors
     val accent = when (detail.mediaType) {
@@ -51,6 +56,7 @@ fun DiscoverDetailScreen(
     var listLoading by remember { mutableStateOf(false) }
     var showWantPicker by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val toast = rememberToastState()
 
     // Route on libraryId, not isInLibrary: a wanted title with nothing downloaded has a
     // library row but no files, and the nav layer already sends it there. Keyed on the
@@ -62,6 +68,9 @@ fun DiscoverDetailScreen(
     }
     if (detail.libraryId != null) return
 
+    val library = rememberDiscoverLibrary(currentDetail, api, toast) { id, seasonId ->
+        if (seasonId != null) onViewSeason(id, seasonId) else onViewInLibrary(currentDetail.mediaType, id)
+    }
     val online = rememberTitleExtras(api, currentDetail.mediaType, currentDetail.tmdbId)
     val canStreamMedia = api.canStream && supportsVideoPlayback &&
         currentDetail.mediaType in listOf("movie", "tv")
@@ -91,7 +100,10 @@ fun DiscoverDetailScreen(
                 if (newId != null) {
                     currentDetail = currentDetail.copy(libraryId = newId, wantStatus = "wanted")
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (_: Exception) {
+                toast.show("Could not want it")
             } finally {
                 wantLoading = false
             }
@@ -107,6 +119,7 @@ fun DiscoverDetailScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                toast.show("Could not want that season")
             } finally {
                 wantLoading = false
             }
@@ -123,6 +136,7 @@ fun DiscoverDetailScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
+                toast.show("Could not add it to your watchlist")
             } finally {
                 listLoading = false
             }
@@ -148,6 +162,7 @@ fun DiscoverDetailScreen(
             exitDown = exitDown,
             modifier = anchor,
             refusals = refusals,
+            library = library,
             trailer = online.trailer,
         )
     }
@@ -165,6 +180,22 @@ fun DiscoverDetailScreen(
                 onStreamEpisodePick = if (canStreamMedia) { ref -> streams.pick(ref) } else null,
                 online = online,
                 onWantSeason = onWantSeason.takeIf { api.canWant },
+                library = library,
+                toast = toast,
+                manage = library?.let {
+                    {
+                        ShowManage(
+                            title = currentDetail.title,
+                            mode = "none",
+                            missing = currentDetail.seasons.filter { s -> s.seasonNumber > 0 }.sumOf { s -> s.episodeCount ?: 0 },
+                            wanted = 0,
+                            onPickMode = onWantPressed,
+                            onWantMissing = it::wantMissing,
+                            onUnwantAll = {},
+                            kids = it.kids,
+                        )
+                    }
+                },
                 actions = { wide, anchor, exitDown, target ->
                     LaunchedEffect(target) { if (canStreamMedia && target != null) streams.prefetch(target) }
                     WarmStream(gps, api, target?.takeIf { canStreamMedia && player != null }?.let { StreamTarget.discover(currentDetail, it, currentDetail.rememberedAudioTitle(it)) })
@@ -184,8 +215,11 @@ fun DiscoverDetailScreen(
                     val stream = if (canStreamMedia) DiscoverStreamAction(null, streams.outlook(null), { streams.play(null) }, { streams.pick(null) }) else null
                     actions(wide, anchor, null, stream)
                 },
-                facts = { MovieFacts(currentDetail.asMovie(), online.scores, release = release) },
-                lines = movieFacts(currentDetail.asMovie(), released = release == null),
+                facts = { MovieFacts(currentDetail.asMovie(), online.scores, library?.rating, release) },
+                lines = movieFacts(currentDetail.asMovie()),
+                manage = library?.let {
+                    { MovieManage(currentDetail.asMovie(), wanted = false, onWant = { onWantPressed() }, kids = it.kids, replace = null, files = Async.Ready(emptyList())) }
+                },
                 extras = { gutter -> ExtraRails(online, api, gutter) },
                 modifier = Modifier.focusInert(streams.showOptions),
             )
@@ -194,7 +228,7 @@ fun DiscoverDetailScreen(
                 formFactor = formFactor,
                 accent = accent,
                 onBack = onBack,
-                actions = { anchor -> actions(false, anchor, null, null) },
+                actions = { wide, anchor -> actions(wide, anchor, null, null) },
                 release = currentDetail.releaseDate?.takeIf { it > localToday() }?.let { releaseLine(null, it, localToday()) },
             )
         }
@@ -205,12 +239,19 @@ fun DiscoverDetailScreen(
                 accent = accent,
                 onDismiss = { showWantPicker = false },
                 onPickMode = onWant,
-                // A show that is not here yet cannot have gaps, and its episodes do not
-                // exist at the moment of asking — the want that survives that wait is a
-                // mode on the show, which enrichment applies when they land.
-                onWantMissingOnce = null,
+                onWantMissingOnce = {
+                    showWantPicker = false
+                    library?.wantMissing()
+                },
             )
         }
+
+        if (library != null) {
+            MyRatingDialog(library.rating, currentDetail.title)
+            library.kids?.let { KidsAccessDialog(it, accent) }
+        }
+
+        if (currentDetail.mediaType != "tv") ToastOverlay(toast, Modifier.align(Alignment.BottomCenter))
 
         if (streams.showOptions) {
             StreamOptionsOverlay(

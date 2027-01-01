@@ -41,9 +41,9 @@ internal class KidsAccessState(
     override: Boolean?,
     allowed: Boolean,
     val rating: String?,
-    private val toast: ToastState,
     private val scope: CoroutineScope,
-    private val setOverride: suspend (Boolean?) -> Unit,
+    /** False when it did not save, which the viewer has then been told. */
+    private val setOverride: suspend (Boolean?) -> Boolean,
     private val resolvedAllowed: suspend () -> Boolean,
 ) {
     var current by mutableStateOf(override)
@@ -61,18 +61,24 @@ internal class KidsAccessState(
         saving = true
         scope.launch {
             try {
-                setOverride(choice)
+                if (!setOverride(choice)) return@launch
                 current = choice
                 shown = resolvedAllowed()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                toast.show("Couldn't change Kids access")
             } finally {
                 saving = false
             }
         }
     }
+}
+
+private suspend fun ToastState.savingKids(save: suspend () -> Unit): Boolean = try {
+    save()
+    true
+} catch (e: CancellationException) {
+    throw e
+} catch (_: Exception) {
+    show("Couldn't change Kids access")
+    false
 }
 
 @Composable
@@ -84,10 +90,9 @@ internal fun rememberMovieKidsAccess(movie: Movie, api: KobblerApi, toast: Toast
             override = movie.kidsOverride,
             allowed = movie.kidsAllowed,
             rating = movie.contentRating,
-            toast = toast,
             scope = scope,
-            setOverride = { api.setMovieKidsOverride(movie.id, it) },
-            resolvedAllowed = { api.getMovie(movie.id).kidsAllowed },
+            setOverride = { choice -> toast.savingKids { api.setMovieKidsOverride(movie.id, choice) } },
+            resolvedAllowed = { runCatching { api.getMovie(movie.id).kidsAllowed }.getOrDefault(movie.kidsAllowed) },
         )
     }
 }
@@ -101,10 +106,9 @@ internal fun rememberShowKidsAccess(show: TvShow, api: KobblerApi?, toast: Toast
             override = show.kidsOverride,
             allowed = show.kidsAllowed,
             rating = show.contentRating,
-            toast = toast,
             scope = scope,
-            setOverride = { api.setShowKidsOverride(show.id, it) },
-            resolvedAllowed = { api.getShow(show.id).kidsAllowed },
+            setOverride = { choice -> toast.savingKids { api.setShowKidsOverride(show.id, choice) } },
+            resolvedAllowed = { runCatching { api.getShow(show.id).kidsAllowed }.getOrDefault(show.kidsAllowed) },
         )
     }
 }

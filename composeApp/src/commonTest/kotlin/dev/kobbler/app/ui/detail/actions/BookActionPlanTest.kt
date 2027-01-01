@@ -6,6 +6,8 @@ import dev.kobbler.app.ui.detail.actions.BookAction.Listen
 import dev.kobbler.app.ui.detail.actions.BookAction.Read
 import dev.kobbler.app.ui.detail.actions.BookAction.ReadComic
 import dev.kobbler.app.ui.detail.actions.BookAction.Replace
+import dev.kobbler.app.ui.detail.actions.BookAction.SetFinished
+import dev.kobbler.app.ui.detail.actions.BookAction.Shelve
 import dev.kobbler.app.ui.detail.actions.BookAction.ViewComic
 import dev.kobbler.app.ui.detail.actions.BookAction.Want
 import dev.kobbler.app.ui.detail.actions.Stage.Finished
@@ -73,6 +75,21 @@ class BookActionPlanTest {
         ),
         Case("nothing to open offers nothing", BookActionState(), emptyList()),
         Case("a contributor can replace the book's file, last", both.copy(replaceable = true), listOf(Read(Unstarted), Listen(Unstarted), DownloadBook, DownloadAudio, Replace)),
+        Case(
+            "a library book goes on a shelf and can be marked finished",
+            both.copy(shelvable = true, finished = false),
+            listOf(Read(Unstarted), Listen(Unstarted), Shelve, DownloadBook, DownloadAudio, SetFinished(true)),
+        ),
+        Case(
+            "one marked finished is read again, wherever reading stopped, and can be unmarked",
+            BookActionState(readable = true, text = BookMedium(percent = 40.0), finished = true),
+            listOf(Read(Finished), SetFinished(false)),
+        ),
+        Case(
+            "offline, nothing is shelved or marked",
+            BookActionState(readable = true, shelvable = true, finished = false, offline = true, text = BookMedium(onDevice = true)),
+            listOf(Read(Unstarted)),
+        ),
         Case(
             "offline, nothing is replaced",
             BookActionState(readable = true, replaceable = true, offline = true, text = BookMedium(onDevice = true)),

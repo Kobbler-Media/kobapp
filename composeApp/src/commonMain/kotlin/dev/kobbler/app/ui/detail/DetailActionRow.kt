@@ -33,7 +33,7 @@ internal const val LeadProgressTag = "lead-progress"
 
 /**
  * On an upright phone the lead has the page's width, as does what stands out beside it, and the rest stand under them as captioned icons.
- * How far in the viewer is stands under the lead, or under the middle of a row that runs across.
+ * How far in the viewer is stands under the middle of the lead.
  */
 @Composable
 internal fun DetailActionRow(
@@ -145,9 +145,9 @@ internal fun DetailActionRow(
         val height = row.maxOf { it.height }
         val used = row.sumOf { it.width } + gapPx * (row.size - 1)
         val width = used.coerceIn(constraints.minWidth, constraints.maxWidth)
-        val watched = bar(used, WideBar.roundToPx())
+        val watched = bar(leadPlaceable.width, WideBar.roundToPx())
         layout(width, height + (watched?.let { it.height + gapPx } ?: 0)) {
-            watched?.placeRelative((used - watched.width) / 2, height + gapPx)
+            watched?.placeRelative((leadPlaceable.width - watched.width) / 2, height + gapPx)
             var x = 0
             row.forEach {
                 it.placeRelative(x, (height - it.height) / 2)

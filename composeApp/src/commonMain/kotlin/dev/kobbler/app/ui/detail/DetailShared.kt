@@ -371,10 +371,6 @@ internal fun detailStacked(formFactor: FormFactor, width: androidx.compose.ui.un
 internal val detailStackedTop: androidx.compose.ui.unit.Dp
     @Composable get() = kobTopInset + 8.dp
 
-// Beside the poster, a third column leaves the synopsis and actions a strip a few words wide
-// on anything short of a large window — a TV's 960dp included.
-internal val detailThirdColumnMinWidth = 1400.dp
-
 /** Between any two sections of a title's page; none of them adds a margin of its own. */
 internal fun detailSectionGap(formFactor: FormFactor): androidx.compose.ui.unit.Dp = if (formFactor == FormFactor.Phone) 24.dp else 32.dp
 
@@ -390,7 +386,6 @@ internal fun gutterFor(formFactor: FormFactor): androidx.compose.ui.unit.Dp = wh
 // =============================================================================
 // "Want to watch" — per-user list
 // =============================================================================
-
 
 @Stable
 class ToastState {

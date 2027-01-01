@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.ActionRowSkeleton
@@ -35,7 +34,7 @@ import dev.kobbler.app.ui.safeTopPadding
 
 /**
  * A title page — movie, show, book, person, author, series, discover — while it loads:
- * poster beside title, synopsis and actions; stacked under a hero on a phone.
+ * title, synopsis and actions down the left; stacked under a hero on a phone.
  */
 @Composable
 fun DetailSkeleton(modifier: Modifier = Modifier) {
@@ -90,43 +89,30 @@ fun DetailSkeleton(modifier: Modifier = Modifier) {
                     KobappTheme.type.bodySm,
                     Modifier.safeTopPadding().padding(start = gutter, top = 14.dp).width(240.dp),
                 )
-                Row(
-                    Modifier.fillMaxWidth().padding(start = gutter, end = gutter, top = kobTopInset + detailWideTop(formFactor)),
-                    horizontalArrangement = Arrangement.spacedBy(36.dp),
+                Column(
+                    Modifier.fillMaxWidth().padding(
+                        start = gutter, end = gutter, top = kobTopInset + detailWideTop(formFactor) + heroTop(formFactor),
+                    ),
                 ) {
-                    ShimmerBox(
-                        Modifier
-                            .width(
-                                when (formFactor) {
-                                    FormFactor.TV -> 200.dp
-                                    FormFactor.Phone -> 160.dp
-                                    FormFactor.Desktop -> 280.dp
-                                },
-                            )
-                            .aspectRatio(2f / 3f),
-                        cornerRadius = 8.dp,
-                    )
-                    Column(Modifier.weight(1f)) {
-                        SkeletonLine(KobappTheme.displayTitle, Modifier.fillMaxWidth(0.4f))
-                        SkeletonLine(KobappTheme.type.caption, Modifier.fillMaxWidth(0.15f))
-                        Spacer(Modifier.height(20.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                            repeat(3) {
-                                Column {
-                                    SkeletonLine(KobappTheme.type.label, Modifier.width(64.dp))
-                                    SkeletonLine(KobappTheme.type.body, Modifier.width(52.dp))
-                                }
+                    SkeletonLine(KobappTheme.displayTitle, Modifier.fillMaxWidth(0.4f))
+                    SkeletonLine(KobappTheme.type.caption, Modifier.fillMaxWidth(0.15f))
+                    Spacer(Modifier.height(20.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                        repeat(3) {
+                            Column {
+                                SkeletonLine(KobappTheme.type.label, Modifier.width(64.dp))
+                                SkeletonLine(KobappTheme.type.body, Modifier.width(52.dp))
                             }
                         }
-                        Spacer(Modifier.height(20.dp))
-                        ParagraphSkeleton(lines = 4, Modifier.widthIn(max = 900.dp))
-                        Spacer(Modifier.height(26.dp))
-                        ActionRowSkeleton(icons = 3, fill = false)
-                        Spacer(Modifier.height(20.dp))
-                        ChipRowSkeleton()
-                        Spacer(Modifier.height(20.dp))
-                        repeat(2) { SkeletonLine(KobappTheme.type.bodySm, Modifier.width(240.dp)) }
                     }
+                    Spacer(Modifier.height(20.dp))
+                    ParagraphSkeleton(lines = 4, Modifier.widthIn(max = 900.dp))
+                    Spacer(Modifier.height(26.dp))
+                    ActionRowSkeleton(icons = 3, fill = false)
+                    Spacer(Modifier.height(20.dp))
+                    ChipRowSkeleton()
+                    Spacer(Modifier.height(20.dp))
+                    repeat(2) { SkeletonLine(KobappTheme.type.bodySm, Modifier.width(240.dp)) }
                 }
             }
         }

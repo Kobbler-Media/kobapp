@@ -2101,6 +2101,16 @@ internal fun MovieDetailDto.toMovie(base: String): Movie = Movie(
     tmdbId = identifiers.tmdbId,
 )
 
+private fun RecentMovie.toMovie(base: String): Movie = Movie(
+    id = id,
+    filePath = "stream",
+    title = title,
+    year = year ?: 0,
+    posterUrl = resolveUrl(base, posterUrl),
+    backdropUrl = resolveUrlOrNull(base, backdropUrl),
+    isWatched = watched,
+)
+
 private fun showStatusLabel(status: String?): String? = when (status?.lowercase()) {
     "continuing", "returning series" -> "Returning"
     "ended" -> "Ended"
@@ -2180,16 +2190,6 @@ internal fun ShowDetailDto.toTvShow(base: String): TvShow {
     )
 }
 
-private fun RecentMovie.toMovie(base: String): Movie = Movie(
-    id = id,
-    filePath = "stream",
-    title = title,
-    year = year ?: 0,
-    posterUrl = resolveUrl(base, posterUrl),
-    backdropUrl = resolveUrlOrNull(base, backdropUrl),
-    isWatched = watched,
-)
-
 private fun RecentTvEntry.toTvShow(base: String): TvShow = TvShow(
     id = showId,
     title = showTitle,
@@ -2235,6 +2235,20 @@ private fun BookRecommendationDto.toBook(base: String): Book = Book(
     coverUrl = "$base/api/v1/library/books/$id/cover",
 )
 
+private fun LibraryBookDto.toBook(base: String): Book = Book(
+    id = id,
+    title = title,
+    author = authors.joinToString(", ") { it.name },
+    coverUrl = resolveUrl(base, coverUrl),
+    authors = authors.map { BookAuthor(it.id, it.name) },
+    seriesId = seriesId,
+    seriesName = seriesName,
+    seriesIndex = seriesIndex,
+    hasAudiobook = hasAudiobook,
+    formats = formats,
+    rating = rating?.toFloat(),
+)
+
 private fun AuthorSummaryDto.toAuthor(base: String): Author = Author(
     id = id,
     name = name,
@@ -2254,20 +2268,6 @@ private fun SeriesSummaryDto.toSeries(base: String): Series = Series(
     imageUrl = resolveUrlOrNull(base, imageUrl),
     description = description,
     authorNames = authors.joinToString(", ") { it.name },
-)
-
-private fun LibraryBookDto.toBook(base: String): Book = Book(
-    id = id,
-    title = title,
-    author = authors.joinToString(", ") { it.name },
-    coverUrl = resolveUrl(base, coverUrl),
-    authors = authors.map { BookAuthor(it.id, it.name) },
-    seriesId = seriesId,
-    seriesName = seriesName,
-    seriesIndex = seriesIndex,
-    hasAudiobook = hasAudiobook,
-    formats = formats,
-    rating = rating?.toFloat(),
 )
 
 private fun ExternalVideoResultDto.toDiscoverItem(base: String, mediaType: String): DiscoverItem = DiscoverItem(
@@ -2376,6 +2376,9 @@ private fun RecentItem.toRecentlyAddedItem(base: String): RecentlyAddedItem = Re
  */
 internal fun ttsErrorMessage(statusCode: Int, reason: String, body: String): String =
     parseServerError(body).message ?: "HTTP $statusCode $reason"
+
+/** The server asks the provider for every season named before it answers. */
+private const val ADD_TITLE_TIMEOUT_MS = 60_000L
 
 class KobblerApi(
     internal val httpClient: HttpClient,
@@ -2737,7 +2740,6 @@ class KobblerApi(
             ?: throw Exception("Season $seasonId has no show_id")
     }
 
-
     private fun invalidateLists(vararg lists: String) {
         DataCache.invalidate(*lists)
         lists.forEach { DataCache.invalidatePrefix("$it:") }
@@ -2875,6 +2877,25 @@ class KobblerApi(
     suspend fun wantBookById(bookId: String) {
         post("/api/v1/library/books/$bookId/want", "{}")
         invalidateBooks()
+    }
+
+    /** Whether the signed-in person has marked the book finished, or a device has. */
+    suspend fun isBookFinished(bookId: String): Boolean =
+        decode<BookReadingDto>(get("/api/v1/admin/books/$bookId/reading")).status == FinishedStatus
+
+    suspend fun setBookFinished(bookId: String, finished: Boolean) {
+        put("/api/v1/admin/books/$bookId/reading", buildJsonObject { put("status", if (finished) FinishedStatus else "") }.toString())
+        DataCache.invalidate(DataCache.bookProgressKey(bookId))
+        invalidateBooks()
+    }
+
+    suspend fun getShelves(): List<BookShelf> = decode<BookShelvesDto>(get("/api/v1/library/shelves?limit=200")).items
+
+    suspend fun createShelf(name: String): String =
+        decode<CreateEntityResponse>(post("/api/v1/library/shelves", buildJsonObject { put("name", name) }.toString())).id
+
+    suspend fun addToShelf(shelfId: String, bookId: String) {
+        post("/api/v1/library/shelves/$shelfId/items", buildJsonObject { putJsonArray("book_ids") { add(JsonPrimitive(bookId)) } }.toString())
     }
 
     /** Whether the server now counts the movie watched; null when it did not say, or the save was queued offline. */
@@ -4638,6 +4659,17 @@ class KobblerApi(
         return resp.mediaId
     }
 
+    /** Gives a show or movie a place in the library, wanting nothing. Safe to repeat. [seasons] have their episodes once it answers. */
+    suspend fun addDiscoverTitle(detail: DiscoverDetail, seasons: List<Int> = emptyList()): AddedTitle {
+        val body = discoverSpec(detail) {
+            put("media_type", detail.mediaType)
+            if (seasons.isNotEmpty()) putJsonArray("seasons") { seasons.forEach { add(JsonPrimitive(it)) } }
+        }
+        val added = decode<AddedTitle>(post("/api/v1/admin/discover/add", body.toString(), timeoutMs = ADD_TITLE_TIMEOUT_MS))
+        if (detail.mediaType == "tv") invalidateTvShows() else invalidateMovies()
+        return added
+    }
+
     private fun discoverShowSpec(detail: DiscoverDetail, season: Int, extra: JsonObjectBuilder.() -> Unit = {}) =
         discoverSpec(detail) {
             put("season_number", season)
@@ -4661,6 +4693,7 @@ class KobblerApi(
                 putJsonArray("genres") { detail.genres.forEach { add(JsonPrimitive(it)) } }
             }
             detail.rating?.let { put("rating", it.toDouble()) }
+            detail.ratingCount?.let { put("rating_count", it) }
             detail.runtime?.let { put("runtime", it) }
             detail.network?.let { put("network", it) }
         }

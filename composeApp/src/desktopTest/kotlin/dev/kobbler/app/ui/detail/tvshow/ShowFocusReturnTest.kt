@@ -93,7 +93,7 @@ class ShowFocusReturnTest {
             press(Key.DirectionDown)
             moveUntil(Key.DirectionDown, { it != "Season 3" })
             val play = focusedText()
-            assertTrue(play?.contains("S3E1 title") == true, "not on the episode's play control: $play")
+            assertTrue(play?.startsWith("Play episode 1") == true, "not on the episode's play control: $play")
             androidFocus.regrabs = 0
 
             runOnIdle { gps.isFullscreen = true }

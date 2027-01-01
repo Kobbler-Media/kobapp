@@ -85,7 +85,7 @@ fun PersonDetailScreen(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stacked = detailStacked(formFactor, maxWidth)
         val pageScroll = rememberScrollState()
-        DetailBackdrop(Spotlight(posterUrl = person.imageUrl ?: sortedFilmography.firstNotNullOfOrNull { it.posterUrl }), accent, pageScroll.asPageScroll())
+        DetailBackdrop(Spotlight(posterUrl = person.imageUrl ?: sortedFilmography.firstNotNullOfOrNull { it.posterUrl }), pageScroll.asPageScroll(), remember { HeroWords(0.dp) }, stacked)
         Column(
             modifier = Modifier
                 .fillMaxSize()

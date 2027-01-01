@@ -129,9 +129,11 @@ class AudiobookRemoteTest {
         settle()
         state.errorMessage = "gone"
         settle()
-        val inPanel = isFocused() and hasText("Try again")
+        val lead = isFocused() and hasText("Try again")
         repeat(2) { press(Key.DirectionUp) }
-        assertEquals(1, onAllNodes(inPanel).fetchSemanticsNodes().size, "focus left the error")
+        assertEquals(0, onAllNodes(lead).fetchSemanticsNodes().size, "Back is out of reach")
+        press(Key.DirectionDown)
+        assertEquals(1, onAllNodes(lead).fetchSemanticsNodes().size, "focus left the error")
         state.errorMessage = null
         settle()
         assertTrue(onAllNodes(isFocused()).fetchSemanticsNodes().isNotEmpty(), "nothing has focus")

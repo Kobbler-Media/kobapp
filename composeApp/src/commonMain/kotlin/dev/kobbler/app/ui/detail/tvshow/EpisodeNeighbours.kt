@@ -1,7 +1,6 @@
 package dev.kobbler.app.ui.detail.tvshow
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -36,6 +35,7 @@ import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
 import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.detail.episodeTag
+import dev.kobbler.app.ui.detail.rowEndsHere
 import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 
@@ -50,7 +50,7 @@ internal fun EpisodeNeighbours(
 ) {
     val phone = LocalFormFactor.current == FormFactor.Phone
     Row(
-        Modifier.fillMaxWidth().height(IntrinsicSize.Min).focusKeyGroup("neighbours").focusGroup(),
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).focusKeyGroup("neighbours").rowEndsHere(),
         horizontalArrangement = Arrangement.spacedBy(if (phone) 8.dp else 12.dp),
     ) {
         listOf("Previous" to previous, "Next" to next).forEach { (label, at) ->

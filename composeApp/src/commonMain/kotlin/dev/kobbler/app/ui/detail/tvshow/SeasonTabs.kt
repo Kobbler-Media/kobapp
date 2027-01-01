@@ -124,7 +124,11 @@ fun SeasonTabs(
                 // still loading has no rows to take it, and geometry stands.
                 .focusProperties {
                     onExit = {
-                        if (requestedFocusDirection == FocusDirection.Down) runCatching { exitDown?.requestFocus() }
+                        when (requestedFocusDirection) {
+                            FocusDirection.Down -> runCatching { exitDown?.requestFocus() }
+                            FocusDirection.Right -> cancelFocusChange()
+                            else -> Unit
+                        }
                     }
                 }
                 .focusGroup(),

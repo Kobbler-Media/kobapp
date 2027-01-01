@@ -24,9 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -49,10 +49,9 @@ import dev.kobbler.app.ui.components.OptionsMenu
 import dev.kobbler.app.ui.components.OptionsNote
 import dev.kobbler.app.ui.components.TvFocusScale
 import dev.kobbler.app.ui.components.bleedHorizontally
-import dev.kobbler.app.ui.components.rememberTvFocusState
+import dev.kobbler.app.ui.components.focusDecorated
+import dev.kobbler.app.ui.components.trackConfirmHold
 import dev.kobbler.app.ui.components.tvAutoGlow
-import dev.kobbler.app.ui.components.tvClickable
-import dev.kobbler.app.ui.components.tvFocusGlow
 import dev.kobbler.app.ui.detail.RowAction
 import dev.kobbler.app.ui.detail.RowActionMenuEntry
 import dev.kobbler.kobfocus.focusKey
@@ -62,8 +61,8 @@ private val RowInset = 8.dp
 private val RowRadius = 14.dp
 
 /**
- * One episode. On a remote the whole row plays, with its menu one step to the right; anywhere else the
- * [still] plays and the words open the rest of the description. Everything the row can do is in the menu.
+ * One episode: the [still] plays and the words open its page. An episode with no page to open, as in a
+ * show the library lacks, opens out the rest of its description in place.
  */
 @Composable
 internal fun EpisodeRow(
@@ -80,65 +79,44 @@ internal fun EpisodeRow(
     still: @Composable (width: Dp, playShown: Boolean, place: Modifier) -> Unit,
 ) {
     val formFactor = LocalFormFactor.current
+    val phone = formFactor == FormFactor.Phone
     var menuOpen by remember { mutableStateOf(false) }
     val anchor = remember { FocusRequester() }
     val openMenu = if (menu.isEmpty()) null else ({ menuOpen = true })
-    val shape = RoundedCornerShape(RowRadius)
     Row(
         modifier = modifier
             .fillMaxWidth()
             // The picture stands on the page's edge, and what lights up behind it reaches past.
             .bleedHorizontally(RowInset)
             .focusKeyGroup("episode.${episode.number}")
-            .background(if (isCurrent) accent.copy(alpha = 0.08f) else Color.Transparent, shape)
-            .focusGroup(),
+            .background(if (isCurrent) accent.copy(alpha = 0.08f) else Color.Transparent, RoundedCornerShape(RowRadius))
+            .focusGroup()
+            .trackConfirmHold(),
         verticalAlignment = if (formFactor == FormFactor.TV) Alignment.CenterVertically else Alignment.Top,
     ) {
-        if (formFactor == FormFactor.TV) {
-            val focus = rememberTvFocusState()
-            val open = onPlay ?: onDetails
-            Row(
-                Modifier
-                    .weight(1f)
-                    .then(
-                        if (open == null) Modifier else (if (entry != null) Modifier.focusRequester(entry) else Modifier)
-                            .focusKey(if (onPlay != null) "play" else "details")
-                            .tvFocusGlow(focus, cornerRadiusDp = RowRadius.value, scale = TvFocusScale.None)
-                            .clip(shape)
-                            .tvClickable(focus, openMenu, open),
-                    )
-                    .padding(RowInset),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                still(170.dp, onPlay != null && focus.isFocused, Modifier)
-                EpisodeWords(episode, isCurrent, accent, airsSoon, lines = 2, Modifier.weight(1f))
-            }
-        } else {
-            val phone = formFactor == FormFactor.Phone
-            PlayableStill(episode, onPlay, openMenu, phone, still)
-            var expanded by remember { mutableStateOf(false) }
-            val hasMore = !airsSoon && !episode.synopsis.isNullOrBlank()
-            val press = if (hasMore) ({ expanded = !expanded }) else onDetails
-            val hover = remember { MutableInteractionSource() }
-            val hovered by hover.collectIsHoveredAsState()
-            EpisodeWords(
-                episode, isCurrent, accent, airsSoon,
-                lines = if (expanded) Int.MAX_VALUE else if (phone) 0 else 2,
-                Modifier
-                    .weight(1f)
-                    .then(
-                        if (press == null && openMenu == null) Modifier else Modifier
-                            .focusKey("about", entryEligible = false)
-                            .tvAutoGlow(cornerRadiusDp = 8f, scale = TvFocusScale.None)
-                            .pointerHoverIcon(PointerIcon.Hand)
-                            .combinedClickable(hover, indication = null, onLongClick = openMenu, onClick = press ?: {}),
-                    )
-                    .padding(horizontal = if (phone) 4.dp else 8.dp, vertical = RowInset + 2.dp)
-                    .animateContentSize(),
-                lit = hovered && press != null,
-            )
-        }
+        PlayableStill(episode, onPlay, openMenu, formFactor, if (onPlay != null) entry else null, still)
+        var expanded by remember { mutableStateOf(false) }
+        val hasMore = !airsSoon && !episode.synopsis.isNullOrBlank()
+        val press = onDetails ?: if (hasMore) ({ expanded = !expanded }) else null
+        val hover = remember { MutableInteractionSource() }
+        val hovered by hover.collectIsHoveredAsState()
+        EpisodeWords(
+            episode, isCurrent, accent, airsSoon,
+            lines = if (expanded) Int.MAX_VALUE else if (phone) 0 else 2,
+            Modifier
+                .weight(1f)
+                .then(if (entry != null && onPlay == null && press != null) Modifier.focusRequester(entry) else Modifier)
+                .then(
+                    if (press == null && openMenu == null) Modifier else Modifier
+                        .focusKey("about", entryEligible = false)
+                        .tvAutoGlow(cornerRadiusDp = 8f, scale = TvFocusScale.None)
+                        .pointerHoverIcon(PointerIcon.Hand)
+                        .combinedClickable(hover, indication = null, onLongClick = openMenu, onClick = press ?: {}),
+                )
+                .padding(horizontal = if (phone) 4.dp else 8.dp, vertical = RowInset + 2.dp)
+                .animateContentSize(),
+            lit = hovered && press != null,
+        )
         if (openMenu != null) {
             Box(Modifier.padding(top = if (formFactor == FormFactor.TV) 0.dp else 4.dp, start = if (formFactor == FormFactor.TV) 6.dp else 0.dp, end = if (formFactor == FormFactor.Phone) 0.dp else 6.dp)) {
                 IconBtn(
@@ -148,7 +126,7 @@ internal fun EpisodeRow(
                     tint = KobappTheme.colors.textMd,
                     onClick = openMenu,
                     menuOpen = menuOpen,
-                    modifier = (if (entry != null && onPlay == null && onDetails == null) Modifier.focusRequester(entry) else Modifier).focusRequester(anchor).size(if (formFactor == FormFactor.TV) 40.dp else 44.dp),
+                    modifier = (if (entry != null && onPlay == null && press == null) Modifier.focusRequester(entry) else Modifier).focusRequester(anchor).size(if (formFactor == FormFactor.TV) 40.dp else 44.dp),
                 )
                 OptionsMenu(menuOpen, episode.title, anchor, onClose = { menuOpen = false }) { close ->
                     if (note != null) OptionsNote(note)
@@ -164,19 +142,27 @@ private fun PlayableStill(
     episode: Episode,
     onPlay: (() -> Unit)?,
     openMenu: (() -> Unit)?,
-    phone: Boolean,
+    formFactor: FormFactor,
+    entry: FocusRequester?,
     still: @Composable (width: Dp, playShown: Boolean, place: Modifier) -> Unit,
 ) {
     val hover = remember { MutableInteractionSource() }
     val hovered by hover.collectIsHoveredAsState()
-    val press = if (onPlay == null) Modifier else Modifier
+    var focused by remember { mutableStateOf(false) }
+    val press = if (onPlay == null) Modifier else (if (entry != null) Modifier.focusRequester(entry) else Modifier)
+        .onFocusChanged { focused = it.isFocused }
         .focusKey("play")
         .tvAutoGlow(cornerRadiusDp = StillRadius.value, scale = TvFocusScale.None)
         .pointerHoverIcon(PointerIcon.Hand)
         .combinedClickable(hover, indication = null, role = Role.Button, onClickLabel = "Play", onLongClick = openMenu, onClick = onPlay)
         .semantics { contentDescription = "Play episode ${episode.number}" }
     Box(Modifier.padding(RowInset)) {
-        still(if (phone) 132.dp else 200.dp, onPlay != null && (phone || hovered), press)
+        val width = when (formFactor) {
+            FormFactor.Phone -> 132.dp
+            FormFactor.TV -> 170.dp
+            FormFactor.Desktop -> 200.dp
+        }
+        still(width, onPlay != null && (formFactor == FormFactor.Phone || hovered || (focused && focusDecorated())), press)
     }
 }
 

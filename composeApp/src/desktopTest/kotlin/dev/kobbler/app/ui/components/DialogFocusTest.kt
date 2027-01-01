@@ -35,7 +35,7 @@ import dev.kobbler.app.ui.dashboard.ProfilePinMode
 import dev.kobbler.app.ui.detail.KidsAccessDialog
 import dev.kobbler.app.ui.detail.KidsAccessState
 import dev.kobbler.app.ui.detail.MyRatingDialog
-import dev.kobbler.app.ui.detail.MyRatingState
+import dev.kobbler.app.ui.detail.libraryRating
 import dev.kobbler.app.ui.detail.RewatchDialog
 import dev.kobbler.app.ui.detail.ToastState
 import dev.kobbler.app.ui.detail.WantShowDialog
@@ -69,7 +69,7 @@ class DialogFocusTest {
         Case("kids", hasText("Always show"), Key.DirectionDown, hasText("Never show")) {
             val scope = rememberCoroutineScope()
             KidsAccessDialog(
-                remember { KidsAccessState(true, true, "R", ToastState(), scope, {}, { true }).apply { picking = true } },
+                remember { KidsAccessState(true, true, "R", scope, { true }, { true }).apply { picking = true } },
                 Color.Red,
             )
         },
@@ -159,7 +159,7 @@ class DialogFocusTest {
                 val scope = rememberCoroutineScope()
                 MyRatingDialog(
                     remember {
-                        MyRatingState(KobblerApi(HttpClient(), stub.url, "t"), RatedKind.Movie, "m1", ToastState(), scope).apply {
+                        libraryRating(KobblerApi(HttpClient(), stub.url, "t"), RatedKind.Movie, "m1", ToastState(), scope).apply {
                             runBlocking { load() }
                             picking = true
                         }

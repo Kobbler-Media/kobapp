@@ -20,14 +20,11 @@ internal typealias Fact = Pair<String, String>
 
 private fun fact(label: String, value: String?): Fact? = value?.takeIf { it.isNotBlank() }?.let { label to it }
 
-private fun people(one: String, names: List<String>): Fact? =
-    fact(if (names.size > 1) "${one}s" else one, names.joinToString(", "))
-
-internal fun movieFacts(movie: Movie, released: Boolean = true, onDisk: String? = null, season: String? = null): List<Fact> = listOfNotNull(
+internal fun movieFacts(movie: Movie, onDisk: String? = null, season: String? = null): List<Fact> = listOfNotNull(
     fact("Season", season),
-    people("Director", movie.directors),
-    people("Writer", movie.writers),
-    fact("Released", movie.releaseDate?.let(::fullDate)?.takeIf { released }),
+    fact("Directed by", movie.directors.joinToString(", ")),
+    fact("Written by", movie.writers.joinToString(", ")),
+    fact("Released", movie.releaseDate?.let(::fullDate)),
     fact("Original title", movie.originalTitle),
     fact("In your library", onDisk),
 )

@@ -3,11 +3,13 @@ package dev.kobbler.app.ui.detail
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.width
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onNodeWithText
 import com.sun.net.httpserver.HttpExchange
 import dev.kobbler.app.data.Book
 import dev.kobbler.app.data.KobblerApi
@@ -43,16 +45,12 @@ class DiscoverBookPageTest {
     private fun DesktopComposeUiTest.bounds(text: String, substring: Boolean = true): DpRect =
         onNodeWithText(text, substring = substring).getUnclippedBoundsInRoot()
 
-    private fun DesktopComposeUiTest.noDetailsPanel(label: String) =
-        assertEquals(0, onAllNodesWithText("Details").fetchSemanticsNodes().size, "$label shows a Details panel")
-
     @Test
     fun `on a TV and a desktop window it is the library book page`() =
         listOf(FormFactor.TV, FormFactor.Desktop).forEach { formFactor ->
             discoverBook(formFactor, height = if (formFactor == FormFactor.TV) 540 else 900) {
-                noDetailsPanel("$formFactor")
                 onNodeWithText("Ursula K. Le Guin").assertExists()
-                onNodeWithText("4.2 / 5").assertExists()
+                onNodeWithText("4.2").assertExists()
                 assertEquals(0, onAllNodesWithText("Not in library", ignoreCase = true).fetchSemanticsNodes().size, "$formFactor")
                 if (formFactor == FormFactor.TV) assertTrue(bounds(synopsis).width > 500.dp, "synopsis squeezed to ${bounds(synopsis).width}")
             }
@@ -72,11 +70,11 @@ class DiscoverBookPageTest {
         description = synopsis, genres = listOf("Science Fiction"), formats = listOf("epub"), rating = 4.1f,
     )
 
-    private fun libraryPage(formFactor: FormFactor, width: Int, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = width, height = 900) {
+    private fun libraryPage(formFactor: FormFactor, width: Int, book: Book = libraryBook, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = width, height = 900) {
         setContent {
             KobappTheme(formFactor = formFactor) {
                 BookDetailScreen(
-                    book = libraryBook, api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token"),
+                    book = book, api = KobblerApi(HttpClient(), "http://127.0.0.1:1", "token"),
                     formFactor = formFactor, onBack = {}, onRead = {}, onListen = {},
                 )
             }
@@ -86,13 +84,26 @@ class DiscoverBookPageTest {
     }
 
     @Test
-    fun `a library book on a TV gives the synopsis the room a details panel took`() = libraryPage(FormFactor.TV, 960) {
-        noDetailsPanel("TV")
-        assertTrue(bounds(synopsis).width > 500.dp, "synopsis squeezed to ${bounds(synopsis).width}")
+    fun `the words and the buttons are at the left and the cover at the right`() {
+        for ((formFactor, width) in listOf(FormFactor.TV to 960, FormFactor.Desktop to 1280, FormFactor.Desktop to 1900)) libraryPage(formFactor, width) {
+            val title = bounds("The Dispossessed")
+            val lead = bounds("Read", substring = false)
+            val cover = onNodeWithTag(BookCoverTag).getUnclippedBoundsInRoot()
+            val label = "$formFactor at $width"
+            assertEquals(title.left.value, bounds(synopsis).left.value, 1f, "$label: the synopsis")
+            assertTrue(lead.top > bounds(synopsis).bottom, "$label: the buttons come under the words")
+            assertTrue(cover.left > bounds(synopsis).right && cover.left > width.dp / 2, "$label: the cover at $cover")
+            assertEquals(0, onAllNodesWithText("Details").fetchSemanticsNodes().size, "$label: no Details panel")
+        }
     }
 
     @Test
-    fun `a wide desktop window still has room for the details panel`() = libraryPage(FormFactor.Desktop, 1600) {
-        onNodeWithText("Details").assertExists()
+    fun `one line holds the lead, two named buttons and More`() {
+        for (formFactor in listOf(FormFactor.TV, FormFactor.Desktop)) libraryPage(formFactor, 1280, libraryBook.copy(hasAudiobook = true, isInLibrary = true)) {
+            val middles = listOf(
+                onNodeWithText("Read"), onNodeWithContentDescription("Listen"), onNodeWithContentDescription("Add to shelf"), onNodeWithContentDescription("More"),
+            ).map { it.getUnclippedBoundsInRoot().let { b -> (b.top + b.bottom).value / 2 } }
+            middles.forEach { assertEquals(middles.first(), it, 2f, "$formFactor: $middles") }
+        }
     }
 }

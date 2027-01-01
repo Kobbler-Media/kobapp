@@ -92,7 +92,7 @@ fun MovieDetailScreen(
         accent = accent,
         onBack = onBack,
         modifier = modifier,
-        lines = movieFacts(movie, released = release == null, files.summary()),
+        lines = movieFacts(movie, onDisk = files.summary()),
         manage = manage,
         facts = { MovieFacts(movie, online.scores, rating, release) },
         extras = { gutter ->

@@ -58,6 +58,7 @@ internal fun TitleFacts(
             if (aboutLine.isNotEmpty()) FactWords(aboutLine)
             if (release != null) FactWords(if (aboutLine.isEmpty()) release else "· $release")
         },
+        modifier = Modifier.rowEndsHere(),
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val gapPx = gap.roundToPx()

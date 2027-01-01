@@ -103,26 +103,14 @@ class EpisodeDetailTest {
     }
 
     @Test
-    fun `holding an episode offers its page`() {
-        val nav = NavigationState()
-        showPage(routes = routes(), nav = nav, formFactor = FormFactor.Desktop) {
-            scrollToEpisode()
-            onAllNodesWithText("S3E1 title").onFirst().performTouchInput { longClick() }
-            onNodeWithText("About this episode").performClick()
-            waitForIdle()
-            assertEquals<Destination>(Destination.EpisodeDetail("e3-1"), nav.current)
-        }
-    }
-
-    @Test
-    fun `an episode that cannot play opens its page when pressed`() {
-        for (formFactor in listOf(FormFactor.Phone, FormFactor.Desktop)) {
+    fun `an episode's words open its page, whether or not it can play`() {
+        for (formFactor in FormFactor.entries) for (held in listOf(true, false)) {
             val nav = NavigationState()
-            showPage(json = showJson(inLibrary = { _, _ -> false }), nav = nav, formFactor = formFactor) {
+            showPage(json = showJson(inLibrary = { _, _ -> held }), nav = nav, formFactor = formFactor) {
                 scrollToEpisode()
                 onAllNodesWithText("S3E1 title").onFirst().performClick()
                 waitForIdle()
-                assertEquals<Destination>(Destination.EpisodeDetail("e3-1"), nav.current, "$formFactor")
+                assertEquals<Destination>(Destination.EpisodeDetail("e3-1"), nav.current, "$formFactor, held $held")
             }
         }
     }

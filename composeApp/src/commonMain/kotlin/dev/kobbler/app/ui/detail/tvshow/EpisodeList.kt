@@ -5,13 +5,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
@@ -38,6 +36,14 @@ import dev.kobbler.app.ui.offline.rememberOnline
 import dev.kobbler.kobfocus.focusKeyGroup
 import kotlinx.coroutines.launch
 
+/** What to do with the episodes of a show that has no place in the library, which have no ids of their own. */
+class UnlistedEpisodes(
+    val setWanted: (Episode, Boolean) -> Unit,
+    val markWatched: (Episode) -> Unit,
+    val markEarlier: (Episode) -> Unit,
+    val save: ((Episode) -> Unit)?,
+)
+
 fun LazyListScope.episodeList(
     season: Season?,
     seasonIdx: Int,
@@ -57,7 +63,7 @@ fun LazyListScope.episodeList(
     onDownload: ((Episode) -> Unit)? = null,
     toast: ToastState? = null,
     onEpisodeDetails: ((String) -> Unit)? = null,
-    onWantUnlisted: ((Episode, Boolean) -> Unit)? = null,
+    unlisted: UnlistedEpisodes? = null,
 ) {
     if (season == null) return
     // Above the first row is the tab strip, and a geometric search up out of the list
@@ -101,7 +107,7 @@ fun LazyListScope.episodeList(
                     wantOverrides[ep.id] = want
                     scope.launch { runCatching { api.setEpisodeWanted(ep.id, want, toast) }.onFailure { wantOverrides[ep.id] = !want } }
                 }
-                onWantUnlisted != null -> { want -> onWantUnlisted(ep, want) }
+                unlisted != null -> { want -> unlisted.setWanted(ep, want) }
                 else -> null
             }
             if (setWanted != null) {
@@ -124,10 +130,14 @@ fun LazyListScope.episodeList(
                     }),
                 )
             }
-            if (onDownload != null && ep.id != null && (canPlayLocal || savesStream)) {
-                add(offlineRowAction(offline, accent, { onDownload(ep) }, label = "Save offline", key = "download"))
+            if (unlisted != null) {
+                add(RowAction("watched", "Mark as watched", Lucide.Eye, { unlisted.markWatched(ep) }))
+                if (idx > 0) add(RowAction("earlier", "Mark earlier episodes watched", Lucide.CheckCheck, { unlisted.markEarlier(ep) }))
             }
-            if (details != null) add(RowAction("details", "About this episode", Lucide.Info, details))
+            val save = if (ep.id != null) onDownload else unlisted?.save
+            if (save != null && (canPlayLocal || savesStream)) {
+                add(offlineRowAction(offline, accent, { save(ep) }, label = "Save offline", key = "download"))
+            }
             if (replace != null) add(RowAction("replace", ReplaceFileLabel, ReplaceFileIcon, replace::start))
         }
         EpisodeRow(

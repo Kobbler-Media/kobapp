@@ -50,7 +50,7 @@ internal fun PageTabs(tabs: List<PageTab>, selected: PageTab, onSelected: (PageT
     Box(modifier.fillMaxWidth()) {
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(colors.lineSoft))
         Row(
-            Modifier.focusProperties { onEnter = { entry.requestFocus() } }.focusGroup(),
+            Modifier.rowEndsHere().focusProperties { onEnter = { entry.requestFocus() } }.focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             tabs.forEach { tab ->

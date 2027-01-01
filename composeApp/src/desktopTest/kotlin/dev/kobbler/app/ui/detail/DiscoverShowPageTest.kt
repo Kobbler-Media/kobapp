@@ -140,16 +140,18 @@ class DiscoverShowPageTest {
             assertEquals("Season $season", focusedText())
             waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("S${season}E1 title").fetchSemanticsNodes().isNotEmpty() }
             press(Key.DirectionDown)
+            press(Key.DirectionRight)
             val landed = focusedText()
-            assertTrue(landed?.contains("S${season}E1 title") == true, "down from Season $season landed on $landed")
+            assertTrue(landed?.contains("S${season}E1 title") == true, "down from Season $season landed beside $landed")
         }
     }
 
     @Test
     fun `closing an episode's stream options returns to the button that opened them`() = discoverPage {
         waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("The Mayor").fetchSemanticsNodes().isNotEmpty() }
-        moveUntil(Key.DirectionDown, { it?.contains("The Mayor") == true })
-        press(Key.DirectionRight)
+        moveUntil(Key.DirectionDown, { it?.startsWith("Season") == true })
+        press(Key.DirectionDown)
+        moveUntil(Key.DirectionRight, { it == "Episode 1 options" })
         assertEquals("Episode 1 options", focusedText())
         press(Key.Enter)
         waitUntil(timeoutMillis = UiTimeoutMs) { focusedText() == ChooseStreamLabel }

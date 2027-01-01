@@ -22,7 +22,9 @@ import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverDetail
 import dev.kobbler.app.data.DiscoverEpisode
 import dev.kobbler.app.data.DiscoverEpisodeRef
+import dev.kobbler.app.data.Episode
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.data.Season
 import dev.kobbler.app.data.TitleExtras
 import dev.kobbler.app.data.localToday
 import dev.kobbler.app.platform.FormFactor
@@ -30,15 +32,15 @@ import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.OptionItem
 import dev.kobbler.app.ui.components.rememberArtTone
+import dev.kobbler.app.ui.detail.tvshow.UnlistedEpisodes
 import dev.kobbler.app.ui.detail.tvshow.episodeList
 import dev.kobbler.app.ui.detail.tvshow.setEpisodeWanted
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * A show Discover found, on the library's show page. Nothing here has history: once a
- * stream has made the show a library row, the discover detail carries its libraryId and
- * the page hands over to the library's own, Resume and all.
+ * A show Discover found, on the library's show page. Nothing here has history: whatever gives
+ * the show a place in the library hands over to the library's own page, Resume and all.
  */
 @Composable
 internal fun DiscoverShowPage(
@@ -50,8 +52,11 @@ internal fun DiscoverShowPage(
     onStreamEpisode: ((DiscoverEpisodeRef) -> Unit)?,
     onStreamEpisodePick: ((DiscoverEpisodeRef) -> Unit)?,
     onWantSeason: ((Int) -> Unit)?,
+    library: DiscoverLibrary?,
+    toast: ToastState,
     online: TitleExtras,
     actions: @Composable (wide: Boolean, anchor: Modifier, exitDown: FocusRequester?, target: DiscoverEpisodeRef?) -> Unit,
+    manage: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val colors = KobappTheme.colors
@@ -65,7 +70,6 @@ internal fun DiscoverShowPage(
         },
     )
     val scope = rememberCoroutineScope()
-    val toast = rememberToastState()
     val setWanted: (DiscoverEpisodeRef, Boolean) -> Unit = { ref, want ->
         val id = wanted[ref]
         if (want && ref !in wanted) {
@@ -131,8 +135,10 @@ internal fun DiscoverShowPage(
         modifier = modifier,
         api = api,
         online = online,
+        mine = library?.rating,
+        manage = manage,
         actions = { wide, anchor, exitDown -> actions(wide, anchor, exitDown, target) },
-        seasonMenu = { discoverSeasonMenu(selectedNumber, accent, onWantSeason) },
+        seasonMenu = { discoverSeasonMenu(show.seasons.getOrNull(selectedSeasonIdx), accent, library, onWantSeason) },
         episodes = { seasonFocus ->
             val n = selectedNumber
             when {
@@ -163,7 +169,15 @@ internal fun DiscoverShowPage(
                     onPlayEpisode = { s, e, _ -> refAt(s, e)?.let { onStreamEpisode?.invoke(it) } },
                     onStreamEpisode = onStreamEpisode?.let { stream -> { s, e -> refAt(s, e)?.let(stream) } },
                     onStreamEpisodePick = onStreamEpisodePick?.let { pick -> { s, e -> refAt(s, e)?.let(pick) } },
-                    onWantUnlisted = if (api.canWant) { ep, want -> setWanted(DiscoverEpisodeRef(n, ep.number), want) } else null,
+                    unlisted = library?.let {
+                        val at: (Episode) -> DiscoverEpisodeRef = { ep -> DiscoverEpisodeRef(n, ep.number) }
+                        UnlistedEpisodes(
+                            setWanted = { ep, want -> setWanted(at(ep), want) },
+                            markWatched = { ep -> it.markWatched(at(ep)) },
+                            markEarlier = { ep -> it.markEarlierWatched(at(ep)) },
+                            save = if (it.canSave) { ep -> it.save(at(ep)) } else null,
+                        )
+                    },
                     seasonFocus = seasonFocus,
                     // Nothing here is held, so being unplayable says nothing about airing.
                     isUpcoming = { ep -> ep.airDate?.let { it > today } ?: false },
@@ -174,18 +188,21 @@ internal fun DiscoverShowPage(
     )
 }
 
-private fun discoverSeasonMenu(season: Int?, accent: Color, onWantSeason: ((Int) -> Unit)?): SeasonMenu? {
-    if (season == null || onWantSeason == null) return null
+private fun discoverSeasonMenu(season: Season?, accent: Color, library: DiscoverLibrary?, onWantSeason: ((Int) -> Unit)?): SeasonMenu? {
+    if (season == null || library == null) return null
+    val name = season.label.lowercase()
     return { close ->
-        OptionItem(
-            key = "wantSeason",
-            icon = Lucide.Bookmark,
-            label = if (season == 0) "Want the specials" else "Want season $season",
-            accent = accent,
-            onClick = {
-                close()
-                onWantSeason(season)
-            },
-        )
+        if (library.canSave) OptionItem("downloadSeason", Lucide.HardDriveDownload, "Save $name offline", accent, onClick = {
+            close()
+            library.saveSeason(season.number)
+        })
+        OptionItem("markSeasonWatched", Lucide.Eye, "Mark $name watched", accent, onClick = {
+            close()
+            library.markSeasonWatched(season.number)
+        })
+        if (onWantSeason != null) OptionItem("wantSeason", Lucide.Bookmark, "Want $name", accent, onClick = {
+            close()
+            onWantSeason(season.number)
+        })
     }
 }

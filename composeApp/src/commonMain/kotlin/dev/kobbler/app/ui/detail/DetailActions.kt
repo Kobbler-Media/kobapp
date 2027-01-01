@@ -127,7 +127,7 @@ private fun CaptionedAction(
             },
         ) {
             Icon(
-                icon, null, modifier = Modifier.size(22.dp),
+                icon, null, modifier = Modifier.size(24.dp),
                 tint = if (prominent) colors.bg else if (enabled) tint else colors.textXlo,
             )
         }

@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,7 +64,7 @@ internal fun BookDetailLayout(
     formFactor: FormFactor,
     accent: Color,
     onBack: () -> Unit,
-    actions: @Composable (anchor: Modifier) -> Unit,
+    actions: @Composable (wide: Boolean, anchor: Modifier) -> Unit,
     modifier: Modifier = Modifier,
     onAuthorClick: (String) -> Unit = {},
     onSeriesClick: (String) -> Unit = {},
@@ -71,93 +73,131 @@ internal fun BookDetailLayout(
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val gutter = gutterFor(formFactor)
-
     BoxWithConstraints(modifier.fillMaxSize()) {
         val stacked = detailStacked(formFactor, maxWidth)
-        val panel = maxWidth >= detailThirdColumnMinWidth
         val pageScroll = rememberScrollState()
-        DetailBackdrop(book.spotlight(), accent, pageScroll.asPageScroll())
+        val top = when {
+            stacked -> detailStackedTop
+            formFactor == FormFactor.TV -> 56.dp
+            else -> kobTopInset + detailWideTop(formFactor)
+        }
+        val words = remember(top) { HeroWords(top) }
+        DetailBackdrop(book.spotlight(), pageScroll.asPageScroll(), words, stacked)
         val pageTopHold = rememberPageTopHold(pageScroll.asPageScroll())
         CompositionLocalProvider(LocalBringIntoViewSpec provides pageTopHold.spec) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .scrollWhenFocusIsStuck(pageScroll.asPageScroll())
-                .verticalScroll(pageScroll),
-        ) {
-            if (stacked) {
-                PhoneBookLayout(
-                    book = book,
-                    accent = accent,
-                    gutter = gutter,
-                    actions = { actions(Modifier) },
-                    release = release,
-                    onAuthorClick = onAuthorClick,
-                    onSeriesClick = onSeriesClick,
-                )
-            } else {
-                Spacer(Modifier.height(if (formFactor == FormFactor.Phone) kobTopInset + detailWideTop(formFactor) else 56.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = gutter),
-                    horizontalArrangement = Arrangement.spacedBy(36.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    LeftColumn(
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .scrollWhenFocusIsStuck(pageScroll.asPageScroll())
+                    .verticalScroll(pageScroll),
+            ) {
+                Spacer(Modifier.height(top))
+                if (stacked) {
+                    PhoneBookLayout(
+                        book = book,
+                        accent = accent,
+                        modifier = Modifier.padding(horizontal = gutter).heroWords(words),
+                        actions = { actions(false, Modifier) },
+                        release = release,
+                        onAuthorClick = onAuthorClick,
+                        onSeriesClick = onSeriesClick,
+                    )
+                } else {
+                    WideBookHead(
                         book = book,
                         accent = accent,
                         formFactor = formFactor,
-                        actions = { actions(pageTopHold.anchor) },
+                        modifier = Modifier.padding(horizontal = gutter).heroWords(words),
+                        actions = { actions(true, pageTopHold.anchor) },
                         release = release,
-                        modifier = Modifier.width(if (formFactor == FormFactor.Desktop) 320.dp else 220.dp),
-                    )
-                    MiddleColumn(
-                        book = book,
-                        accent = accent,
                         onAuthorClick = onAuthorClick,
                         onSeriesClick = onSeriesClick,
-                        modifier = Modifier.widthIn(max = 760.dp),
                     )
-                    if (panel) {
-                        RightPanel(
-                            book = book,
-                            accent = accent,
-                            formFactor = formFactor,
-                            modifier = Modifier.widthIn(min = 260.dp, max = 360.dp),
-                        )
+                    val facts = bookFacts(book)
+                    if (facts.isNotEmpty()) {
+                        Spacer(Modifier.height(detailSectionGap(formFactor) + DetailTitleGap))
+                        Box(Modifier.padding(horizontal = gutter)) { FactLines(facts, formFactor) }
                     }
                 }
+                extras(gutter)
+                Spacer(Modifier.height(64.dp))
             }
-
-            extras(gutter)
-            Spacer(Modifier.height(64.dp))
         }
-        }
-
         DetailTopBar(pageScroll.asPageScroll(), formFactor, onBack)
-
         overlay()
     }
+}
+
+/** The words and buttons on the left as on a film's page, and the cover where a film has its picture. */
+@Composable
+private fun WideBookHead(
+    book: Book,
+    accent: Color,
+    formFactor: FormFactor,
+    modifier: Modifier,
+    actions: @Composable () -> Unit,
+    release: String?,
+    onAuthorClick: (String) -> Unit,
+    onSeriesClick: (String) -> Unit,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(36.dp), verticalAlignment = Alignment.Bottom) {
+        Column(Modifier.weight(1f)) {
+            val measure = Modifier.widthIn(max = heroTextWidth(formFactor))
+            BookTitle(book.title, KobappTheme.colors.textHi)
+            Spacer(Modifier.height(10.dp))
+            AuthorAndSeries(book = book, accent = accent, onAuthorClick = onAuthorClick, onSeriesClick = onSeriesClick, centered = false)
+            Spacer(Modifier.height(14.dp))
+            Box(measure) {
+                TitleFacts(
+                    scores = book.rating?.let { { RatingBadge(it, BOOK_RATING_OUT_OF) } },
+                    facts = listOf(wordsFact(book.formats.joinToString(", ") { it.uppercase() }), runtimeFact(book.durationSeconds?.let(::formatDuration))),
+                    about = listOf(book.genres.take(3).joinToString(", ")),
+                    release = release,
+                )
+            }
+            if (!book.description.isNullOrBlank()) {
+                Spacer(Modifier.height(16.dp))
+                ExpandableText(book.description, measure)
+            }
+            Spacer(Modifier.height(22.dp))
+            actions()
+        }
+        BookPoster(
+            book.coverUrl, accent,
+            posterWidth = when (formFactor) {
+                FormFactor.Desktop -> 260.dp
+                FormFactor.TV -> 180.dp
+                FormFactor.Phone -> 150.dp
+            },
+        )
+    }
+}
+
+@Composable
+private fun bookFacts(book: Book): List<Fact> {
+    val ebook = rememberOfflineItem(OfflineKind.Book, book.id)?.state == OfflineState.Complete
+    val audio = rememberOfflineItem(OfflineKind.Audiobook, book.id)?.state == OfflineState.Complete
+    return listOfNotNull(
+        book.narrator?.takeIf { it.isNotBlank() }?.let { "Read by" to it },
+        collectSeries(book).takeIf { it.isNotEmpty() }?.let { all -> "Series" to all.joinToString(", ") { (_, name, idx) -> if (idx != null) "$name #${formatIndex(idx)}" else name } },
+        (book.formats.map { it.uppercase() } + listOfNotNull("Audiobook".takeIf { book.hasAudiobook })).takeIf { it.isNotEmpty() && book.isInLibrary }?.let { "In your library" to it.joinToString(" · ") },
+        listOfNotNull("Book".takeIf { ebook }, "Audiobook".takeIf { audio }).takeIf { it.isNotEmpty() }?.let { "Saved on this device" to it.joinToString(" · ") },
+    )
 }
 
 @Composable
 private fun PhoneBookLayout(
     book: Book,
     accent: Color,
-    gutter: Dp,
+    modifier: Modifier,
     actions: @Composable () -> Unit,
     release: String?,
     onAuthorClick: (String) -> Unit,
     onSeriesClick: (String) -> Unit,
 ) {
-    Spacer(Modifier.height(detailStackedTop))
-    Box(Modifier.fillMaxWidth().padding(horizontal = 40.dp), contentAlignment = Alignment.Center) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         BookPoster(book.coverUrl, accent, posterWidth = 200.dp)
-    }
-    Spacer(Modifier.height(20.dp))
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = gutter),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+        Spacer(Modifier.height(20.dp))
         BookTitle(book.title, KobappTheme.colors.textHi)
         Spacer(Modifier.height(8.dp))
         AuthorAndSeries(book = book, accent = accent, onAuthorClick = onAuthorClick, onSeriesClick = onSeriesClick, centered = true)
@@ -182,99 +222,7 @@ private fun PhoneBookLayout(
     }
 }
 
-@Composable
-private fun LeftColumn(
-    book: Book,
-    accent: Color,
-    formFactor: FormFactor,
-    actions: @Composable () -> Unit,
-    release: String?,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        BookPoster(book.coverUrl, accent, posterWidth = if (formFactor == FormFactor.Desktop) 320.dp else 220.dp)
-        actions()
-        if (release != null) ReleaseLine(release)
-        if (book.formats.isNotEmpty() || book.hasAudiobook) {
-            FormatChips(book, accent = accent, centered = false)
-        }
-    }
-}
-
-@Composable
-private fun MiddleColumn(
-    book: Book,
-    accent: Color,
-    onAuthorClick: (String) -> Unit,
-    onSeriesClick: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = KobappTheme.colors
-    Column(modifier = modifier) {
-        BookTitle(book.title, colors.textHi)
-        Spacer(Modifier.height(14.dp))
-        AuthorAndSeries(book = book, accent = accent, onAuthorClick = onAuthorClick, onSeriesClick = onSeriesClick, centered = false)
-        Spacer(Modifier.height(22.dp))
-        StatRow(book)
-        if (!book.description.isNullOrBlank()) {
-            Spacer(Modifier.height(22.dp))
-            Text(
-                book.description,
-                style = KobappTheme.type.body,
-                color = colors.textMd,
-            )
-        }
-        if (book.genres.isNotEmpty()) {
-            Spacer(Modifier.height(22.dp))
-            GenreChips(book.genres, accent = accent)
-        }
-    }
-}
-
-@Composable
-private fun RightPanel(book: Book, accent: Color, formFactor: FormFactor, modifier: Modifier = Modifier) {
-    val colors = KobappTheme.colors
-    Column(
-        modifier = modifier
-            .clip(KobappTheme.shapes.card)
-            .background(colors.elev1)
-            .border(1.dp, colors.lineSoft, KobappTheme.shapes.card)
-            .padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Details", style = KobappTheme.type.h3, color = colors.textHi)
-            Spacer(Modifier.weight(1f))
-            Text(
-                if (book.isInLibrary) "in library" else "discover",
-                style = KobappTheme.type.bodySm,
-                color = if (book.isInLibrary) colors.ok else colors.textLo,
-            )
-        }
-        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.lineSoft))
-        InfoLine("Title", book.title, formFactor)
-        if (book.authors.isNotEmpty()) {
-            InfoLine("Author", book.authors.joinToString(" · ") { it.name }, formFactor)
-        } else if (book.author.isNotBlank()) {
-            InfoLine("Author", book.author, formFactor)
-        }
-        if (book.narrator != null) InfoLine("Narrator", book.narrator, formFactor)
-        if (book.rating != null) InfoLine("Rating", formatRatingOutOf(book.rating, BOOK_RATING_OUT_OF), formFactor)
-        if (book.formats.isNotEmpty()) InfoLine("Formats", book.formats.joinToString(" · ") { it.uppercase() }, formFactor)
-        if (book.hasAudiobook) InfoLine("Audiobook", "available", formFactor)
-        if (book.durationSeconds != null) InfoLine("Duration", formatDuration(book.durationSeconds), formFactor)
-        val allSeries = collectSeries(book)
-        if (allSeries.isNotEmpty()) {
-            InfoLine(
-                "Series",
-                allSeries.first().let { (_, name, idx) ->
-                    if (idx != null) "$name · #${formatIndex(idx)}" else name
-                },
-                formFactor,
-            )
-        }
-    }
-}
+internal const val BookCoverTag = "book cover"
 
 @Composable
 private fun BookPoster(coverUrl: String?, accent: Color, posterWidth: Dp) {
@@ -285,6 +233,7 @@ private fun BookPoster(coverUrl: String?, accent: Color, posterWidth: Dp) {
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
+                .testTag(BookCoverTag)
                 .width(posterWidth)
                 .aspectRatio(2f / 3f)
                 .clip(KobappTheme.shapes.poster)
@@ -293,6 +242,7 @@ private fun BookPoster(coverUrl: String?, accent: Color, posterWidth: Dp) {
     } else {
         Box(
             modifier = Modifier
+                .testTag(BookCoverTag)
                 .width(posterWidth)
                 .aspectRatio(2f / 3f)
                 .clip(KobappTheme.shapes.poster)
@@ -321,7 +271,7 @@ private fun AuthorAndSeries(
 ) {
     val colors = KobappTheme.colors
     val align = if (centered) Alignment.CenterHorizontally else Alignment.Start
-    Column(horizontalAlignment = align) {
+    Column(Modifier.rowEndsHere(), horizontalAlignment = align) {
         if (book.authors.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                 book.authors.forEachIndexed { i, ref ->
@@ -366,39 +316,6 @@ private fun Modifier.detailLink(centered: Boolean, onClick: () -> Unit): Modifie
     .padding(horizontal = LinkRoom, vertical = 2.dp)
 
 private val LinkRoom = 4.dp
-
-@Composable
-private fun StatRow(book: Book) {
-    val items = buildList {
-        if (book.rating != null) add("Rating" to formatRatingOutOf(book.rating, BOOK_RATING_OUT_OF))
-        if (book.narrator != null) add("Narrator" to book.narrator)
-        if (book.durationSeconds != null) add("Duration" to formatDuration(book.durationSeconds))
-        if (book.formats.isNotEmpty()) add("Formats" to "${book.formats.size}")
-    }
-    if (items.isEmpty()) return
-    // Flow, not Row: five stats overflow a phone's width and a Row squeezed the last one.
-    FlowRow(
-        itemVerticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(28.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        items.forEach { (k, v) -> Stat(k, v) }
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String) {
-    val colors = KobappTheme.colors
-    Column {
-        Text(
-            label.uppercase(),
-            style = KobappTheme.type.label.copy(letterSpacing = 0.12.em),
-            color = colors.textLo,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(value, style = KobappTheme.type.body, color = colors.textHi)
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

@@ -2,9 +2,11 @@ package dev.kobbler.app.ui.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,12 +33,21 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.theme.LocalFormFactor
+import dev.kobbler.app.ui.components.BackButtonGutter
+import dev.kobbler.app.ui.components.BackButtonTop
+import dev.kobbler.app.ui.components.KobBackButton
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberFocusOnAppear
 import dev.kobbler.app.ui.detail.DetailActionRow
 import dev.kobbler.app.ui.detail.RowAction
+import dev.kobbler.app.ui.detail.RowActionControl
+import dev.kobbler.app.ui.detail.gutterFor
 import dev.kobbler.app.ui.detail.leadThen
+import dev.kobbler.app.ui.safeTopPadding
+import dev.kobbler.kobfocus.focusKey
 import dev.kobbler.kobfocus.focusKeyGroup
 import dev.kobbler.kobplayer.ui.TitleBranding
 
@@ -81,6 +92,8 @@ fun PlaybackErrorPanel(
             .then(if (shaded) Modifier.background(Brush.verticalGradient(listOf(colors.bg.copy(alpha = 0.6f), colors.bg.copy(alpha = 0.94f)))) else Modifier),
     ) {
         val wide = maxWidth >= OneLineMin
+        val entry = rememberFocusOnAppear()
+        val goesOn = onRetry != null || onTryAnother != null || onChooseStream != null || want != null || waysOut.isNotEmpty()
         PlayerCorner(Modifier.focusKeyGroup("playbackerror")) {
             if (name != null) {
                 TitleBranding(logoUrl, name, alignment = Alignment.BottomStart, breathing = false, color = colors.textHi)
@@ -95,14 +108,14 @@ fun PlaybackErrorPanel(
             }
             Spacer(Modifier.height(dimens.s5))
 
-            val entry = rememberFocusOnAppear()
-            val actions = listOfNotNull(
+            val forward = listOfNotNull(
                 onRetry?.let { RowAction("retry", "Try again", Lucide.RefreshCw, it) },
                 *waysOut.map { RowAction(it.key, it.label, it.icon, it.onTake) }.toTypedArray(),
                 onTryAnother?.let { RowAction("tryanother", "Try another stream", Lucide.SkipForward, it) },
                 onChooseStream?.let { RowAction("choose", CHOOSE_STREAM, Lucide.ListVideo, it, caption = "All streams") },
-                RowAction("back", "Back", Lucide.ChevronLeft, onBack),
                 want?.let { rememberWantAction(it) },
+            )
+            val about = listOfNotNull(
                 // The report goes on its own; a button only when it could not be delivered.
                 onRetryReport?.takeIf { reportStatus == ReportStatus.Failed }?.let { RowAction("report", "Retry report", Lucide.Bug, it) },
                 RowAction(
@@ -110,13 +123,16 @@ fun PlaybackErrorPanel(
                     if (showDetails) Lucide.ChevronUp else Lucide.ChevronDown, { showDetails = !showDetails },
                 ),
             )
-            DetailActionRow(
-                // Back stays in sight, whatever else has to go into More.
-                actions.leadThen(wide, "choose", "back", *waysOut.map { it.key }.toTypedArray(), "want"),
-                colors.accMovies,
-                wide,
-                Modifier.focusRequester(entry),
-            )
+            if (!goesOn) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { about.forEach { RowActionControl(it, lead = false) } }
+            } else {
+                DetailActionRow(
+                    (forward + about).leadThen(wide, "choose", *waysOut.map { it.key }.toTypedArray(), "want"),
+                    colors.accMovies,
+                    wide,
+                    Modifier.focusRequester(entry),
+                )
+            }
 
             // The trace scrolls; the actions above never leave the screen.
             if (showDetails) Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
@@ -124,6 +140,16 @@ fun PlaybackErrorPanel(
                 Diagnostic(details)
             }
         }
+        val formFactor = LocalFormFactor.current
+        val corner = gutterFor(formFactor)
+        KobBackButton(
+            onBack,
+            Modifier
+                .safeTopPadding()
+                .padding(start = BackButtonGutter(formFactor, corner), top = if (formFactor == FormFactor.TV) corner / 2 else BackButtonTop)
+                .then(if (goesOn) Modifier else Modifier.focusRequester(entry))
+                .focusKey("back", preferredEntry = !goesOn),
+        )
     }
 }
 
