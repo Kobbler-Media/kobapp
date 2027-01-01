@@ -2229,7 +2229,7 @@ private fun BookRecommendationDto.toBook(base: String): Book = Book(
     id = id,
     title = title,
     author = authors.joinToString(", "),
-    coverUrl = resolveUrl(base, "/api/v1/library/books/$id/cover"),
+    coverUrl = "$base/api/v1/library/books/$id/cover",
 )
 
 private fun AuthorSummaryDto.toAuthor(base: String): Author = Author(
@@ -3180,7 +3180,7 @@ class KobblerApi(
 
     suspend fun getBookRecommendations(id: String): List<Book> =
         decodeMap<List<BookRecommendationDto>, List<Book>>(get("/api/v1/library/books/$id/recommendations")) { dtos ->
-            dtos.map { it.toBook(apiUrl) }
+            dtos.distinctBy { it.id }.map { it.toBook(apiUrl) }
         }
 
     suspend fun getSeries(id: String): Series =
