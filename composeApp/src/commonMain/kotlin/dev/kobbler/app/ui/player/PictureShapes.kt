@@ -52,6 +52,7 @@ internal fun rememberPictureShaping(state: GlobalPlayerState, player: Player): P
     val screen = LocalWindowInfo.current.containerSize
     var auto by remember { mutableStateOf(false) }
     var appliedFor by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var pickedFor by remember { mutableStateOf<String?>(null) }
 
     fun size(): Pair<Int, Int>? {
         val w = state.videoWidth ?: player.videoSize.value.first.takeIf { it > 0 } ?: return null
@@ -74,19 +75,20 @@ internal fun rememberPictureShaping(state: GlobalPlayerState, player: Player): P
 
     LaunchedEffect(state.lastStreamUrl, state.videoWidth, state.videoHeight, state.picture, videoSize) {
         val source = state.lastStreamUrl ?: return@LaunchedEffect
-        if (appliedFor?.first == source) return@LaunchedEffect
         val (w, h) = size() ?: return@LaunchedEffect
         val bucket = aspectBucket(w, h, state.picture) ?: return@LaunchedEffect
         val previous = appliedFor
         appliedFor = source to bucket
         // A new stream of the same shape keeps whatever is set — including a choice the
-        // viewer made by hand this session, which is deliberately not written down.
-        if (previous?.second == bucket) return@LaunchedEffect
-        apply(savedShape(bucket))
+        // viewer made by hand this session, which is deliberately not written down. Bars are
+        // measured while the stream plays, and a choice made before then stands too.
+        val keeps = previous?.second == bucket || previous?.first == source && pickedFor == source
+        if (!keeps) apply(savedShape(bucket)) else if (auto) apply(PictureShape.Auto)
     }
 
     return PictureShaping(if (auto) PictureShape.Auto else ratio.asShape()) { shape ->
         apply(shape)
+        pickedFor = state.lastStreamUrl
         if (shape == PictureShape.Stretch) return@PictureShaping
         val bucket = size()?.let { (w, h) -> aspectBucket(w, h, state.picture) } ?: return@PictureShaping
         Settings.putString(AspectBucketKeyPrefix + bucket, if (shape == PictureShape.Auto) AutoChoice else player.aspectRatio.value.name)
