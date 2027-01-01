@@ -35,6 +35,7 @@ import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.EmptyState
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.navigation.InterceptBack
+import dev.kobbler.app.ui.player.CHOOSE_STREAM
 import dev.kobbler.app.ui.player.PanelLabel
 import dev.kobbler.app.ui.player.PanelLoading
 import dev.kobbler.app.ui.player.PanelTitleRow
@@ -59,6 +60,8 @@ fun StreamOptionsOverlay(
     onSelect: (StreamOption) -> Unit,
     onDismiss: () -> Unit,
     playing: StreamOption? = null,
+    /** One was chosen already: playing, or given up on. */
+    another: Boolean = false,
     title: String? = null,
     subtitle: String? = null,
     onReports: ((List<StreamReport>) -> Unit)? = null,
@@ -93,7 +96,7 @@ fun StreamOptionsOverlay(
         }
         if (title != null && maxWidth - width > 200.dp) PickerTitle(title, subtitle, formFactor, onReports != null, Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 30.dp).width(maxWidth - width - 36.dp))
         SidePanel("streamOptions", formFactor, width, close, closeLabel = "Close streams", closeAtEnd = true, fade = if (upright) 0.dp else sidePanelFade(formFactor)) {
-            PanelTitleRow("Stream options")
+            PanelTitleRow(if (another) CHOOSE_STREAM else ChooseStreamLabel)
             countLine(listings.map { it.option }, loading)?.let { Text(it, style = KobappTheme.type.caption, color = KobappTheme.colors.textLo, modifier = Modifier.padding(start = 4.dp)) }
             errors.forEach { Text(it, style = KobappTheme.type.bodySm, color = KobappTheme.colors.err, modifier = Modifier.padding(start = 4.dp, top = 2.dp)) }
             when {

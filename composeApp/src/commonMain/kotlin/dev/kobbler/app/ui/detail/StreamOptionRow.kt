@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,9 +28,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.StreamOption
-import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.theme.LocalFormFactor
 import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.rememberTvFocusState
 import dev.kobbler.app.ui.components.tvClickable
@@ -53,7 +49,6 @@ internal fun StreamOptionRow(
     onFlag: (() -> Unit)? = null,
 ) {
     val colors = KobappTheme.colors
-    val compact = LocalFormFactor.current == FormFactor.Phone
     val focus = rememberTvFocusState()
     val lit = focus.isFocused && LocalFocusVisibility.current.visible
     var whole by remember { mutableStateOf(false) }
@@ -70,33 +65,22 @@ internal fun StreamOptionRow(
         modifier = Modifier.fillMaxWidth().focusKeyGroup("row.${option.id}").focusGroup().clip(shape)
             .background(if (playing) colors.accMovies.copy(alpha = 0.22f) else Color.Transparent),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
+        Column(
+            verticalArrangement = Arrangement.Center,
             modifier = modifier.weight(1f).clip(shape).background(if (lit) colors.textHi else Color.Transparent)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .tvClickable(focus, onLongClick = { whole = !whole }, onClick = onSelect)
                 .alpha(if (marked) 0.55f else 1f)
                 .heightIn(min = 48.dp)
-                .padding(horizontal = 9.dp, vertical = 6.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
             Text(
-                option.quality.resolution ?: "SD", style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = hi, maxLines = 1,
-                modifier = Modifier.width(if (compact) 46.dp else 54.dp),
+                option.releaseTitle,
+                style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold, textDecoration = if (marked) TextDecoration.LineThrough else null), color = hi,
+                maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
             )
-            Column(Modifier.weight(1f)) {
-                Text(
-                    option.releaseTitle,
-                    style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold, textDecoration = if (marked) TextDecoration.LineThrough else null), color = hi,
-                    maxLines = if (whole) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis,
-                )
-                packFileName(option)?.let { Text("File: $it", style = KobappTheme.type.caption, color = lo, maxLines = if (whole) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis) }
-                StreamSpecLine(option, playing, marked, lit, trailing = listOfNotNull(size, source).takeIf { compact }.orEmpty().joinToString(" · "))
-            }
-            if (!compact) Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(max = 130.dp)) {
-                size?.let { Text(it, style = KobappTheme.type.bodySm.copy(fontWeight = FontWeight.SemiBold), color = hi, maxLines = 1) }
-                Text(source, style = KobappTheme.type.caption, color = lo, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
+            packFileName(option)?.let { Text("File: $it", style = KobappTheme.type.caption, color = lo, maxLines = if (whole) Int.MAX_VALUE else 1, overflow = TextOverflow.Ellipsis) }
+            StreamSpecLine(option, playing, marked, lit, trailing = listOfNotNull(size, source).joinToString(" · "))
         }
         if (onFlag != null && option.releaseKey != null) {
             val end = Modifier.focusKey("report")
