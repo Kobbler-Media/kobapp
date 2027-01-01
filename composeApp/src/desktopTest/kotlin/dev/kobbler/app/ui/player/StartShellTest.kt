@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -88,6 +89,7 @@ class StartShellTest {
         mediaId = "ep-1"
         sessionId = "s1"
         title = "Slow Horses"
+        subtitle = "S1 E1"
         backdropUrl = "http://127.0.0.1:1/backdrop.jpg"
         isFullscreen = true
         isStarting = true
@@ -114,6 +116,30 @@ class StartShellTest {
             newLogoUrl = "http://127.0.0.1:1/logo.png",
             stream = false,
         )
+    }
+
+    @Test
+    fun `a remote stands on another stream from the search to the first picture`() {
+        val state = finding().apply {
+            onChooseRelease = {}
+            onSwitchStream = {}
+        }
+        shell(state) {
+            fun assertStands(stage: String) {
+                mainClock.advanceTimeBy(1_500)
+                assertTrue(onAllNodes(hasText(CHOOSE_STREAM) and isFocused()).fetchSemanticsNodes().isNotEmpty(), "focus is elsewhere $stage")
+            }
+            assertStands("while the stream is found")
+            runOnUiThread {
+                state.isDebrid = true
+                state.mediaType = "episode"
+                state.mediaId = "ep-1"
+                state.sessionId = "s1"
+                state.isPreparing = false
+                state.isStarting = true
+            }
+            assertStands("once it is loading")
+        }
     }
 
     private fun underTitle(text: String) = hasText(text) and hasAnyAncestor(hasTestTag(TITLE_BRANDING_TAG))

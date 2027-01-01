@@ -76,7 +76,8 @@ fun PlaybackErrorPanel(
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
+            // Only being there keeps presses from what is under it. Consuming them would also cancel one on its own buttons.
+            .pointerInput(Unit) { }
             .then(if (shaded) Modifier.background(Brush.verticalGradient(listOf(colors.bg.copy(alpha = 0.6f), colors.bg.copy(alpha = 0.94f)))) else Modifier),
     ) {
         val wide = maxWidth >= OneLineMin

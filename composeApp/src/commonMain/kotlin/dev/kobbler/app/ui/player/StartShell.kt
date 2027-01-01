@@ -77,23 +77,23 @@ internal fun PlayerNote(state: GlobalPlayerState, modifier: Modifier = Modifier)
 
 /** The whole player while a stream is still being found and nothing has been loaded. */
 @Composable
-internal fun PendingStart(state: GlobalPlayerState, onChooseStream: () -> Unit) = StartScreen(
-    state, buffered = 0f, inert = false,
+internal fun PendingStart(state: GlobalPlayerState, offerButtons: Boolean, onChooseStream: () -> Unit) = StartScreen(
+    state, buffered = 0f, inert = false, offerButtons,
     onCancel = { state.onPreparingCancel?.invoke() ?: state.cancelPreparing() },
     onChooseStream = onChooseStream,
 )
 
 /** The film's art with its name in the corner, from the press of Play to the first picture. */
 @Composable
-internal fun StartScreen(state: GlobalPlayerState, buffered: Float, inert: Boolean, onCancel: () -> Unit, onChooseStream: () -> Unit) {
+internal fun StartScreen(state: GlobalPlayerState, buffered: Float, inert: Boolean, offerButtons: Boolean, onCancel: () -> Unit, onChooseStream: () -> Unit) {
     val colors = KobappTheme.colors
     Box(
         Modifier
             .fillMaxSize()
             .focusKeyGroup("prepare")
             .focusInert(inert)
-            // What is under it is not to be reached through it.
-            .then(if (inert) Modifier else Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
+            // Only being there keeps presses from what is under it. Consuming them would also cancel one on its own buttons.
+            .then(if (inert) Modifier else Modifier.pointerInput(Unit) { })
             .background(if (state.mediaType in LiveTypes) colors.bg.copy(alpha = 0.85f) else colors.bg),
     ) {
         if (state.mediaType !in LiveTypes) StartArt(state)
@@ -109,7 +109,7 @@ internal fun StartScreen(state: GlobalPlayerState, buffered: Float, inert: Boole
                 Text(it, style = KobappTheme.type.body, color = colors.textHi, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.fillMaxWidth().heightIn(min = StatusRoom), contentAlignment = Alignment.BottomStart) { StartNotes(state, buffered) }
-            StartButtons(state, state.opening, onCancel, onChooseStream)
+            StartButtons(state, offerButtons && state.opening, onCancel, onChooseStream)
         }
     }
 }
@@ -149,20 +149,30 @@ private fun StartNotes(state: GlobalPlayerState, buffered: Float) {
 internal const val CHOOSE_STREAM = "Choose another stream"
 private const val BUTTONS_AFTER_MS = 600L
 
-/** Their place is kept from the start, but a start too quick to press anything in does not flash them by. */
+/**
+ * A start too quick to press anything in does not flash its buttons by. One clock for the whole of a start:
+ * the search hands over to the player part way, and the buttons must not go while a remote stands on them.
+ */
 @Composable
-private fun StartButtons(state: GlobalPlayerState, opening: Boolean, onCancel: () -> Unit, onChooseStream: () -> Unit) {
+internal fun rememberStartButtonsDue(state: GlobalPlayerState): Boolean {
     var due by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(state.opening) {
+        due = false
+        if (!state.opening) return@LaunchedEffect
         delay(BUTTONS_AFTER_MS)
         due = true
     }
+    return due
+}
+
+@Composable
+private fun StartButtons(state: GlobalPlayerState, offered: Boolean, onCancel: () -> Unit, onChooseStream: () -> Unit) {
     FlowRow(
         Modifier.heightIn(min = KobButtonSize.Default.height),
         horizontalArrangement = Arrangement.spacedBy(KobappTheme.dimens.s3),
         verticalArrangement = Arrangement.spacedBy(KobappTheme.dimens.s2),
     ) {
-        if (!due || !opening) return@FlowRow
+        if (!offered) return@FlowRow
         if (state.canChooseStream) {
             KobButton(CHOOSE_STREAM, onChooseStream, icon = Lucide.ListVideo, modifier = Modifier.focusKey("chooseStream", preferredEntry = true))
         }

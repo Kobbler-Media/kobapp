@@ -70,11 +70,12 @@ fun FullscreenVideoPlayer(
     onOpenGuide: (() -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
+    val startButtonsDue = rememberStartButtonsDue(state)
     val mediaId = state.mediaId
     val mediaType = state.mediaType
     // Raised by beginPreparing before there is a session: the stream is still being found.
     if (mediaId == null || mediaType == null) {
-        if (state.isPreparing) PendingStart(state) { state.chooseAnotherStream(player, api, scope) }
+        if (state.isPreparing) PendingStart(state, startButtonsDue) { state.chooseAnotherStream(player, api, scope) }
         return
     }
     val colors = KobappTheme.colors
@@ -375,7 +376,7 @@ fun FullscreenVideoPlayer(
         if (busy != null) BusyTuners(busy, dial.column, formFactor, onPick = changeTo) { state.live.busy = null }
         AnimatedVisibility(starting, enter = EnterTransition.None, exit = fadeOut(tween(StartFadeMs))) {
             StartScreen(
-                state, buffered, inert = pane != null || !opening,
+                state, buffered, inert = pane != null || !opening, startButtonsDue,
                 onCancel = { state.cancelStart(player, api, scope) },
                 onChooseStream = { state.chooseAnotherStream(player, api, scope) },
             )
