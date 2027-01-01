@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onParent
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -131,7 +130,7 @@ class TitleExtrasTest {
     fun `everything on a show's page starts on one line`() {
         for (formFactor in FormFactor.entries) page(Destination.TvShowDetail("show-1"), formFactor) {
             await("More like this")
-            val season = onNodeWithText("Season 1").onParent().getUnclippedBoundsInRoot().left
+            val season = onNodeWithText("Season 1").getUnclippedBoundsInRoot().left
             val rail = onNodeWithText("More like this").getUnclippedBoundsInRoot().left
             val still = onAllNodesWithTag(StillTag, useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot().left
             assertEquals(rail, still, "$formFactor: the pictures")

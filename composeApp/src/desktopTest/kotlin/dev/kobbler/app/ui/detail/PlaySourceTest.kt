@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -35,7 +37,7 @@ class PlaySourceTest {
 
     private val labels = listOf("Play", "Resume", "Stream", "Watch again", "Stream again")
 
-    private fun DesktopComposeUiTest.offered() = labels.filter { onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+    private fun DesktopComposeUiTest.offered() = labels.filter { onAllNodes(hasText(it) and !hasTestTag(StillTag)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun `a movie says where it plays from`() {

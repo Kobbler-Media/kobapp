@@ -52,8 +52,9 @@ class DiscoverMoviePageTest {
     private fun DesktopComposeUiTest.bounds(text: String): Rect =
         onNodeWithText(text, substring = true).fetchSemanticsNode().boundsInRoot
 
+    /** Off the page's left edge the rail has a Watchlist of its own. */
     private fun DesktopComposeUiTest.action(label: String): Rect? =
-        onAllNodesWithContentDescription(label).fetchSemanticsNodes().singleOrNull()?.boundsInRoot
+        onAllNodesWithContentDescription(label).fetchSemanticsNodes().map { it.boundsInRoot }.singleOrNull { it.left >= bounds(synopsis).left }
 
     @Test
     fun `the header carries what the library page shows`() = discoverMovie {
