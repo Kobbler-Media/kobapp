@@ -2,6 +2,7 @@ package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
@@ -66,6 +67,7 @@ import dev.kobbler.app.ui.safeTopPadding
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.LocalFocusScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private const val RECENT_MAX = 8
 private const val RECENT_KEY = "search_recents"
@@ -184,12 +186,20 @@ fun SearchOverlay(
 
         // By distance alone, the keys pass over the strip between a field this wide and the chips.
         val stripShown = formFactor == FormFactor.Desktop && suggestions.isNotEmpty()
+        val lateTitles = wall.late.filterIsInstance<LateResults.Titles>().flatMap { it.items }
+        val toLate: () -> Unit = {
+            wantScope.launch {
+                gridState.scrollToItem(wall.firstLateItem(scope))
+                if (!phone) lateTitles.firstOrNull()?.let { focusScope.restore(it.focusKey, maxFrames = 40) }
+            }
+        }
         val filters: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (scopes.size > 1) {
                     SearchScopeChips(scope, scopes, count = { option -> walls[option]?.size.takeUnless { blank } }, onSelect = onScopeChange, above = if (stripShown) strip else FocusRequester.Default)
                 }
                 if (narrowKind != null) SearchFilters(session, api, text, narrowKind, onBrowse = browse)
+                if (!blank) SearchLateLine(loading, lateTitles.size, failed = answered && session.failures.isNotEmpty(), onJump = toLate)
             }
         }
         val results: @Composable (Modifier, PaddingValues) -> Unit = { modifier, padding ->
@@ -220,7 +230,8 @@ fun SearchOverlay(
                                 SearchFailureLine(source, message)
                             }
                             when {
-                                loading -> fullWidthItem("loading") { SearchLoadingLine() }
+                                loading && answered && wall.isEmpty -> fullWidthItem("still-looking") { SearchNote("Nothing yet for “${text.trim()}”. Still checking other sources…") }
+                                loading -> Unit
                                 wall.isEmpty && failures.isEmpty() -> fullWidthItem("no-results") { SearchNote("Nothing found for “${text.trim()}”") }
                             }
                         }
@@ -303,7 +314,8 @@ private fun TvSearch(
             SearchKeyboard(query, onSystemKeyboard = { systemKeyboard = true }, onVoice = voice?.takeIf { it.isAvailable }?.let { it::start })
             SearchSuggestionColumn(suggestions.take(TvSuggestions), onPick)
         }
-        Column(Modifier.weight(1f).fillMaxHeight()) {
+        // A group, so Up from a card on the left looks to the filters before the keys beside them.
+        Column(Modifier.weight(1f).fillMaxHeight().focusGroup()) {
             filters(Modifier.fillMaxWidth().padding(start = 12.dp, end = 24.dp, top = 24.dp, bottom = 4.dp))
             results(Modifier.fillMaxWidth().weight(1f), PaddingValues(start = 12.dp, end = 32.dp, top = 12.dp, bottom = 40.dp))
         }

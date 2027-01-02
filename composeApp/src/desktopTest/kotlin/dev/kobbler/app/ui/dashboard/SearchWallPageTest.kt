@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -83,14 +85,57 @@ class SearchWallPageTest {
         val gate = CountDownLatch(1)
         page(ff, routes(lateGate = gate)) {
             await("Block Party")
-            await("Looking further")
+            await("Checking for more titles")
             val titles = listOf("Blockbuster", "Blockchain", "Block Party", "Block Episode 1.")
             val before = titles.map { place(it) }
             gate.countDown()
             await("Faraway")
             assertEquals(before, titles.map { place(it) })
             assertTrue(place("Faraway").top > before.maxOf { it.bottom })
-            assertTrue(!has("Looking further"))
+            assertTrue(!has("Checking for more titles"))
+        }
+    }
+
+    @Test
+    fun `what is found late is announced over the wall, and one press goes to it`() = eachFormFactor { ff ->
+        val gate = CountDownLatch(1)
+        val many = wallOf(*(1..60).map { """{"type":"movie","id":"m$it","title":"Blockbuster $it."}""" }.toTypedArray())
+        page(ff, routes(lateGate = gate) + mapOf(WallPath to { _ -> many })) {
+            await("Blockbuster 1.")
+            await("Checking for more titles")
+            val first = place("Blockbuster 1.")
+            gate.countDown()
+            await("2 more found")
+            assertTrue(!has("Faraway"), "already on screen, so the jump proves nothing")
+            assertEquals(first, place("Blockbuster 1."))
+            onNodeWithText("2 more found").performClick()
+            await("Faraway")
+            if (ff == FormFactor.TV) waitUntil("the first of them has focus", UiTimeoutMs) {
+                onAllNodes(hasText("Block Party", substring = true) and isFocused()).fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun `a search with nothing yet says it is still looking, and then that there is no more`() = eachFormFactor { ff ->
+        val gate = CountDownLatch(1)
+        val none = mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
+            WallPath to { _ -> wallOf() },
+            "/api/v1/admin/video-metadata/search/movies" to { _ -> gate.await(20, TimeUnit.SECONDS); """{"results":[]}""" },
+            "/api/v1/admin/video-metadata/search/tv" to { _ -> """{"results":[]}""" },
+            "/api/v1/admin/metadata/search" to { _ -> """{"results":[]}""" },
+        )
+        page(ff, none) {
+            await("Nothing yet for “block”. Still checking")
+            gate.countDown()
+            await("Nothing found for “block”")
+        }
+    }
+
+    @Test
+    fun `a source that fails is owned up to over the wall`() = eachFormFactor { ff ->
+        page(ff, routes() - "/api/v1/admin/video-metadata/search/movies") {
+            await("Couldn't check everywhere")
         }
     }
 
@@ -98,7 +143,7 @@ class SearchWallPageTest {
     fun `a TMDB that answers first waits for the wall it goes under`() = eachFormFactor { ff ->
         val gate = CountDownLatch(1)
         page(ff, routes(wallGate = gate)) {
-            await("Looking further")
+            await("Checking for more titles")
             mainClock.advanceTimeBy(1_500)
             Thread.sleep(300)
             waitForIdle()

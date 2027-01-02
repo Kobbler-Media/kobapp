@@ -2,7 +2,7 @@ package dev.kobbler.app.ui.dashboard
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -10,6 +10,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridItemScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,6 +25,9 @@ import dev.kobbler.app.data.SearchHitDto
 import dev.kobbler.app.data.WallItem
 import dev.kobbler.app.data.isWantedStatus
 import dev.kobbler.app.theme.KobappTheme
+import dev.kobbler.app.ui.components.KobChip
+import dev.kobbler.app.ui.components.KobChipStyle
+import dev.kobbler.app.ui.components.Lucide
 import dev.kobbler.app.ui.components.PosterCard
 import dev.kobbler.app.ui.components.SectionHeading
 import dev.kobbler.app.ui.dashboard.home.rememberDiscoverCard
@@ -73,6 +77,17 @@ internal fun LazyGridScope.searchWallItems(wall: SearchWall, scope: SearchScope,
     }
 }
 
+/** Where the grid puts the first title found late, counting what [searchWallItems] puts before it. */
+internal fun SearchWall.firstLateItem(scope: SearchScope): Int =
+    titles.size + (if (parts.isEmpty()) 0 else 1 + parts.shownIn(scope).size) +
+        late.takeWhile { it !is LateResults.Titles }.sumOf {
+            1 + when (it) {
+                is LateResults.Titles -> 0
+                is LateResults.Live -> it.results.channels.size + it.results.airings.shownIn(scope).size
+                is LateResults.Iptv -> it.channels.size
+            }
+        }
+
 private fun <T> List<T>.shownIn(scope: SearchScope): List<T> = if (scope == SearchScope.All) take(RowsInAll) else this
 
 private fun LazyGridScope.heading(title: String, more: Boolean = false, onMore: () -> Unit = {}) =
@@ -116,16 +131,31 @@ private val SearchHitDto.libraryStatus: LibraryStatus?
         else -> null
     }
 
+/** What the slower sources are doing, over the wall where it is seen: their titles land under it. Its height never changes. */
 @Composable
-internal fun SearchLoadingLine() {
+internal fun SearchLateLine(checking: Boolean, found: Int, failed: Boolean, onJump: () -> Unit, modifier: Modifier = Modifier) {
     val colors = KobappTheme.colors
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        modifier = modifier.height(34.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = colors.textLo)
-        Text("Looking further…", style = KobappTheme.type.caption, color = colors.textLo)
+        if (found > 0) {
+            KobChip(
+                text = "$found more found",
+                style = KobChipStyle.AccentTint,
+                leading = { Icon(Lucide.ArrowDown, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                onClick = onJump,
+                modifier = Modifier.focusKey("late", entryEligible = false),
+            )
+        }
+        if (checking) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = colors.textLo)
+        val note = when {
+            checking -> if (found > 0) "Still checking…" else "Checking for more titles…"
+            failed -> "Couldn't check everywhere"
+            else -> null
+        }
+        if (note != null) Text(note, style = KobappTheme.type.caption, color = if (checking) colors.textLo else colors.warn)
     }
 }
 
