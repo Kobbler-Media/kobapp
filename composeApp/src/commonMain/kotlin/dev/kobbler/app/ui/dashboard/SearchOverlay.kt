@@ -293,11 +293,11 @@ private fun TvSearch(
                     query, scope.placeholder, onTyped, onSubmit, Modifier.fillMaxWidth(),
                     Modifier
                         .focusRequester(field)
-                        .focusProperties { canFocus = systemKeyboard }
                         .onFocusChanged {
                             if (fieldFocused && !it.isFocused) systemKeyboard = false
                             fieldFocused = it.isFocused
                         },
+                    enabled = systemKeyboard,
                 )
             }
             SearchKeyboard(query, onSystemKeyboard = { systemKeyboard = true }, onVoice = voice?.takeIf { it.isAvailable }?.let { it::start })

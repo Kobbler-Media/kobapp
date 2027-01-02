@@ -41,7 +41,7 @@ internal val tvPages = listOf(
     tab(Destination.Tab.Sports, "League 1", "Sports", "League 1"),
     tab(Destination.Tab.Books, "Book 1", "Books", "Book 1"),
     tab(Destination.Tab.Audiobooks, "Book 1", "Audiobooks", "Book 1"),
-    TvPage("Search", "Genre", "Genre", "field") { it.openSearch() },
+    TvPage("Search", "Genre", "Genre", "a") { it.openSearch() },
     tab(Destination.Tab.Watchlist, "Listed 1", "Watchlist", "Queued 1"),
     tab(Destination.Tab.Calendar, "Release 1", "Calendar", "Release 1"),
     tab(Destination.Tab.Downloads, "Download 1", "Downloads", "Download 1"),

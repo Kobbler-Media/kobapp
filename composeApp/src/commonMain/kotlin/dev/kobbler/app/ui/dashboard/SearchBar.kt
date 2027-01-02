@@ -102,6 +102,7 @@ internal fun SearchField(
     modifier: Modifier,
     field: Modifier,
     phone: Boolean = false,
+    enabled: Boolean = true,
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = KobappTheme.colors
@@ -126,6 +127,7 @@ internal fun SearchField(
             }
             BasicTextField(
                 state = query,
+                enabled = enabled,
                 inputTransformation = remember(onTyped) { InputTransformation { if (changes.changeCount > 0) onTyped() } },
                 lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = KobappTheme.type.body.copy(color = colors.textHi),
