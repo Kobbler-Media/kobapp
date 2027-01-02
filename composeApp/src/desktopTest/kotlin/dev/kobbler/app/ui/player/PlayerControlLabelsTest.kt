@@ -29,6 +29,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class PlayerControlLabelsTest {
 
+    private val names = listOf("Next episode", "Switch stream", "Chapters", "Subtitles and sound", "Speed and picture")
     private val opening = listOf(OverlayChapter("Opening", 0L), OverlayChapter("Middle", 300_000L))
 
     private fun player(formFactor: FormFactor, width: Int, test: DesktopComposeUiTest.() -> Unit) = runUiTest(width = width, height = 720) {
@@ -69,7 +70,14 @@ class PlayerControlLabelsTest {
     }
 
     @Test
-    fun `hovering an icon names it, and the row stays put`() = player(FormFactor.Desktop, 1280) {
+    fun `a mouse or a thumb gets words on every button too, as long as they fit`() {
+        for ((formFactor, width) in listOf(FormFactor.Desktop to 1280, FormFactor.Desktop to 1000, FormFactor.Phone to 915)) player(formFactor, width) {
+            for (name in names) assertTrue(widthOf(name) > 90.dp, "$formFactor $width: $name is ${widthOf(name)} wide: no word on it")
+        }
+    }
+
+    @Test
+    fun `hovering an icon names it, and the row stays put`() = player(FormFactor.Desktop, 600) {
         for (name in listOf("Subtitles and sound", "Speed and picture", "Fullscreen")) {
             val control = onNodeWithContentDescription(name)
             val before = onNodeWithContentDescription("Fullscreen").getBoundsInRoot()
@@ -77,7 +85,7 @@ class PlayerControlLabelsTest {
             hover(control)
             assertEquals(1, labelsShowing(name), "$name not labelled on hover")
             assertEquals(before, onNodeWithContentDescription("Fullscreen").getBoundsInRoot(), "$name's label moved the row")
-            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(Offset(640f, 200f)) }
+            onAllNodes(isRoot()).onFirst().performMouseInput { moveTo(Offset(300f, 200f)) }
             mainClock.advanceTimeBy(HoverLabelDelayMs + 100)
             waitForIdle()
             assertEquals(0, labelsShowing(name), "$name label outlived the hover")
@@ -86,7 +94,6 @@ class PlayerControlLabelsTest {
 
     @Test
     fun `every button of a TV has its word while the row fits, and turns to icons together when it does not`() {
-        val names = listOf("Next episode", "Switch stream", "Chapters", "Subtitles and sound", "Speed and picture")
         player(FormFactor.TV, 1280) {
             for (name in names) assertTrue(widthOf(name) > 90.dp, "$name is ${widthOf(name)} wide: no word on it")
         }

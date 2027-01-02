@@ -40,7 +40,7 @@ internal fun playerActions(
         }
         live.startOver?.let { add(PlayerAction("startover", "Start over", Lucide.RotateCcw, it)) }
         previous?.let { add(PlayerAction("last", "Back to ${it.name}", Lucide.Undo2, onLast, wordOnPhone = true, word = it.name)) }
-        add(PlayerAction("channels", "Channels", Lucide.List, onChannels, wordOnPhone = true))
+        add(PlayerAction("channels", "Channels", Lucide.List, onChannels, wordOnPhone = true, opensPanel = true))
         if (state.mediaType == "iptv" && state.live.streamCount > 1) add(PlayerAction("streams", "Switch stream", Lucide.ArrowLeftRight, onStreams, trailing = true))
         return@buildList
     }
@@ -50,7 +50,7 @@ internal fun playerActions(
     }
     if (state.mediaType == CatchupType) add(PlayerAction("live", "Back to live", Lucide.Radio, onLive, wordOnPhone = true))
     state.onSkipNext?.let { add(PlayerAction("next", "Next episode", Lucide.SkipForward, it, wordOnPhone = true)) }
-    if (canPickEpisode) add(PlayerAction("episodes", "Episodes", Lucide.List, onEpisodes, wordOnPhone = true))
+    if (canPickEpisode) add(PlayerAction("episodes", "Episodes", Lucide.List, onEpisodes, wordOnPhone = true, opensPanel = true))
 }
 
 internal fun moreItems(state: GlobalPlayerState, api: KobblerApi, onEditSkips: () -> Unit): List<MoreItem> = buildList {

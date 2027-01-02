@@ -210,16 +210,16 @@ private fun GrowingButton(action: PlayerAction, open: Boolean, chosen: Boolean, 
     }
 }
 
-/** Which buttons carry their word while the row has room for words. */
-internal fun PlayerAction.hasWord(chrome: PlayerChrome): Boolean = when (chrome) {
+/** Which buttons still carry a word when the row has no room for everyone's. */
+private fun PlayerAction.keepsWord(chrome: PlayerChrome): Boolean = when (chrome) {
     PlayerChrome.Tv -> true
     PlayerChrome.Touch -> wordOnPhone
     PlayerChrome.Pointer -> !trailing
 }
 
 /**
- * [lead] at the left, then the actions. Their words show while they all fit; when they do not, the
- * whole row turns to icons rather than some of it.
+ * [lead] at the left, then the actions. Every one shows its word, or its short word, while they all
+ * fit; then only those that keep theirs longest, then none.
  */
 @Composable
 internal fun ControlRow(
@@ -235,33 +235,38 @@ internal fun ControlRow(
 ) {
     val size = rowSize(chrome)
     val measurer = rememberTextMeasurer()
-    val words = remember(actions.map { it.word }, chrome) {
-        actions.filter { it.hasWord(chrome) }.sumOf { measurer.measure(it.word, size.text, maxLines = 1).size.width }
+    val wordings = remember(actions.map { listOf(it.word, it.shortWord, it.keepsWord(chrome)) }, chrome) {
+        listOf<(PlayerAction) -> String?>({ it.word }, { it.shortWord }, { action -> action.shortWord.takeIf { action.keepsWord(chrome) } }).map { wording ->
+            val words = actions.mapNotNull(wording)
+            Wording(wording, words.size, words.sumOf { measurer.measure(it, size.text, maxLines = 1).size.width })
+        }
     }
     var open by remember { mutableStateOf(PlayerMenu.Sound.key) }
     SubcomposeLayout(modifier) { constraints ->
         val loose = Constraints(maxHeight = constraints.maxHeight)
         val leading = subcompose("lead") { Row(verticalAlignment = Alignment.CenterVertically, content = lead) }.single().measure(loose)
         val ending = subcompose("end") { Row(verticalAlignment = Alignment.CenterVertically, content = end) }.single().measure(loose)
-        val worded = actions.count { it.hasWord(chrome) }
-        val iconOnly = actions.size - worded
-        val needed = words + worded * (size.icon + size.gap + size.pad * 2).roundToPx() +
-            iconOnly * size.height.roundToPx() + actions.size * size.between.roundToPx()
         val room = constraints.maxWidth - leading.width - ending.width
-        val fits = needed <= room
+        val wording = wordings.firstOrNull {
+            it.textWidth + it.worded * (size.icon + size.gap + size.pad * 2).roundToPx() +
+                (actions.size - it.worded) * size.height.roundToPx() + actions.size * size.between.roundToPx() <= room
+        }
+        val fits = wording != null
         val row = subcompose(if (fits) "words" else "icons") {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (fits || chrome == PlayerChrome.Touch) size.between else 0.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (fits || chrome != PlayerChrome.Tv) size.between else 0.dp)) {
                 val opened = open.takeIf { key -> actions.any { it.key == key } } ?: actions.firstOrNull()?.key
-                for (action in actions) {
+                val ordered = if (chrome == PlayerChrome.Touch) actions.forThumb(allWorded = wording?.worded == actions.size) else actions
+                for (action in ordered) {
                     val button = buttonModifier(action.key)
                     val isChosen = chosen == action.key
+                    val word = wording?.wordOf?.invoke(action)
                     when {
-                        fits && action.hasWord(chrome) -> PillButton(
-                            action.label, action.onClick, colors, size, button, action.icon, action.word, action.enabled, isChosen, action.tint,
+                        word != null -> PillButton(
+                            action.label, action.onClick, colors, size, button, action.icon, word, action.enabled, isChosen, action.tint,
                         )
-                        fits || chrome == PlayerChrome.Touch -> RoundButton(
+                        chrome != PlayerChrome.Tv -> RoundButton(
                             action.label, action.icon, action.onClick, colors, size.height, size.icon, button, action.enabled, isChosen, action.tint,
-                            fill = if (fits) Color.Transparent else colors.soft, named = !isChosen,
+                            fill = colors.soft, named = !isChosen,
                         )
                         else -> GrowingButton(action, open = action.key == opened, chosen = isChosen, onLit = { open = action.key }, colors, size, button)
                     }
@@ -278,6 +283,13 @@ internal fun ControlRow(
         }
     }
 }
+
+private class Wording(val wordOf: (PlayerAction) -> String?, val worded: Int, val textWidth: Int)
+
+/** With every word on it a phone's row is long, so what opens a list at the right edge, or leads to one, sits at that end. */
+private fun List<PlayerAction>.forThumb(allWorded: Boolean): List<PlayerAction> =
+    if (!allWorded) sortedByDescending { it.wordOnPhone }
+    else sortedBy { if (it.key == PlayerMenu.More.key) 3 else if (it.key == PlayerMenu.Sound.key) 2 else if (it.opensPanel) 1 else 0 }
 
 @Composable
 internal fun RowGap(width: Dp = 4.dp) = Spacer(Modifier.width(width))

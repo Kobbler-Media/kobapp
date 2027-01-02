@@ -35,7 +35,7 @@ data class OverlayChapter(
     val endMs: Long? = null,
 )
 
-/** A button of the player's row. On a phone the ones with [wordOnPhone] come first and keep their word. */
+/** A button of the player's row. On a phone too narrow for every word, the ones with [wordOnPhone] come first and keep theirs. */
 @Immutable
 class PlayerAction(
     val key: String,
@@ -47,8 +47,12 @@ class PlayerAction(
     val wordOnPhone: Boolean = false,
     /** After the player's own buttons rather than before them. */
     val trailing: Boolean = false,
+    /** Opens a list at the right edge, which on a phone has to come up under the thumb. */
+    val opensPanel: Boolean = false,
     /** What is written on the button, when that is shorter than what it does. */
     val word: String = label,
+    /** Written instead of [word] when the row is too narrow for everyone's. */
+    val shortWord: String = word,
 )
 
 /** A line of the More menu: what it does, and how it stands now. */

@@ -350,18 +350,18 @@ fun VideoPlayerOverlay(
         audioTracks, selectedAudioTrack, onSelectAudioTrack, evenVolume,
     )
     val picture = PictureOptions(playbackSpeed, onSetPlaybackSpeed, shapes, shape, onSetShape, trimBars)
-    fun menuAction(menu: PlayerMenu, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, trailing: Boolean) =
-        PlayerAction(menu.key, label, icon, onClick = { controls.toggle(menu) }, trailing = trailing)
+    fun menuAction(menu: PlayerMenu, label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, trailing: Boolean, shortWord: String = label) =
+        PlayerAction(menu.key, label, icon, onClick = { controls.toggle(menu) }, trailing = trailing, shortWord = shortWord)
 
     val row = buildList {
         if (tv && live?.behind != null && !live.edgeTaken) add(PlayerAction("live", "Go live", Icons.Rounded.FiberManualRecord, live.onGoLive, tint = colors.live))
         addAll(actions.filterNot { it.trailing })
         if (chapters.isNotEmpty()) add(menuAction(PlayerMenu.Chapters, "Chapters", Icons.Outlined.ViewCarousel, trailing = false))
-        if (sound.any) add(menuAction(PlayerMenu.Sound, "Subtitles and sound", Icons.Outlined.Subtitles, trailing = true))
-        add(menuAction(PlayerMenu.Picture, picture.title, Icons.Outlined.Tune, trailing = true))
+        if (sound.any) add(menuAction(PlayerMenu.Sound, "Subtitles and sound", Icons.Outlined.Subtitles, trailing = true, shortWord = if (sound.hasSubtitles) "Subtitles" else "Sound"))
+        add(menuAction(PlayerMenu.Picture, picture.title, Icons.Outlined.Tune, trailing = true, shortWord = "Picture"))
         addAll(actions.filter { it.trailing })
         if (more.isNotEmpty()) add(menuAction(PlayerMenu.More, "More", Icons.Outlined.MoreHoriz, trailing = true))
-    }.let { all -> if (touch) all.sortedByDescending { it.wordOnPhone } else all }
+    }
 
     suspend fun focusEntry() {
         // AnimatedVisibility has not composed the controls yet on the frame the flag flips, and
