@@ -227,7 +227,9 @@ class DiscoverScreenTest {
             pick("Genre", "Comedy")
             pick("Score", "7+")
             await("Browse everything that matches")
-            onNode(hasSetTextAction()).performTextInput("horr")
+            // A TV's field takes no text until its own keyboard is asked for; typed keys reach it from anywhere.
+            if (formFactor == FormFactor.TV) onRoot().performKeyInput { listOf(Key.H, Key.O, Key.R, Key.R).forEach { pressKey(it) } }
+            else onNode(hasSetTextAction()).performTextInput("horr")
             for (path in listOf("/admin/search/wall?", "/search/movies?", "/search/tv?"))
                 awaitAsked(path) { path in it && "genre=Comedy" in it && "min_score=7" in it }
             await("Horrible Film")
