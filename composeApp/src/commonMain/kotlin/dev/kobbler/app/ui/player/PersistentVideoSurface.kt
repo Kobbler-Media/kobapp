@@ -146,6 +146,8 @@ fun PersistentVideoSurface(
         }
     }
 
+    if (formFactor == FormFactor.TV) PauseOutOfSight(player, state, api, scope)
+
     val activeMediaId = state.mediaId
     val activeMediaType = state.mediaType
     LaunchedEffect(activeMediaId, activeMediaType) {

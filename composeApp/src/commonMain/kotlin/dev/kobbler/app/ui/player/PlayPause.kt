@@ -14,3 +14,6 @@ fun GlobalPlayerState.togglePlayback(player: Player, api: KobblerApi, scope: Cor
         PlayPauseIntent.None -> {}
     }
 }
+
+fun GlobalPlayerState.pausePlayback(player: Player, api: KobblerApi, scope: CoroutineScope) =
+    if (mediaType == "livetv") pauseLive(this, player, api, scope) else player.pause()
