@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.ExperimentalTestApi
 import dev.kobbler.app.data.Book
 import dev.kobbler.app.data.KobblerApi
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.runUiTest
 import dev.kobbler.app.ui.player.audiobook.rememberAudiobookState
 import dev.kobbler.kobplayer.PlayerConfig
@@ -25,7 +26,7 @@ class SharedAudioPlayerTest {
         val video = FakePlayer()
         val built = mutableListOf<FakePlayer>()
         val audio = SharedAudioPlayer(PlayerEngine.Vlc) { FakePlayer().also { built += it } }
-        setContent { ExclusiveAudio(video, audio) }
+        setContent { AudioManners(video, audio, FormFactor.Phone) }
 
         video.play()
         waitForIdle()

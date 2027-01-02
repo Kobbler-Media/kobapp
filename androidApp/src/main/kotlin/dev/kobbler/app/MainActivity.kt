@@ -32,6 +32,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import dev.kobbler.app.castconnect.CastConnect
+import dev.kobbler.app.data.AppForeground
 import dev.kobbler.app.platform.CastManager
 import dev.kobbler.app.platform.FileCache
 import dev.kobbler.app.platform.FormFactor
@@ -188,6 +189,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
+        AppForeground.setWalkedAway(true)
         // Pre-31 has no auto-enter; this is called for Home and never for BACK.
         if (pipArmed && Build.VERSION.SDK_INT < 31) {
             enterPip()
@@ -209,10 +211,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         pipJustExited = false
+        AppForeground.setWalkedAway(false)
     }
 
     override fun onStop() {
         super.onStop()
+        val screenOn = getSystemService(PowerManager::class.java).isInteractive
+        if (!screenOn) AppForeground.setWalkedAway(true)
         CastConnect.onBackground()
         // The PiP close button does not route a close to the app — it tears the window
         // down and takes the activity with it. Three signals for the one gesture,
@@ -225,7 +230,7 @@ class MainActivity : ComponentActivity() {
             pipJustExited = pipJustExited,
             finishing = isFinishing,
             inPip = Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode,
-            screenOn = getSystemService(PowerManager::class.java).isInteractive,
+            screenOn = screenOn,
         ).dismissesPip()
         if (dismissed) {
             pipJustExited = false

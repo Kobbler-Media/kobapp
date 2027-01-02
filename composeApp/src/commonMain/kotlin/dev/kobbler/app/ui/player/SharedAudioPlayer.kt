@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.kobplayer.Player
 import dev.kobbler.kobplayer.PlayerConfig
 import dev.kobbler.kobplayer.PlayerEngine
@@ -43,11 +44,12 @@ fun rememberSharedAudioPlayer(): SharedAudioPlayer {
     return shared
 }
 
-/** One of them has the speakers at a time: whichever starts pauses the other. */
+/** One of them has the speakers at a time: whichever starts pauses the other. On a TV, leaving the app pauses the sound too. */
 @Composable
-fun ExclusiveAudio(video: Player?, audio: SharedAudioPlayer) {
-    val sound = audio.current
-    if (video == null || sound == null) return
+fun AudioManners(video: Player?, audio: SharedAudioPlayer, formFactor: FormFactor) {
+    val sound = audio.current ?: return
+    PauseSoundOnceLeft(formFactor, sound.isPlaying, sound::pause)
+    if (video == null) return
     LaunchedEffect(video, sound) {
         launch { sound.isPlaying.collect { if (it && video.isPlaying.value) video.pause() } }
         launch { video.isPlaying.collect { if (it && sound.isPlaying.value) sound.pause() } }

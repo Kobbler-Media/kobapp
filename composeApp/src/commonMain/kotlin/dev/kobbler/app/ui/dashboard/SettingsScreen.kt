@@ -404,7 +404,7 @@ fun SettingsScreen(
                     SettingsDivider()
                     SettingsToggleRow(
                         icon = Lucide.PictureInPicture2,
-                        title = "Picture-in-picture on Home",
+                        title = if (formFactor == FormFactor.TV) "Keep playing on Home" else "Picture-in-picture on Home",
                         key = "picture-in-picture",
                         checked = pictureInPicture,
                         onToggle = {

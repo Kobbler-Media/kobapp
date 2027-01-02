@@ -311,7 +311,7 @@ fun AdaptiveScaffold(auth: AuthState, formFactor: FormFactor, onToggleFullscreen
     val playing = gps.showsPlayerSurface
     LaunchedEffect(playing, playerEngineChoice.chosen) { playerEngineChoice.settle(playing) }
     val audio = dev.kobbler.app.ui.player.rememberSharedAudioPlayer()
-    dev.kobbler.app.ui.player.ExclusiveAudio(player, audio)
+    dev.kobbler.app.ui.player.AudioManners(player, audio, formFactor)
     val scope = rememberCoroutineScope()
     if (api != null) {
         dev.kobbler.app.ui.player.LiveSessionHeartbeat(gps, api, player)

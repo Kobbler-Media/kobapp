@@ -642,6 +642,11 @@ class TtsController(
         refreshNowPlaying()
     }
 
+    /** Leaves a read on a receiver alone: it is heard there whatever this device does. */
+    fun pauseHere() {
+        if (castingTo == null) pause()
+    }
+
     fun resume() {
         if (_state.value != TtsState.PAUSED) return
         if (castingTo != null) scope.launch { cast.togglePlayPause() }

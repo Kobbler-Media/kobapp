@@ -36,6 +36,7 @@ import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.KobButton
 import dev.kobbler.app.ui.player.LocalSharedAudioPlayer
+import dev.kobbler.app.ui.player.PauseSoundOnceLeft
 import dev.kobbler.app.ui.player.ProgressSaveScope
 import dev.kobbler.app.ui.reader.layout.ReaderTypography
 import dev.kobbler.app.ui.reader.pack.Position
@@ -46,6 +47,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -126,6 +128,8 @@ fun ReaderScreen(
 
     val ttsController = remember { TtsController(api, scope, bookId = book.id) }
     val ttsState by ttsController.state.collectAsState()
+    val readingAloud = remember(ttsController) { ttsController.state.map { it == TtsState.PLAYING } }
+    PauseSoundOnceLeft(formFactor, readingAloud, ttsController::pauseHere)
     val ttsSentence by ttsController.currentSentence.collectAsState()
     val ttsWordIndex = ttsController.currentWordIndex.collectAsState()
     val ttsVoices by ttsController.voices.collectAsState()

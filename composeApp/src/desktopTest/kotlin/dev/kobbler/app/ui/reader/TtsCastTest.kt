@@ -107,6 +107,9 @@ class TtsCastTest {
         eventually("the clock to run on between reports") { tts.currentWordIndex.value == 3 }
         assertEquals(TtsState.PLAYING, tts.state.value)
 
+        tts.pauseHere()
+        assertEquals(TtsState.PLAYING, tts.state.value)
+
         tts.pause()
         assertEquals(TtsState.PAUSED, tts.state.value)
         tts.resume()
