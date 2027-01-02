@@ -62,8 +62,8 @@ internal fun SearchKeyboard(query: TextFieldState, onSystemKeyboard: () -> Unit,
 internal fun TextFieldState.typeFrom(event: KeyEvent): Boolean {
     if (event.type != KeyEventType.KeyDown || event.isCtrlPressed || event.isMetaPressed) return false
     if (event.key == Key.Backspace) return deleteLast()
-    val typed = event.utf16CodePoint.takeIf { it in 1..0xFFFF }?.toChar()?.takeIf { it.isLetterOrDigit() } ?: return false
-    type(typed)
+    val typed = if (event.key == Key.Spacebar) ' ' else event.utf16CodePoint.takeIf { it in 1..0xFFFF }?.toChar()?.takeIf { it.isLetterOrDigit() }
+    type(typed ?: return false)
     return true
 }
 

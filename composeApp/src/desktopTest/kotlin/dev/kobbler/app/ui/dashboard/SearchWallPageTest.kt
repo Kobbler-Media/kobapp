@@ -76,7 +76,9 @@ class SearchWallPageTest {
             }
         }
 
-    private fun DesktopComposeUiTest.has(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    private fun DesktopComposeUiTest.has(text: String) =
+        listOf(onAllNodesWithText(text, substring = true), onAllNodesWithContentDescription(text, substring = true))
+            .any { it.fetchSemanticsNodes().isNotEmpty() }
     private fun DesktopComposeUiTest.await(text: String) = waitUntil(text, timeoutMillis = UiTimeoutMs) { has(text) }
     private fun DesktopComposeUiTest.place(text: String): Rect = onNodeWithText(text, substring = true).fetchSemanticsNode().boundsInRoot
 
