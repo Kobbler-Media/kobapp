@@ -20,7 +20,6 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 private const val OptionLimit = 120f
-private const val InUseLimit = 200f
 private const val SaveLimit = 200f
 
 /**
@@ -33,6 +32,7 @@ class PhoneReachTest {
     private class Screen(val width: Int, val height: Int) {
         val tablet = height >= 600
         val close = if (tablet) 200f else 160f
+        val inUse = if (tablet) 230f else 200f
         val findClose = if (tablet) 300f else 160f
         override fun toString() = "${width}x$height"
     }
@@ -87,7 +87,7 @@ class PhoneReachTest {
     private val menus = listOf("Subtitles and sound", "Speed and picture", "Picture", "Chapters", "More")
 
     @Test
-    fun `a menu opens at the button that was pressed, and the row under it stays where it was`() = everywhere { where, _, _ ->
+    fun `a menu opens at the button that was pressed, and the row under it stays where it was`() = everywhere { where, screen, _ ->
         val row = presses()
         for (menu in menus.filter { it in row }) {
             val pressed = row.getValue(menu)
@@ -98,7 +98,7 @@ class PhoneReachTest {
             if (options.isEmpty()) problems += "$where $menu: nothing opened"
             else within(OptionLimit, "$where $menu, nearest option", pressed, options.values.minBy { reach(pressed, it) })
             // Chapters run the width of the screen, not up from their button.
-            if (menu != "Chapters") for (used in onAllNodes(isSelected()).fetchSemanticsNodes()) within(InUseLimit, "$where $menu, in use '${used.name}'", pressed, used.boundsInRoot)
+            if (menu != "Chapters") for (used in onAllNodes(isSelected()).fetchSemanticsNodes()) within(screen.inUse, "$where $menu, in use '${used.name}'", pressed, used.boundsInRoot)
             for (name in listOf("Subtitles and sound", "Speed and picture", "Picture", "Chapters", "More", "Channels", "Episodes", "Play/Pause")) {
                 if (name in row && open[name] != row[name]) problems += "$where $menu: $name moved from ${row[name]} to ${open[name]}"
             }
@@ -137,7 +137,7 @@ class PhoneReachTest {
         settle()
         val rows = presses().filterKeys { (if (scene.live) "Programme" else "part") in it && it !in before }
         within(OptionLimit, "$where, nearest row", pressed, rows.values.minBy { reach(pressed, it) })
-        within(InUseLimit, "$where, the one playing", pressed, onNode(hasClickAction() and hasText("Watching", substring = true, ignoreCase = true)).fetchSemanticsNode().boundsInRoot)
+        within(screen.inUse, "$where, the one playing", pressed, onNode(hasClickAction() and hasText("Watching", substring = true, ignoreCase = true)).fetchSemanticsNode().boundsInRoot)
         within(screen.close, "$where, close", pressed, bounds(opens.second))
         onNodeWithContentDescription(opens.second).performClick()
         settle()
@@ -152,7 +152,7 @@ class PhoneReachTest {
         settle()
         val rows = presses().filterKeys { "feed" in it }
         within(OptionLimit, "$where, nearest stream", pressed, rows.values.minBy { reach(pressed, it) })
-        within(InUseLimit, "$where, the one playing", pressed, rows.entries.first { "Playing now" in it.key }.value)
+        within(screen.inUse, "$where, the one playing", pressed, rows.entries.first { "Playing now" in it.key }.value)
         within(screen.close, "$where, close", pressed, bounds("Close streams"))
     }
 

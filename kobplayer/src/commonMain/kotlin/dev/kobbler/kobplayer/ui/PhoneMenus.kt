@@ -26,10 +26,11 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun PhoneSoundMenu(options: SoundOptions, colors: PlayerColors) {
     val inUse = remember { options.subtitle?.id to options.sound?.id }
-    Row(Modifier.width(if (options.hasSubtitles) 404.dp else 212.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+    val headingHeight = if (options.onFind != null) 48.dp else 36.dp
+    Row(Modifier.width(if (options.hasSubtitles) 404.dp else 212.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         if (options.sounds.size > 1 || options.evenVolume != null) {
             Column(Modifier.weight(1f)) {
-                MenuHeading("Sound", colors)
+                Box(Modifier.height(headingHeight), contentAlignment = Alignment.CenterStart) { MenuHeading("Sound", colors) }
                 options.evenVolume?.let { ToggleRow(EvenVolumeLabel, null, it, colors) }
                 ThumbList {
                     for (track in fromThumbUp(options.sounds, inUse.second)) {
@@ -40,7 +41,7 @@ internal fun PhoneSoundMenu(options: SoundOptions, colors: PlayerColors) {
         }
         if (options.hasSubtitles) {
             Column(Modifier.width(212.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.height(headingHeight), verticalAlignment = Alignment.CenterVertically) {
                     MenuHeading("Subtitles", colors, Modifier.weight(1f))
                     options.onFind?.let { find ->
                         val lit = rememberLit()
