@@ -94,6 +94,16 @@ class SearchTvKeyboardTest {
     }
 
     @Test
+    fun `the space bar types a space rather than pressing the key under the focus`() {
+        val query = TextFieldState("dune")
+        tv(query) {
+            awaitFocus("a")
+            listOf(Key.Spacebar, Key.Two).forEach { press(it) }
+            assertEquals("dune 2", query.text.toString())
+        }
+    }
+
+    @Test
     fun `the remote walks from the keys to the titles under them, the filters and the wall, and back`() {
         tv(TextFieldState("cab")) { manager ->
             waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithText("Cabaret").fetchSemanticsNodes().isNotEmpty() && onAllNodesWithText("Cab Ride").fetchSemanticsNodes().isNotEmpty() }

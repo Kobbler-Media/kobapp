@@ -198,8 +198,12 @@ fun SearchOverlay(
                 if (scopes.size > 1) {
                     SearchScopeChips(scope, scopes, count = { option -> walls[option]?.size.takeUnless { blank } }, onSelect = onScopeChange, above = if (stripShown) strip else FocusRequester.Default)
                 }
-                if (narrowKind != null) SearchFilters(session, api, text, narrowKind, onBrowse = browse)
-                if (!blank) SearchLateLine(loading, lateTitles.size, failed = answered && session.failures.isNotEmpty(), onJump = toLate)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        if (narrowKind != null) SearchFilters(session, api, text, narrowKind, onBrowse = browse)
+                    }
+                    if (!blank) SearchLateLine(loading, lateTitles.size, failed = answered && session.failures.isNotEmpty(), onJump = toLate, Modifier.padding(start = 12.dp))
+                }
             }
         }
         val results: @Composable (Modifier, PaddingValues) -> Unit = { modifier, padding ->

@@ -15,6 +15,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.IptvChannel
@@ -149,13 +151,15 @@ internal fun SearchLateLine(checking: Boolean, found: Int, failed: Boolean, onJu
                 modifier = Modifier.focusKey("late", entryEligible = false),
             )
         }
-        if (checking) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = colors.textLo)
-        val note = when {
-            checking -> if (found > 0) "Still checking…" else "Checking for more titles…"
-            failed -> "Couldn't check everywhere"
-            else -> null
+        if (checking) {
+            CircularProgressIndicator(
+                Modifier.size(16.dp).semantics { contentDescription = "Checking for more titles" },
+                strokeWidth = 2.dp,
+                color = colors.textLo,
+            )
+        } else if (failed) {
+            Text("Couldn't check everywhere", style = KobappTheme.type.caption, color = colors.warn)
         }
-        if (note != null) Text(note, style = KobappTheme.type.caption, color = if (checking) colors.textLo else colors.warn)
     }
 }
 
