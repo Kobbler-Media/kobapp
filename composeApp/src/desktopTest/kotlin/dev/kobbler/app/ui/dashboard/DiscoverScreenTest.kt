@@ -83,7 +83,7 @@ class DiscoverScreenTest {
             """{"rows":[]}"""
         },
         "/api/v1/admin/discover/popular" to { ex -> ex.note(); """{"items":[${title("Listed")}],"next_cursor":null}""" },
-        "/api/v1/admin/search" to { ex -> ex.note(); """{"top_hits":[{"type":"movie","id":"m1","title":"Horrible Film"}],"remaining":[]}""" },
+        WallPath to { ex -> ex.note(); wallOf("""{"type":"movie","id":"m1","title":"Horrible Film"}""") },
         "/api/v1/admin/search/suggestions" to { _ -> """{"suggestions":[]}""" },
         "/api/v1/admin/video-metadata/search/movies" to { ex -> ex.note(); """{"results":[]}""" },
         "/api/v1/admin/video-metadata/search/tv" to { ex -> ex.note(); """{"results":[]}""" },
@@ -228,7 +228,7 @@ class DiscoverScreenTest {
             pick("Score", "7+")
             await("Browse everything that matches")
             onNode(hasSetTextAction()).performTextInput("horr")
-            for (path in listOf("/admin/search?", "/search/movies?", "/search/tv?"))
+            for (path in listOf("/admin/search/wall?", "/search/movies?", "/search/tv?"))
                 awaitAsked(path) { path in it && "genre=Comedy" in it && "min_score=7" in it }
             await("Horrible Film")
             assertEquals(emptyList(), asked.filter { "livetv" in it || "iptv" in it })

@@ -20,8 +20,8 @@ import kotlin.test.assertEquals
 class SearchResultClickTest {
 
     private val routes = mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
-        "/api/v1/admin/search" to { _ ->
-            """{"top_hits":[{"type":"tv_season","id":"season-4","show_id":"show-raymond","show_title":"Everybody Loves Raymond","display_title":"Everybody Loves Raymond Season 4","season_identifier":"4","season_code":"S04"}],"remaining":[]}"""
+        WallPath to { _ ->
+            wallOf("""{"type":"tv_season","id":"season-4","show_id":"show-raymond","show_title":"Everybody Loves Raymond","display_title":"Everybody Loves Raymond Season 4","season_identifier":"4","season_code":"S04"}""")
         },
     )
 

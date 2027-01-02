@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -62,8 +64,11 @@ private const val IptvChannelHits = 8
 suspend fun searchIptv(api: KobblerApi, query: String): List<IptvChannel> =
     runCatching { api.getIptvChannels(search = query, limit = IptvChannelHits).channels }.getOrDefault(emptyList())
 
+/** A row beside another where the wall is wide enough for both to read. */
+internal fun LazyGridItemSpanScope.resultRowSpan() = GridItemSpan(if (maxLineSpan >= 4) maxLineSpan / 2 else maxLineSpan)
+
 internal fun LazyGridScope.iptvChannelRows(channels: List<IptvChannel>, onClick: (IptvChannel) -> Unit) {
-    items(channels, key = { "iptv-ch-${it.id}" }) { channel ->
+    items(channels, key = { "iptv-ch-${it.id}" }, span = { resultRowSpan() }) { channel ->
         ResultRow(
             key = "iptv.ch.${channel.id}",
             logo = { ChannelIcon(channel.iconUrl, channel.name, KobappTheme.colors.accIptv, 42.dp) },
@@ -94,7 +99,7 @@ suspend fun searchLive(api: KobblerApi, query: String): LiveSearchResults = coro
 }
 
 internal fun LazyGridScope.liveChannelRows(channels: List<LiveChannel>, onClick: (LiveChannel) -> Unit) {
-    items(channels, key = { "live-ch-${it.id}" }) { channel ->
+    items(channels, key = { "live-ch-${it.id}" }, span = { resultRowSpan() }) { channel ->
         ResultRow(
             key = "live.ch.${channel.id}",
             logo = { ChannelLogo(channel, KobappTheme.colors.accLive, 42.dp) },
@@ -108,7 +113,7 @@ internal fun LazyGridScope.liveChannelRows(channels: List<LiveChannel>, onClick:
 
 internal fun LazyGridScope.liveAiringRows(visible: List<LiveGuideSelection>, onClick: (LiveGuideSelection) -> Unit) {
     val now = nowInstant()
-    items(visible, key = { "live-air-${it.entry.id}" }) { airing ->
+    items(visible, key = { "live-air-${it.entry.id}" }, span = { resultRowSpan() }) { airing ->
         val start = parseLiveInstant(airing.entry.startTime)
         val onAir = airing.entry.isAiringAt(now)
         val whenLabel = when {

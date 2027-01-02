@@ -29,17 +29,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import dev.kobbler.app.data.DiscoverItem
 import dev.kobbler.app.data.SearchHitDto
 import dev.kobbler.app.data.SearchResult
 import dev.kobbler.app.theme.KobappColors
 import dev.kobbler.app.theme.KobappTheme
 import dev.kobbler.app.ui.components.Lucide
-import dev.kobbler.app.ui.components.PillStatus
-import dev.kobbler.app.ui.components.StatusPill
 import dev.kobbler.app.ui.components.tvAutoGlow
-import dev.kobbler.app.ui.detail.RatingBadge
-import dev.kobbler.app.ui.detail.ratingOutOf
 import dev.kobbler.kobfocus.focusKey
 
 @Composable
@@ -68,7 +63,7 @@ internal fun SearchResultRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Thumb(imageUrl, hit.sectionType, accent)
+        Thumb(imageUrl, hit.kindShown, accent)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 displayTitle,
@@ -88,60 +83,6 @@ internal fun SearchResultRow(
                 )
             }
         }
-        StatusPill(status = PillStatus.InLibrary)
-    }
-}
-
-@Composable
-internal fun DiscoverOverlayCard(item: DiscoverItem, accent: Color, key: String, onClick: () -> Unit) {
-    val colors = KobappTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .focusKey(key)
-            .tvAutoGlow(cornerRadiusDp = 10f, scale = 1f)
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .padding(vertical = 8.dp, horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        AsyncImage(
-            model = item.posterUrl,
-            contentDescription = item.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .size(width = 42.dp, height = 60.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(colors.elev2),
-        )
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                item.title,
-                style = KobappTheme.type.body.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.textHi,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(2.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val meta = when (item.mediaType) {
-                    "book" -> item.authors.firstOrNull()
-                    else -> item.year?.toString()
-                }
-                if (meta != null) {
-                    Text(
-                        meta,
-                        style = KobappTheme.type.bodySm,
-                        color = colors.textLo,
-                        maxLines = 1,
-                    )
-                }
-                if (item.rating != null) RatingBadge(item.rating, ratingOutOf(item.mediaType))
-            }
-        }
-        StatusPill(status = if (item.isInLibrary) PillStatus.InLibrary else PillStatus.NotInLibrary)
     }
 }
 
@@ -172,10 +113,10 @@ private fun Thumb(imageUrl: String?, type: String, accent: Color) {
     }
 }
 
-internal fun sectionTitle(type: String): String = when (type) {
-    "movie" -> "Movies"; "tv_show" -> "TV shows"; "sport" -> "Sports"; "tv_season" -> "Seasons"; "tv_episode" -> "Episodes"
-    "book" -> "Books"; "author" -> "Authors"; "series" -> "Series"; "person" -> "People"
-    else -> type.replaceFirstChar { it.uppercase() }
+internal fun kindName(kind: String): String? = when (kind) {
+    "movie" -> "Film"; "tv_show" -> "TV"; "sport" -> "Sport"; "book" -> "Book"
+    "author" -> "Author"; "series" -> "Book series"; "person" -> "Person"
+    else -> null
 }
 
 private fun typeIcon(type: String): ImageVector = when (type) {
@@ -199,7 +140,7 @@ internal fun typeAccent(type: String, colors: KobappColors): Color = when (type)
     else -> colors.textLo
 }
 
-private fun SearchHitDto.resolvedTitle(): String = when (type) {
+internal fun SearchHitDto.resolvedTitle(): String = when (type) {
     "tv_season" -> displayTitle ?: seasonIdentifier ?: title ?: label ?: name ?: id
     "tv_episode" -> displayTitle ?: buildString {
         episodeCode?.let { append(it) }
@@ -220,7 +161,7 @@ private fun SearchHitDto.resolvedSubtitle(): String? = when (type) {
     else -> null
 }
 
-private fun SearchHitDto.resolvedImageUrl(apiUrl: String): String? =
+internal fun SearchHitDto.resolvedImageUrl(apiUrl: String): String? =
     (coverUrl ?: posterUrl ?: imageUrl ?: stillUrl ?: logoUrl)?.let { url ->
         if (url.startsWith("http")) url else "$apiUrl$url"
     }

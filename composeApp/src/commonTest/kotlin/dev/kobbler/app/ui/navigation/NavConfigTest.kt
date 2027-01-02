@@ -102,15 +102,6 @@ class NavConfigTest {
     }
 
     @Test
-    fun searchingEverythingAsksOnlyAboutWhatIsOffered() {
-        fun asked(vararg ids: String) = SearchScope.All.discoverMediaTypes(searchScopesFor(config(menu(*ids))))
-        assertEquals(setOf("movie", "tv"), SearchScope.All.discoverMediaTypes(searchScopesFor(config(everything))))
-        assertEquals(setOf("movie"), asked("movies", "books"))
-        assertEquals(setOf("book"), asked("books"))
-        assertEquals(emptySet(), asked("livetv"))
-    }
-
-    @Test
     fun homeStandsInForATabThatLeavesTheMenu() {
         val noBooks = config(everything.withHidden("books", true))
         val nav = NavigationState().apply { navigate(Tab.Books) }

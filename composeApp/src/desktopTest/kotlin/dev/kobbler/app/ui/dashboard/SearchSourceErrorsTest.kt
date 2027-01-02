@@ -15,12 +15,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** A source that fails says so in its own section, rather than passing for one with nothing to show. */
+/** A source that fails says so by name, rather than passing for one with nothing to show. */
 @OptIn(ExperimentalTestApi::class)
 class SearchSourceErrorsTest {
 
     private val routes = mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
-        "/api/v1/admin/search" to { _ -> """{"error":"database is on fire"}""" },
+        WallPath to { _ -> """{"error":"database is on fire"}""" },
         "/api/v1/admin/video-metadata/providers" to { _ ->
             """[{"provider_type":"tmdb","enabled":true,"priority":1,"capabilities":["movie_search","tv_search"]}]"""
         },
@@ -28,7 +28,7 @@ class SearchSourceErrorsTest {
         "/api/v1/admin/video-metadata/search/tv" to { _ -> """{"error":"TV search is switched off"}""" },
     )
     private val codes = mapOf(
-        "/api/v1/admin/search" to 500,
+        WallPath to 500,
         "/api/v1/admin/video-metadata/search/movies" to 502,
         "/api/v1/admin/video-metadata/search/tv" to 400,
     )
@@ -53,20 +53,17 @@ class SearchSourceErrorsTest {
     }
 
     private fun DesktopComposeUiTest.awaitText(text: String) =
-        waitUntil(text, timeoutMillis = UiTimeoutMs) { onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(text, timeoutMillis = UiTimeoutMs) { onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty() }
 
-    private fun DesktopComposeUiTest.shows(text: String) = onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    private fun DesktopComposeUiTest.shows(text: String) = onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun `each failing source says why in its own section`() = runUiTest(width = 1280, height = 900) {
+    fun `each failing source says why`() = runUiTest(width = 1280, height = 900) {
         StubServer(routes, codes).use { stub ->
             showSearch(stub.url)
-            awaitText("TMDB didn't answer")
-            awaitText("TV search is switched off")
-            awaitText("Search isn't responding. Try again in a moment.")
-            assertTrue(shows("Discover · Movies"))
-            assertTrue(shows("Discover · TV shows"))
-            assertTrue(!shows("No results"), "failures were passed off as an empty search")
+            awaitText("More films and shows: TMDB didn't answer\nTV search is switched off")
+            awaitText("Library: Search isn't responding. Try again in a moment.")
+            assertTrue(!shows("Nothing found"), "failures were passed off as an empty search")
         }
     }
 
@@ -74,9 +71,7 @@ class SearchSourceErrorsTest {
     fun `a server out of reach is not blamed on the providers`() = runUiTest(width = 1280, height = 900) {
         val dead = StubServer(emptyMap()).use { it.url }
         showSearch(dead)
-        awaitText("Discover · TV shows")
-        waitForIdle()
-        assertEquals(3, onAllNodesWithText("Couldn't reach the server.", useUnmergedTree = true).fetchSemanticsNodes().size)
-        assertTrue(!shows("No results"))
+        listOf("Library", "More films and shows", "More books").forEach { awaitText("$it: Couldn't reach the server.") }
+        assertTrue(!shows("Nothing found"))
     }
 }

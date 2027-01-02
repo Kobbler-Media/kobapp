@@ -25,8 +25,8 @@ class SearchKeyboardTest {
 
     @Test
     fun `search opens ready to type, and back from a result leaves the keyboard down`() {
-        val hits = """{"top_hits":[],"remaining":[{"type":"movie","id":"m1","title":"Block Movie"}]}"""
-        StubServer(mapOf("/api/v1/admin/search" to { _ -> hits })).use { stub ->
+        val hits = wallOf("""{"type":"movie","id":"m1","title":"Block Movie"}""")
+        StubServer(mapOf(WallPath to { _ -> hits })).use { stub ->
             runUiTest(width = 400, height = 820) {
                 var open by mutableStateOf(true)
                 val session = SearchSession()
@@ -43,7 +43,7 @@ class SearchKeyboardTest {
                 onAllNodesWithText("Block Movie").onFirst().performClick()
                 waitForIdle()
                 // A row that is gone can't take focus back, as no row can on a touchscreen.
-                runOnIdle { session.library = null; open = true }
+                runOnIdle { session.wall = null; open = true }
                 mainClock.advanceTimeBy(2_000)
                 waitForIdle()
                 onNodeWithTag(SearchFieldTag).assertIsNotFocused()

@@ -27,9 +27,8 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 /**
- * Search opens scoped to the section it was opened from, and the scope is a chip in the search
- * bar whose menu widens it to everything or narrows it to one kind. Live TV is
- * a scope of its own: the guide and the channel list are searched there, and nowhere else
+ * Search opens scoped to the section it was opened from, and the chips over the wall widen it to
+ * everything or narrow it to one kind. Live TV is a scope of its own, shown there and nowhere else
  * but All. Hits the library search returns for a type the app cannot open never surface as
  * a section of their own.
  */
@@ -39,8 +38,13 @@ class SearchScopeTest {
     private val now = Clock.System.now()
 
     private val routes = mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
-        "/api/v1/admin/search" to { _ ->
-            """{"top_hits":[{"type":"movie","id":"m1","title":"Blockbuster"},{"type":"tv_show","id":"s1","title":"Blockhead","kind":"tv"}],"remaining":[{"type":"tv_show","id":"sp1","title":"Block League","kind":"sport"},{"type":"iptv_channel","id":"i5","title":"Block Sports HD"},{"type":"setting","id":"st1","title":"Blocklist settings"}]}"""
+        WallPath to { _ ->
+            wallOf(
+                """{"type":"movie","id":"m1","title":"Blockbuster"}""",
+                """{"type":"tv_show","id":"s1","title":"Blockhead","kind":"tv"}""",
+                """{"type":"tv_show","id":"sp1","title":"Block League","kind":"sport"}""",
+                """{"type":"setting","id":"st1","title":"Blocklist settings"}""",
+            )
         },
         "/api/v1/admin/livetv/guide" to { _ ->
             """{"channels":[{"channel":{"id":"c9","lcn":9,"name":"Nine"},"entries":[{"id":"g1","channel_id":"c9","start_time":"${now + 2.hours}","end_time":"${now + 3.hours}","title":"The Block"}]}]}"""

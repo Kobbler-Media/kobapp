@@ -1217,12 +1217,6 @@ data class SearchSuggestion(
 data class SearchSuggestionsResponse(val suggestions: List<SearchSuggestion> = emptyList())
 
 @Serializable
-data class SearchResponse(
-    @SerialName("top_hits") val topHits: List<SearchHitDto> = emptyList(),
-    val remaining: List<SearchHitDto> = emptyList(),
-)
-
-@Serializable
 data class SearchHitDto(
     val type: String,
     val id: String,
@@ -1247,6 +1241,8 @@ data class SearchHitDto(
     @SerialName("episode_code") val episodeCode: String? = null,
     @SerialName("season_code") val seasonCode: String? = null,
     @SerialName("season_identifier") val seasonIdentifier: String? = null,
+    @SerialName("is_in_library") val isInLibrary: Boolean? = null,
+    @SerialName("want_status") val wantStatus: String? = null,
 )
 
 // -- Person DTOs --
@@ -3513,8 +3509,10 @@ class KobblerApi(
 
     // -- Search --
 
-    suspend fun search(query: String, limit: Int = 10, narrow: TitleNarrow = TitleNarrow()): SearchResponse =
-        decode(get("/api/v1/admin/search?q=${query.encodeURLParameter()}&limit=$limit${narrow.query}"))
+    /** The library and the titles the server knows, ranked as one. It asks nobody else, so it is quick. */
+    suspend fun searchWall(query: String, narrow: TitleNarrow = TitleNarrow()): List<WallItem> =
+        decode<WallResponseDto>(get("/api/v1/admin/search/wall?q=${query.encodeURLParameter()}${narrow.query}"))
+            .items.mapNotNull { it.toWallItem(apiUrl) }
 
     suspend fun searchSuggestions(query: String, mediaTypes: Set<String>, limit: Int = 8): List<SearchSuggestion> =
         decode<SearchSuggestionsResponse>(

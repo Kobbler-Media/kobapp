@@ -36,8 +36,8 @@ import kotlin.test.assertTrue
 /**
  * Typing on a TV remote is slow, so search offers whole titles to pick, the way a keyboard's
  * suggestion strip does: before anything is typed, what is trending on TMDB; while typing,
- * titles, authors, channels and guide programmes that the query starts a word of. A TV hands
- * them to its keyboard's own suggestion row; a phone keyboard takes none from apps, so the
+ * titles, authors, channels and guide programmes that the query starts a word of. A TV lists
+ * them under its keys; a phone keyboard takes none from apps, so the
  * strip rides on top of it and goes with it; desktop keeps it under the field. It is never
  * part of the results, and picking one searches for it.
  */
@@ -56,7 +56,7 @@ class SearchSuggestionsTest {
                 """{"suggestions":[{"title":"Breaking Chaos","media_type":"book","source":"library"},{"title":"Breaking Bad","media_type":"tv","source":"tmdb"},{"title":"Breakin'","media_type":"movie","source":"library"}]}"""
             }
         },
-        "/api/v1/admin/search" to { _ -> """{"top_hits":[{"type":"movie","id":"m1","title":"Jailbreak"}],"remaining":[]}""" },
+        WallPath to { _ -> wallOf("""{"type":"movie","id":"m1","title":"Jailbreak"}""") },
     )
 
     private fun overlay(
@@ -105,13 +105,12 @@ class SearchSuggestionsTest {
     }
 
     @Test
-    fun `the strip sits on the field on desktop, on the keyboard on a phone, and in the keyboard on a TV`() {
+    fun `the strip sits on the field on desktop, on the keyboard on a phone, and under the keys on a TV`() {
         val cases = listOf(
             Triple(FormFactor.Desktop, false, "field"),
             Triple(FormFactor.Phone, true, "keyboard"),
             Triple(FormFactor.Phone, false, null),
-            Triple(FormFactor.TV, true, null),
-            Triple(FormFactor.TV, false, null),
+            Triple(FormFactor.TV, false, "keys"),
         )
         val failures = cases.mapNotNull { (ff, keyboard, where) ->
             runCatching {
@@ -130,10 +129,10 @@ class SearchSuggestionsTest {
                     val field = bounds(SearchFieldTag)
                     val strip = bounds(SearchSuggestionStripTag)
                     val results = bounds(SearchResultsTag)
-                    if (where == "keyboard") {
-                        assertTrue(strip.top >= results.bottom, "strip $strip is not under the results $results")
-                    } else {
-                        assertTrue(strip.top >= field.bottom && strip.bottom <= results.top, "strip $strip is not between field $field and results $results")
+                    when (where) {
+                        "keyboard" -> assertTrue(strip.top >= results.bottom, "strip $strip is not under the results $results")
+                        "keys" -> assertTrue(strip.top >= bounds(SearchKeyboardTag).bottom && strip.right <= results.left, "strip $strip is not under the keys, left of $results")
+                        else -> assertTrue(strip.top >= field.bottom && strip.bottom <= results.top, "strip $strip is not between field $field and results $results")
                     }
                 }
             }.exceptionOrNull()?.let { "$ff keyboard=$keyboard: ${it.message?.lineSequence()?.first()}" }
@@ -179,7 +178,7 @@ class SearchSuggestionsTest {
     }
 
     @Test
-    fun `the arrow keys walk from the field through the strip to the results`() {
+    fun `the arrow keys walk from the field through the strip and the filters to the results`() {
         var focus: FocusManager? = null
         overlay(TextFieldState("break"), SearchScope.All, autoFocusQuery = true, onFocusManager = { focus = it }) {
             awaitText("Breaking Bad")
@@ -189,10 +188,15 @@ class SearchSuggestionsTest {
             waitUntil(timeoutMillis = UiTimeoutMs) {
                 count(isFocused() and hasAnyAncestor(hasTestTag(SearchSuggestionStripTag))) == 1
             }
+            fun onFilters() = SearchScope.entries.any { count(isFocused() and hasTestTag(searchScopeTag(it))) == 1 }
+            runOnIdle { focus!!.moveFocus(FocusDirection.Down) }
+            waitUntil(timeoutMillis = UiTimeoutMs) { onFilters() }
             runOnIdle { focus!!.moveFocus(FocusDirection.Down) }
             waitUntil(timeoutMillis = UiTimeoutMs) {
                 count(isFocused() and hasAnyAncestor(hasTestTag(SearchResultsTag))) == 1
             }
+            runOnIdle { focus!!.moveFocus(FocusDirection.Up) }
+            waitUntil(timeoutMillis = UiTimeoutMs) { onFilters() }
             runOnIdle { focus!!.moveFocus(FocusDirection.Up) }
             waitUntil(timeoutMillis = UiTimeoutMs) {
                 count(isFocused() and hasAnyAncestor(hasTestTag(SearchSuggestionStripTag))) == 1

@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 
 /**
  * BACK from a result opened out of search lands on that result again: same query, same
- * results without a refetch, focus on the row that was opened — never the query field,
+ * results without a refetch, focus on the card that was opened — never the query field,
  * whose focus raises the on-screen keyboard on a TV.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -43,17 +43,17 @@ class SearchReturnTest {
     private val searches = AtomicInteger()
 
     private val hits = buildString {
-        append("""{"top_hits":[],"remaining":[""")
+        append("""{"items":[""")
         append(
-            (1..4).joinToString(",") { """{"type":"movie","id":"m$it","title":"Block Movie $it"}""" } + "," +
-                (1..4).joinToString(",") { """{"type":"tv_show","id":"s$it","title":"Block Show $it"}""" } + "," +
-                (1..4).joinToString(",") { """{"type":"book","id":"b$it","title":"Block Book $it"}""" },
+            (1..4).joinToString(",") { """{"from":"library","hit":{"type":"movie","id":"m$it","title":"Block Movie $it"}}""" } + "," +
+                (1..4).joinToString(",") { """{"from":"library","hit":{"type":"tv_show","id":"s$it","title":"Block Show $it"}}""" } + "," +
+                (1..4).joinToString(",") { """{"from":"library","hit":{"type":"book","id":"b$it","title":"Block Book $it"}}""" },
         )
         append("]}")
     }
 
     private val routes = mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
-        "/api/v1/admin/search" to { _ -> searches.incrementAndGet(); hits },
+        "/api/v1/admin/search/wall" to { _ -> searches.incrementAndGet(); hits },
         "/api/v1/library/books/b1" to { _ -> """{"id":"b1","title":"Block Book 1"}""" },
     )
 
