@@ -66,6 +66,16 @@ class SearchBackTest {
     }
 
     @Test
+    fun `search opened again starts empty`() {
+        val nav = searchedFor("wall", movie)
+        nav.goBack()
+        nav.searchOpen = false
+
+        nav.openSearch()
+        assertEquals("", nav.searchQuery.text.toString())
+    }
+
+    @Test
     fun `search is not reopened once the stack has moved on`() {
         val viaTab = searchedFor("wall", movie).apply { navigate(Destination.Tab.Movies) }
         assertEquals(false, viaTab.goBack())

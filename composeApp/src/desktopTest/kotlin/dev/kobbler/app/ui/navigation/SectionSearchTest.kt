@@ -1,11 +1,17 @@
 package dev.kobbler.app.ui.navigation
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
 import dev.kobbler.app.UiTimeoutMs
 import dev.kobbler.app.data.AuthState
 import dev.kobbler.app.data.KobblerApi
@@ -23,7 +29,7 @@ import io.ktor.client.HttpClient
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-/** Browse sections have no search bar; on a TV their header's search button opens search scoped to them. */
+/** On a TV, search opens from a section's header, the sidebar or the remote's search key: scoped to the section, and empty. */
 @OptIn(ExperimentalTestApi::class)
 class SectionSearchTest {
 
@@ -57,10 +63,42 @@ class SectionSearchTest {
         assertEquals(emptyList(), failures)
     }
 
-    private fun check(tab: Destination.Tab, title: String, scope: SearchScope) = runUiTest(width = 1280, height = 720) {
+    @Test
+    fun `the sidebar's search row opens an empty search`() = opensEmpty {
+        press(Key.Back)
+        press(Key.DirectionUp)
+    }
+
+    @Test
+    fun `the remote's search key opens an empty search`() = opensEmpty { press(Key.Search) }
+
+    private fun opensEmpty(open: DesktopComposeUiTest.() -> Unit) = onSection(Destination.Tab.Home) { nav ->
+        waitForIdle()
+        open()
+        assertEquals(true to "", nav.searchOpen to nav.searchQuery.text.toString())
+    }
+
+    private fun check(tab: Destination.Tab, title: String, scope: SearchScope) = onSection(tab) { nav ->
+        val button = "Search $title"
+        waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription(button).fetchSemanticsNodes().isNotEmpty() }
+        onNodeWithContentDescription(button).performClick()
+        waitForIdle()
+        assertEquals(Triple(true, scope, ""), Triple(nav.searchOpen, nav.searchScope, nav.searchQuery.text.toString()))
+    }
+
+    private fun DesktopComposeUiTest.press(key: Key) {
+        onRoot().performKeyInput { pressKey(key) }
+        mainClock.advanceTimeBy(400)
+        waitForIdle()
+    }
+
+    private fun onSection(tab: Destination.Tab, test: DesktopComposeUiTest.(NavigationState) -> Unit) = runUiTest(width = 1280, height = 720) {
         DataCache.clear()
         StubServer(routes).use { stub ->
-            val nav = NavigationState().apply { navigate(tab) }
+            val nav = NavigationState().apply {
+                navigate(tab)
+                searchQuery.setTextAndPlaceCursorAtEnd("wall")
+            }
             setContent {
                 val auth = AuthState(rememberCoroutineScope(), FormFactor.TV)
                 CompositionLocalProvider(LocalAuthState provides auth, LocalFocusScopeStore provides FocusScopeStore()) {
@@ -76,11 +114,7 @@ class SectionSearchTest {
                     }
                 }
             }
-            val button = "Search $title"
-            waitUntil(timeoutMillis = UiTimeoutMs) { onAllNodesWithContentDescription(button).fetchSemanticsNodes().isNotEmpty() }
-            onNodeWithContentDescription(button).performClick()
-            waitForIdle()
-            assertEquals(true to scope, nav.searchOpen to nav.searchScope)
+            test(nav)
         }
     }
 }
