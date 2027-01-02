@@ -4,6 +4,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import dev.kobbler.app.data.TitleFilter
 import dev.kobbler.app.ui.components.BackButtonSize
 import dev.kobbler.app.ui.components.Lucide
@@ -195,6 +196,7 @@ class NavigationState {
 
     fun openSearch(from: Destination.Tab = currentTab) {
         searchScope = SearchScope.forTab(from)
+        searchQuery.clearText()
         searchSession.reset()
         searchOpen = true
     }
