@@ -70,6 +70,9 @@ import dev.kobbler.app.ui.player.KEY_MATCH_DISPLAY_REFRESH
 import dev.kobbler.app.ui.player.matchDisplayRefreshSetting
 import dev.kobbler.app.ui.player.KEY_PICTURE_IN_PICTURE
 import dev.kobbler.app.ui.player.pictureInPictureSetting
+import dev.kobbler.app.ui.player.KEY_PLAYER_BRIGHTNESS
+import dev.kobbler.app.ui.player.PlayerBrightness
+import dev.kobbler.app.ui.player.playerBrightnessSetting
 import dev.kobbler.app.ui.player.KEY_MINI_PLAYER_ON_BACK
 import dev.kobbler.app.ui.player.miniPlayerOnBackSetting
 import dev.kobbler.kobplayer.PlayerEngine
@@ -188,6 +191,7 @@ fun SettingsScreen(
     var videoDecoding by remember { mutableStateOf(videoDecodingSetting().key) }
     var matchDisplayRefresh by remember { mutableStateOf(matchDisplayRefreshSetting()) }
     var pictureInPicture by remember { mutableStateOf(pictureInPictureSetting(formFactor)) }
+    var playerBrightness by remember { mutableStateOf(playerBrightnessSetting()) }
     var miniPlayerOnBack by remember { mutableStateOf(miniPlayerOnBackSetting()) }
     var playbackSpeed by remember { mutableStateOf(UserSettings.getString(KEY_DEFAULT_PLAYBACK_SPEED) ?: "1.0") }
     var streamingQuality by remember { mutableStateOf(UserSettings.getString(KEY_STREAMING_QUALITY) ?: "auto") }
@@ -419,6 +423,20 @@ fun SettingsScreen(
                         onToggle = {
                             miniPlayerOnBack = it
                             Settings.putString(KEY_MINI_PLAYER_ON_BACK, it.toString())
+                        },
+                    )
+                }
+                if (clientKind.startsWith("android") && compact) {
+                    SettingsDivider()
+                    SettingsDropdownRow(
+                        icon = Lucide.Sun,
+                        title = "Brightness while watching",
+                        key = "player-brightness",
+                        valueLabel = playerBrightness.label,
+                        options = PlayerBrightness.entries.map { it.key to it.label },
+                        onSelect = { key ->
+                            playerBrightness = PlayerBrightness.entries.first { it.key == key }
+                            Settings.putString(KEY_PLAYER_BRIGHTNESS, key)
                         },
                     )
                 }

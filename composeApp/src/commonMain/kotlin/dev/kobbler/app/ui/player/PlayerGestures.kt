@@ -20,12 +20,23 @@ private const val HintCountKey = "player.gesture_hint_count"
 private const val HintsShown = 3
 private const val HintMs = 1_700L
 
-/** The phone's drags on the picture. The screen keeps its own brightness until a drag, which holds while the player is up. */
+private const val BrightnessSettleMs = 500L
+
+/** The phone's drags on the picture. The screen opens as [PlayerBrightness] says, and a drag holds while the player is up. */
 @Composable
 internal fun rememberPhoneGestures(player: Player, onSwipeChannel: ((next: Boolean) -> Unit)?): SideGestureConfig {
-    var heldBrightness by remember { mutableStateOf<Float?>(null) }
+    val brightness = remember { playerBrightnessSetting() }
+    var heldBrightness by remember { mutableStateOf(brightness.opensAt()) }
     DisposableEffect(Unit) {
-        onDispose { PlaybackLifecycle.setBrightnessLock(-1f) }
+        heldBrightness?.let(PlaybackLifecycle::setBrightnessLock)
+        onDispose {
+            heldBrightness?.let(brightness::keep)
+            PlaybackLifecycle.setBrightnessLock(-1f)
+        }
+    }
+    LaunchedEffect(heldBrightness) {
+        delay(BrightnessSettleMs)
+        heldBrightness?.let(brightness::keep)
     }
     val shown = remember { Settings.getString(HintCountKey)?.toIntOrNull() ?: 0 }
     var hint by remember { mutableStateOf(shown < HintsShown) }

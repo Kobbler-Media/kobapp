@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import dev.kobbler.app.platform.FormFactor
 import dev.kobbler.app.platform.PlaybackLifecycle
+import dev.kobbler.app.platform.Settings
 import dev.kobbler.app.runUiTest
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -22,14 +23,21 @@ private const val Released = -1f
 @OptIn(ExperimentalTestApi::class)
 class PhoneBrightnessTest {
 
+    private val keys = listOf(KEY_PLAYER_BRIGHTNESS, KEY_PLAYER_BRIGHTNESS_LEVEL)
+    private val before = keys.map { Settings.getString(it) }
+
+    private fun choose(brightness: PlayerBrightness) = Settings.putString(KEY_PLAYER_BRIGHTNESS, brightness.key)
+
     @BeforeTest
     fun dimScreen() {
+        keys.forEach(Settings::remove)
         PlaybackLifecycle.setBrightnessLock(Released)
         PlaybackLifecycle.systemBrightness = 0.2f
     }
 
     @AfterTest
     fun restore() {
+        keys.zip(before) { key, value -> if (value == null) Settings.remove(key) else Settings.putString(key, value) }
         PlaybackLifecycle.setBrightnessLock(Released)
         PlaybackLifecycle.systemBrightness = 1f
     }
@@ -79,5 +87,36 @@ class PhoneBrightnessTest {
             leave()
         }
         playing { assertEquals(Released, PlaybackLifecycle.brightnessLock) }
+    }
+
+    @Test
+    fun `set to full, every title opens at full and a drag lasts for that title`() {
+        choose(PlayerBrightness.Full)
+        playing { leave ->
+            assertEquals(1f, PlaybackLifecycle.brightnessLock)
+            dragLeftSide(dy = 40f)
+            assertTrue(PlaybackLifecycle.brightnessLock < 1f)
+            leave()
+            assertEquals(Released, PlaybackLifecycle.brightnessLock)
+        }
+        playing { assertEquals(1f, PlaybackLifecycle.brightnessLock) }
+    }
+
+    @Test
+    fun `set to remember, the next title opens where the last drag left it`() {
+        choose(PlayerBrightness.Remembered)
+        var held = Released
+        playing { leave ->
+            assertEquals(Released, PlaybackLifecycle.brightnessLock, "nothing to remember yet")
+            dragLeftSide(dy = -40f)
+            held = PlaybackLifecycle.brightnessLock
+            leave()
+            assertEquals(Released, PlaybackLifecycle.brightnessLock)
+        }
+        playing { leave ->
+            assertEquals(held, PlaybackLifecycle.brightnessLock)
+            leave()
+        }
+        playing { assertEquals(held, PlaybackLifecycle.brightnessLock, "forgotten by a title nobody dragged on") }
     }
 }
