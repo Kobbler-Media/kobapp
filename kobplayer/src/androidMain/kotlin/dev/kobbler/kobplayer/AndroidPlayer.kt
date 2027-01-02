@@ -237,8 +237,10 @@ internal class AndroidPlayer(
     private fun redrawPicture() {
         // Nothing to seek in, and libVLC's clock for it is no time to seek to.
         if (disc.idles) return
-        trail.note("redraw at ${_currentMs.value / 1000}s")
-        vlc { if (player.isSeekable) player.setTime(player.time) }
+        // Not libVLC's own time: a title sought while paused still reads the time before the seek.
+        val at = _currentMs.value
+        trail.note("redraw at ${at / 1000}s")
+        vlc { if (player.isSeekable) player.setTime(at * 1000) }
     }
 
     private fun resumePlayback() {
