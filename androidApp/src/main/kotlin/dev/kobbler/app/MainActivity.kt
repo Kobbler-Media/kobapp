@@ -1,5 +1,6 @@
 package dev.kobbler.app
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.PictureInPictureParams
 import android.app.RemoteAction
@@ -166,6 +167,7 @@ class MainActivity : ComponentActivity() {
 
     // From Android 16 the system turns this key into a Back of its own whatever the window does with
     // it, so a screen that also saw the key would go back twice.
+    @SuppressLint("RestrictedApi") // androidx restricts its own override of a public Activity method
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && event.keyCode == KeyEvent.KEYCODE_BACK) || super.dispatchKeyEvent(event)
 
