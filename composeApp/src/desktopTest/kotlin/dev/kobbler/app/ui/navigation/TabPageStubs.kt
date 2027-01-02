@@ -26,7 +26,7 @@ internal object TabPageStubs {
         })
         append("]}")
     }
-    private val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+    private val today get() = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
     val routes = mapOf<String, (com.sun.net.httpserver.HttpExchange) -> String>(
         "/api/v1/admin/discover" to { _ -> discover },
