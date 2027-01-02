@@ -57,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
@@ -80,6 +81,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -665,6 +667,7 @@ fun VideoPlayerOverlay(
                             },
                             modifier = Modifier.fillMaxWidth().focusGroup(),
                             end = {
+                                if (tv) TvStateNote(paused, live, colors, focusDecoration)
                                 if (chrome != PlayerChrome.Pointer) return@ControlRow
                                 val size = rowSize(chrome)
                                 if (wide && onStepChannel != null) {
@@ -689,8 +692,7 @@ fun VideoPlayerOverlay(
                                 RoundButton("Back 10 seconds", Icons.Outlined.Replay10, { step(-TapSkipMs); controls.show() }, colors, 44.dp, 24.dp, focusDecoration("rewind"), named = true)
                                 RoundButton("Forward 10 seconds", Icons.Outlined.Forward10, { step(TapSkipMs); controls.show() }, colors, 44.dp, 24.dp, focusDecoration("forward"), named = true)
                             }
-                            if (tv && paused) StateNote("Paused", Icons.Outlined.Pause, colors)
-                            else if (live != null) LiveNote(live, chrome, colors, focusDecoration)
+                            if (!tv && live != null) LiveNote(live, chrome, colors, focusDecoration)
                         }
                     }
                 }
@@ -799,6 +801,16 @@ private fun StateNote(text: String, icon: androidx.compose.ui.graphics.vector.Im
     Row(Modifier.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(iconSize))
         Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold), color = colors.primary, maxLines = 1)
+    }
+}
+
+/** Both notes always take their room: the row turns to icons when it runs short, and pausing must not be what does it. */
+@Composable
+private fun TvStateNote(paused: Boolean, live: LiveStanding?, colors: PlayerColors, focus: ControlFocus) {
+    val unseen = Modifier.alpha(0f).clearAndSetSemantics {}
+    Box(contentAlignment = Alignment.CenterEnd) {
+        if (live != null) Box(if (paused) unseen else Modifier) { LiveNote(live, PlayerChrome.Tv, colors, focus) }
+        Box(if (paused) Modifier else unseen) { StateNote("Paused", Icons.Outlined.Pause, colors) }
     }
 }
 
