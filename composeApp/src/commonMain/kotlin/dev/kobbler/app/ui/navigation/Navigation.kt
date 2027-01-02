@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.*
 import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -54,13 +55,11 @@ import dev.kobbler.app.ui.detail.PageWheel
 import dev.kobbler.app.ui.detail.TitleLinks
 import dev.kobbler.app.ui.detail.wheelTurns
 import dev.kobbler.app.theme.KobappColorsDefault
-import dev.kobbler.app.theme.KobappDimensDefault
 import dev.kobbler.kobfocus.FocusScopeHost
 import dev.kobbler.kobfocus.arrowsMoveFocus
 import dev.kobbler.kobfocus.focusInert
 import dev.kobbler.kobfocus.LocalFocusScopeStore
 import dev.kobbler.app.theme.KobappTheme
-import dev.kobbler.app.theme.LocalKobappDimens
 import dev.kobbler.app.theme.LocalSection
 import dev.kobbler.app.ui.kobChromeInsets
 import dev.kobbler.app.ui.UnderTopBar
@@ -552,19 +551,21 @@ internal fun MobileScaffold(nav: NavigationState, navConfig: NavConfig, api: Kob
     val currentSection = nav.currentTab.section
 
     if (showSearch) {
-        dev.kobbler.app.ui.dashboard.SearchOverlay(
-            api = api,
-            scope = nav.searchScope,
-            onScopeChange = { nav.searchScope = it },
-            scopes = searchScopesFor(navConfig),
-            session = nav.searchSession,
-            query = nav.searchQuery,
-            onDismiss = { showSearch = false },
-            onResultClick = { result -> navigateToSearchResult(nav, result) },
-            onDiscoverItemClick = { item -> nav.navigateFromSearch(discoverItemDestination(item)) },
-            onBrowse = nav::openDiscoverListFromSearch.takeUnless { LocalAuthState.current.isKids },
-            formFactor = formFactor,
-        )
+        SizedCards(formFactor, Modifier.fillMaxSize()) {
+            dev.kobbler.app.ui.dashboard.SearchOverlay(
+                api = api,
+                scope = nav.searchScope,
+                onScopeChange = { nav.searchScope = it },
+                scopes = searchScopesFor(navConfig),
+                session = nav.searchSession,
+                query = nav.searchQuery,
+                onDismiss = { showSearch = false },
+                onResultClick = { result -> navigateToSearchResult(nav, result) },
+                onDiscoverItemClick = { item -> nav.navigateFromSearch(discoverItemDestination(item)) },
+                onBrowse = nav::openDiscoverListFromSearch.takeUnless { LocalAuthState.current.isKids },
+                formFactor = formFactor,
+            )
+        }
         return
     }
 
@@ -572,23 +573,13 @@ internal fun MobileScaffold(nav: NavigationState, navConfig: NavConfig, api: Kob
         Column(Modifier.fillMaxSize()) {
             // Consumed once here so every screen below — top bar included — clears a
             // long-edge cutout in landscape without each of them knowing about it.
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            var contentWidthDp by remember { mutableStateOf(0.dp) }
-            val adaptiveSpacing = remember(contentWidthDp) { phoneDimens(KobappDimensDefault, contentWidthDp) }
-            Box(
-                Modifier
-                    .weight(1f)
-                    .windowInsetsPadding(kobChromeInsets.only(WindowInsetsSides.Horizontal))
-                    .onSizeChanged { size -> contentWidthDp = with(density) { size.width.toDp() } },
-            ) {
-                CompositionLocalProvider(LocalKobappDimens provides adaptiveSpacing) {
-                    ScreenContent(
-                        nav, api, formFactor, player, gps, tabStates,
-                        onSearchClick = { nav.openSearch() },
-                        navConfig = navConfig,
-                        serverUrl = serverUrl, onLogout = onLogout,
-                    )
-                }
+            SizedCards(formFactor, Modifier.weight(1f).windowInsetsPadding(kobChromeInsets.only(WindowInsetsSides.Horizontal))) {
+                ScreenContent(
+                    nav, api, formFactor, player, gps, tabStates,
+                    onSearchClick = { nav.openSearch() },
+                    navConfig = navConfig,
+                    serverUrl = serverUrl, onLogout = onLogout,
+                )
             }
 
             if (isTabScreen) {
@@ -719,8 +710,17 @@ internal fun DesktopScaffold(
             autoFocusQuery = !searchInline || zone == Zone.Content,
         )
     }
+    val dimens = KobappTheme.dimens
+    val railFor = { window: Dp, detail: Boolean ->
+        when {
+            tvMode -> dimens.sidebarTv
+            // As on the web: named where there is room, and back to icons beside a title's own page.
+            window >= RailPinnedFrom && !detail -> dimens.sidebarExpanded
+            else -> dimens.sidebarCollapsed
+        }
+    }
     if (showSearch && !searchInline) {
-        searchUi()
+        SizedCards(formFactor, Modifier.fillMaxSize(), rail = { railFor(it, false) }) { searchUi() }
         return
     }
 
@@ -828,13 +828,8 @@ internal fun DesktopScaffold(
         // identical and pushes the right edge off-screen instead — the left of a row
         // (index, section title) is the part worth keeping visible.
         var windowWidth by remember { mutableStateOf(0.dp) }
-        // As on the web: named where there is room, and back to icons beside a title's own page.
-        val railPinned = formFactor == FormFactor.Desktop && windowWidth >= RailPinnedFrom && !isDetailScreen
-        val railWidth = when {
-            tvMode -> KobappTheme.dimens.sidebarTv
-            railPinned -> KobappTheme.dimens.sidebarExpanded
-            else -> KobappTheme.dimens.sidebarCollapsed
-        }
+        val railWidth = railFor(windowWidth, isDetailScreen)
+        val railPinned = !tvMode && railWidth == dimens.sidebarExpanded
         val railPx = with(androidx.compose.ui.platform.LocalDensity.current) { railWidth.roundToPx() }
         // Measured rather than re-animated, so the shift tracks KobSidebar's own
         // expand animation exactly instead of a second copy of it drifting.
@@ -970,23 +965,14 @@ internal fun DesktopScaffold(
                     )
                 }
 
-                // Adaptive card sizing: measure content width, compute card sizes.
-                // No BoxWithConstraints (subcomposition breaks focus traversal).
-                val baseSpacing = KobappTheme.dimens
-                val density = androidx.compose.ui.platform.LocalDensity.current
-                var contentWidthDp by remember { mutableStateOf(0.dp) }
-                val adaptiveSpacing = remember(contentWidthDp, baseSpacing, formFactor) {
-                    wideDimens(baseSpacing, contentWidthDp, tv = formFactor == FormFactor.TV)
-                }
-
-                CompositionLocalProvider(LocalKobappDimens provides adaptiveSpacing) {
-                    Column(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(start = railWidth)
-                            .offset { IntOffset((sidebarPx.intValue - railPx).coerceAtLeast(0), 0) }
-                            .onSizeChanged { size -> contentWidthDp = with(density) { size.width.toDp() } },
-                    ) {
+                SizedCards(
+                    formFactor,
+                    Modifier
+                        .fillMaxSize()
+                        .padding(start = railWidth)
+                        .offset { IntOffset((sidebarPx.intValue - railPx).coerceAtLeast(0), 0) },
+                ) {
+                    Column(Modifier.fillMaxSize()) {
                         // Home draws the bar itself, over its hero.
                         val pageBar = tabTopBar?.takeIf { (!isDetailScreen || headed) && current != Destination.Tab.Home }
                         Box(Modifier.fillMaxSize().weight(1f)) {

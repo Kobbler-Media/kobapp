@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -76,9 +75,6 @@ internal const val SearchResultsTag = "search-results"
 /** The TV keys' column; the wall has the rest. */
 private val KeysWidth = 252.dp
 private const val TvSuggestions = 4
-
-/** Three across the narrowest phone. */
-private val PhonePosterWidth = 96.dp
 
 @Composable
 fun SearchOverlay(
@@ -209,11 +205,11 @@ fun SearchOverlay(
         val results: @Composable (Modifier, PaddingValues) -> Unit = { modifier, padding ->
             FocusEdgeSlack {
                 LazyVerticalGrid(
-                    columns = GridCells.Adaptive(if (phone) PhonePosterWidth else KobappTheme.dimens.posterWidth),
+                    columns = browseGridCells(KobappTheme.dimens.posterWidth, phone),
                     state = gridState,
                     modifier = modifier.testTag(SearchResultsTag),
                     horizontalArrangement = Arrangement.spacedBy(KobappTheme.dimens.s3),
-                    verticalArrangement = Arrangement.spacedBy(KobappTheme.dimens.s3),
+                    verticalArrangement = Arrangement.spacedBy(KobappTheme.dimens.s4),
                     contentPadding = padding,
                 ) {
                     when {
