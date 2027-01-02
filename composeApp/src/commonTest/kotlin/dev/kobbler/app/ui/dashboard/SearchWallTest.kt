@@ -69,10 +69,10 @@ class SearchWallTest {
     }
 
     @Test
-    fun `a show on the wall stands for its own seasons and episodes`() {
+    fun `episodes of a show on the wall are listed under it`() {
         fun part(id: String, show: String) = WallItem.Library(SearchHitDto(type = "tv_episode", id = id, showId = show))
         val wall = listOf(hit("tv_show", "s1"), part("e1", "s1"), part("e2", "s2"))
-        assertEquals(listOf("e2"), searchWall(wall, emptyList(), SearchScope.All).parts.map { it.id })
+        assertEquals(listOf("e1", "e2"), searchWall(wall, emptyList(), SearchScope.All).parts.map { it.id })
     }
 
     @Test

@@ -71,7 +71,6 @@ internal fun searchWall(wall: List<WallItem>, late: List<LateResults>, scope: Se
     val found = late.filterIsInstance<LateResults.Titles>().flatMap { it.items }
     val art = found.filter { it.posterUrl.isNotBlank() }.associate { it.listKey to it.posterUrl }
     val shown = wall.flatMapTo(mutableSetOf()) { it.identities() }
-    val shows = wall.mapNotNullTo(mutableSetOf()) { entry -> (entry as? WallItem.Library)?.hit?.takeIf { it.type == "tv_show" }?.id }
     val (parts, titles) = wall
         .filter { scope.includes(it) }
         .map { entry ->
@@ -81,8 +80,7 @@ internal fun searchWall(wall: List<WallItem>, late: List<LateResults>, scope: Se
         .partition { it is WallItem.Library && it.hit.type in PartTypes }
     return SearchWall(
         titles = titles,
-        // Every season and episode carries its show's name, so a show that is listed stands for them.
-        parts = parts.map { (it as WallItem.Library).hit }.filterNot { it.showId in shows },
+        parts = parts.map { (it as WallItem.Library).hit },
         late = late.mapNotNull { results ->
             when (results) {
                 is LateResults.Titles -> results.copy(
